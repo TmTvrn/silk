@@ -40,14 +40,38 @@ const CALIBRATION_STEPS: Record<number, CalibrationStepMeta> = {
 };
 
 const MAX_HP_LEDS = 5;
-/** Berserk onset call-out. It lives in the header's centre slot, never over the play space. */
-const BERSERK_BANNER_MS = 3600;
+/**
+ * Berserk onset call-out: a short, high-contrast plate that takes the place of the "S I L K"
+ * mark above the altitude row, so the altitude stays readable the whole time.
+ */
+const BERSERK_BANNER_MS = 3000;
 
-function AltitudeReadout({ berserk }: { berserk: boolean }) {
+function AltitudeReadout({ berserk, banner }: { berserk: boolean; banner: boolean }) {
   const altitude = useOverlayStore((s) => s.altitude);
   return (
-    <div className={`silk-alt ${berserk ? "is-berserk" : ""}`} aria-label={`Altitude ${altitude} metres`}>
-      <span className="silk-alt-mark">{berserk ? "ENRAGED" : "S I L K"}</span>
+    <div
+      className={`silk-alt ${berserk ? "is-berserk" : ""} ${banner ? "has-banner" : ""}`}
+      aria-label={`Altitude ${altitude} metres`}
+    >
+      {banner ? (
+        <motion.span
+          key="berserk-plate"
+          className="silk-berserk-plate"
+          // Full strength from the first frame (only the scale slams in), so even a frame
+          // caught mid-animation reads clearly.
+          initial={{ opacity: 1, scale: 1.45 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: "spring", stiffness: 560, damping: 18 }}
+          role="status"
+          aria-label="Berserk: the Weaver is enraged"
+        >
+          <i className="silk-berserk-plate-hazard" aria-hidden="true" />
+          <span className="silk-berserk-plate-text">BERSERK</span>
+          <i className="silk-berserk-plate-hazard" aria-hidden="true" />
+        </motion.span>
+      ) : (
+        <span className="silk-alt-mark">{berserk ? "ENRAGED" : "S I L K"}</span>
+      )}
       <span className="silk-alt-row">
         <span className="silk-alt-label">ALT</span>
         <span className="silk-alt-value">{String(Math.min(9999, altitude)).padStart(4, "0")}</span>
@@ -242,6 +266,9 @@ export const HudOverlay: React.FC = () => {
   const inCinematic = cinematic !== "NONE";
   const suppressPrompts = inCinematic || overlayVisible || playerHp <= 0;
   const isCriticalHp = playerHp <= 1 && !overlayVisible;
+  // Danger colouring holds from 1 HP through death and under the end screen; only GAME_RESET
+  // (playerHp back to full) returns the HP readout to green.
+  const isDangerHp = playerHp <= 1;
   const showDanger = isCriticalHp;
   const showBerserkFx = isBerserk && !overlayVisible && !inCinematic;
   const showEscape = (isWebTrapped || isWebBreaking) && !suppressPrompts;
@@ -274,7 +301,11 @@ export const HudOverlay: React.FC = () => {
               (isCriticalHp && playerHp > 0) || hurtShakeActive ? "hud-stress-shiver" : ""
             }`}
           >
-            <div className={`silk-player ${isCriticalHp && playerHp > 0 ? "is-critical" : ""}`}>
+            <div
+              className={`silk-player ${isDangerHp ? "is-danger" : ""} ${
+                isCriticalHp && playerHp > 0 ? "is-critical" : ""
+              } ${playerHp <= 0 ? "is-dead" : ""}`}
+            >
               <span className="silk-hud-label silk-hud-label-player">
                 <Heart size={12} fill="currentColor" className="silk-hud-label-icon" />
                 PLAYER HP
@@ -283,11 +314,18 @@ export const HudOverlay: React.FC = () => {
                 {Array.from({ length: MAX_HP_LEDS }, (_, i) => {
                   const isLit = i < playerHp;
                   const isLastLife = isLit && playerHp === 1;
+                  const isDead = playerHp <= 0;
                   return (
                     <div
                       key={i}
                       className={`led-dot silk-hp-led ${
-                        isLastLife ? "led-red silk-hp-led-critical" : isLit ? "led-green" : ""
+                        isLastLife
+                          ? `led-red ${overlayVisible ? "" : "silk-hp-led-critical"}`
+                          : isLit
+                            ? "led-green"
+                            : isDead
+                              ? "silk-hp-led-dead"
+                              : ""
                       } ${hpAnims[i]}`}
                     />
                   );
@@ -297,22 +335,7 @@ export const HudOverlay: React.FC = () => {
 
             <div className="header-center">
               <AnimatePresence mode="wait">
-                {showBerserkCallout ? (
-                  <motion.div
-                    key="berserk-callout"
-                    className="silk-berserk-callout"
-                    // Full strength from the first frame (only the scale slams in), so even a
-                    // frame caught mid-animation reads clearly.
-                    initial={{ opacity: 1, scale: 1.3 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                    transition={{ type: "spring", stiffness: 520, damping: 20 }}
-                    role="status"
-                  >
-                    <span className="silk-berserk-callout-title">BERSERK</span>
-                    <span className="silk-berserk-callout-sub">THE WEAVER IS ENRAGED</span>
-                  </motion.div>
-                ) : activeStep ? (
+                {activeStep && !showBerserkCallout ? (
                   <motion.div
                     key={`step-${displayedStep}-${stepSuccess ? "ok" : "todo"}`}
                     initial={{ opacity: 1, y: -8 }}
@@ -343,7 +366,7 @@ export const HudOverlay: React.FC = () => {
                     exit={{ opacity: 0, transition: { duration: 0.12 } }}
                     transition={{ duration: 0.2 }}
                   >
-                    <AltitudeReadout berserk={showBerserkFx} />
+                    <AltitudeReadout berserk={showBerserkFx} banner={showBerserkCallout} />
                   </motion.div>
                 )}
               </AnimatePresence>

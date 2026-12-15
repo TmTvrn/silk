@@ -7,6 +7,7 @@ import { useCursorStore } from "../cursor/useCursorStore";
 import { GameEvent } from "../../core/events/GameEvents";
 import { AshField } from "./AshField";
 import { SilkFall } from "./SilkFall";
+import { VictoryAscent, VictorySigil } from "./VictoryArt";
 
 const GITHUB_URL = "https://github.com/stevencasteel/silk";
 const MENU_SIZE = 4; // 0 retry · 1 github · 2 download · 3 clear
@@ -31,8 +32,16 @@ function GithubIcon({ size = 12 }: { size?: number }) {
 interface StatCellProps {
   label: string;
   value: React.ReactNode;
-  tone?: "win" | "loss" | "neutral";
+  tone?: "win" | "loss" | "gold" | "neutral";
   tickKey?: string;
+}
+
+/** Match clock as m:ss (sim seconds). */
+function formatRunTime(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 const StatCell: React.FC<StatCellProps> = ({ label, value, tone = "neutral", tickKey }) => (
@@ -213,10 +222,14 @@ export const EndScreen: React.FC = () => {
         <AshField />
       ) : (
         <>
+          <div className="silk-end-dawn" aria-hidden="true" />
           <div className="silk-end-rays" aria-hidden="true" />
           <SilkFall />
         </>
       )}
+
+      {/* Victory: the upper play region shows the larva reeled up toward the light. */}
+      {!isDefeat && <VictoryAscent />}
 
       <motion.div
         className="silk-end-band"
@@ -224,9 +237,17 @@ export const EndScreen: React.FC = () => {
         animate={{ opacity: 1, scaleY: 1 }}
         transition={{ type: "spring", stiffness: 240, damping: 28 }}
       >
-        <motion.div className="silk-end-thread" {...reveal(1, 0)}>
-          <i />
-        </motion.div>
+        {isDefeat ? (
+          <motion.div className="silk-end-thread" {...reveal(1, 0)}>
+            <i />
+          </motion.div>
+        ) : (
+          <motion.div className="silk-end-sigil-row" {...reveal(1, 0)}>
+            <span className="silk-end-sigil-line" />
+            <VictorySigil />
+            <span className="silk-end-sigil-line" />
+          </motion.div>
+        )}
         <motion.div className="silk-end-kicker" {...reveal(1, -6)}>
           {isDefeat ? "THE LARVA HAS FALLEN" : "THE WEAVER HAS FALLEN"}
         </motion.div>
@@ -249,16 +270,33 @@ export const EndScreen: React.FC = () => {
           <i />
         </motion.div>
 
-        <motion.div className="silk-end-stats" {...reveal(2)}>
-          <StatCell label="ALTITUDE" value={`${runStats.altitude} m`} />
-          {isDefeat ? (
+        {isDefeat ? (
+          <motion.div className="silk-end-stats" {...reveal(2)}>
+            <StatCell label="ALTITUDE" value={`${runStats.altitude} m`} />
             <StatCell label="WEAVER HP" value={weaverLeft} tone="loss" />
-          ) : (
-            <StatCell label="HP LEFT" value={hpLeft} tone="win" />
-          )}
-          <StatCell label="WINS" value={tickerWins} tone="win" tickKey={`w-${tickerWins}`} />
-          <StatCell label="LOSSES" value={tickerLosses} tone="loss" tickKey={`l-${tickerLosses}`} />
-        </motion.div>
+            <StatCell label="WINS" value={tickerWins} tone="win" tickKey={`w-${tickerWins}`} />
+            <StatCell label="LOSSES" value={tickerLosses} tone="loss" tickKey={`l-${tickerLosses}`} />
+          </motion.div>
+        ) : (
+          <>
+            <motion.div className="silk-end-stats" {...reveal(2)}>
+              <StatCell label="ALTITUDE" value={`${runStats.altitude} m`} tone="gold" />
+              <StatCell label="TIME" value={formatRunTime(runStats.timeSec)} tone="gold" />
+              <StatCell label="HP LEFT" value={hpLeft} tone="win" />
+              <StatCell label="HITS" value={runStats.hits} tone="gold" />
+            </motion.div>
+            <motion.div className="silk-end-record" {...reveal(2, 4)}>
+              <span className="silk-end-record-label">RECORD</span>
+              <span key={`w-${tickerWins}`} className="silk-end-record-win led-spring-impact">
+                {tickerWins}W
+              </span>
+              <span className="silk-end-record-dot">·</span>
+              <span key={`l-${tickerLosses}`} className="silk-end-record-loss led-spring-impact">
+                {tickerLosses}L
+              </span>
+            </motion.div>
+          </>
+        )}
 
         <motion.div
           className="silk-end-actions"
@@ -280,7 +318,8 @@ export const EndScreen: React.FC = () => {
         </motion.div>
       </motion.div>
 
-      {/* Out-of-fiction utilities: a tiny corner row, off the card. */}
+      {/* Out-of-fiction utilities: their own band where the in-game footer was (the footer's
+          meter and LINE readout are hidden under the end screen, so nothing overprints). */}
       <motion.nav
         className="silk-end-utility"
         aria-label="Utilities"

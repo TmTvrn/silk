@@ -14,9 +14,10 @@ const MAX_HP = 5;
 const LINE_LEDS = 3;
 
 function RunLog() {
-  const { playerHp, tetherDamage } = usePlayerStore(
-    useShallow((s) => ({ playerHp: s.playerHp, tetherDamage: s.tetherDamage }))
+  const { playerHp, lineStrikes, lineSnapped } = usePlayerStore(
+    useShallow((s) => ({ playerHp: s.playerHp, lineStrikes: s.lineStrikes, lineSnapped: s.lineSnapped }))
   );
+  const lineIntact = lineSnapped ? 0 : Math.max(0, LINE_LEDS - lineStrikes);
   const { weaverHp, weaverMaxHp, weaverState } = useWeaverStore(
     useShallow((s) => ({ weaverHp: s.weaverHp, weaverMaxHp: s.weaverMaxHp, weaverState: s.weaverState }))
   );
@@ -59,7 +60,10 @@ function RunLog() {
         <span className="silk-side-key">LARVA</span>
         <span className="silk-side-leds">
           {Array.from({ length: MAX_HP }, (_, i) => (
-            <i key={i} className={i < playerHp ? (playerHp === 1 ? "is-crit" : "is-on") : ""} />
+            <i
+              key={i}
+              className={i < playerHp ? (playerHp === 1 ? "is-crit" : "is-on") : playerHp <= 0 ? "is-dead" : ""}
+            />
           ))}
         </span>
       </div>
@@ -67,7 +71,7 @@ function RunLog() {
         <span className="silk-side-key">LINE</span>
         <span className="silk-side-leds">
           {Array.from({ length: LINE_LEDS }, (_, i) => (
-            <i key={i} className={i < tetherDamage ? "is-crit" : "is-on"} />
+            <i key={i} className={i < lineIntact ? "is-on" : lineSnapped ? "is-dead" : "is-crit"} />
           ))}
         </span>
       </div>

@@ -4,11 +4,7 @@ import { IEventBroker } from "../../contracts/ICore";
 import { GameEvent, GameEventMap } from "../../core/events/GameEvents";
 import { SystemContext } from "../../core/engine/SystemContext";
 import { PlayerStateHints } from "../../gameplay/player/states/PlayerStateHints";
-import {
-  TraversalStateComponent,
-  TetherStrainComponent,
-  HealthComponent
-} from "../../core/ecs/Components";
+import { TraversalStateComponent, HealthComponent } from "../../core/ecs/Components";
 import {
   usePlayerStore,
   useWeaverStore,
@@ -26,8 +22,11 @@ export class HudSyncSystem implements ISystem, IUpdateable {
   private broker: IEventBroker;
   /** Set at PLAYER_DIED / WEAVER_DIED: run stats and the altitude readout stop counting. */
   private runFrozen = false;
+  /** Match clock (scaled sim seconds) for the end-card; counts only while the match is live. */
+  private matchTime = 0;
 
   private statsUpdateListener: ((e: Event) => void) | null = null;
+  private tetherDamagedListener: ((e: Event) => void) | null = null;
 
   constructor(private context: SystemContext) {
     this.broker = this.context.broker;
@@ -38,7 +37,11 @@ export class HudSyncSystem implements ISystem, IUpdateable {
   public init(): void {}
 
   public update(dt: number): void {
-    void dt;
+    const overlay = useOverlayStore.getState();
+    if (!this.runFrozen && overlay.bootStatus === "READY" && !overlay.awaitingGesture && !overlay.isPaused) {
+      this.matchTime += dt;
+    }
+
     const playerStore = usePlayerStore.getState();
     const travStore = this.context.stores.get<TraversalStateComponent>("traversal");
     const pTrav = travStore.get(this.context.refs.player);
@@ -56,13 +59,7 @@ export class HudSyncSystem implements ISystem, IUpdateable {
     // Frozen once the match is decided: the shaft keeps scrolling through the death cinematic,
     // but the run is over.
     if (!this.runFrozen) {
-      useOverlayStore.getState().setAltitude(this.currentAltitude());
-    }
-
-    const strainStore = this.context.stores.get<TetherStrainComponent>("tetherStrain");
-    const pStrain = strainStore.get(this.context.refs.player);
-    if (pStrain) {
-      playerStore.setTetherDamage(pStrain.damageCount || 0);
+      overlay.setAltitude(this.currentAltitude());
     }
   }
 
@@ -115,6 +112,8 @@ export class HudSyncSystem implements ISystem, IUpdateable {
     this.subscriptions.push(
       this.broker.subscribe(GameEvent.PLAYER_DIED, () => {
         this.freezeRunStats(true);
+        // Every player death is the line snapping: the LINE pips break with it.
+        usePlayerStore.getState().snapLine();
         overlayStore.setCinematic("PLAYER_DEATH");
         // The line snaps: the tension meter drops to slack with the larva.
         window.dispatchEvent(new CustomEvent("silk-hud-reset", { detail: { reason: "death" } }));
@@ -137,12 +136,13 @@ export class HudSyncSystem implements ISystem, IUpdateable {
       this.broker.subscribe(GameEvent.GAME_WIN, () => {
         this.freezeRunStats(false);
         overlayStore.setCinematic("NONE");
-        overlayStore.showOverlay("VICTORY", "rgb(16, 185, 129)", "The shaft is clear.");
+        overlayStore.showOverlay("VICTORY", "rgb(255, 210, 122)", "The hourglass shatters. Climb into the light.");
       })
     );
     this.subscriptions.push(
       this.broker.subscribe(GameEvent.GAME_RESET, () => {
         this.runFrozen = false;
+        this.matchTime = 0;
         resetAllStores();
         window.dispatchEvent(new CustomEvent("silk-hud-reset", { detail: { reason: "reset" } }));
       })
@@ -201,7 +201,9 @@ export class HudSyncSystem implements ISystem, IUpdateable {
       altitude,
       playerHp,
       playerMaxHp,
-      weaverHpRatio: weaverMaxHp > 0 ? Math.max(0, weaverHp / weaverMaxHp) : 0
+      weaverHpRatio: weaverMaxHp > 0 ? Math.max(0, weaverHp / weaverMaxHp) : 0,
+      timeSec: this.matchTime,
+      hits: this.context.runtime.weaverDamageCount || 0
     });
   }
 
@@ -212,6 +214,17 @@ export class HudSyncSystem implements ISystem, IUpdateable {
       overlayStore.setStats(customEvent.detail.wins, customEvent.detail.losses);
     };
     window.addEventListener("silk-stats-updated", this.statsUpdateListener);
+
+    // Tether-strain strikes (TetherStrainSystem). Each strike cracks one LINE pip. The third
+    // strike snaps the line and kills (PLAYER_DIED breaks every pip), so while the larva lives at
+    // most two pips show struck. Once the match is decided (either death) strikes stop counting:
+    // the Weaver's death must never read as line damage.
+    this.tetherDamagedListener = (e: Event) => {
+      if (this.runFrozen) return;
+      const count = (e as CustomEvent<{ count?: number }>).detail?.count ?? 0;
+      usePlayerStore.getState().setLineStrikes(Math.max(0, Math.min(2, count)));
+    };
+    window.addEventListener("silk-tether-damaged", this.tetherDamagedListener);
   }
 
   public dispose(): void {
@@ -219,6 +232,9 @@ export class HudSyncSystem implements ISystem, IUpdateable {
     this.subscriptions = [];
     if (this.statsUpdateListener) {
       window.removeEventListener("silk-stats-updated", this.statsUpdateListener);
+    }
+    if (this.tetherDamagedListener) {
+      window.removeEventListener("silk-tether-damaged", this.tetherDamagedListener);
     }
   }
 }

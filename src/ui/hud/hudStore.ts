@@ -9,8 +9,15 @@ export interface PlayerState {
   /** Last struggle direction that counted; the next counting input must differ from it. */
   lastEscapeDirection: EscapeDirection;
   webMass: number;
-  tetherDamage: number;
-  setTetherDamage: (damage: number) => void;
+  /**
+   * Tether-strain strikes shown on the LINE pips (0-2 while the larva lives: in real play the
+   * third strike snaps the line and kills, which sets lineSnapped instead).
+   */
+  lineStrikes: number;
+  /** The line has snapped (any player death): every LINE pip shows broken until GAME_RESET. */
+  lineSnapped: boolean;
+  setLineStrikes: (strikes: number) => void;
+  snapLine: () => void;
   setPlayerHp: (hp: number, maxHp: number) => void;
   setCurrentState: (state: string) => void;
   setWebTrapped: (
@@ -32,6 +39,10 @@ export interface RunStats {
   playerHp: number;
   playerMaxHp: number;
   weaverHpRatio: number;
+  /** Match time in (scaled) simulation seconds, frozen when the match is decided. */
+  timeSec: number;
+  /** Damage events landed on the Weaver this match. */
+  hits: number;
 }
 
 export interface WeaverState {
@@ -117,7 +128,8 @@ const PLAYER_RESET = {
   escapeRequired: 5,
   lastEscapeDirection: "" as EscapeDirection,
   webMass: 1,
-  tetherDamage: 0
+  lineStrikes: 0,
+  lineSnapped: false
 };
 
 /** Matches the spawned Weaver's HealthComponent (GameDirectorSystem falls back to 200 too). */
@@ -148,18 +160,16 @@ const OVERLAY_RESET = {
   calibrationStep: 0,
   cinematic: "NONE" as CinematicState,
   altitude: 0,
-  runStats: { altitude: 0, playerHp: 0, playerMaxHp: 5, weaverHpRatio: 1 } as RunStats,
+  runStats: { altitude: 0, playerHp: 0, playerMaxHp: 5, weaverHpRatio: 1, timeSec: 0, hits: 0 } as RunStats,
   publishEvent: () => {},
   setPublishEvent: () => {}
 };
 
 export const usePlayerStore = create<PlayerState>((set) => ({
   ...PLAYER_RESET,
-  setTetherDamage: (damage) =>
-    set((state) => {
-      if (state.tetherDamage === damage) return {};
-      return { tetherDamage: damage };
-    }),
+  setLineStrikes: (strikes) =>
+    set((state) => (state.lineStrikes === strikes ? {} : { lineStrikes: strikes })),
+  snapLine: () => set((state) => (state.lineSnapped ? {} : { lineSnapped: true })),
   setPlayerHp: (hp, maxHp) =>
     set((state) => {
       void maxHp;

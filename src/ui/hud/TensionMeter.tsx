@@ -1,10 +1,13 @@
 import React, { useEffect, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "./hudStore";
 import { GAMEPLAY_TUNING } from "../../core/engine/ArenaConfig";
 
 /** Fling stage thresholds (PlayerStateUtils.triggerFling): stage 2 >= 0.427, stage 3 >= 0.8. */
 const STAGE2 = 0.427;
 const STAGE3 = 0.8;
+/** LINE integrity: the third tether-strain strike snaps the line (TetherStrainSystem). */
+const LINE_SEGMENTS = 3;
 /** Reel capacity floor: the faint "reach" outline never collapses to nothing. */
 const MIN_CAPACITY = 0.15;
 const STAGE_COLORS = {
@@ -21,7 +24,11 @@ const STAGE_COLORS = {
  * and "silk-hud-reset" (match reset / death) snaps the meter back to slack.
  */
 export const TensionMeter: React.FC = () => {
-  const tetherDamage = usePlayerStore((s) => s.tetherDamage);
+  const { lineStrikes, lineSnapped } = usePlayerStore(
+    useShallow((s) => ({ lineStrikes: s.lineStrikes, lineSnapped: s.lineSnapped }))
+  );
+  const intact = lineSnapped ? 0 : Math.max(0, LINE_SEGMENTS - lineStrikes);
+  const lineTone = lineSnapped ? "is-snapped" : lineStrikes > 0 ? "is-strained" : "is-intact";
   const rootRef = useRef<HTMLDivElement | null>(null);
   const liveRef = useRef<HTMLDivElement | null>(null);
   const capRef = useRef<HTMLDivElement | null>(null);
@@ -106,17 +113,26 @@ export const TensionMeter: React.FC = () => {
         </div>
       </div>
       <div
-        className="silk-line"
-        title="Line integrity: three overload snaps and the tether breaks"
+        className={`silk-line ${lineTone}`}
+        title="Line integrity: each overload strike cracks a segment; the third snaps the tether"
+        aria-label={lineSnapped ? "Line snapped" : `Line integrity ${intact} of ${LINE_SEGMENTS}`}
       >
-        <span className="silk-line-label">LINE</span>
+        <span className="silk-line-label">
+          {lineSnapped ? (
+            "SNAPPED"
+          ) : (
+            <>
+              LINE <b className="silk-line-count">{intact}/{LINE_SEGMENTS}</b>
+            </>
+          )}
+        </span>
         <div className="silk-line-leds">
-          {[0, 1, 2].map((idx) => (
-            <div
-              key={idx}
-              className={`led-dot silk-line-led ${idx < tetherDamage ? "led-red" : "led-green"}`}
-            />
-          ))}
+          {Array.from({ length: LINE_SEGMENTS }, (_, idx) => {
+            // Segments are lost from the right, like the HP pips. Keyed on state so the crack /
+            // break animation replays on the pip that just changed.
+            const state = lineSnapped ? "broken" : idx >= intact ? "struck" : "intact";
+            return <div key={`${idx}-${state}`} className={`silk-line-pip is-${state}`} />;
+          })}
         </div>
       </div>
     </div>
