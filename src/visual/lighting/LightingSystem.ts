@@ -20,15 +20,21 @@ import * as BABYLON from "@babylonjs/core";
  *   3 shaftAmbientLight   hemispheric teal-sky / violet-ground fill; berserk ember
  *
  * Mood (all driven by sim dt, never wall-clock):
- *   - berserk (Weaver < 50% HP): red-orange shaft tint with a slow pulse
- *   - Weaver death: white-gold flash decaying over ~1 s of sim time
+ *   - berserk (Weaver < 50% HP): red-orange light at the shaft edges, far
+ *     layers and god rays with a slow pulse; the centre stays dark and
+ *     low-saturation so red/orange gameplay cues keep popping
+ *   - Weaver death: a short white-gold ring of light that sweeps outward and
+ *     frames the break-up (no hot core on the Weaver, no exposure blowout)
  *   - player at 1 HP: subtle red pulse (backdrop edges + post vignette)
- *   - player death: dim, blood-tinted shaft
+ *   - player death: dusky, rose-tinted shaft (~half brightness, still legible)
  *   - GAME_RESET restores the calm palette.
  */
 
 const TWO_PI = Math.PI * 2;
-const FLASH_DURATION = 1.0;
+const FLASH_DURATION = 0.6;
+const FLASH_PEAK = 0.62;
+const FLASH_RING_START = 4.5;
+const FLASH_RING_TRAVEL = 30.0;
 const IMPACT_DECAY = 3.5;
 const BERSERK_PULSE_HZ = 0.4;
 const LOW_HP_PULSE_HZ = 1.1;
@@ -38,9 +44,10 @@ const KEY_DANGER = new BABYLON.Color3(1.0, 0.62, 0.45);
 const RIM_CALM = new BABYLON.Color3(0.55, 0.86, 1.0);
 const RIM_DANGER = new BABYLON.Color3(1.0, 0.55, 0.4);
 const SKY_CALM = new BABYLON.Color3(0.42, 0.52, 0.72);
-const SKY_DANGER = new BABYLON.Color3(1.0, 0.3, 0.14);
+// Muted rose fill: berserk reads on the shaft, not as a red cast on the hero.
+const SKY_DANGER = new BABYLON.Color3(0.72, 0.4, 0.38);
 const GROUND_CALM = new BABYLON.Color3(0.1, 0.05, 0.16);
-const GROUND_DANGER = new BABYLON.Color3(0.38, 0.06, 0.02);
+const GROUND_DANGER = new BABYLON.Color3(0.26, 0.05, 0.03);
 const WEAVER_IDLE = new BABYLON.Color3(0.38, 0.32, 0.75);
 const WEAVER_BERSERK = new BABYLON.Color3(1.0, 0.231, 0.122); // #ff3b1f
 const FLASH_GOLD = new BABYLON.Color3(1.0, 0.86, 0.58);
@@ -238,14 +245,15 @@ export class LightingSystem implements ISystem {
     if (this.duckIntensity < 1.0) this.duckIntensity = Math.min(1.0, this.duckIntensity + dt * 4.0);
 
     let flash = 0;
+    let flashK = 0;
     if (this.flashAge >= 0) {
       this.flashAge += dt;
-      const k = this.flashAge / FLASH_DURATION;
-      if (k >= 1) {
+      flashK = this.flashAge / FLASH_DURATION;
+      if (flashK >= 1) {
         this.flashAge = -1;
       } else {
         const attack = Math.min(1, this.flashAge / 0.03);
-        flash = attack * (1 - k) * (1 - k);
+        flash = attack * (1 - flashK) * (1 - flashK);
       }
     }
 
@@ -259,26 +267,31 @@ export class LightingSystem implements ISystem {
     if (ai && ai.hue) this.setWeaverHue(ai.hue);
 
     // ---- lights ----
-    const duck = this.duckIntensity * (1 - this.playerDeath * 0.35);
+    // Player death keeps the cast lit (dimmed ~20%) so the Weaver stays
+    // recognisable behind the defeat card.
+    const duck = this.duckIntensity * (1 - this.playerDeath * 0.2);
     if (this.keyLight) {
-      BABYLON.Color3.LerpToRef(KEY_CALM, KEY_DANGER, this.danger * 0.55, this.keyLight.diffuse);
-      this.keyLight.intensity = (1.25 + flash * 0.8) * duck;
+      BABYLON.Color3.LerpToRef(KEY_CALM, KEY_DANGER, this.danger * 0.35, this.keyLight.diffuse);
+      this.keyLight.intensity = (1.25 + flash * 0.3) * duck;
     }
     if (this.rimLight) {
-      BABYLON.Color3.LerpToRef(RIM_CALM, RIM_DANGER, this.danger * 0.3, this.rimLight.diffuse);
+      BABYLON.Color3.LerpToRef(RIM_CALM, RIM_DANGER, this.danger * 0.2, this.rimLight.diffuse);
       this.rimLight.intensity = 1.6 * duck;
     }
     if (this.ambientLight) {
       BABYLON.Color3.LerpToRef(SKY_CALM, SKY_DANGER, dangerLevel, this.ambientLight.diffuse);
       BABYLON.Color3.LerpToRef(GROUND_CALM, GROUND_DANGER, dangerLevel, this.ambientLight.groundColor);
-      this.ambientLight.intensity = (0.38 + dangerLevel * 0.3) * duck;
+      this.ambientLight.intensity = (0.38 + dangerLevel * 0.12) * duck;
     }
 
+    // The Weaver's own light carries its hue (berserk red) onto nearby parts;
+    // the death flash only adds a modest gold so the shattering parts are lit
+    // and readable, never blown out.
     BABYLON.Color3.LerpToRef(this.hueColor, WEAVER_BERSERK, this.danger, this.tmpColor);
     BABYLON.Color3.LerpToRef(this.weaverColor, this.tmpColor, Math.min(1, dt * 5.0), this.weaverColor);
-    BABYLON.Color3.LerpToRef(this.weaverColor, FLASH_GOLD, Math.min(1, flash * 1.5), this.weaverLight.diffuse);
-    this.weaverLight.intensity = (1.6 + dangerLevel * 1.4 + this.impact * 2.5) * duck + flash * 7.0;
-    this.weaverLight.range = 18.0 + flash * 20.0;
+    BABYLON.Color3.LerpToRef(this.weaverColor, FLASH_GOLD, Math.min(1, flash * 1.2), this.weaverLight.diffuse);
+    this.weaverLight.intensity = (1.6 + dangerLevel * 0.9 + this.impact * 1.2) * duck + flash * 2.0;
+    this.weaverLight.range = 18.0 + flash * 8.0;
 
     const weaverNode = this.context.visualQuery.getTransformNode(this.context.refs.weaver);
     let wx = this.flashX;
@@ -292,27 +305,30 @@ export class LightingSystem implements ISystem {
     }
 
     scene.environmentIntensity =
-      POST_PROCESSING_PRESETS.RENDERER.ENVIRONMENT_INTENSITY * duck + flash * 0.25;
+      POST_PROCESSING_PRESETS.RENDERER.ENVIRONMENT_INTENSITY * duck + flash * 0.08;
 
     // ---- atmosphere ----
     const atmosphere = ArenaAtmosphere.forScene(scene);
     if (atmosphere) {
-      atmosphere.setMood(t, dangerLevel, lowPulse, this.playerDeath, 1.0 + this.danger * 0.15 + flash * 0.35);
+      atmosphere.setMood(t, dangerLevel, lowPulse, this.playerDeath, 1.0 + this.danger * 0.3 + flash * 0.2);
 
       if (flash > 0) {
-        const ring = 3.0 + (this.flashAge / FLASH_DURATION) * 40.0;
-        atmosphere.setFlash(this.flashX, this.flashY, flash * 0.95, ring, FLASH_GOLD.r, FLASH_GOLD.g, FLASH_GOLD.b);
+        // Ease-out ring: leaves the Weaver's body quickly, then sweeps the shaft.
+        const travel = 1 - (1 - flashK) * (1 - flashK);
+        const ring = FLASH_RING_START + travel * FLASH_RING_TRAVEL;
+        atmosphere.setFlash(this.flashX, this.flashY, flash * FLASH_PEAK, ring, FLASH_GOLD.r, FLASH_GOLD.g, FLASH_GOLD.b);
       } else if (this.impact > 0) {
-        const ring = 2.0 + (1 - this.impact) * 16.0;
-        atmosphere.setFlash(this.flashX, this.flashY, this.impact * 0.3, ring, IMPACT_HOT.r, IMPACT_HOT.g, IMPACT_HOT.b);
+        const ring = 2.5 + (1 - this.impact) * 14.0;
+        atmosphere.setFlash(this.flashX, this.flashY, this.impact * 0.28, ring, IMPACT_HOT.r, IMPACT_HOT.g, IMPACT_HOT.b);
       } else {
         atmosphere.setFlash(this.flashX, this.flashY, 0, 0, 0, 0, 0);
       }
 
-      // Weaver light spill on the shaft behind it (hue, berserk ember).
-      const spill = 0.035 + dangerLevel * 0.06;
+      // Weaver light spill on the shaft behind it (hue, berserk ember). Kept
+      // tight so berserk red does not flood the play space around the Weaver.
+      const spill = 0.035 + dangerLevel * 0.035;
       this.weaverColor.scaleToRef(spill, this.tmpColor2);
-      atmosphere.setWeaverGlow(wx, wy, 1.0, 9.5 + dangerLevel * 3.0, this.tmpColor2.r, this.tmpColor2.g, this.tmpColor2.b);
+      atmosphere.setWeaverGlow(wx, wy, 1.0, 9.0 + dangerLevel * 1.5, this.tmpColor2.r, this.tmpColor2.g, this.tmpColor2.b);
 
       const playerNode = this.context.visualQuery.getTransformNode(this.context.refs.player);
       if (playerNode) {
@@ -324,21 +340,25 @@ export class LightingSystem implements ISystem {
     const ip = scene.imageProcessingConfiguration;
     if (ip) {
       const preset = POST_PROCESSING_PRESETS.RENDERER;
+      // Berserk ember and the death tint ride the vignette, i.e. the frame
+      // edges, never the centre of the play space.
       ip.vignetteWeight =
-        preset.VIGNETTE_WEIGHT + dangerLevel * 0.7 + lowPulse * 0.9 + this.playerDeath * 1.0;
+        preset.VIGNETTE_WEIGHT + dangerLevel * 0.7 + lowPulse * 0.9 + this.playerDeath * 0.4;
       BABYLON.Color3.LerpToRef(VIGNETTE_CALM, VIGNETTE_EMBER, dangerLevel * 0.6, this.tmpColor);
       BABYLON.Color3.LerpToRef(
         this.tmpColor,
         VIGNETTE_BLOOD,
-        Math.max(lowPulse * 0.6, this.playerDeath * 0.85),
+        Math.max(lowPulse * 0.6, this.playerDeath * 0.6),
         this.tmpColor
       );
       ip.vignetteColor.r = this.tmpColor.r;
       ip.vignetteColor.g = this.tmpColor.g;
       ip.vignetteColor.b = this.tmpColor.b;
 
-      // Exposure is a setter that invalidates materials: only touch it while it changes.
-      const exposure = preset.EXPOSURE * (1 + flash * 0.1);
+      // Exposure is a setter that invalidates materials: only touch it while it
+      // changes. The death flash no longer pumps exposure (that washed the
+      // whole frame out); it stays at the preset.
+      const exposure = preset.EXPOSURE;
       if (Math.abs(exposure - this.exposureApplied) > 1e-3) {
         ip.exposure = exposure;
         this.exposureApplied = exposure;

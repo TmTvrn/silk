@@ -4,7 +4,7 @@ import { ArenaAtmosphere } from "./ArenaAtmosphere";
 
 /**
  * Builds the elevator shaft: deep side walls with stone courses and ledges,
- * the cyan wall ticks, and the layered atmospheric backdrop (see
+ * dim teal wall inlays, and the layered atmospheric backdrop (see
  * ArenaAtmosphere). All textures are painted procedurally and deterministically
  * at boot: no network, no external assets.
  */

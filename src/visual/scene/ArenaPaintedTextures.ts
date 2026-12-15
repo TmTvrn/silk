@@ -13,6 +13,16 @@ import * as BABYLON from "@babylonjs/core";
  * All layers tile seamlessly in V (they scroll forever) and span exactly the
  * visible width between the shaft walls in U. A fixed seed keeps QA frames
  * identical between runs.
+ *
+ * A separate "silk" mask texture (near layout) carries the threads that catch
+ * the light shafts:
+ *   R = near-layer silk strands / corner webs
+ *   G = mid-layer silk (giant orb web, hanging threads), painted at the mid
+ *       layer's layout so it is sampled with the mid layer's UV
+ *   B = dew beads strung on the near strands (tiny twinkling glints)
+ *
+ * Nothing here is shaped like a creature or a pickup: there are no pods,
+ * cocoons or blobs in the backdrop, only architecture, silk and lichen.
  */
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -256,10 +266,59 @@ function strand(
   ctx.globalAlpha = 1;
 }
 
-function cocoon(ctx: Ctx2D, x: number, y: number, rx: number, ry: number, tilt: number): void {
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
-  ctx.fill();
+/** A strand as painted (canvas px), recorded so the silk mask can retrace it exactly. */
+interface StrandSpec {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  sag: number;
+  width: number;
+  alpha: number;
+}
+
+interface OrbWebSpec {
+  cx: number;
+  cy: number;
+  radius: number;
+  spokes: number;
+  rings: number;
+  seed: number;
+  width: number;
+  alpha: number;
+  arcStart: number;
+  arcEnd: number;
+}
+
+function drawStrand(ctx: Ctx2D, st: StrandSpec, dy: number, alphaOverride?: number): void {
+  strand(ctx, st.x0, st.y0 + dy, st.x1, st.y1 + dy, st.sag, st.width, alphaOverride ?? st.alpha);
+}
+
+function drawOrbWeb(ctx: Ctx2D, w: OrbWebSpec, dy: number, alphaOverride?: number): void {
+  orbWeb(
+    ctx,
+    w.cx,
+    w.cy + dy,
+    w.radius,
+    w.spokes,
+    w.rings,
+    w.seed,
+    w.width,
+    alphaOverride ?? w.alpha,
+    w.arcStart,
+    w.arcEnd
+  );
+}
+
+/** Point on a strand's quadratic curve at parameter t. */
+function strandPoint(st: StrandSpec, t: number): { x: number; y: number } {
+  const cx = (st.x0 + st.x1) * 0.5;
+  const cy = (st.y0 + st.y1) * 0.5 + st.sag;
+  const it = 1 - t;
+  return {
+    x: it * it * st.x0 + 2 * it * t * cx + t * t * st.x1,
+    y: it * it * st.y0 + 2 * it * t * cy + t * t * st.y1
+  };
 }
 
 /** Orb web: radial threads + a sagging spiral, drawn as thin strokes. */
@@ -335,9 +394,20 @@ function lichenCluster(ctx: Ctx2D, x: number, y: number, spread: number, seed: n
 // 512 x 2048, spans 30 x 120 world units at the backdrop plane.
 // ---------------------------------------------------------------------------
 
-function paintNear(scene: BABYLON.Scene): BABYLON.RawTexture {
+interface SilkLayout {
+  strands: StrandSpec[];
+  webs: OrbWebSpec[];
+}
+
+interface PaintedLayer {
+  texture: BABYLON.RawTexture;
+  silk: SilkLayout;
+}
+
+function paintNear(scene: BABYLON.Scene): PaintedLayer {
   const W = 512;
   const H = 2048;
+  const silk: SilkLayout = { strands: [], webs: [] };
   const s = createSurface(W, H);
   const ctx = s.ctx;
   const rng = makeRng(0x51a7);
@@ -453,23 +523,30 @@ function paintNear(scene: BABYLON.Scene): BABYLON.RawTexture {
     ctx.stroke();
   }
 
-  // Hanging silk strands with wrapped bundles.
-  for (let i = 0; i < 12; i++) {
+  // Hanging silk strands: thin, light-catching threads (no pods or bundles,
+  // which read as possible hazards). Every third drop is a loose pair of
+  // threads, like torn silk curtain.
+  for (let i = 0; i < 14; i++) {
     const g = girders[i % girders.length];
     const x = 90 + rng() * (W - 180);
     const k = (x / W) * 2 - 1;
     const y0 = g.y + g.sag * (1 - k * k) + g.t - 2;
-    const len = 40 + rng() * 110;
+    const len = 60 + rng() * 150;
     const drift = (rng() - 0.5) * 30;
-    const width = 1.4 + rng() * 0.8;
-    const crx = 5 + rng() * 3;
-    const cry = 13 + rng() * 6;
-    wrapped(s, (dy) => {
-      strand(ctx, x, y0 + dy, x + drift, y0 + len + dy, drift * 0.3, width, 0.4);
-      if (i % 3 === 0) {
-        cocoon(ctx, x + drift, y0 + len + 12 + dy, crx, cry, drift * 0.01);
-      }
-    });
+    const width = 1.1 + rng() * 0.6;
+    silk.strands.push({ x0: x, y0, x1: x + drift, y1: y0 + len, sag: drift * 0.3, width, alpha: 0.32 });
+    if (i % 3 === 0) {
+      const off = 5 + rng() * 6;
+      silk.strands.push({
+        x0: x + off,
+        y0,
+        x1: x + drift * 1.3 + off * 1.6,
+        y1: y0 + len * (0.55 + rng() * 0.3),
+        sag: drift * 0.4,
+        width: width * 0.8,
+        alpha: 0.24
+      });
+    }
   }
 
   // Sagging cross-strands between buttresses (old, torn silk).
@@ -479,7 +556,7 @@ function paintNear(scene: BABYLON.Scene): BABYLON.RawTexture {
     const yEnd = y + (rng() - 0.5) * 50;
     const xa = leftEdge[Math.round(y)] - 6;
     const xb = rightEdge[Math.round(yEnd)] + 6;
-    wrapped(s, (dy) => strand(ctx, xa, y + dy, xb, yEnd + dy, sag, 1.0, 0.16));
+    silk.strands.push({ x0: xa, y0: y, x1: xb, y1: yEnd, sag, width: 1.0, alpha: 0.16 });
   }
 
   // Corner webs between girder undersides and buttresses.
@@ -490,22 +567,21 @@ function paintNear(scene: BABYLON.Scene): BABYLON.RawTexture {
     const xb = left ? leftEdge[Math.round(yb) % H] : rightEdge[Math.round(yb) % H];
     const radius = 90 + rng() * 50;
     const seed = 700 + i * 31;
-    wrapped(s, (dy) =>
-      orbWeb(
-        ctx,
-        xb,
-        yb + dy,
-        radius,
-        7,
-        5,
-        seed,
-        1.0,
-        0.3,
-        left ? 0 : Math.PI * 0.5,
-        left ? Math.PI * 0.5 : Math.PI
-      )
-    );
+    silk.webs.push({
+      cx: xb,
+      cy: yb,
+      radius,
+      spokes: 7,
+      rings: 5,
+      seed,
+      width: 1.0,
+      alpha: 0.3,
+      arcStart: left ? 0 : Math.PI * 0.5,
+      arcEnd: left ? Math.PI * 0.5 : Math.PI
+    });
   }
+  for (const st of silk.strands) wrapped(s, (dy) => drawStrand(ctx, st, dy));
+  for (const web of silk.webs) wrapped(s, (dy) => drawOrbWeb(ctx, web, dy));
   const cover = readAlpha(s);
 
   // ---- seams (darkening) ----
@@ -579,17 +655,21 @@ function paintNear(scene: BABYLON.Scene): BABYLON.RawTexture {
     rimReach: [2, 4, 6],
     sideRimWeight: 0.75
   });
-  return toTexture("arenaNearLayer", data, W, H, scene, BABYLON.Constants.TEXTURE_CLAMP_ADDRESSMODE);
+  return {
+    texture: toTexture("arenaNearLayer", data, W, H, scene, BABYLON.Constants.TEXTURE_CLAMP_ADDRESSMODE),
+    silk
+  };
 }
 
 // ---------------------------------------------------------------------------
-// MID layer: distant lair structure - columns, a giant orb web, cocoon pods.
+// MID layer: distant lair structure - columns, a giant orb web, hanging silk.
 // 512 x 1024 (scaled so it reads smaller / further away).
 // ---------------------------------------------------------------------------
 
-function paintMid(scene: BABYLON.Scene): BABYLON.RawTexture {
+function paintMid(scene: BABYLON.Scene): PaintedLayer {
   const W = 512;
   const H = 1024;
+  const silk: SilkLayout = { strands: [], webs: [] };
   const s = createSurface(W, H);
   const ctx = s.ctx;
   const rng = makeRng(0x0b5e);
@@ -627,25 +707,34 @@ function paintMid(scene: BABYLON.Scene): BABYLON.RawTexture {
   });
 
   // Giant orb web anchored between the columns (the lair's signature shape).
-  wrapped(s, (dy) => orbWeb(ctx, W * 0.5, H * 0.38 + dy, W * 0.36, 18, 11, 4242, 1.3, 0.46));
-  wrapped(s, (dy) => {
-    strand(ctx, W * 0.5 - W * 0.36, H * 0.38 + dy, columns[0].x, H * 0.2 + dy, 8, 1.4, 0.5);
-    strand(ctx, W * 0.5 + W * 0.36, H * 0.38 + dy, columns[1].x, H * 0.24 + dy, 8, 1.4, 0.5);
+  silk.webs.push({
+    cx: W * 0.5,
+    cy: H * 0.38,
+    radius: W * 0.36,
+    spokes: 18,
+    rings: 11,
+    seed: 4242,
+    width: 1.3,
+    alpha: 0.46,
+    arcStart: 0,
+    arcEnd: Math.PI * 2
   });
+  silk.strands.push(
+    { x0: W * 0.5 - W * 0.36, y0: H * 0.38, x1: columns[0].x, y1: H * 0.2, sag: 8, width: 1.4, alpha: 0.5 },
+    { x0: W * 0.5 + W * 0.36, y0: H * 0.38, x1: columns[1].x, y1: H * 0.24, sag: 8, width: 1.4, alpha: 0.5 }
+  );
 
-  // Hanging cocoon pods.
-  for (let i = 0; i < 7; i++) {
+  // Long hanging silk threads (formerly cocoon pods: dark ovals read as
+  // possible hazards, so the lair is dressed with light-catching silk only).
+  for (let i = 0; i < 9; i++) {
     const x = 50 + rng() * (W - 100);
     const y0 = rng() * H;
-    const len = 50 + rng() * 120;
-    const rx = 6 + rng() * 5;
-    const ry = rx * (2.0 + rng() * 0.8);
-    const tilt = (rng() - 0.5) * 0.2;
-    wrapped(s, (dy) => {
-      strand(ctx, x, y0 + dy, x, y0 + len + dy, 0, 1.3, 0.7);
-      cocoon(ctx, x, y0 + len + ry + dy, rx, ry, tilt);
-    });
+    const len = 90 + rng() * 200;
+    const drift = (rng() - 0.5) * 14;
+    silk.strands.push({ x0: x, y0, x1: x + drift, y1: y0 + len, sag: 0, width: 1.0, alpha: 0.4 });
   }
+  for (const web of silk.webs) wrapped(s, (dy) => drawOrbWeb(ctx, web, dy));
+  for (const st of silk.strands) wrapped(s, (dy) => drawStrand(ctx, st, dy));
 
   // Chains / cables.
   for (let i = 0; i < 5; i++) {
@@ -676,7 +765,10 @@ function paintMid(scene: BABYLON.Scene): BABYLON.RawTexture {
     rimReach: [2, 3],
     sideRimWeight: 0.55
   });
-  return toTexture("arenaMidLayer", data, W, H, scene, BABYLON.Constants.TEXTURE_CLAMP_ADDRESSMODE);
+  return {
+    texture: toTexture("arenaMidLayer", data, W, H, scene, BABYLON.Constants.TEXTURE_CLAMP_ADDRESSMODE),
+    silk
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -836,11 +928,78 @@ function paintWall(scene: BABYLON.Scene): BABYLON.RawTexture {
   return toTexture("arenaWallStone", data, W, H, scene, BABYLON.Constants.TEXTURE_WRAP_ADDRESSMODE);
 }
 
+// ---------------------------------------------------------------------------
+// SILK mask: retraces the near and mid silk at full strength so the shader can
+// make exactly those threads catch the light shafts. Near layout, 512 x 2048.
+// ---------------------------------------------------------------------------
+
+const NEAR_W = 512;
+const NEAR_H = 2048;
+const MID_H = 1024;
+
+function paintSilk(scene: BABYLON.Scene, near: SilkLayout, mid: SilkLayout): BABYLON.RawTexture {
+  const W = NEAR_W;
+  const H = NEAR_H;
+  const s = createSurface(W, H);
+  const ctx = s.ctx;
+  const rng = makeRng(0x5e1c);
+
+  // R: near strands and corner webs.
+  clearSurface(s);
+  for (const st of near.strands) wrapped(s, (dy) => drawStrand(ctx, st, dy, 0.95));
+  for (const web of near.webs) wrapped(s, (dy) => drawOrbWeb(ctx, web, dy, 0.7));
+  const nearMask = readAlpha(s);
+
+  // G: mid silk, painted in mid-layer coordinates stretched to this height so
+  // it lines up when sampled with the mid layer's UV.
+  clearSurface(s);
+  const vScale = H / MID_H;
+  ctx.setTransform(1, 0, 0, vScale, 0, 0);
+  for (const dy of [-MID_H, 0, MID_H]) {
+    for (const web of mid.webs) drawOrbWeb(ctx, web, dy, 0.85);
+    for (const st of mid.strands) drawStrand(ctx, st, dy, 0.9);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const midMask = readAlpha(s);
+
+  // B: dew beads strung along the near strands.
+  clearSurface(s);
+  for (const st of near.strands) {
+    const beads = 2 + Math.floor(rng() * 4);
+    for (let b = 0; b < beads; b++) {
+      const p = strandPoint(st, 0.15 + rng() * 0.8);
+      const r = 1.1 + rng() * 0.9;
+      wrapped(s, (dy) => {
+        ctx.globalAlpha = 0.7 + rng() * 0.3;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y + dy, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  }
+  ctx.globalAlpha = 1;
+  const dewMask = readAlpha(s);
+
+  const out = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const o = ((H - 1 - y) * W + x) * 4;
+      out[o] = Math.round(Math.min(1, nearMask[i]) * 255);
+      out[o + 1] = Math.round(Math.min(1, midMask[i]) * 255);
+      out[o + 2] = Math.round(Math.min(1, dewMask[i]) * 255);
+      out[o + 3] = 255;
+    }
+  }
+  return toTexture("arenaSilkMask", out, W, H, scene, BABYLON.Constants.TEXTURE_CLAMP_ADDRESSMODE);
+}
+
 export interface ArenaPaintedTextureSet {
   near: BABYLON.RawTexture;
   mid: BABYLON.RawTexture;
   far: BABYLON.RawTexture;
   wall: BABYLON.RawTexture;
+  silk: BABYLON.RawTexture;
 }
 
 /** World-unit tile heights matching the painted layouts above. */
@@ -852,10 +1011,13 @@ export const ARENA_LAYER_TILE = {
 } as const;
 
 export function paintArenaTextures(scene: BABYLON.Scene): ArenaPaintedTextureSet {
+  const near = paintNear(scene);
+  const mid = paintMid(scene);
   return {
-    near: paintNear(scene),
-    mid: paintMid(scene),
+    near: near.texture,
+    mid: mid.texture,
     far: paintFar(scene),
-    wall: paintWall(scene)
+    wall: paintWall(scene),
+    silk: paintSilk(scene, near.silk, mid.silk)
   };
 }

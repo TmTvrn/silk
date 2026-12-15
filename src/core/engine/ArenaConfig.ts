@@ -432,6 +432,12 @@ export const POST_PROCESSING_PRESETS = {
     BLOOM_WEIGHT: 0.45,
     BLOOM_KERNEL: 56,
     BLOOM_SCALE: 0.5,
+    // Climax guard: while the Weaver's death flash plays, bloom is ducked
+    // (weight scaled down, threshold raised) so a burst of hot VFX can never
+    // saturate the frame into a flat wash; it releases over ~1 s of sim time.
+    CLIMAX_BLOOM_WEIGHT_SCALE: 0.5,
+    CLIMAX_BLOOM_THRESHOLD_ADD: 0.3,
+    CLIMAX_BLOOM_RELEASE_PER_SEC: 0.9,
     VIGNETTE_WEIGHT: 2.0,
     // ACES crushes the toe hard; lower contrast + slightly higher exposure keeps
     // a readable value range in the dark shaft.

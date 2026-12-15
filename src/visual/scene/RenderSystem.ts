@@ -19,6 +19,8 @@ export class RenderSystem implements ISystem {
   private canvas: HTMLCanvasElement;
   private pipeline: BABYLON.DefaultRenderingPipeline | null = null;
   private _tracker = new SubscriptionTracker();
+  /** 1 at the Weaver's death flash, released to 0 over the slow-mo (sim time). */
+  private climaxBloomDuck = 0;
   /** When false, render() skips the GPU draw (used by deterministic QA stepping). */
   public drawEnabled = true;
 
@@ -196,10 +198,18 @@ export class RenderSystem implements ISystem {
       })
     );
     this._tracker.add(
+      this.broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        this.climaxBloomDuck = 1.0;
+        this.applyClimaxBloom();
+      })
+    );
+    this._tracker.add(
       this.broker.subscribe(GameEvent.GAME_RESET, () => {
         if (this.pipeline) {
           this.pipeline.chromaticAberration.aberrationAmount = 0.0;
         }
+        this.climaxBloomDuck = 0.0;
+        this.applyClimaxBloom();
       })
     );
 
@@ -209,7 +219,24 @@ export class RenderSystem implements ISystem {
     this.handleResize();
   }
 
+  /** Bloom weight/threshold are plain uniforms: changing them never recompiles. */
+  private applyClimaxBloom(): void {
+    if (!this.pipeline) return;
+    const r = POST_PROCESSING_PRESETS.RENDERER;
+    const d = this.climaxBloomDuck;
+    const k = d * d * (3 - 2 * d);
+    this.pipeline.bloomWeight = r.BLOOM_WEIGHT * (1 - (1 - r.CLIMAX_BLOOM_WEIGHT_SCALE) * k);
+    this.pipeline.bloomThreshold = r.BLOOM_THRESHOLD + r.CLIMAX_BLOOM_THRESHOLD_ADD * k;
+  }
+
   public update(dt: number): void {
+    if (this.climaxBloomDuck > 0) {
+      this.climaxBloomDuck = Math.max(
+        0,
+        this.climaxBloomDuck - dt * POST_PROCESSING_PRESETS.RENDERER.CLIMAX_BLOOM_RELEASE_PER_SEC
+      );
+      this.applyClimaxBloom();
+    }
     if (this.pipeline && this.pipeline.chromaticAberration.aberrationAmount > 0.0) {
       this.pipeline.chromaticAberration.aberrationAmount -= dt * 110.0;
       if (this.pipeline.chromaticAberration.aberrationAmount < 0.0) {
