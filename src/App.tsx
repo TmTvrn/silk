@@ -17,7 +17,15 @@ export default function App() {
   const isPaused = useOverlayStore((state) => state.isPaused);
   const bootStatus = useOverlayStore((state) => state.bootStatus);
 
-  const showBlur = awaitingGesture || overlayVisible || isPaused || bootStatus !== "READY";
+  // Title keeps the shaft dimly visible; end screens keep the world recognisable behind a tint.
+  const onTitle = awaitingGesture || bootStatus !== "READY";
+  const canvasClass = onTitle
+    ? "canvas-dim-title"
+    : overlayVisible
+      ? "canvas-dim-end"
+      : isPaused
+        ? "canvas-dim-pause"
+        : "";
 
   useEffect(() => {
     const handleFocus = () => {
@@ -86,7 +94,7 @@ export default function App() {
         <div className="viewport-container">
           <canvas
             ref={canvasRef}
-            className={showBlur ? "canvas-blurred" : ""}
+            className={canvasClass}
             style={{ width: "100%", height: "100%", touchAction: "none" }}
           />
           <div className="vignette-overlay" />
@@ -94,6 +102,24 @@ export default function App() {
             <HudOverlay />
           </ErrorBoundary>
         </div>
+        <aside className="cabinet-legend" aria-hidden="true">
+          <span className="cabinet-legend-mark">SILK</span>
+          <span className="cabinet-legend-row">
+            <b>◀ ▶</b> CLING
+          </span>
+          <span className="cabinet-legend-row">
+            <b>HOLD</b> STRETCH
+          </span>
+          <span className="cabinet-legend-row">
+            <b>RELEASE</b> FLING
+          </span>
+          <span className="cabinet-legend-row">
+            <b>▲</b> REEL IN
+          </span>
+          <span className="cabinet-legend-row">
+            <b>P</b> PAUSE
+          </span>
+        </aside>
       </div>
       <Cursor />
     </div>

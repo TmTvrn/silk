@@ -10,7 +10,8 @@ import {
   useWeaverStore,
   useOverlayStore,
   useInputStore,
-  resetAllStores
+  resetAllStores,
+  type EscapeDirection
 } from "./hudStore";
 
 export class HudSyncSystem implements ISystem, IUpdateable {
@@ -40,9 +41,14 @@ export class HudSyncSystem implements ISystem, IUpdateable {
         !!pTrav.isWebTrapped,
         pTrav.escapeProgress || 0,
         pTrav.escapeRequired || 5,
-        pTrav.webMass || 1
+        pTrav.webMass || 1,
+        (pTrav.lastEscapeDirection || "") as EscapeDirection
       );
     }
+
+    // Whole metres only, so the altitude readout re-renders a handful of times per second at most.
+    const altitude = Math.max(0, Math.floor(this.context.runtime.altitude || 0));
+    useOverlayStore.getState().setAltitude(altitude);
 
     const strainStore = this.context.stores.get<TetherStrainComponent>("tetherStrain");
     const pStrain = strainStore.get(this.context.refs.player);
@@ -68,9 +74,8 @@ export class HudSyncSystem implements ISystem, IUpdateable {
           tension
         );
         overlayStore.setTraversalHint(stateHints.text, stateHints.color, stateHints.opacity);
-
-        const evt = new CustomEvent("silk-tension-render-tick", { detail: { tension } });
-        window.dispatchEvent(evt);
+        // The tension meter is driven by PlayerKinematicsSystem's own "silk-tension-render-tick"
+        // (which carries maxLength); a tension-only tick here would zero the reel capacity.
       })
     );
 
@@ -78,6 +83,9 @@ export class HudSyncSystem implements ISystem, IUpdateable {
       this.broker.subscribe(GameEvent.PLAYER_STATE_CHANGE, ({ state }) => {
         this.currentState = state;
         playerStore.setCurrentState(state);
+        if (state === "WALL_STICKING") {
+          overlayStore.setTutorialLearned(true);
+        }
       })
     );
     this.subscriptions.push(
@@ -96,12 +104,26 @@ export class HudSyncSystem implements ISystem, IUpdateable {
       })
     );
     this.subscriptions.push(
+      this.broker.subscribe(GameEvent.PLAYER_DIED, () => {
+        overlayStore.setCinematic("PLAYER_DEATH");
+      })
+    );
+    this.subscriptions.push(
+      this.broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        overlayStore.setCinematic("WEAVER_DEATH");
+      })
+    );
+    this.subscriptions.push(
       this.broker.subscribe(GameEvent.GAME_OVER, () => {
+        this.captureRunStats();
+        overlayStore.setCinematic("NONE");
         overlayStore.showOverlay("DEFEATED", "rgb(239, 68, 68)", "The line was severed.");
       })
     );
     this.subscriptions.push(
       this.broker.subscribe(GameEvent.GAME_WIN, () => {
+        this.captureRunStats();
+        overlayStore.setCinematic("NONE");
         overlayStore.showOverlay("VICTORY", "rgb(16, 185, 129)", "The shaft is clear.");
       })
     );
@@ -131,6 +153,17 @@ export class HudSyncSystem implements ISystem, IUpdateable {
         overlayStore.setCalibrationStep(step);
       })
     );
+  }
+
+  private captureRunStats(): void {
+    const player = usePlayerStore.getState();
+    const weaver = useWeaverStore.getState();
+    useOverlayStore.getState().setRunStats({
+      altitude: Math.max(0, Math.floor(this.context.runtime.altitude || 0)),
+      playerHp: Math.max(0, player.playerHp),
+      playerMaxHp: 5,
+      weaverHpRatio: weaver.weaverMaxHp > 0 ? Math.max(0, weaver.weaverHp / weaver.weaverMaxHp) : 0
+    });
   }
 
   private setupWindowListeners(): void {

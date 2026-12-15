@@ -3,6 +3,53 @@ import { ARENA_CONFIG, VISUAL_JUICE_CONFIG } from "../../core/engine/ArenaConfig
 import * as BABYLON from "@babylonjs/core";
 import { SilkMaterialPlugin } from "../lighting/SilkMaterialPlugin";
 import { ProceduralTextureGenerator } from "../scene/ProceduralTextureGenerator";
+import { CharacterRimMaterialPlugin } from "./CharacterRimMaterialPlugin";
+import {
+  createCharacterGlowMaterial,
+  createCharacterRng,
+  getCharacterHaloRingTexture,
+  getCharacterSoftGlowTexture
+} from "./CharacterGlowTextures";
+
+/** Weaver silhouette + state dressing tuning (visual only). */
+export const WEAVER_VISUAL_DRESSING = {
+  /** Cool moonlight rim so the dark chitin separates from the violet backdrop. */
+  RIM_COLOR: new BABYLON.Color3(0.42, 0.52, 1.0),
+  RIM_POWER: 2.4,
+  RIM_CARAPACE: 0.62,
+  RIM_LEGS: 0.55,
+  RIM_FEET: 0.45,
+  /** Berserk accent (#ff3b1f). */
+  BERSERK_COLOR: new BABYLON.Color3(1.0, 0.231, 0.122),
+  /** Calm-phase eye glow: cold pale violet, so lime (telegraph) and red-orange (berserk) read as changes. */
+  EYE_CALM: new BABYLON.Color3(0.78, 0.74, 1.0),
+  /** Calm-phase dorsal hourglass marking. */
+  MARKING_CALM: new BABYLON.Color3(0.34, 0.27, 0.62)
+} as const;
+
+export interface WeaverRimBinding {
+  plugin: CharacterRimMaterialPlugin;
+  baseIntensity: number;
+}
+
+/** Handles the dressing system drives for hit flash, dark-state rim and berserk. */
+export interface WeaverVisualRig {
+  rims: WeaverRimBinding[];
+  eyeMaterial: BABYLON.PBRMaterial;
+  eyes: BABYLON.Mesh[];
+  markingMaterial: BABYLON.PBRMaterial;
+  crackMaterial: BABYLON.PBRMaterial;
+  cracks: BABYLON.Mesh[];
+  auraGlow: BABYLON.Mesh;
+  auraGlowMaterial: BABYLON.StandardMaterial;
+  auraRing: BABYLON.Mesh;
+  auraRingMaterial: BABYLON.StandardMaterial;
+}
+
+export function getWeaverVisualRig(node: BABYLON.Node | null | undefined): WeaverVisualRig | null {
+  const meta = node?.metadata as { weaverRig?: WeaverVisualRig } | null | undefined;
+  return meta?.weaverRig ?? null;
+}
 
 interface CustomPBRMaterial extends BABYLON.PBRMaterial {
   _shearPlugin?: SilkMaterialPlugin;
@@ -332,6 +379,7 @@ export async function decorateWeaverVisual(
   const c = radius * 0.225;
   const eyeRadius = radius * 0.048;
 
+  const eyeMeshes: BABYLON.Mesh[] = [];
   eyeOffsets.forEach((offset, idx) => {
     const eye = BABYLON.MeshBuilder.CreateSphere(
       `weaver_eye_${idx}`,
@@ -366,6 +414,7 @@ export async function decorateWeaverVisual(
     eye.position.set(px, py, pz);
     eye.material = eyeMat;
     eye.parent = head;
+    eyeMeshes.push(eye);
   });
 
   const legPoses: LegPose[] = [
@@ -498,4 +547,261 @@ export async function decorateWeaverVisual(
       }
     }
   });
+
+  // ── Silhouette + state dressing (added after shadow registration) ────────
+  const dressing = WEAVER_VISUAL_DRESSING;
+  const rimFor = (
+    mat: BABYLON.Material,
+    intensity: number,
+    power: number,
+    flashTint: number,
+    flashBoost: number
+  ): WeaverRimBinding => ({
+    plugin: new CharacterRimMaterialPlugin(mat, {
+      rimColor: dressing.RIM_COLOR,
+      rimIntensity: intensity,
+      rimPower: power,
+      flashBodyTint: flashTint,
+      flashRimBoost: flashBoost
+    }),
+    baseIntensity: intensity
+  });
+  // Thin legs are almost all "rim", so they get a gentler flash to keep the body readable.
+  const rims: WeaverRimBinding[] = [
+    rimFor(carapaceMat, dressing.RIM_CARAPACE, dressing.RIM_POWER, 0.1, 2.0),
+    rimFor(shellMat, dressing.RIM_CARAPACE, dressing.RIM_POWER, 0.1, 2.0),
+    rimFor(legMat, dressing.RIM_LEGS, dressing.RIM_POWER + 0.6, 0.05, 0.9),
+    rimFor(footMat, dressing.RIM_FEET, dressing.RIM_POWER, 0.05, 1.0)
+  ];
+
+  eyeMat.emissiveColor = dressing.EYE_CALM.clone();
+
+  const rng = createCharacterRng(0x3b1f);
+
+  // Abdomen surface sampler matching the cone deformation applied above.
+  const abA = radius * 0.69;
+  const abB = radius * 0.775;
+  const abC = radius * 0.32;
+  const abHalfY = radius * 0.75;
+  const abdomenPoint = (u: number, v: number, lift: number): BABYLON.Vector3 => {
+    const ny = Math.max(-0.98, Math.min(0.98, v));
+    const ring = Math.sqrt(1 - ny * ny);
+    const nx = Math.max(-0.98, Math.min(0.98, u)) * ring;
+    const nz = -Math.sqrt(Math.max(0, 1 - ny * ny - nx * nx));
+    let x = nx * abA;
+    const y = ny * abB;
+    let z = nz * abC;
+    if (y < 0) {
+      const normY = y / abHalfY;
+      const rs = Math.sqrt(Math.max(0, 1 - normY * normY));
+      if (rs > 0.05) {
+        const scale = Math.min((1 + normY) / rs, 4.0);
+        x *= scale;
+        z *= scale;
+      } else {
+        x = 0;
+        z = 0;
+      }
+    }
+    return new BABYLON.Vector3(x * (1 + lift), y, z - lift * radius);
+  };
+
+  const thA = radius * 0.53;
+  const thB = radius * 0.42;
+  const thC = radius * 0.25;
+  const thoraxPoint = (u: number, v: number, lift: number): BABYLON.Vector3 => {
+    const ny = Math.max(-0.98, Math.min(0.98, v));
+    const ring = Math.sqrt(1 - ny * ny);
+    const nx = Math.max(-0.98, Math.min(0.98, u)) * ring;
+    const nz = -Math.sqrt(Math.max(0, 1 - ny * ny - nx * nx));
+    return new BABYLON.Vector3(nx * thA * (1 + lift), ny * thB, nz * thC - lift * radius);
+  };
+
+  // Hourglass marking: dim lavender in calm, blazing red-orange in berserk.
+  const markingMat = new BABYLON.PBRMaterial("weaverMarkingMat", scene);
+  markingMat.unlit = true;
+  markingMat.albedoColor = new BABYLON.Color3(0, 0, 0);
+  markingMat.emissiveColor = dressing.MARKING_CALM.clone();
+  markingMat.backFaceCulling = false;
+
+  const hourglassRows: BABYLON.Vector3[][] = [];
+  const hgTop = 0.2;
+  const hgBottom = -0.62;
+  const hgCenter = (hgTop + hgBottom) * 0.5;
+  const hgHalf = (hgTop - hgBottom) * 0.5;
+  const rowCount = 14;
+  for (let r = 0; r <= rowCount; r++) {
+    const v = hgTop + (hgBottom - hgTop) * (r / rowCount);
+    const d = Math.abs(v - hgCenter) / hgHalf;
+    const w = 0.06 + 0.34 * Math.pow(d, 1.15);
+    const row: BABYLON.Vector3[] = [];
+    for (let c = 0; c <= 8; c++) {
+      const u = -w + (2 * w * c) / 8;
+      row.push(abdomenPoint(u, v, 0.022));
+    }
+    hourglassRows.push(row);
+  }
+  const hourglass = BABYLON.MeshBuilder.CreateRibbon(
+    "weaver_hourglass_marking",
+    { pathArray: hourglassRows, sideOrientation: BABYLON.Mesh.DOUBLESIDE },
+    scene
+  );
+  hourglass.material = markingMat;
+  hourglass.isPickable = false;
+  hourglass.parent = abdomen;
+
+  // Berserk cracks: jagged glowing veins radiating from the hourglass and across the thorax.
+  const crackMat = new BABYLON.PBRMaterial("weaverCrackMat", scene);
+  crackMat.unlit = true;
+  crackMat.albedoColor = new BABYLON.Color3(0, 0, 0);
+  crackMat.emissiveColor = dressing.BERSERK_COLOR.clone();
+
+  const buildCracks = (
+    name: string,
+    surface: (u: number, v: number, lift: number) => BABYLON.Vector3,
+    count: number,
+    centerV: number,
+    spreadV: number,
+    stepLen: number,
+    tubeRadius: number
+  ): BABYLON.Mesh | null => {
+    const tubes: BABYLON.Mesh[] = [];
+    for (let c = 0; c < count; c++) {
+      const side = c % 2 === 0 ? -1 : 1;
+      let u = side * (0.08 + rng() * 0.22);
+      let v = centerV + (rng() - 0.5) * spreadV;
+      let angle = (side > 0 ? 0 : Math.PI) + (rng() - 0.5) * 1.4;
+      const pts: BABYLON.Vector3[] = [surface(u, v, 0.03)];
+      const steps = 6 + Math.floor(rng() * 4);
+      let branch: BABYLON.Vector3[] | null = null;
+      for (let st = 0; st < steps; st++) {
+        angle += (rng() - 0.5) * 1.1;
+        u += Math.cos(angle) * stepLen;
+        v += Math.sin(angle) * stepLen * 0.8;
+        if (Math.abs(u) > 0.9 || Math.abs(v) > 0.92) break;
+        pts.push(surface(u, v, 0.03));
+        if (st === 2 && branch === null) {
+          branch = [surface(u, v, 0.03)];
+          let bu = u;
+          let bv = v;
+          let ba = angle + (rng() < 0.5 ? 0.9 : -0.9);
+          for (let b = 0; b < 3; b++) {
+            ba += (rng() - 0.5) * 0.8;
+            bu += Math.cos(ba) * stepLen * 0.8;
+            bv += Math.sin(ba) * stepLen * 0.65;
+            if (Math.abs(bu) > 0.9 || Math.abs(bv) > 0.92) break;
+            branch.push(surface(bu, bv, 0.03));
+          }
+        }
+      }
+      if (pts.length >= 2) {
+        tubes.push(
+          BABYLON.MeshBuilder.CreateTube(
+            `${name}_${c}`,
+            { path: pts, radius: tubeRadius, tessellation: 4, cap: BABYLON.Mesh.NO_CAP },
+            scene
+          )
+        );
+      }
+      if (branch && branch.length >= 2) {
+        tubes.push(
+          BABYLON.MeshBuilder.CreateTube(
+            `${name}_${c}_b`,
+            { path: branch, radius: tubeRadius * 0.7, tessellation: 4, cap: BABYLON.Mesh.NO_CAP },
+            scene
+          )
+        );
+      }
+    }
+    if (tubes.length === 0) return null;
+    const merged = BABYLON.Mesh.MergeMeshes(tubes, true, true);
+    if (merged) merged.name = name;
+    return merged;
+  };
+
+  const cracks: BABYLON.Mesh[] = [];
+  const abdomenCracks = buildCracks(
+    "weaver_berserk_cracks_abdomen",
+    abdomenPoint,
+    8,
+    hgCenter,
+    0.7,
+    0.13,
+    radius * 0.02
+  );
+  if (abdomenCracks) {
+    abdomenCracks.parent = abdomen;
+    cracks.push(abdomenCracks);
+  }
+  const thoraxCracks = buildCracks(
+    "weaver_berserk_cracks_thorax",
+    thoraxPoint,
+    4,
+    -0.1,
+    0.5,
+    0.16,
+    radius * 0.016
+  );
+  if (thoraxCracks) {
+    thoraxCracks.parent = cephalothorax;
+    cracks.push(thoraxCracks);
+  }
+  cracks.forEach((m) => {
+    m.material = crackMat;
+    m.isPickable = false;
+    m.setEnabled(false);
+  });
+
+  // Berserk aura: soft red-orange glow + expanding heartbeat ring behind the body.
+  const auraGlowMat = createCharacterGlowMaterial(
+    "weaverAuraGlowMat",
+    scene,
+    getCharacterSoftGlowTexture(scene),
+    dressing.BERSERK_COLOR,
+    0.0
+  );
+  const auraGlow = BABYLON.MeshBuilder.CreatePlane(
+    "weaver_berserk_aura",
+    { size: radius * 4.2 },
+    scene
+  );
+  // Close behind the body (z just past the chitin) so it never sinks behind the backdrop.
+  auraGlow.position.set(0, -radius * 0.12, radius * 0.12);
+  auraGlow.material = auraGlowMat;
+  auraGlow.isPickable = false;
+  auraGlow.parent = wMesh;
+  auraGlow.setEnabled(false);
+
+  const auraRingMat = createCharacterGlowMaterial(
+    "weaverAuraRingMat",
+    scene,
+    getCharacterHaloRingTexture(scene),
+    dressing.BERSERK_COLOR,
+    0.0
+  );
+  const auraRing = BABYLON.MeshBuilder.CreatePlane(
+    "weaver_berserk_halo",
+    { size: radius * 3.4 },
+    scene
+  );
+  auraRing.position.set(0, -radius * 0.05, radius * 0.1);
+  auraRing.material = auraRingMat;
+  auraRing.isPickable = false;
+  auraRing.parent = wMesh;
+  auraRing.setEnabled(false);
+
+  const rig: WeaverVisualRig = {
+    rims,
+    eyeMaterial: eyeMat,
+    eyes: eyeMeshes,
+    markingMaterial: markingMat,
+    crackMaterial: crackMat,
+    cracks,
+    auraGlow,
+    auraGlowMaterial: auraGlowMat,
+    auraRing,
+    auraRingMaterial: auraRingMat
+  };
+  if (!wMesh.metadata) wMesh.metadata = {};
+  wMesh.metadata.weaverRig = rig;
 }

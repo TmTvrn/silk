@@ -21,6 +21,7 @@ import { WEB_SPLAT_STRATEGY } from "../juice/ParticleStrategies";
 import { PlayerStateUtils } from "./states/PlayerStateUtils";
 import { MaterializeImplosionStrategy } from "../juice/ParticleStrategies";
 import { HealthBugPool } from "./HealthBugPool";
+import { getHealthBugVisualRig } from "../../visual/mesh/FaunaVisualFactory";
 import * as BABYLON from "@babylonjs/core";
 
 export class HealthBugSystem implements ISystem {
@@ -207,11 +208,13 @@ export class HealthBugSystem implements ISystem {
       const speed = Math.sqrt(vel.x * vel.x + vel.y * vel.y);
       bug.rotorAngle = (bug.rotorAngle + Math.max(2.0, speed * 2.0) * dt) % (Math.PI * 2.0);
 
-      const rotorsNode = pBug.rootNode
-        .getChildren()
-        .find((c) => c.name.startsWith("health_bug_rotors"));
-      if (rotorsNode instanceof BABYLON.TransformNode) {
-        rotorsNode.rotation.y = bug.rotorAngle;
+      const bugRig = getHealthBugVisualRig(pBug.rootNode);
+      if (bugRig) {
+        bugRig.rotor.rotation.y = bug.rotorAngle;
+        if (bugRig.spikes) {
+          const showSpikes = !bug.spikesDisarmed;
+          if (bugRig.spikes.isEnabled(false) !== showSpikes) bugRig.spikes.setEnabled(showSpikes);
+        }
       }
 
       if (bug.y < cameraY - 32.0 || bug.y > cameraY + 36.0) {

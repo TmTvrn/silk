@@ -536,10 +536,11 @@ export class AudioSystem implements ISystem, IUpdateable, IDisposable {
     try {
       this._synth.envelope.attack = 0.01;
       this._synth.envelope.decay = 0.15;
-      this._synth.triggerAttackRelease("A4", "8n");
-      setTimeout(() => {
-        if (this._synth) this._synth.triggerAttackRelease("E5", "8n");
-      }, 80);
+      // Schedule both notes on the audio clock: a wall-clock setTimeout could land the
+      // second note at a start time Tone rejects (and outside this try/catch).
+      const now = Tone.now();
+      this._synth.triggerAttackRelease("A4", "8n", now + 0.01);
+      this._synth.triggerAttackRelease("E5", "8n", now + 0.09);
     } catch {
       // Defensive catch-all
     }

@@ -291,8 +291,9 @@ pBug.active = true;
     const reqStore = this.context.stores.get<ParticleRequestComponent>("particleRequest");
     if (reqStore) {
       const reqId = this.context.world.create();
+      // Danger language: ember for plain wall bugs, hot red for spiked ones (no cyan).
       const color = spikedSide === "NONE"
-        ? new BABYLON.Color3(0.027, 0.431, 0.749)
+        ? new BABYLON.Color3(0.95, 0.42, 0.08)
         : new BABYLON.Color3(0.95, 0.12, 0.12);
       reqStore.add(reqId, {
         strategy: new MaterializeImplosionStrategy(color),

@@ -8,6 +8,8 @@ export function Cursor() {
   const cursorType = useCursorStore((state) => state.cursorType);
   const [isVisible, setIsVisible] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
+  // Auto-hide after a moment without movement so a parked pointer never floats over menus.
+  const [isIdle, setIsIdle] = useState(false);
 
   const mouseX = useMotionValue(-100);
   const mouseY = useMotionValue(-100);
@@ -18,18 +20,30 @@ export function Cursor() {
   const modalsOpen = awaitingGesture || overlayVisible || isPaused;
 
   useEffect(() => {
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    const armIdle = () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => setIsIdle(true), 2200);
+    };
     const handlePointerMove = (e: PointerEvent) => {
       mouseX.set(e.clientX);
       mouseY.set(e.clientY);
       if (!isVisible) setIsVisible(true);
+      setIsIdle(false);
+      armIdle();
     };
 
     const handlePointerEnter = () => setIsVisible(true);
     const handlePointerLeave = () => setIsVisible(false);
 
-    const handlePointerDown = () => setIsPressed(true);
+    const handlePointerDown = () => {
+      setIsPressed(true);
+      setIsIdle(false);
+      armIdle();
+    };
     const handlePointerUp = () => setIsPressed(false);
 
+    armIdle();
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
     document.addEventListener("pointerenter", handlePointerEnter);
     document.addEventListener("pointerleave", handlePointerLeave);
@@ -42,6 +56,7 @@ export function Cursor() {
       document.removeEventListener("pointerleave", handlePointerLeave);
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
+      if (idleTimer) clearTimeout(idleTimer);
     };
   }, [mouseX, mouseY, isVisible]);
 
@@ -62,7 +77,7 @@ export function Cursor() {
       }}
       className="[@media(pointer:coarse)]:hidden"
       animate={{
-        opacity: isVisible && modalsOpen && cursorType !== "hidden" ? 1 : 0
+        opacity: isVisible && !isIdle && modalsOpen && cursorType !== "hidden" ? 1 : 0
       }}
       transition={{ duration: 0.25 }}
     >

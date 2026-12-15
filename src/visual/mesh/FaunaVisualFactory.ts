@@ -1,140 +1,320 @@
 import * as BABYLON from "@babylonjs/core";
-import { VISUAL_JUICE_CONFIG } from "../../core/engine/ArenaConfig";
+import { createCharacterGlowMaterial, getCharacterSoftGlowTexture } from "./CharacterGlowTextures";
+
+type HealthBugVariant = "NORMAL" | "SPIKED_TOP" | "SPIKED_RIGHT" | "SPIKED_BOTTOM" | "SPIKED_LEFT";
+
+/** Fauna colour language (visual only). GREEN = pickup, RED/ORANGE = danger. */
+export const FAUNA_VISUAL = {
+  HEALTH_GREEN_ALBEDO: new BABYLON.Color3(0.22, 0.78, 0.32),
+  HEALTH_GREEN_EMISSIVE: new BABYLON.Color3(0.16, 0.56, 0.22),
+  HEALTH_GLOW: new BABYLON.Color3(0.32, 1.0, 0.42),
+  HEALTH_GLOW_ALPHA: 0.2,
+  HEALTH_SHELL: new BABYLON.Color3(0.05, 0.09, 0.07),
+  HEALTH_SPIKE: new BABYLON.Color3(1.0, 0.16, 0.1),
+  WALL_BUG_BAND: new BABYLON.Color3(0.78, 0.27, 0.04),
+  WALL_BUG_GRIP: new BABYLON.Color3(0.62, 0.38, 0.1),
+  WALL_BUG_SPIKE: new BABYLON.Color3(1.15, 0.16, 0.08),
+  SPIKE_BUG_EYE: new BABYLON.Color3(1.0, 0.58, 0.05)
+} as const;
+
+/** Rig handles for the health-bug systems (rotor spin, spike visibility). */
+export interface HealthBugVisualRig {
+  rotor: BABYLON.TransformNode;
+  spikes: BABYLON.TransformNode | null;
+}
+
+export function getHealthBugVisualRig(
+  node: BABYLON.Node | null | undefined
+): HealthBugVisualRig | null {
+  const meta = node?.metadata as { healthBugRig?: HealthBugVisualRig } | null | undefined;
+  return meta?.healthBugRig ?? null;
+}
+
+interface FaunaSharedMaterials {
+  hbGreen: BABYLON.PBRMaterial;
+  hbSplit: BABYLON.PBRMaterial;
+  hbShell: BABYLON.PBRMaterial;
+  hbEye: BABYLON.StandardMaterial;
+  hbMetal: BABYLON.PBRMaterial;
+  hbBlur: BABYLON.StandardMaterial;
+  hbGlow: BABYLON.StandardMaterial;
+  hbSpike: BABYLON.PBRMaterial;
+  wallBand: BABYLON.PBRMaterial;
+  wallGrip: BABYLON.PBRMaterial;
+  wallSpike: BABYLON.PBRMaterial;
+  spikeBugCarapace: BABYLON.PBRMaterial;
+  spikeBugEye: BABYLON.StandardMaterial;
+  spikeBugStripe: BABYLON.PBRMaterial;
+  spikeBugSpike: BABYLON.PBRMaterial;
+}
+
+/**
+ * Fauna is rebuilt on every spawn (pooled roots are disposed and re-created), so
+ * materials are shared per scene instead of being re-allocated (and leaked) per bug.
+ */
+const faunaMaterialCache = new WeakMap<BABYLON.Scene, FaunaSharedMaterials>();
+
+function emissivePBR(name: string, scene: BABYLON.Scene, emissive: BABYLON.Color3): BABYLON.PBRMaterial {
+  const mat = new BABYLON.PBRMaterial(name, scene);
+  mat.albedoColor = new BABYLON.Color3(0.0, 0.0, 0.0);
+  mat.emissiveColor = emissive.clone();
+  mat.metallic = 0.0;
+  mat.roughness = 1.0;
+  return mat;
+}
+
+function getFaunaMaterials(scene: BABYLON.Scene): FaunaSharedMaterials {
+  const cached = faunaMaterialCache.get(scene);
+  if (cached) return cached;
+
+  const hbGreen = new BABYLON.PBRMaterial("health_bug_green_mat", scene);
+  hbGreen.albedoColor = FAUNA_VISUAL.HEALTH_GREEN_ALBEDO.clone();
+  hbGreen.emissiveColor = FAUNA_VISUAL.HEALTH_GREEN_EMISSIVE.clone();
+  hbGreen.metallic = 0.0;
+  hbGreen.roughness = 0.32;
+  hbGreen.clearCoat.isEnabled = true;
+  hbGreen.clearCoat.intensity = 0.7;
+  hbGreen.clearCoat.roughness = 0.1;
+
+  const res = 128;
+  const splitTex = new BABYLON.DynamicTexture("health_bug_split_tex", res, scene, true);
+  const ctx = splitTex.getContext() as unknown as CanvasRenderingContext2D;
+  ctx.fillStyle = "rgb(242, 38, 26)";
+  ctx.fillRect(0, 0, res, res / 2);
+  ctx.fillStyle = "rgb(56, 199, 82)";
+  ctx.fillRect(0, res / 2, res, res / 2);
+  splitTex.update();
+
+  const hbSplit = new BABYLON.PBRMaterial("health_bug_split_mat", scene);
+  hbSplit.albedoTexture = splitTex;
+  hbSplit.emissiveTexture = splitTex;
+  hbSplit.emissiveColor = new BABYLON.Color3(0.62, 0.62, 0.62);
+  hbSplit.metallic = 0.0;
+  hbSplit.roughness = 0.35;
+
+  const hbShell = new BABYLON.PBRMaterial("health_bug_shell_mat", scene);
+  hbShell.albedoColor = FAUNA_VISUAL.HEALTH_SHELL.clone();
+  hbShell.metallic = 0.35;
+  hbShell.roughness = 0.28;
+  hbShell.clearCoat.isEnabled = true;
+  hbShell.clearCoat.intensity = 0.8;
+  hbShell.clearCoat.roughness = 0.08;
+
+  const hbEye = new BABYLON.StandardMaterial("health_bug_eye_mat", scene);
+  hbEye.disableLighting = true;
+  hbEye.diffuseColor.set(0, 0, 0);
+  hbEye.specularColor.set(0, 0, 0);
+  hbEye.emissiveColor = new BABYLON.Color3(0.86, 1.0, 0.88);
+
+  const hbMetal = new BABYLON.PBRMaterial("health_bug_metal_mat", scene);
+  hbMetal.metallic = 0.85;
+  hbMetal.roughness = 0.28;
+  hbMetal.albedoColor = new BABYLON.Color3(0.42, 0.46, 0.5);
+
+  const hbBlur = new BABYLON.StandardMaterial("health_bug_rotor_blur_mat", scene);
+  hbBlur.disableLighting = true;
+  hbBlur.diffuseColor.set(0, 0, 0);
+  hbBlur.specularColor.set(0, 0, 0);
+  hbBlur.emissiveColor = new BABYLON.Color3(0.62, 0.72, 0.68);
+  hbBlur.alpha = 0.16;
+  hbBlur.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
+  hbBlur.backFaceCulling = false;
+
+  const hbGlow = createCharacterGlowMaterial(
+    "health_bug_glow_mat",
+    scene,
+    getCharacterSoftGlowTexture(scene),
+    FAUNA_VISUAL.HEALTH_GLOW,
+    FAUNA_VISUAL.HEALTH_GLOW_ALPHA
+  );
+
+  const hbSpike = emissivePBR("health_bug_spike_mat", scene, FAUNA_VISUAL.HEALTH_SPIKE);
+  const wallBand = emissivePBR("wall_bug_band_mat", scene, FAUNA_VISUAL.WALL_BUG_BAND);
+  const wallGrip = emissivePBR("wall_bug_grip_mat", scene, FAUNA_VISUAL.WALL_BUG_GRIP);
+  const wallSpike = emissivePBR("wall_bug_spike_mat", scene, FAUNA_VISUAL.WALL_BUG_SPIKE);
+
+  const spikeBugCarapace = new BABYLON.PBRMaterial("spike_bug_carapace_mat", scene);
+  spikeBugCarapace.metallic = 0.95;
+  spikeBugCarapace.roughness = 0.15;
+  spikeBugCarapace.albedoColor = new BABYLON.Color3(0.05, 0.05, 0.07);
+
+  const spikeBugEye = new BABYLON.StandardMaterial("spike_bug_eye_mat", scene);
+  spikeBugEye.emissiveColor = FAUNA_VISUAL.SPIKE_BUG_EYE.clone();
+  spikeBugEye.disableLighting = true;
+
+  const spikeBugStripe = emissivePBR("spike_bug_stripe_mat", scene, new BABYLON.Color3(0.95, 0.12, 0.12));
+  const spikeBugSpike = emissivePBR("spike_bug_spike_mat", scene, new BABYLON.Color3(0.95, 0.05, 0.05));
+
+  const set: FaunaSharedMaterials = {
+    hbGreen,
+    hbSplit,
+    hbShell,
+    hbEye,
+    hbMetal,
+    hbBlur,
+    hbGlow,
+    hbSpike,
+    wallBand,
+    wallGrip,
+    wallSpike,
+    spikeBugCarapace,
+    spikeBugEye,
+    spikeBugStripe,
+    spikeBugSpike
+  };
+  faunaMaterialCache.set(scene, set);
+  return set;
+}
+
+function mergeFaunaParts(parts: BABYLON.Mesh[], name: string): BABYLON.Mesh {
+  const merged = BABYLON.Mesh.MergeMeshes(parts, true, true);
+  if (merged) {
+    merged.name = name;
+    return merged;
+  }
+  for (let i = 1; i < parts.length; i++) parts[i].parent = parts[0];
+  return parts[0];
+}
 
 export class FaunaVisualFactory {
+  /**
+   * Health bug: a small rotor-carried firefly (glowing green abdomen, dark head, eyes,
+   * tilted rotor with a blur disc). Visual span ~1.6 units, smaller than the hero larva;
+   * the gameplay sticky surface (4x4) is untouched.
+   */
   public static buildHealthBug(
     id: number,
     scene: BABYLON.Scene,
-    variant: "NORMAL" | "SPIKED_TOP" | "SPIKED_RIGHT" | "SPIKED_BOTTOM" | "SPIKED_LEFT"
+    variant: HealthBugVariant
   ): BABYLON.TransformNode {
+    const mats = getFaunaMaterials(scene);
     const root = new BABYLON.TransformNode(`health_bug_root_${id}`, scene);
 
-    const glass = BABYLON.MeshBuilder.CreateSphere(
-      `health_bug_glass_${id}`,
-      { diameter: 4.0, segments: 16 },
-      scene
-    );
+    const glow = BABYLON.MeshBuilder.CreatePlane(`health_bug_glow_${id}`, { size: 2.3 }, scene);
+    // Mid-plane: the body occludes the centre, so only a soft fringe shows.
+    glow.position.set(0, 0.05, 0.1);
+    glow.material = mats.hbGlow;
+    glow.isPickable = false;
+    glow.parent = root;
 
-    const glassMat = new BABYLON.PBRMaterial(`health_bug_glass_mat_${id}`, scene);
-    glassMat.metallic = 0.1;
-    glassMat.roughness = 0.05;
-    glassMat.alpha = 0.32;
-    glassMat.transparencyMode = BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;
-    glassMat.albedoColor = new BABYLON.Color3(0.9, 0.95, 1.0);
-    glassMat.clearCoat.isEnabled = true;
-    glassMat.clearCoat.intensity = 1.0;
-    glassMat.clearCoat.roughness = 0.02;
-    glass.material = glassMat;
-    glass.parent = root;
-
-    const core = BABYLON.MeshBuilder.CreateSphere(
+    const abdomen = BABYLON.MeshBuilder.CreateSphere(
       `health_bug_core_${id}`,
-      { diameter: 2.5, segments: 12 },
+      { diameterX: 0.98, diameterY: 1.1, diameterZ: 0.92, segments: 14 },
       scene
     );
-    core.parent = root;
-
-    const coreMat = new BABYLON.PBRMaterial(`health_bug_core_mat_${id}`, scene);
-    coreMat.roughness = 0.15;
-    coreMat.metallic = 0.02;
-
-    const spikeColor = VISUAL_JUICE_CONFIG.WALL_BUG_COLORS.SPIKE_RED;
-    const greenColor = { r: 0.0, g: 1.0, b: 0.05 };
-
-    const redStyle = `rgb(${Math.floor(spikeColor.r * 255)}, ${Math.floor(spikeColor.g * 255)}, ${Math.floor(spikeColor.b * 255)})`;
-    const greenStyle = `rgb(${Math.floor(greenColor.r * 255)}, ${Math.floor(greenColor.g * 255)}, ${Math.floor(greenColor.b * 255)})`;
+    abdomen.position.set(0, -0.14, 0);
+    abdomen.parent = root;
 
     if (variant === "NORMAL") {
-      coreMat.albedoColor = new BABYLON.Color3(greenColor.r, greenColor.g, greenColor.b);
-      coreMat.emissiveColor = new BABYLON.Color3(
-        greenColor.r * 1.5,
-        greenColor.g * 1.5,
-        greenColor.b * 1.5
-      );
+      abdomen.material = mats.hbGreen;
     } else {
-      const res = 128;
-      const dynTex = new BABYLON.DynamicTexture(`health_bug_core_tex_${id}`, res, scene, true);
-      const ctx = dynTex.getContext() as unknown as CanvasRenderingContext2D;
-
-      ctx.fillStyle = redStyle;
-      ctx.fillRect(0, 0, res, res / 2);
-      ctx.fillStyle = greenStyle;
-      ctx.fillRect(0, res / 2, res, res / 2);
-      dynTex.update();
-
-      coreMat.albedoTexture = dynTex;
-      coreMat.emissiveTexture = dynTex;
-      coreMat.emissiveColor = new BABYLON.Color3(1.0, 1.0, 1.0);
-
+      abdomen.material = mats.hbSplit;
       if (variant === "SPIKED_TOP") {
-        core.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z, Math.PI);
+        abdomen.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z, Math.PI);
       } else if (variant === "SPIKED_BOTTOM") {
-        core.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z, 0);
+        abdomen.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z, 0);
       } else if (variant === "SPIKED_LEFT") {
-        core.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z, -Math.PI / 2);
+        abdomen.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z, -Math.PI / 2);
       } else if (variant === "SPIKED_RIGHT") {
-        core.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z, Math.PI / 2);
+        abdomen.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z, Math.PI / 2);
       }
     }
-    core.material = coreMat;
+
+    // Dark head + abdomen bands share one material: merged into a single draw call.
+    const shellParts: BABYLON.Mesh[] = [];
+    for (let b = 0; b < 2; b++) {
+      const band = BABYLON.MeshBuilder.CreateTorus(
+        `health_bug_band_${id}_${b}`,
+        { diameter: b === 0 ? 0.94 : 0.8, thickness: 0.07, tessellation: 16 },
+        scene
+      );
+      band.position.set(0, -0.08 - b * 0.3, 0);
+      band.scaling.z = 0.94;
+      shellParts.push(band);
+    }
+    const head = BABYLON.MeshBuilder.CreateSphere(
+      `health_bug_head_${id}`,
+      { diameterX: 0.62, diameterY: 0.5, diameterZ: 0.58, segments: 12 },
+      scene
+    );
+    head.position.set(0, 0.46, 0);
+    shellParts.push(head);
+    const shell = mergeFaunaParts(shellParts, `health_bug_shell_${id}`);
+    shell.material = mats.hbShell;
+    shell.parent = root;
+
+    const eyeParts: BABYLON.Mesh[] = [];
+    for (let side = -1; side <= 1; side += 2) {
+      const eye = BABYLON.MeshBuilder.CreateSphere(
+        `health_bug_eye_${id}_${side < 0 ? "l" : "r"}`,
+        { diameter: 0.14, segments: 6 },
+        scene
+      );
+      eye.position.set(side * 0.14, 0.47, -0.25);
+      eyeParts.push(eye);
+    }
+    const eyes = mergeFaunaParts(eyeParts, `health_bug_eyes_${id}`);
+    eyes.material = mats.hbEye;
+    eyes.parent = root;
+
+    // Rotor: tilted mount (so the blade disc reads from the side-on camera), spinning hub.
+    const mount = new BABYLON.TransformNode(`health_bug_rotor_mount_${id}`, scene);
+    mount.parent = root;
+    mount.position.set(0, 0.76, 0);
+    mount.rotation.x = -0.5;
 
     const rotorRoot = new BABYLON.TransformNode(`health_bug_rotors_${id}`, scene);
-    rotorRoot.parent = root;
-    rotorRoot.position.set(0, 2.2, 0);
+    rotorRoot.parent = mount;
 
     const stem = BABYLON.MeshBuilder.CreateCylinder(
       `rotor_stem_${id}`,
-      { height: 0.55, diameter: 0.2 },
+      { height: 0.24, diameter: 0.07, tessellation: 6 },
       scene
     );
-    stem.position.set(0, -0.25, 0);
-
-    const metalMat = new BABYLON.PBRMaterial(`health_bug_metal_mat_${id}`, scene);
-    metalMat.metallic = 0.95;
-    metalMat.roughness = 0.15;
-    metalMat.albedoColor = new BABYLON.Color3(0.5, 0.53, 0.58);
-    stem.material = metalMat;
-    stem.parent = rotorRoot;
-
+    stem.position.set(0, -0.1, 0);
     const blade1 = BABYLON.MeshBuilder.CreateBox(
       `blade1_${id}`,
-      { width: 3.25, height: 0.05, depth: 0.375 },
+      { width: 1.5, height: 0.03, depth: 0.15 },
       scene
     );
-    blade1.material = metalMat;
-    blade1.parent = rotorRoot;
-
     const blade2 = BABYLON.MeshBuilder.CreateBox(
       `blade2_${id}`,
-      { width: 0.375, height: 0.05, depth: 3.25 },
+      { width: 0.15, height: 0.03, depth: 1.5 },
       scene
     );
-    blade2.material = metalMat;
-    blade2.parent = rotorRoot;
+    const rotorMesh = mergeFaunaParts([stem, blade1, blade2], `health_bug_rotor_${id}`);
+    rotorMesh.material = mats.hbMetal;
+    rotorMesh.parent = rotorRoot;
 
+    const blur = BABYLON.MeshBuilder.CreateDisc(
+      `rotor_blur_${id}`,
+      { radius: 0.76, tessellation: 20 },
+      scene
+    );
+    blur.rotation.x = Math.PI / 2;
+    blur.position.set(0, 0.01, 0);
+    blur.material = mats.hbBlur;
+    blur.isPickable = false;
+    blur.parent = rotorRoot;
+
+    let spikeContainer: BABYLON.TransformNode | null = null;
     if (variant !== "NORMAL") {
-      const spikeMat = new BABYLON.PBRMaterial(`health_bug_spike_mat_${id}`, scene);
-      spikeMat.albedoColor = new BABYLON.Color3(0.0, 0.0, 0.0);
-      spikeMat.emissiveColor = new BABYLON.Color3(spikeColor.r, spikeColor.g, spikeColor.b);
-      spikeMat.metallic = 0.0;
-      spikeMat.roughness = 1.0;
-
-      const spikeContainer = new BABYLON.TransformNode(`spikes_container_${id}`, scene);
+      spikeContainer = new BABYLON.TransformNode(`spikes_container_${id}`, scene);
       spikeContainer.parent = root;
+      spikeContainer.position.set(0, -0.1, 0);
 
-      const spikeCount = 11;
+      const spikeCount = 7;
+      const baseDist = 0.6;
       for (let s = 0; s < spikeCount; s++) {
         const theta = -Math.PI / 2 + (s / (spikeCount - 1)) * Math.PI;
 
         const spike = BABYLON.MeshBuilder.CreateCylinder(
           `spike_${id}_${s}`,
-          { height: 1.8, diameterTop: 0.0, diameterBottom: 0.75, tessellation: 6 },
+          { height: 0.58, diameterTop: 0.0, diameterBottom: 0.22, tessellation: 6 },
           scene
         );
-        spike.material = spikeMat;
+        spike.material = mats.hbSpike;
         spike.parent = spikeContainer;
-
-        const baseDist = 2.1;
 
         if (variant === "SPIKED_TOP") {
           spike.position.set(Math.sin(theta) * baseDist, Math.cos(theta) * baseDist, 0);
@@ -151,6 +331,9 @@ export class FaunaVisualFactory {
         }
       }
     }
+
+    const rig: HealthBugVisualRig = { rotor: rotorRoot, spikes: spikeContainer };
+    root.metadata = { healthBugRig: rig };
 
     return root;
   }
@@ -171,12 +354,11 @@ export class FaunaVisualFactory {
     capsule.material = bugMaterial;
     capsule.parent = bugRoot;
 
-    const stripeMat = new BABYLON.PBRMaterial(`wallBugStripeMat_${id}`, scene);
-    const stripeColor = VISUAL_JUICE_CONFIG.WALL_BUG_COLORS.BLUE_STRIPE;
-    stripeMat.albedoColor = new BABYLON.Color3(0.0, 0.0, 0.0);
-    stripeMat.emissiveColor = new BABYLON.Color3(stripeColor.r, stripeColor.g, stripeColor.b);
-    stripeMat.metallic = 0.0;
-    stripeMat.roughness = 1.0;
+    // Danger language: ember segment bands, amber grip ladder on the stickable side,
+    // hot red spikes. (Cyan is reserved for wall decor.)
+    const shared = getFaunaMaterials(scene);
+    const stripeMat = shared.wallBand;
+    const gripMat = shared.wallGrip;
 
     for (let i = 0; i < 5; i++) {
       const ring = BABYLON.MeshBuilder.CreateTorus(
@@ -200,12 +382,7 @@ export class FaunaVisualFactory {
     eyeR.material = eyeMaterial;
     eyeR.parent = bugRoot;
 
-    const spikeMat = new BABYLON.PBRMaterial(`wallBugSpikeMat_${id}`, scene);
-    const spikeColor = VISUAL_JUICE_CONFIG.WALL_BUG_COLORS.SPIKE_RED;
-    spikeMat.albedoColor = new BABYLON.Color3(0.0, 0.0, 0.0);
-    spikeMat.emissiveColor = new BABYLON.Color3(spikeColor.r, spikeColor.g, spikeColor.b);
-    spikeMat.metallic = 0.0;
-    spikeMat.roughness = 1.0;
+    const spikeMat = shared.wallSpike;
 
     const leftSpikes = new BABYLON.TransformNode("left_spikes", scene);
     leftSpikes.parent = bugRoot;
@@ -263,7 +440,7 @@ export class FaunaVisualFactory {
       scene
     );
     stripL.position.set(-0.59, 0, 0);
-    stripL.material = stripeMat;
+    stripL.material = gripMat;
     stripL.parent = leftSafety;
 
     // Add horizontal lines to left safety side
@@ -278,7 +455,7 @@ export class FaunaVisualFactory {
         scene
       );
       hLineL.position.set(-0.59, -2.5 + h * 1.0, 0);
-      hLineL.material = stripeMat;
+      hLineL.material = gripMat;
       hLineL.parent = leftSafety;
     }
 
@@ -292,7 +469,7 @@ export class FaunaVisualFactory {
       scene
     );
     stripR.position.set(0.59, 0, 0);
-    stripR.material = stripeMat;
+    stripR.material = gripMat;
     stripR.parent = rightSafety;
 
     // Add horizontal lines to right safety side
@@ -307,7 +484,7 @@ export class FaunaVisualFactory {
         scene
       );
       hLineR.position.set(0.59, -2.5 + h * 1.0, 0);
-      hLineR.material = stripeMat;
+      hLineR.material = gripMat;
       hLineR.parent = rightSafety;
     }
 
@@ -399,20 +576,12 @@ export class FaunaVisualFactory {
   ): BABYLON.TransformNode {
     const bugRoot = new BABYLON.TransformNode(`spike_bug_root_${id}`, scene);
 
-    const carapaceMat = new BABYLON.PBRMaterial(`spikeBugCarapace_${id}`, scene);
-    carapaceMat.metallic = 0.95;
-    carapaceMat.roughness = 0.15;
-    carapaceMat.albedoColor = new BABYLON.Color3(0.05, 0.05, 0.07);
-
-    const eyeMat = new BABYLON.StandardMaterial(`spikeBugEyes_${id}`, scene);
-    eyeMat.emissiveColor = new BABYLON.Color3(0.0, 0.95, 0.25);
-    eyeMat.disableLighting = true;
-
-    const stripeMat = new BABYLON.PBRMaterial(`spikeBugStripeMat_${id}`, scene);
-    stripeMat.albedoColor = new BABYLON.Color3(0.0, 0.0, 0.0);
-    stripeMat.emissiveColor = new BABYLON.Color3(0.95, 0.12, 0.12);
-    stripeMat.metallic = 0.0;
-    stripeMat.roughness = 1.0;
+    // Shared per scene: spike bugs are rebuilt on every spawn. Eyes are amber, not
+    // green, so green stays reserved for health pickups.
+    const shared = getFaunaMaterials(scene);
+    const carapaceMat = shared.spikeBugCarapace;
+    const eyeMat = shared.spikeBugEye;
+    const stripeMat = shared.spikeBugStripe;
 
     const bodyHeight = 5.5;
     const bodyRadius = 0.52;
@@ -451,11 +620,7 @@ export class FaunaVisualFactory {
 
     const spikeCount = 8;
     const spikeSpacing = bodyHeight / spikeCount;
-    const spikeMat = new BABYLON.PBRMaterial(`spikeBugSpikeMat_${id}`, scene);
-    spikeMat.albedoColor = new BABYLON.Color3(0.0, 0.0, 0.0);
-    spikeMat.emissiveColor = new BABYLON.Color3(0.95, 0.05, 0.05);
-    spikeMat.metallic = 0.0;
-    spikeMat.roughness = 1.0;
+    const spikeMat = shared.spikeBugSpike;
 
     for (let s = 0; s < spikeCount; s++) {
       const spikeY = -2.0 + s * spikeSpacing * 0.85;

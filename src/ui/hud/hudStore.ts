@@ -6,13 +6,32 @@ export interface PlayerState {
   isWebTrapped: boolean;
   escapeProgress: number;
   escapeRequired: number;
+  /** Last struggle direction that counted; the next counting input must differ from it. */
+  lastEscapeDirection: EscapeDirection;
   webMass: number;
   tetherDamage: number;
   setTetherDamage: (damage: number) => void;
   setPlayerHp: (hp: number, maxHp: number) => void;
   setCurrentState: (state: string) => void;
-  setWebTrapped: (trapped: boolean, progress: number, required: number, webMass?: number) => void;
+  setWebTrapped: (
+    trapped: boolean,
+    progress: number,
+    required: number,
+    webMass?: number,
+    lastEscapeDirection?: EscapeDirection
+  ) => void;
   reset: () => void;
+}
+
+export type EscapeDirection = "UP" | "DOWN" | "LEFT" | "RIGHT" | "";
+
+export type CinematicState = "NONE" | "PLAYER_DEATH" | "WEAVER_DEATH";
+
+export interface RunStats {
+  altitude: number;
+  playerHp: number;
+  playerMaxHp: number;
+  weaverHpRatio: number;
 }
 
 export interface WeaverState {
@@ -49,6 +68,19 @@ export interface OverlayState {
   calibrationStep: number;
   setCalibrationStep: (step: number) => void;
 
+  /** Session-scoped: once the player has clung to a wall, the wall tutorial never returns. */
+  tutorialLearned: boolean;
+  setTutorialLearned: (learned: boolean) => void;
+
+  cinematic: CinematicState;
+  setCinematic: (cinematic: CinematicState) => void;
+
+  altitude: number;
+  setAltitude: (altitude: number) => void;
+
+  runStats: RunStats;
+  setRunStats: (stats: RunStats) => void;
+
   setBootStatus: (status: string) => void;
   setBootPhase: (phase: number) => void;
   addBootLog: (log: string) => void;
@@ -77,13 +109,17 @@ const PLAYER_RESET = {
   isWebTrapped: false,
   escapeProgress: 0,
   escapeRequired: 5,
+  lastEscapeDirection: "" as EscapeDirection,
   webMass: 1,
   tetherDamage: 0
 };
 
+/** Matches the spawned Weaver's HealthComponent (GameDirectorSystem falls back to 200 too). */
+export const WEAVER_DEFAULT_MAX_HP = 200;
+
 const WEAVER_RESET = {
-  weaverHp: 100,
-  weaverMaxHp: 100,
+  weaverHp: WEAVER_DEFAULT_MAX_HP,
+  weaverMaxHp: WEAVER_DEFAULT_MAX_HP,
   weaverState: "PATROLLING",
   weaverHue: "rgb(239, 68, 68)"
 };
@@ -104,6 +140,9 @@ const OVERLAY_RESET = {
   awaitingGesture: false,
   menuIndex: 0,
   calibrationStep: 0,
+  cinematic: "NONE" as CinematicState,
+  altitude: 0,
+  runStats: { altitude: 0, playerHp: 0, playerMaxHp: 5, weaverHpRatio: 1 } as RunStats,
   publishEvent: () => {},
   setPublishEvent: () => {}
 };
@@ -126,17 +165,24 @@ export const usePlayerStore = create<PlayerState>((set) => ({
       if (stateObj.currentState === state) return {};
       return { currentState: state };
     }),
-  setWebTrapped: (trapped, progress, required, webMass = 1) =>
+  setWebTrapped: (trapped, progress, required, webMass = 1, lastEscapeDirection = "") =>
     set((state) => {
       if (
         state.isWebTrapped === trapped &&
         state.escapeProgress === progress &&
         state.escapeRequired === required &&
-        state.webMass === webMass
+        state.webMass === webMass &&
+        state.lastEscapeDirection === lastEscapeDirection
       ) {
         return {};
       }
-      return { isWebTrapped: trapped, escapeProgress: progress, escapeRequired: required, webMass };
+      return {
+        isWebTrapped: trapped,
+        escapeProgress: progress,
+        escapeRequired: required,
+        webMass,
+        lastEscapeDirection
+      };
     }),
   reset: () => set(PLAYER_RESET)
 }));
@@ -160,6 +206,7 @@ export const useOverlayStore = create<OverlayState>((set) => ({
   ...OVERLAY_RESET,
   wins: 0,
   losses: 0,
+  tutorialLearned: false,
   setBootStatus: (status) => set({ bootStatus: status }),
   setBootPhase: (phase) => set({ bootPhase: phase }),
   addBootLog: (log) => set((state) => ({ bootLogs: [...state.bootLogs, log] })),
@@ -190,6 +237,12 @@ export const useOverlayStore = create<OverlayState>((set) => ({
   setStats: (wins, losses) => set({ wins, losses }),
 
   setCalibrationStep: (step) => set({ calibrationStep: step }),
+  setTutorialLearned: (learned) =>
+    set((state) => (state.tutorialLearned === learned ? {} : { tutorialLearned: learned })),
+  setCinematic: (cinematic) =>
+    set((state) => (state.cinematic === cinematic ? {} : { cinematic })),
+  setAltitude: (altitude) => set((state) => (state.altitude === altitude ? {} : { altitude })),
+  setRunStats: (stats) => set({ runStats: stats }),
 
   publishEvent: () => {},
   setPublishEvent: (pub) => set({ publishEvent: pub }),
@@ -198,7 +251,8 @@ export const useOverlayStore = create<OverlayState>((set) => ({
     set((state) => ({
       ...OVERLAY_RESET,
       wins: state.wins,
-      losses: state.losses
+      losses: state.losses,
+      tutorialLearned: state.tutorialLearned
     }))
 }));
 

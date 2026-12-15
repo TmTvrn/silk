@@ -1,0 +1,105 @@
+import React, { useEffect, useRef } from "react";
+import { usePlayerStore } from "./hudStore";
+import { GAMEPLAY_TUNING } from "../../core/engine/ArenaConfig";
+
+/** Fling stage thresholds (PlayerStateUtils.triggerFling): stage 2 >= 0.427, stage 3 >= 0.8. */
+const STAGE2 = 0.427;
+const STAGE3 = 0.8;
+const STAGE_COLORS = {
+  1: { fill: "linear-gradient(90deg, #15803d, #22c55e)", glow: "rgba(34, 197, 94, 0.55)" },
+  2: { fill: "linear-gradient(90deg, #b45309, #f5a524)", glow: "rgba(245, 165, 36, 0.7)" },
+  3: { fill: "linear-gradient(90deg, #be123c, #ff2d55 70%, #ff7a9a)", glow: "rgba(255, 45, 85, 0.95)" }
+} as const;
+
+/**
+ * Footer tension meter. The dim fill is the reel capacity (the maximum tension the current
+ * line length allows); the bright fill is live tension, coloured by fling stage. Driven straight
+ * from PlayerKinematicsSystem's per-frame "silk-tension-render-tick" without React re-renders.
+ */
+export const TensionMeter: React.FC = () => {
+  const tetherDamage = usePlayerStore((s) => s.tetherDamage);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const liveRef = useRef<HTMLDivElement | null>(null);
+  const capRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const tensionConfig = GAMEPLAY_TUNING.PLAYER.TENSION;
+    const minLen = GAMEPLAY_TUNING.REEL.MIN_LENGTH;
+    const maxLen = GAMEPLAY_TUNING.REEL.MAX_LENGTH;
+    let lastLive = -1;
+    let lastCap = -1;
+    let lastStage = 0;
+    let capacity = 0.15;
+
+    const handleTensionTick = (e: Event) => {
+      const detail = (e as CustomEvent<{ tension?: number; maxLength?: number }>).detail;
+      if (!detail) return;
+      const tension = Math.max(0, Math.min(1, detail.tension ?? 0));
+
+      if (typeof detail.maxLength === "number") {
+        const reelProgress = (detail.maxLength - minLen) / Math.max(0.001, maxLen - minLen);
+        const maxAch = tensionConfig.MAX_ACHIEVABLE_TENSION;
+        capacity = Math.max(0.15, Math.min(maxAch, reelProgress * maxAch));
+      }
+
+      const live = Math.round(tension * 1000) / 10;
+      const cap = Math.round(Math.max(capacity, tension) * 1000) / 10;
+      const stage = tension >= STAGE3 ? 3 : tension >= STAGE2 ? 2 : 1;
+
+      if (liveRef.current && live !== lastLive) {
+        liveRef.current.style.width = `${live}%`;
+        lastLive = live;
+      }
+      if (capRef.current && cap !== lastCap) {
+        capRef.current.style.width = `${cap}%`;
+        lastCap = cap;
+      }
+      if (stage !== lastStage && liveRef.current && rootRef.current) {
+        const colors = STAGE_COLORS[stage];
+        liveRef.current.style.background = colors.fill;
+        liveRef.current.style.boxShadow = `0 0 10px ${colors.glow}, 0 0 2px ${colors.glow}`;
+        rootRef.current.dataset.stage = String(stage);
+        lastStage = stage;
+      }
+    };
+
+    window.addEventListener("silk-tension-render-tick", handleTensionTick);
+    return () => window.removeEventListener("silk-tension-render-tick", handleTensionTick);
+  }, []);
+
+  return (
+    <div className="silk-meter" ref={rootRef} data-stage="1">
+      <span className="silk-meter-title">TENSION</span>
+      <div className="silk-meter-body">
+        <div className="silk-meter-track">
+          <div className="silk-meter-zone silk-meter-zone-2" />
+          <div className="silk-meter-zone silk-meter-zone-3" />
+          <div className="silk-meter-cap" ref={capRef} />
+          <div className="silk-meter-live" ref={liveRef} />
+          <div className="silk-meter-grid" />
+          <div className="silk-meter-marker silk-meter-marker-2" />
+          <div className="silk-meter-marker silk-meter-marker-3" />
+        </div>
+        <div className="silk-meter-labels">
+          <span className="silk-meter-label silk-meter-label-1">SLACK</span>
+          <span className="silk-meter-label silk-meter-label-2">TAUT</span>
+          <span className="silk-meter-label silk-meter-label-3">OVERLOAD</span>
+        </div>
+      </div>
+      <div
+        className="silk-line"
+        title="Line integrity: three overload snaps and the tether breaks"
+      >
+        <span className="silk-line-label">LINE</span>
+        <div className="silk-line-leds">
+          {[0, 1, 2].map((idx) => (
+            <div
+              key={idx}
+              className={`led-dot silk-line-led ${idx < tetherDamage ? "led-red" : "led-green"}`}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
