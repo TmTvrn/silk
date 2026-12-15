@@ -13,6 +13,7 @@ import {
 } from "../../core/ecs/Components";
 import { SystemContext } from "../../core/engine/SystemContext";
 import { GameEvent } from "../../core/events/GameEvents";
+import { ArenaAtmosphere } from "../mesh/ArenaAtmosphere";
 import * as BABYLON from "@babylonjs/core";
 
 export class ParallaxScrollSystem implements ISystem {
@@ -126,20 +127,26 @@ export class ParallaxScrollSystem implements ISystem {
     }
 
     const defaultCameraY = POST_PROCESSING_PRESETS.CAMERA.DEFAULT_POS.y;
-    const cameraYOffset = scene.activeCamera ? scene.activeCamera.position.y - defaultCameraY : 0.0;
+    const camera = scene.activeCamera;
+    const cameraYOffset = camera ? camera.position.y - defaultCameraY : 0.0;
 
-    const leftWall = scene.getMeshByName("leftWall");
-    const rightWall = scene.getMeshByName("rightWall");
-    const backdropWall = scene.getMeshByName("shaftBackdropWall");
-    if (leftWall && rightWall) {
-      const defaultWallY = ARENA_CONFIG.VERTICAL.WALL_GEOMETRY_HEIGHT * 0.1;
-      leftWall.position.y = defaultWallY + cameraYOffset;
-      rightWall.position.y = defaultWallY + cameraYOffset;
-      if (backdropWall) {
-        backdropWall.position.y = defaultWallY + cameraYOffset;
-      }
+    // Layered shaft atmosphere: walls, ledges, ticks and the parallax backdrop
+    // all scroll by the same world offset; perspective provides the parallax.
+    const atmosphere = ArenaAtmosphere.forScene(scene);
+    if (atmosphere) {
+      const engine = scene.getEngine();
+      const aspect = camera ? engine.getAspectRatio(camera) : 0.5625;
+      const fov = camera ? camera.fov : 0.8;
+      atmosphere.sync(
+        interpolatedOffset,
+        defaultCameraY + cameraYOffset,
+        camera ? camera.position.z : POST_PROCESSING_PRESETS.CAMERA.DEFAULT_POS.z,
+        aspect,
+        Math.tan(fov * 0.5)
+      );
     }
 
+    // Legacy hook: any other mesh tagged "scrolling_*" still wraps with the shaft.
     if (!this.cachedScrollables) {
       this.cachedScrollables = scene.meshes.filter(
         (m) => typeof m.metadata?.type === "string" && m.metadata.type.startsWith("scrolling_")

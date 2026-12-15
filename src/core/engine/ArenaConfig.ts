@@ -426,12 +426,18 @@ export const CAMERA_TUNING = {
 export const POST_PROCESSING_PRESETS = {
   RENDERER: {
     SAMPLES: 4,
-    BLOOM_THRESHOLD: 0.45,
-    BLOOM_WEIGHT: 1.35,
-    BLOOM_KERNEL: 64,
-    VIGNETTE_WEIGHT: 3.2,
-    EXPOSURE: 1.05,
-    CONTRAST: 1.45,
+    // Bloom only catches true emissive hot-spots (> ~0.85 linear) and stays a
+    // soft halo, so bright bodies glow without dissolving into white blobs.
+    BLOOM_THRESHOLD: 0.85,
+    BLOOM_WEIGHT: 0.45,
+    BLOOM_KERNEL: 56,
+    BLOOM_SCALE: 0.5,
+    VIGNETTE_WEIGHT: 2.0,
+    // ACES crushes the toe hard; lower contrast + slightly higher exposure keeps
+    // a readable value range in the dark shaft.
+    EXPOSURE: 1.15,
+    CONTRAST: 1.12,
+    ENVIRONMENT_INTENSITY: 1.2,
     AMBIENT_LIGHT_INTENSITY: 0.05,
     DIR_LIGHT_INTENSITY: 2.8,
     SHADOW_MAP_SIZE: 1024,

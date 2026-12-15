@@ -5,8 +5,17 @@ const permutation = new Uint8Array(256);
 for (let i = 0; i < 256; i++) {
   permutation[i] = i;
 }
+// Fixed-seed shuffle (mulberry32) so procedural textures are identical every run.
+let seedState = 0x5f3759df;
+function seededRandom(): number {
+  seedState = (seedState + 0x6d2b79f5) >>> 0;
+  let t = seedState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
 for (let i = 255; i > 0; i--) {
-  const j = Math.floor(Math.random() * (i + 1));
+  const j = Math.floor(seededRandom() * (i + 1));
   const temp = permutation[i];
   permutation[i] = permutation[j];
   permutation[j] = temp;

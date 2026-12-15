@@ -83,81 +83,14 @@ export class RenderSystem implements ISystem {
     camera.fovMode = BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED;
 
     // Procedural, self-contained IBL: no network fetch, renders identically offline.
+    // Characters are glossy, so this map provides their key reflection and the
+    // cool rim on silhouette edges (see ProceduralEnvironment).
     this.scene!.environmentTexture = createProceduralEnvironment(this.scene!);
-    this.scene!.environmentIntensity = 1.45;
+    this.scene!.environmentIntensity = preset.RENDERER.ENVIRONMENT_INTENSITY;
 
-    const ambientLight = new BABYLON.HemisphericLight(
-      "ambientLight",
-      new BABYLON.Vector3(0, 1, 0),
-      this.scene!
-    );
-    ambientLight.intensity = 0.08;
-
-    const dirLight = new BABYLON.DirectionalLight(
-      "dirLight",
-      new BABYLON.Vector3(-0.35, -0.75, 0.55),
-      this.scene!
-    );
-    dirLight.intensity = 1.65;
-    dirLight.diffuse = new BABYLON.Color3(1.0, 1.0, 1.0);
-
-    const dirFillLight = new BABYLON.DirectionalLight(
-      "dirFillLight",
-      new BABYLON.Vector3(0.35, -0.75, 0.55),
-      this.scene!
-    );
-    dirFillLight.intensity = 1.35;
-    dirFillLight.diffuse = new BABYLON.Color3(1.0, 1.0, 1.0);
-    dirFillLight.setEnabled(true);
-
-    const pointLightsConfigs = [
-      {
-        name: "leftPointLight",
-        pos: new BABYLON.Vector3(-13.5, 14.0, -1.0),
-        intensity: 1.45,
-        range: 34.0,
-        diffuse: new BABYLON.Color3(0.87, 0.99, 0.0)
-      },
-      {
-        name: "rightPointLight",
-        pos: new BABYLON.Vector3(13.5, 14.0, -1.0),
-        intensity: 1.45,
-        range: 34.0,
-        diffuse: new BABYLON.Color3(1.0, 1.0, 1.0)
-      }
-    ];
-
-    pointLightsConfigs.forEach((cfg) => {
-      const pl = new BABYLON.PointLight(cfg.name, cfg.pos, this.scene!);
-      pl.intensity = cfg.intensity;
-      pl.range = cfg.range;
-      pl.diffuse = cfg.diffuse;
-      pl.setEnabled(true);
-    });
-
-    const lowerBackLight = new BABYLON.SpotLight(
-      "shaftLowerBackUplight",
-      new BABYLON.Vector3(0.0, -8.5, -7.5),
-      new BABYLON.Vector3(0.0, 1.0, 0.55),
-      Math.PI * 0.42,
-      2.8,
-      this.scene!
-    );
-    lowerBackLight.intensity = 3.8;
-    lowerBackLight.range = 58.0;
-    lowerBackLight.diffuse = new BABYLON.Color3(0.1, 0.0, 0.25);
-
-    const uplightConfigs = [
-      { name: "leftShaftUplight", pos: new BABYLON.Vector3(-10.5, -9.0, -4.2) },
-      { name: "rightShaftUplight", pos: new BABYLON.Vector3(10.5, -9.0, -4.2) }
-    ];
-
-    uplightConfigs.forEach((cfg) => {
-      const uplight = new BABYLON.PointLight(cfg.name, cfg.pos, this.scene!);
-      uplight.intensity = 1.95;
-      uplight.range = 32.0;
-      uplight.diffuse = new BABYLON.Color3(1.0, 1.0, 1.0);
-    });
+    // Direct lights live in LightingSystem: it initialises first, so its four
+    // lights own the 4 per-material light slots. Extra lights here would never
+    // reach any material, and a shadow map nothing samples is wasted GPU time.
 
     const pipeline = new BABYLON.DefaultRenderingPipeline("defaultPipeline", true, this.scene!, [
       camera
@@ -168,11 +101,12 @@ export class RenderSystem implements ISystem {
     pipeline.bloomThreshold = preset.RENDERER.BLOOM_THRESHOLD;
     pipeline.bloomWeight = preset.RENDERER.BLOOM_WEIGHT;
     pipeline.bloomKernel = preset.RENDERER.BLOOM_KERNEL;
+    pipeline.bloomScale = preset.RENDERER.BLOOM_SCALE;
 
     pipeline.imageProcessingEnabled = true;
     pipeline.imageProcessing.vignetteEnabled = true;
     pipeline.imageProcessing.vignetteWeight = preset.RENDERER.VIGNETTE_WEIGHT;
-    pipeline.imageProcessing.vignetteColor = new BABYLON.Color4(0.05, 0.0, 0.1, 1);
+    pipeline.imageProcessing.vignetteColor = new BABYLON.Color4(0.03, 0.0, 0.07, 1);
     pipeline.imageProcessing.exposure = preset.RENDERER.EXPOSURE;
     pipeline.imageProcessing.contrast = preset.RENDERER.CONTRAST;
 
@@ -185,17 +119,7 @@ export class RenderSystem implements ISystem {
     pipeline.chromaticAberration.radialIntensity = 1.2;
     this.pipeline = pipeline;
 
-    this.scene!.lights.forEach((light) => {
-      light.specular.set(0, 0, 0);
-    });
-
-    const shadowGen = new BABYLON.ShadowGenerator(preset.RENDERER.SHADOW_MAP_SIZE, dirLight);
-    shadowGen.usePercentageCloserFiltering = true;
-    shadowGen.filteringQuality = BABYLON.ShadowGenerator.QUALITY_MEDIUM;
-    shadowGen.darkness = preset.RENDERER.SHADOW_DARKNESS;
-
-    // This automatically registers shadows to already-spawned entities (Player/Weaver)
-    this.visualRegistry.setSceneAndShadows(this.scene!, shadowGen);
+    this.visualRegistry.setSceneAndShadows(this.scene!, null);
 
     this.broker.publish(GameEvent.GAME_BOOT_PROGRESS, {
       status: "Building 3D arena geometry..."

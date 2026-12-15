@@ -3,25 +3,86 @@ import { ISystem } from "../../contracts/ISystem";
 import { SystemPhase, InitPhase } from "../../contracts/SystemPhase";
 import { GameEvent } from "../../core/events/GameEvents";
 import { SystemContext } from "../../core/engine/SystemContext";
+import { POST_PROCESSING_PRESETS } from "../../core/engine/ArenaConfig";
+import { WeaverAIComponent } from "../../core/ecs/Components";
+import { ArenaAtmosphere } from "../mesh/ArenaAtmosphere";
 import * as BABYLON from "@babylonjs/core";
+
+/**
+ * Scene lighting + mood director.
+ *
+ * Babylon materials use at most 4 lights (scene creation order), and this
+ * system initialises before RenderSystem, so the four lights created here are
+ * THE lights every character sees:
+ *   0 shaftKeyLight    ivory key from upper-front-left (form + highlights)
+ *   1 shaftRimLight    cool cyan back light (top-edge rim on chitin / silk)
+ *   2 weaverEmotionLight  follows the Weaver, carries its hue; berserk / death flash
+ *   3 shaftAmbientLight   hemispheric teal-sky / violet-ground fill; berserk ember
+ *
+ * Mood (all driven by sim dt, never wall-clock):
+ *   - berserk (Weaver < 50% HP): red-orange shaft tint with a slow pulse
+ *   - Weaver death: white-gold flash decaying over ~1 s of sim time
+ *   - player at 1 HP: subtle red pulse (backdrop edges + post vignette)
+ *   - player death: dim, blood-tinted shaft
+ *   - GAME_RESET restores the calm palette.
+ */
+
+const TWO_PI = Math.PI * 2;
+const FLASH_DURATION = 1.0;
+const IMPACT_DECAY = 3.5;
+const BERSERK_PULSE_HZ = 0.4;
+const LOW_HP_PULSE_HZ = 1.1;
+
+const KEY_CALM = new BABYLON.Color3(1.0, 0.94, 0.86);
+const KEY_DANGER = new BABYLON.Color3(1.0, 0.62, 0.45);
+const RIM_CALM = new BABYLON.Color3(0.55, 0.86, 1.0);
+const RIM_DANGER = new BABYLON.Color3(1.0, 0.55, 0.4);
+const SKY_CALM = new BABYLON.Color3(0.42, 0.52, 0.72);
+const SKY_DANGER = new BABYLON.Color3(1.0, 0.3, 0.14);
+const GROUND_CALM = new BABYLON.Color3(0.1, 0.05, 0.16);
+const GROUND_DANGER = new BABYLON.Color3(0.38, 0.06, 0.02);
+const WEAVER_IDLE = new BABYLON.Color3(0.38, 0.32, 0.75);
+const WEAVER_BERSERK = new BABYLON.Color3(1.0, 0.231, 0.122); // #ff3b1f
+const FLASH_GOLD = new BABYLON.Color3(1.0, 0.86, 0.58);
+const IMPACT_HOT = new BABYLON.Color3(1.0, 0.6, 0.72);
+const VIGNETTE_CALM = new BABYLON.Color3(0.03, 0.0, 0.07);
+const VIGNETTE_EMBER = new BABYLON.Color3(0.5, 0.07, 0.02);
+const VIGNETTE_BLOOD = new BABYLON.Color3(0.62, 0.0, 0.03);
+
+function approach(value: number, target: number, step: number): number {
+  if (value < target) return Math.min(target, value + step);
+  if (value > target) return Math.max(target, value - step);
+  return value;
+}
 
 export class LightingSystem implements ISystem {
   readonly phase = SystemPhase.RenderSync;
   readonly initPhase = InitPhase.World;
 
   private _tracker = new SubscriptionTracker();
-  private weaverLight: BABYLON.PointLight | null = null;
-  private weaverKeyLight: BABYLON.SpotLight | null = null;
+  private keyLight: BABYLON.DirectionalLight | null = null;
   private rimLight: BABYLON.DirectionalLight | null = null;
-  private fillLights: BABYLON.PointLight[] = [];
-  private targetColor = new BABYLON.Color3(1.0, 1.0, 1.0);
-  private currentColor = new BABYLON.Color3(1.0, 1.0, 1.0);
+  private weaverLight: BABYLON.PointLight | null = null;
+  private ambientLight: BABYLON.HemisphericLight | null = null;
 
-private flashTimer = 0.0;
-  private isFlashing = false;
+  private readonly hueColor = WEAVER_IDLE.clone();
+  private readonly weaverColor = WEAVER_IDLE.clone();
+  private readonly tmpColor = new BABYLON.Color3();
+  private readonly tmpColor2 = new BABYLON.Color3();
 
+  private simTime = 0;
+  private danger = 0;
+  private dangerTarget = 0;
+  private lowHp = 0;
+  private lowHpTarget = 0;
+  private playerDeath = 0;
+  private playerDead = false;
+  private flashAge = -1;
+  private flashX = 0;
+  private flashY = 30;
+  private impact = 0;
   private duckIntensity = 1.0;
-  private sceneLights: { light: BABYLON.Light; baseIntensity: number }[] = [];
+  private exposureApplied = -1;
 
   constructor(private context: SystemContext) {}
 
@@ -29,186 +90,271 @@ private flashTimer = 0.0;
     const scene = this.context.visualQuery.getScene();
     if (!scene) return;
 
-    this.weaverLight = new BABYLON.PointLight(
-      "weaverEmotionLight",
-      new BABYLON.Vector3(0, 5, -5),
+    this.keyLight = new BABYLON.DirectionalLight(
+      "shaftKeyLight",
+      new BABYLON.Vector3(0.36, -0.58, 0.73),
       scene
     );
-    this.weaverLight.intensity = 2.0;
-    this.weaverLight.range = 18.0;
-    this.weaverLight.diffuse = this.currentColor;
-    this.weaverLight.specular = new BABYLON.Color3(0.3, 0.3, 0.3);
-
-    this.weaverKeyLight = new BABYLON.SpotLight(
-      "weaverCarapaceKeyLight",
-      new BABYLON.Vector3(0, 6, -11),
-      new BABYLON.Vector3(0.08, -0.18, 1.0),
-      Math.PI * 0.34,
-      2.4,
-      scene
-    );
-    this.weaverKeyLight.intensity = 3.0;
-    this.weaverKeyLight.range = 28.0;
-    this.weaverKeyLight.diffuse = new BABYLON.Color3(1.0, 1.0, 1.0);
-    this.weaverKeyLight.specular = new BABYLON.Color3(0.4, 0.4, 0.4);
+    this.keyLight.intensity = 1.25;
+    this.keyLight.diffuse = KEY_CALM.clone();
+    this.keyLight.specular = new BABYLON.Color3(0.22, 0.21, 0.2);
 
     this.rimLight = new BABYLON.DirectionalLight(
-      "rimLight",
-      new BABYLON.Vector3(-0.22, 0.28, -0.94),
+      "shaftRimLight",
+      new BABYLON.Vector3(0.12, -0.5, -0.86),
       scene
     );
-    this.rimLight.intensity = 1.8;
-    this.rimLight.diffuse = new BABYLON.Color3(1.0, 1.0, 1.0);
-    this.rimLight.specular = new BABYLON.Color3(0.3, 0.3, 0.3);
+    this.rimLight.intensity = 1.6;
+    this.rimLight.diffuse = RIM_CALM.clone();
+    this.rimLight.specular = new BABYLON.Color3(0.45, 0.7, 0.85);
 
-    // Cache all other existing environment lights
-    scene.lights.forEach((light) => {
-      if (light !== this.weaverLight && light !== this.weaverKeyLight && light !== this.weaverKeyLight) {
-        this.sceneLights.push({ light, baseIntensity: light.intensity });
-      }
-    });
-
-    // Add fill lights distributed throughout the arena for uniform lighting
-    const fillLightPositions = [
-      new BABYLON.Vector3(-8, 20, -8),
-      new BABYLON.Vector3(8, 20, -8),
-      new BABYLON.Vector3(-8, 0, -8),
-      new BABYLON.Vector3(8, 0, -8),
-      new BABYLON.Vector3(-8, -20, -8),
-      new BABYLON.Vector3(8, -20, -8),
-      new BABYLON.Vector3(0, 30, -10),
-      new BABYLON.Vector3(0, -30, -10)
-    ];
-
-    for (let i = 0; i < fillLightPositions.length; i++) {
-      const fillLight = new BABYLON.PointLight(
-        `fillLight_${i}`,
-        fillLightPositions[i],
-        scene
-      );
-      fillLight.intensity = 0.6;
-      fillLight.range = 25.0;
-      fillLight.diffuse = new BABYLON.Color3(0.95, 0.97, 1.0);
-      fillLight.specular = new BABYLON.Color3(0.2, 0.2, 0.2);
-      this.fillLights.push(fillLight);
-    }
-
-this._tracker.add(
-      this.context.broker.subscribe(GameEvent.WEAVER_STATE_CHANGE, (payload) => {
-        this.setWeaverPhaseHue(payload.hue);
-      })
+    this.weaverLight = new BABYLON.PointLight(
+      "weaverEmotionLight",
+      new BABYLON.Vector3(0, 34, -5.5),
+      scene
     );
+    this.weaverLight.intensity = 1.6;
+    this.weaverLight.range = 18.0;
+    this.weaverLight.diffuse = this.weaverColor.clone();
+    this.weaverLight.specular = new BABYLON.Color3(0.2, 0.2, 0.2);
+
+    this.ambientLight = new BABYLON.HemisphericLight(
+      "shaftAmbientLight",
+      new BABYLON.Vector3(0.1, 1, -0.25),
+      scene
+    );
+    this.ambientLight.intensity = 0.38;
+    this.ambientLight.diffuse = SKY_CALM.clone();
+    this.ambientLight.groundColor = GROUND_CALM.clone();
+    this.ambientLight.specular = new BABYLON.Color3(0, 0, 0);
+
+    const broker = this.context.broker;
 
     this._tracker.add(
-      this.context.broker.subscribe(GameEvent.WEAVER_DAMAGED, (payload) => {
-        if (payload && payload.amount >= 25) {
-          this.duckIntensity = 0.15;
+      broker.subscribe(GameEvent.WEAVER_STATE_CHANGE, (payload) => {
+        if (payload.hue) this.setWeaverHue(payload.hue);
+        if (payload.state.endsWith("(BERSERK)")) {
+          this.dangerTarget = 1;
+        } else if (payload.state.includes("DEFEATED")) {
+          this.dangerTarget = 0;
         }
       })
     );
 
     this._tracker.add(
-      this.context.broker.subscribe(GameEvent.PLAYER_DAMAGED, (payload) => {
+      broker.subscribe(GameEvent.WEAVER_HEALTH_CHANGED, ({ hp, maxHp }) => {
+        if (hp <= 0 || maxHp <= 0) {
+          this.dangerTarget = 0;
+        } else {
+          this.dangerTarget = hp / maxHp < 0.5 ? 1 : 0;
+        }
+      })
+    );
+
+    this._tracker.add(
+      broker.subscribe(GameEvent.PLAYER_HEALTH_CHANGED, ({ hp }) => {
+        this.lowHpTarget = hp > 0 && hp <= 1 ? 1 : 0;
+      })
+    );
+
+    this._tracker.add(
+      broker.subscribe(GameEvent.WEAVER_DAMAGED, (payload) => {
+        if (payload && payload.amount > 0) {
+          this.impact = 1;
+          if (payload.amount >= 25) this.duckIntensity = Math.min(this.duckIntensity, 0.6);
+          this.captureWeaverPosition();
+        }
+      })
+    );
+
+    this._tracker.add(
+      broker.subscribe(GameEvent.PLAYER_DAMAGED, (payload) => {
         if (payload && payload.amount > 0 && payload.source !== "TETHER_SNAP") {
-          this.duckIntensity = 0.15;
+          this.duckIntensity = Math.min(this.duckIntensity, 0.7);
         }
       })
     );
 
     this._tracker.add(
-      this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
-        this.triggerFlash();
+      broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        this.captureWeaverPosition();
+        this.flashAge = 0;
+        this.dangerTarget = 0;
       })
     );
 
     this._tracker.add(
-      this.context.broker.subscribe(GameEvent.PLAYER_DIED, () => {
-        this.triggerFlash();
+      broker.subscribe(GameEvent.PLAYER_DIED, () => {
+        this.playerDead = true;
+        this.lowHpTarget = 0;
       })
     );
+
+    this._tracker.add(
+      broker.subscribe(GameEvent.GAME_RESET, () => {
+        this.danger = 0;
+        this.dangerTarget = 0;
+        this.lowHp = 0;
+        this.lowHpTarget = 0;
+        this.playerDeath = 0;
+        this.playerDead = false;
+        this.flashAge = -1;
+        this.impact = 0;
+        this.duckIntensity = 1.0;
+        this.hueColor.copyFrom(WEAVER_IDLE);
+        this.weaverColor.copyFrom(WEAVER_IDLE);
+      })
+    );
+  }
+
+  private captureWeaverPosition(): void {
+    const node = this.context.visualQuery.getTransformNode(this.context.refs.weaver);
+    if (node) {
+      this.flashX = node.position.x;
+      this.flashY = node.position.y;
+    }
+  }
+
+  private setWeaverHue(hex: string): void {
+    const c = ColorCache.getColor(hex);
+    const lum = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+    // "#121212"-style hues mean "no accent": keep a cool violet carapace light.
+    if (lum < 0.12) this.hueColor.copyFrom(WEAVER_IDLE);
+    else this.hueColor.copyFrom(c);
   }
 
   public update(dt: number): void {
-if (!this.weaverLight) return;
-
-    if (this.duckIntensity < 1.0) {
-      this.duckIntensity = Math.min(1.0, this.duckIntensity + dt * 5.0);
-    }
-
-    // Duck PBR Environment intensity
     const scene = this.context.visualQuery.getScene();
-    if (scene) {
-      scene.environmentIntensity = 1.45 * this.duckIntensity;
-    }
+    if (!scene || !this.weaverLight) return;
 
-    // Duck direct lights
-    for (let i = 0; i < this.sceneLights.length; i++) {
-      const item = this.sceneLights[i];
-      if (item.light && !item.light.isDisposed) {
-        item.light.intensity = item.baseIntensity * this.duckIntensity;
+    this.simTime += dt;
+    const t = this.simTime;
+
+    // ---- mood state (sim time) ----
+    this.danger = approach(this.danger, this.dangerTarget, dt * (this.flashAge >= 0 ? 4.0 : 1.4));
+    this.lowHp = approach(this.lowHp, this.lowHpTarget, dt * 2.5);
+    this.playerDeath = approach(this.playerDeath, this.playerDead ? 1 : 0, dt * (this.playerDead ? 8 : 3));
+    this.impact = Math.max(0, this.impact - dt * IMPACT_DECAY);
+    if (this.duckIntensity < 1.0) this.duckIntensity = Math.min(1.0, this.duckIntensity + dt * 4.0);
+
+    let flash = 0;
+    if (this.flashAge >= 0) {
+      this.flashAge += dt;
+      const k = this.flashAge / FLASH_DURATION;
+      if (k >= 1) {
+        this.flashAge = -1;
+      } else {
+        const attack = Math.min(1, this.flashAge / 0.03);
+        flash = attack * (1 - k) * (1 - k);
       }
     }
+
+    const dangerPulse = 0.78 + 0.22 * Math.sin(t * TWO_PI * BERSERK_PULSE_HZ);
+    const dangerLevel = this.danger * dangerPulse;
+    const beat = 0.5 + 0.5 * Math.sin(t * TWO_PI * LOW_HP_PULSE_HZ);
+    const lowPulse = this.lowHp * (0.35 + 0.65 * beat * beat);
+
+    // Track the Live Weaver hue (strike/dash accents change within states).
+    const ai = this.context.stores.get<WeaverAIComponent>("weaverAI").get(this.context.refs.weaver);
+    if (ai && ai.hue) this.setWeaverHue(ai.hue);
+
+    // ---- lights ----
+    const duck = this.duckIntensity * (1 - this.playerDeath * 0.35);
+    if (this.keyLight) {
+      BABYLON.Color3.LerpToRef(KEY_CALM, KEY_DANGER, this.danger * 0.55, this.keyLight.diffuse);
+      this.keyLight.intensity = (1.25 + flash * 0.8) * duck;
+    }
+    if (this.rimLight) {
+      BABYLON.Color3.LerpToRef(RIM_CALM, RIM_DANGER, this.danger * 0.3, this.rimLight.diffuse);
+      this.rimLight.intensity = 1.6 * duck;
+    }
+    if (this.ambientLight) {
+      BABYLON.Color3.LerpToRef(SKY_CALM, SKY_DANGER, dangerLevel, this.ambientLight.diffuse);
+      BABYLON.Color3.LerpToRef(GROUND_CALM, GROUND_DANGER, dangerLevel, this.ambientLight.groundColor);
+      this.ambientLight.intensity = (0.38 + dangerLevel * 0.3) * duck;
+    }
+
+    BABYLON.Color3.LerpToRef(this.hueColor, WEAVER_BERSERK, this.danger, this.tmpColor);
+    BABYLON.Color3.LerpToRef(this.weaverColor, this.tmpColor, Math.min(1, dt * 5.0), this.weaverColor);
+    BABYLON.Color3.LerpToRef(this.weaverColor, FLASH_GOLD, Math.min(1, flash * 1.5), this.weaverLight.diffuse);
+    this.weaverLight.intensity = (1.6 + dangerLevel * 1.4 + this.impact * 2.5) * duck + flash * 7.0;
+    this.weaverLight.range = 18.0 + flash * 20.0;
 
     const weaverNode = this.context.visualQuery.getTransformNode(this.context.refs.weaver);
-    if (weaverNode) {
-      this.weaverLight.position.copyFrom(weaverNode.position);
-      this.weaverLight.position.y = weaverNode.position.y + 1.4;
-      this.weaverLight.position.z = weaverNode.position.z - 5.5;
+    let wx = this.flashX;
+    let wy = this.flashY;
+    if (weaverNode && this.flashAge < 0) {
+      wx = weaverNode.position.x;
+      wy = weaverNode.position.y;
+      this.weaverLight.position.set(wx, wy + 1.4, weaverNode.position.z - 5.5);
+    } else if (this.flashAge >= 0) {
+      this.weaverLight.position.set(this.flashX, this.flashY, -6.0);
+    }
 
-      if (this.weaverKeyLight) {
-        this.weaverKeyLight.position.set(
-          weaverNode.position.x - 1.6,
-          weaverNode.position.y + 2.6,
-          weaverNode.position.z - 11.0
-        );
-        this.weaverKeyLight.direction.set(0.12, -0.18, 1.0);
+    scene.environmentIntensity =
+      POST_PROCESSING_PRESETS.RENDERER.ENVIRONMENT_INTENSITY * duck + flash * 0.25;
+
+    // ---- atmosphere ----
+    const atmosphere = ArenaAtmosphere.forScene(scene);
+    if (atmosphere) {
+      atmosphere.setMood(t, dangerLevel, lowPulse, this.playerDeath, 1.0 + this.danger * 0.15 + flash * 0.35);
+
+      if (flash > 0) {
+        const ring = 3.0 + (this.flashAge / FLASH_DURATION) * 40.0;
+        atmosphere.setFlash(this.flashX, this.flashY, flash * 0.95, ring, FLASH_GOLD.r, FLASH_GOLD.g, FLASH_GOLD.b);
+      } else if (this.impact > 0) {
+        const ring = 2.0 + (1 - this.impact) * 16.0;
+        atmosphere.setFlash(this.flashX, this.flashY, this.impact * 0.3, ring, IMPACT_HOT.r, IMPACT_HOT.g, IMPACT_HOT.b);
+      } else {
+        atmosphere.setFlash(this.flashX, this.flashY, 0, 0, 0, 0, 0);
+      }
+
+      // Weaver light spill on the shaft behind it (hue, berserk ember).
+      const spill = 0.035 + dangerLevel * 0.06;
+      this.weaverColor.scaleToRef(spill, this.tmpColor2);
+      atmosphere.setWeaverGlow(wx, wy, 1.0, 9.5 + dangerLevel * 3.0, this.tmpColor2.r, this.tmpColor2.g, this.tmpColor2.b);
+
+      const playerNode = this.context.visualQuery.getTransformNode(this.context.refs.player);
+      if (playerNode) {
+        atmosphere.setHeroGlow(playerNode.position.x, playerNode.position.y, this.playerDead ? 0 : 0.16);
       }
     }
 
-    if (this.isFlashing) {
-      this.flashTimer -= dt;
-      if (this.flashTimer <= 0) {
-        this.isFlashing = false;
+    // ---- post-process mood (plain fields: no material invalidation) ----
+    const ip = scene.imageProcessingConfiguration;
+    if (ip) {
+      const preset = POST_PROCESSING_PRESETS.RENDERER;
+      ip.vignetteWeight =
+        preset.VIGNETTE_WEIGHT + dangerLevel * 0.7 + lowPulse * 0.9 + this.playerDeath * 1.0;
+      BABYLON.Color3.LerpToRef(VIGNETTE_CALM, VIGNETTE_EMBER, dangerLevel * 0.6, this.tmpColor);
+      BABYLON.Color3.LerpToRef(
+        this.tmpColor,
+        VIGNETTE_BLOOD,
+        Math.max(lowPulse * 0.6, this.playerDeath * 0.85),
+        this.tmpColor
+      );
+      ip.vignetteColor.r = this.tmpColor.r;
+      ip.vignetteColor.g = this.tmpColor.g;
+      ip.vignetteColor.b = this.tmpColor.b;
+
+      // Exposure is a setter that invalidates materials: only touch it while it changes.
+      const exposure = preset.EXPOSURE * (1 + flash * 0.1);
+      if (Math.abs(exposure - this.exposureApplied) > 1e-3) {
+        ip.exposure = exposure;
+        this.exposureApplied = exposure;
       }
-      BABYLON.Color3.LerpToRef(
-        this.currentColor,
-        this.targetColor,
-        Math.min(1, dt * 5.0),
-        this.currentColor
-      );
-    } else {
-      BABYLON.Color3.LerpToRef(
-        this.currentColor,
-        this.targetColor,
-        Math.min(1, dt * 4),
-        this.currentColor
-      );
     }
-
-    this.weaverLight.diffuse.copyFrom(this.currentColor);
-    if (this.weaverKeyLight) {
-      this.weaverKeyLight.intensity = this.isFlashing ? 4.5 : 3.0;
-    }
-  }
-
-  private triggerFlash(): void {
-    this.isFlashing = true;
-    this.flashTimer = 0.6;
-    this.currentColor.set(3.0, 3.0, 3.0);
-  }
-
-  private setWeaverPhaseHue(colorHex: string): void {
-    this.targetColor.copyFrom(ColorCache.getColor(colorHex));
   }
 
   public dispose(): void {
     this._tracker.clear();
-    if (this.weaverLight) this.weaverLight.dispose();
-    if (this.weaverKeyLight) this.weaverKeyLight.dispose();
+    if (this.keyLight) this.keyLight.dispose();
     if (this.rimLight) this.rimLight.dispose();
-    for (const fillLight of this.fillLights) {
-      fillLight.dispose();
-    }
-    this.fillLights = [];
+    if (this.weaverLight) this.weaverLight.dispose();
+    if (this.ambientLight) this.ambientLight.dispose();
+    this.keyLight = null;
+    this.rimLight = null;
+    this.weaverLight = null;
+    this.ambientLight = null;
   }
 }

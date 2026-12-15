@@ -139,15 +139,24 @@ async function main() {
   await qa("setHoldFire", true);
   const struggle = ["up", "down", "left", "right"];
 
-  // Real input only. Commit to one wall per attempt (opposite the Weaver for
-  // maximum rope stretch), hold into it, struggle free if webbed.
+  // Real input only. Commit to one wall per attempt, hold into it, struggle free if webbed.
   async function chargeAttempt(maxSeconds) {
     let s = await qa("snapshot");
-    const dir = (s.weaver.x || 0) > 0 ? "left" : "right";
-    const res = { dir, best: 0, reached: false, escapes: 0 };
+    // Cling to the wall on the Weaver's side (reachable on a short rope); as the Weaver
+    // patrols away the rope stretches and tension builds.
+    let dir = (s.weaver.x || 0) > 0 ? "right" : "left";
+    const res = { dir, best: 0, reached: false, escapes: 0, flips: 0 };
     const iters = Math.round(maxSeconds / 0.2);
+    let airborneIters = 0;
     for (let i = 0; i < iters; i++) {
       s = await qa("snapshot");
+      // A real player who can't reach one wall swings for the other one.
+      airborneIters = s.player.state === "WALL_STICKING" ? 0 : airborneIters + 1;
+      if (airborneIters >= 15) {
+        dir = dir === "left" ? "right" : "left";
+        res.flips++;
+        airborneIters = 0;
+      }
       if (s.player.isWebTrapped) {
         await qa("setKeys", { [struggle[res.escapes % 4]]: true });
         await qa("stepSim", 0.1);
@@ -193,13 +202,15 @@ async function main() {
       s = await qa("snapshot");
     }
     if (s.player.state !== "WALL_STICKING") attempts.push(await chargeAttempt(6));
-    await qa("primeTension", 0.95);
+    // Only prime if the real charge fell short of stage 3 (disclosed in telemetry).
+    const pre = await qa("snapshot");
+    if ((pre.player.tension || 0) < 0.8) await qa("primeTension", 0.95);
     await qa("setKeys", {});
     fling = await qa("stepUntil", "WEAVER_DAMAGED", 1.6, 2 / 60);
     attempts.push(fling.fired);
     if (fling.fired) break;
   }
-  await shot("03", "fling_impact", "Stage-3 fling impact against the Weaver (2 frames after the damage event). Fixture: tension primed to 0.95 at release.", { meta: { flingHit: fling, attempts } });
+  await shot("03", "fling_impact", "Stage-3 fling impact against the Weaver (2 frames after the damage event). Fixture (only if the real charge fell short): tension primed to 0.95 at release; see match.qaPrimedTensionFixture.", { meta: { flingHit: fling, attempts } });
 
   // ── 04: Mid-fight hazards + projectile telegraphs ──────────────────────
   // Each act starts from a clean, re-seeded state so earlier outcomes can't cascade.
@@ -225,7 +236,7 @@ async function main() {
     await qa("setKeys", { left: true });
     await qa("stepSim", 1.0);
     await qa("setKeys", {});
-    const ev = await qa("stepUntil", "WEAVER_SHOOT", 3.0, 0.18);
+    const ev = await qa("stepUntil", "WEAVER_SHOOT", 6.0, 0.22);
     await shot("05", "berserk_escalation", "Weaver below 50% HP: berserk escalation phase under pressure.", { meta: { berserkShoot: ev } });
   }
 

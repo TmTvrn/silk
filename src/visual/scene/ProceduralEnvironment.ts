@@ -5,10 +5,19 @@ import * as BABYLON from "@babylonjs/core";
  *
  * Replaces the remote `environmentSpecular.env` dependency so the game renders
  * identically offline, inside sandboxed iframes, and in headless capture runs.
- * Lighting layout (camera sits at -Z looking +Z):
- *   - cool overhead softbox for crisp top-edge rim highlights
- *   - two key softboxes behind the camera (upper-left / upper-right)
- *   - faint violet floor bounce and a teal horizon band for silhouette separation
+ *
+ * Most character materials are glossy (metallic / clear-coat), so this map IS
+ * their lighting. Layout (camera sits at -Z looking +Z):
+ *   - a wide ivory key softbox behind the camera (upper-left): the centre of
+ *     every glossy body reflects it, so the pearl larva reads bright and
+ *     dark chitin gets a soft form highlight;
+ *   - a dim lavender fill on the right so shadow sides keep some shape;
+ *   - a cool cyan-white "rim dome" behind the play plane (+Z). Grazing
+ *     reflections (silhouette edges, boosted by Fresnel) sample this region,
+ *     which gives every glossy character a crisp cool rim against the dark shaft;
+ *   - a darker band between them (directions perpendicular to the view) so the
+ *     key highlight and the rim read as separate shapes;
+ *   - a teal skylight from the shaft opening above and a faint violet floor bounce.
  */
 
 const FACE_SIZE = 64;
@@ -46,45 +55,55 @@ function smoothstep(e0: number, e1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-const KEY_LEFT = normalize([-0.55, 0.45, -0.7]);
-const KEY_RIGHT = normalize([0.6, 0.35, -0.72]);
-const TOP = normalize([0.0, 1.0, -0.15]);
+const KEY = normalize([-0.36, 0.42, -0.83]);
+const FILL = normalize([0.7, -0.08, -0.71]);
+const RIM_TOP = normalize([0.0, 0.58, 0.81]);
+const RIM_LEFT = normalize([-0.62, 0.2, 0.76]);
 
 /** Linear-space radiance for a world direction. Kept <= 1.0 for an LDR texture. */
 function radiance(dir: Vec3): Vec3 {
   const y = dir[1];
-  const sky = smoothstep(-0.35, 0.75, y);
+  const z = dir[2];
 
-  let r = 0.018 + sky * 0.075;
-  let g = 0.016 + sky * 0.078;
-  let b = 0.03 + sky * 0.11;
+  // Deep violet ambient base with a teal skylight from the shaft opening.
+  const sky = smoothstep(-0.25, 1.0, y);
+  let r = 0.02 + sky * 0.03;
+  let g = 0.015 + sky * 0.062;
+  let b = 0.042 + sky * 0.078;
 
-  // Overhead softbox
-  const top = Math.pow(Math.max(0, dot(dir, TOP)), 18.0) * 0.95;
-  r += top * 0.86;
-  g += top * 0.92;
-  b += top * 1.0;
+  // Wide ivory key softbox behind the camera, plus a tighter hot core.
+  const keyDot = Math.max(0, dot(dir, KEY));
+  const key = Math.pow(keyDot, 2.6) * 0.78 + Math.pow(keyDot, 36.0) * 0.32;
+  r += key * 1.0;
+  g += key * 0.94;
+  b += key * 0.86;
 
-  // Key softboxes behind the camera
-  const kl = Math.pow(Math.max(0, dot(dir, KEY_LEFT)), 26.0) * 0.9;
-  r += kl * 0.95;
-  g += kl * 0.97;
-  b += kl * 1.0;
+  // Cool lavender fill from the right.
+  const fill = Math.pow(Math.max(0, dot(dir, FILL)), 4.0) * 0.2;
+  r += fill * 0.72;
+  g += fill * 0.7;
+  b += fill * 1.0;
 
-  const kr = Math.pow(Math.max(0, dot(dir, KEY_RIGHT)), 30.0) * 0.75;
-  r += kr * 0.82;
-  g += kr * 0.78;
-  b += kr * 1.0;
+  // Darken the band perpendicular to the view so key and rim stay separate.
+  const band = Math.exp(-z * z * 9.0) * (1.0 - sky * 0.6);
+  const bandScale = 1.0 - band * 0.55;
+  r *= bandScale;
+  g *= bandScale;
+  b *= bandScale;
 
-  // Teal horizon band and violet floor bounce for figure/ground separation
-  const horizon = Math.exp(-y * y * 30.0) * 0.06;
-  r += horizon * 0.25;
-  g += horizon * 0.85;
-  b += horizon * 0.9;
+  // Rim dome behind the play plane: what silhouette edges reflect.
+  const back = smoothstep(0.05, 0.9, z);
+  const rimTop = Math.pow(Math.max(0, dot(dir, RIM_TOP)), 3.0);
+  const rimLeft = Math.pow(Math.max(0, dot(dir, RIM_LEFT)), 6.0);
+  const rim = back * 0.34 + rimTop * 0.46 + rimLeft * 0.22;
+  r += rim * 0.5;
+  g += rim * 0.84;
+  b += rim * 0.98;
 
-  const floor = smoothstep(0.1, -0.9, y) * 0.035;
+  // Faint violet floor bounce.
+  const floor = smoothstep(0.1, -0.9, y) * 0.03;
   r += floor * 0.7;
-  g += floor * 0.2;
+  g += floor * 0.25;
   b += floor * 1.0;
 
   return [Math.min(1, r), Math.min(1, g), Math.min(1, b)];
