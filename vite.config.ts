@@ -19,6 +19,8 @@ export default defineConfig({
   server: {
     port: 5114,
     strictPort: true,
+    // QA_NO_HMR=1 keeps headless capture runs stable while files change underneath them.
+    hmr: process.env.QA_NO_HMR ? false : undefined,
   },
   build: {
     chunkSizeWarningLimit: 12000,

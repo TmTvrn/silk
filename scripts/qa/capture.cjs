@@ -169,7 +169,12 @@ async function main() {
   }
 
   const charge = await chargeAttempt(9);
-  await shot("02", "wall_charge_overload", "Player stuck to the wall, tether stretched toward overload (stage 3 charge).", { meta: { charge } });
+  {
+    const s2 = await qa("snapshot");
+    const t = s2.player.tension || 0;
+    const stage = t >= 0.8 ? "stage 3 (overload)" : t >= 0.427 ? "stage 2 (taut)" : "stage 1 (slack)";
+    await shot("02", "wall_charge", `Player clinging to the wall charging the tether; live tension ${t.toFixed(2)} = ${stage}.`, { meta: { charge } });
+  }
 
   // ── 03: Fling impact peak ──────────────────────────────────────────────
   // Fixture: stored tension primed to 0.95 (stage 3) right before the real release,

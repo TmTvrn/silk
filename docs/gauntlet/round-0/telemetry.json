@@ -1,0 +1,1472 @@
+{
+  "generatedAt": "2026-12-15T02:38:55.587Z",
+  "url": "http://localhost:4173/",
+  "seed": 1337,
+  "wallClockMs": 79030,
+  "bootMs": 7142,
+  "browser": {
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": [],
+    "externalOrigins": []
+  },
+  "totals": {
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "failedRequests": 0,
+    "hudOverflowShots": [
+      "10"
+    ],
+    "brokenImages": 0
+  },
+  "shots": [
+    {
+      "id": "00",
+      "file": "00_boot_title_gate.png",
+      "description": "Boot complete; title/gesture gate awaiting player input.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 0,
+        "frozen": false,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": false,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 0,
+          "scrollSpeed": 6.75,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 5,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 0,
+          "y": 28.6,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 0,
+          "y": 34
+        },
+        "entities": {
+          "total": 28,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 0,
+          "pendingParticleRequests": 2
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": true,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 5,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 100,
+          "weaverMaxHp": 100,
+          "weaverState": "PATROLLING CEILING"
+        },
+        "render": {
+          "fps": 1.4,
+          "lastStepCostMs": 0,
+          "meshes": 1050,
+          "activeMeshes": 206,
+          "materials": 124,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "WEAVER_STATE_CHANGE": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "bootMs": 7142
+    },
+    {
+      "id": "01",
+      "file": "01_opening.png",
+      "description": "Match start: player hanging from the Weaver's tether; calibration prompt.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 1.417,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 9.6,
+          "scrollSpeed": 6.79,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 5,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 7.694,
+          "y": 23.677,
+          "vx": 8.431,
+          "vy": 0.971,
+          "tension": 0.15,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#dffe00",
+          "x": 6.375,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 1,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 0,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 5,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 1.5,
+          "lastStepCostMs": 14.3,
+          "meshes": 1050,
+          "activeMeshes": 204,
+          "materials": 124,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 85,
+          "WEAVER_SHOOT": 1,
+          "CAMERA_SHAKE_TRIGGERED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      }
+    },
+    {
+      "id": "02",
+      "file": "02_wall_charge_overload.png",
+      "description": "Player stuck to the wall, tether stretched toward overload (stage 3 charge).",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 10.417,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 71.5,
+          "scrollSpeed": 7.068,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": true,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 4,
+          "maxHp": 5,
+          "state": "WALL_STICKING",
+          "x": -14.2,
+          "y": 22.918,
+          "vx": 0,
+          "vy": -7.068,
+          "tension": 0.416,
+          "tetherLength": 18.957,
+          "tetherMax": 18.957,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": 0
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 2.888,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 2,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "HOLD — CHARGING TETHER",
+          "isPaused": false,
+          "playerHp": 4,
+          "playerState": "WALL_STICKING",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 2.2,
+          "lastStepCostMs": 5.5,
+          "meshes": 1050,
+          "activeMeshes": 277,
+          "materials": 138,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 625,
+          "WEAVER_SHOOT": 1,
+          "CAMERA_SHAKE_TRIGGERED": 4,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 1,
+          "WEAVER_WALL_HIT": 2,
+          "PLAYER_WALL_HIT": 2,
+          "PLAYER_STATE_CHANGE": 3,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "charge": {
+        "dir": "left",
+        "best": 0.416,
+        "reached": false,
+        "escapes": 0
+      }
+    },
+    {
+      "id": "03",
+      "file": "03_fling_impact.png",
+      "description": "Stage-3 fling impact against the Weaver (2 frames after the damage event). Fixture: tension primed to 0.95 at release.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 24.9,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 157.4,
+          "scrollSpeed": 4.577,
+          "weaverDamageCount": 1,
+          "qaHoldFireFixture": true,
+          "qaPrimedTensionFixture": 0.95
+        },
+        "player": {
+          "hp": 1,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 12.13,
+          "y": 28.689,
+          "vx": 18.884,
+          "vy": -33.431,
+          "tension": 0,
+          "tetherLength": 3.388,
+          "tetherMax": 30.606,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": 3,
+          "launchPower": 0,
+          "chargeTimer": 0
+        },
+        "weaver": {
+          "hp": 165,
+          "maxHp": 200,
+          "state": "STRIKING",
+          "hue": "#dffe00",
+          "x": 8.907,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 3,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 1,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 1,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 165,
+          "weaverMaxHp": 200,
+          "weaverState": "WEAVER STRIKE"
+        },
+        "render": {
+          "fps": 2.4,
+          "lastStepCostMs": 9.3,
+          "meshes": 1050,
+          "activeMeshes": 318,
+          "materials": 161,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 1494,
+          "WEAVER_SHOOT": 1,
+          "CAMERA_SHAKE_TRIGGERED": 58,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 6,
+          "WEAVER_WALL_HIT": 5,
+          "PLAYER_WALL_HIT": 5,
+          "PLAYER_STATE_CHANGE": 12,
+          "PLAYER_DAMAGED": 4,
+          "PLAYER_HEALTH_CHANGED": 4,
+          "WEAVER_BOUNCED": 1,
+          "WEAVER_STATE_CHANGE": 4,
+          "PROJECTILE_IMPACT": 1,
+          "UI_CALIBRATION_STEP_CHANGED": 1,
+          "UI_SFX_DING": 1,
+          "WEAVER_DAMAGED": 1,
+          "WEAVER_HEALTH_CHANGED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "flingHit": {
+        "fired": true,
+        "steps": 25,
+        "simSeconds": 24.9
+      },
+      "attempts": [
+        false,
+        {
+          "dir": "left",
+          "best": 0.429,
+          "reached": false,
+          "escapes": 0
+        },
+        false,
+        {
+          "dir": "right",
+          "best": 0.844,
+          "reached": true,
+          "escapes": 0
+        },
+        true
+      ]
+    },
+    {
+      "id": "04",
+      "file": "04_midfight_hazards.png",
+      "description": "Mid-fight at altitude 420: Weaver web volley in flight, wall hazards scrolling.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 30.467,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 468.4,
+          "scrollSpeed": 8.853,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 5,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": -2.707,
+          "y": 23.543,
+          "vx": -6.668,
+          "vy": -1.137,
+          "tension": 0.15,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#dffe00",
+          "x": -2.931,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 2,
+          "projectilesStuck": 1,
+          "wallBugs": 0,
+          "spikeBugs": 1,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 5,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 2.3,
+          "lastStepCostMs": 8.7,
+          "meshes": 1050,
+          "activeMeshes": 242,
+          "materials": 171,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 334,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
+          "WEAVER_SHOOT": 3,
+          "CAMERA_SHAKE_TRIGGERED": 2,
+          "WEAVER_WALL_HIT": 1,
+          "PROJECTILE_IMPACT": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "weaverShoot": {
+        "fired": true,
+        "steps": 165,
+        "simSeconds": 30.467
+      }
+    },
+    {
+      "id": "05",
+      "file": "05_berserk_escalation.png",
+      "description": "Weaver below 50% HP: berserk escalation phase under pressure.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 36.567,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 705.8,
+          "scrollSpeed": 14.878,
+          "weaverDamageCount": 1,
+          "qaHoldFireFixture": false,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 4,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": -6.732,
+          "y": 24.152,
+          "vx": -10.269,
+          "vy": -5.352,
+          "tension": 0.15,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 60,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": -9.203,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 1,
+          "projectilesStuck": 1,
+          "wallBugs": 1,
+          "spikeBugs": 0,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 4,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 60,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING CEILING (BERSERK)"
+        },
+        "render": {
+          "fps": 2.2,
+          "lastStepCostMs": 20.9,
+          "meshes": 1050,
+          "activeMeshes": 262,
+          "materials": 177,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 366,
+          "WEAVER_SHOOT": 2,
+          "CAMERA_SHAKE_TRIGGERED": 17,
+          "WEAVER_DAMAGED": 1,
+          "WEAVER_HEALTH_CHANGED": 1,
+          "WEAVER_STATE_CHANGE": 3,
+          "PROJECTILE_IMPACT": 2,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "berserkShoot": {
+        "fired": false,
+        "steps": 191,
+        "simSeconds": 36.567
+      }
+    },
+    {
+      "id": "06",
+      "file": "06_climax_weaver_shatter.png",
+      "description": "Killing blow: Weaver death cinematic at shatter peak (slow-motion).",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 36.883,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "WEAVER_DEATH",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 0.25,
+          "altitude": 706.2,
+          "scrollSpeed": 0.678,
+          "weaverDamageCount": 2,
+          "qaHoldFireFixture": false,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 4,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": -6.732,
+          "y": 24.152,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0.15,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 0,
+          "maxHp": 200,
+          "state": "DEFEATED",
+          "hue": "#000000",
+          "x": -9.504,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 1,
+          "projectilesStuck": 1,
+          "wallBugs": 1,
+          "spikeBugs": 0,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 4,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 0,
+          "weaverMaxHp": 200,
+          "weaverState": "WEAVER DEFEATED"
+        },
+        "render": {
+          "fps": 2.2,
+          "lastStepCostMs": 94,
+          "meshes": 1050,
+          "activeMeshes": 578,
+          "materials": 177,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 366,
+          "WEAVER_SHOOT": 2,
+          "CAMERA_SHAKE_TRIGGERED": 18,
+          "WEAVER_DAMAGED": 2,
+          "WEAVER_HEALTH_CHANGED": 2,
+          "WEAVER_STATE_CHANGE": 4,
+          "PROJECTILE_IMPACT": 2,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1,
+          "WEAVER_DIED": 2
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "weaverDied": {
+        "fired": true,
+        "steps": 19,
+        "simSeconds": 36.883
+      }
+    },
+    {
+      "id": "07",
+      "file": "07_victory_screen.png",
+      "description": "Victory overlay after the death cinematic.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 40.1,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "VICTORY",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": true,
+          "timeScale": 1,
+          "altitude": 706.2,
+          "scrollSpeed": 0,
+          "weaverDamageCount": 2,
+          "qaHoldFireFixture": false,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 4,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": -6.732,
+          "y": 24.152,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0.15,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 0,
+          "maxHp": 200,
+          "state": "DEFEATED",
+          "hue": "#000000",
+          "x": -9.693,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 0,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": true,
+          "overlayTitle": "VICTORY",
+          "overlaySubtitle": "The shaft is clear.",
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 4,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 0,
+          "weaverMaxHp": 200,
+          "weaverState": "WEAVER DEFEATED"
+        },
+        "render": {
+          "fps": 1.9,
+          "lastStepCostMs": 12.9,
+          "meshes": 1050,
+          "activeMeshes": 424,
+          "materials": 177,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 366,
+          "WEAVER_SHOOT": 2,
+          "CAMERA_SHAKE_TRIGGERED": 18,
+          "WEAVER_DAMAGED": 2,
+          "WEAVER_HEALTH_CHANGED": 2,
+          "WEAVER_STATE_CHANGE": 4,
+          "PROJECTILE_IMPACT": 2,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1,
+          "WEAVER_DIED": 2,
+          "GAME_WIN": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "gameWin": {
+        "fired": true,
+        "steps": 193,
+        "simSeconds": 40.1
+      }
+    },
+    {
+      "id": "08",
+      "file": "08_player_death_moment.png",
+      "description": "Lethal hit: player death cinematic moment (0.25s sim after the hit).",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 41.167,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "PLAYER_DEATH",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 0.2,
+          "altitude": 5.6,
+          "scrollSpeed": 0.592,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 0,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 1.848,
+          "y": 24.041,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": false,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 3.9,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 0,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 0,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 1.6,
+          "lastStepCostMs": 7.7,
+          "meshes": 1050,
+          "activeMeshes": 219,
+          "materials": 177,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 49,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1,
+          "PLAYER_DIED": 1,
+          "CAMERA_SHAKE_TRIGGERED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      }
+    },
+    {
+      "id": "09",
+      "file": "09_defeat_screen.png",
+      "description": "Defeat overlay.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 43.933,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "GAME_OVER",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": true,
+          "timeScale": 1,
+          "altitude": 9,
+          "scrollSpeed": 6.79,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 0,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 1.848,
+          "y": 24.041,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": false,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 6.375,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 0,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": true,
+          "overlayTitle": "DEFEATED",
+          "overlaySubtitle": "The line was severed.",
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 0,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 1.6,
+          "lastStepCostMs": 4,
+          "meshes": 1050,
+          "activeMeshes": 207,
+          "materials": 177,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 49,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1,
+          "PLAYER_DIED": 1,
+          "CAMERA_SHAKE_TRIGGERED": 1,
+          "GAME_OVER": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "gameOver": {
+        "fired": true,
+        "steps": 166,
+        "simSeconds": 43.933
+      }
+    },
+    {
+      "id": "10",
+      "file": "10_desktop_landscape_gameplay.png",
+      "description": "Same build at 1280x800 desktop viewport: cabinet framing + HUD layout.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "snapshot": {
+        "simSeconds": 45.85,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 12.6,
+          "scrollSpeed": 6.341,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 5,
+          "maxHp": 5,
+          "state": "WALL_STICKING",
+          "x": 14.2,
+          "y": 25.994,
+          "vx": 0,
+          "vy": -6.259,
+          "tension": 0,
+          "tetherLength": 6.058,
+          "tetherMax": 11.4,
+          "tetherAttached": true,
+          "isWebTrapped": true,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": 0
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 8.625,
+          "y": 34
+        },
+        "entities": {
+          "total": 26,
+          "projectilesActive": 1,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 1,
+          "pendingParticleRequests": 0
+        },
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 5,
+          "playerState": "WALL_STICKING",
+          "isWebTrapped": true,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 1.3,
+          "lastStepCostMs": 11,
+          "meshes": 1050,
+          "activeMeshes": 256,
+          "materials": 180,
+          "textures": 27,
+          "lights": 19,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 690,
+          "height": 1250
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 115,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
+          "WEAVER_SHOOT": 2,
+          "CAMERA_SHAKE_TRIGGERED": 2,
+          "PROJECTILE_IMPACT": 1,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1,
+          "PLAYER_WALL_HIT": 1,
+          "PLAYER_STATE_CHANGE": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          441,
+          41,
+          839,
+          759
+        ],
+        "viewport": [
+          1280,
+          800
+        ],
+        "overflowCount": 2,
+        "overflow": [
+          {
+            "el": "path",
+            "rect": [
+              857,
+              63,
+              866,
+              73
+            ]
+          },
+          {
+            "el": "led-red",
+            "rect": [
+              776,
+              85,
+              910,
+              91
+            ]
+          }
+        ],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      }
+    }
+  ]
+}

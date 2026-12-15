@@ -96,8 +96,8 @@ document, onboarding reference, and design record.
   │  · Spawns RafScheduler (requestAnimationFrame loop wrapper).        │
   │  · Mounts PerformanceClock (high-precision timer).                  │
   │  · Instantiates EventBroker and CommandBus.                         │
-  │  · Loads HavokPhysics.wasm with a 3000ms timeout race.              │
-  │    Fallback: local directory → Cloudflare CDN.                      │
+  │  · Loads the Vite-bundled HavokPhysics.wasm (8000ms timeout race).  │
+  │    No CDN fallback: the asset ships content-hashed in dist/assets.  │
   │  · Configures global gravity vector: G = [0, -9.81, 0] m/s².        │
   └─────────────────────────────────────────────────────────────────────┘
   ┌─────────────────────────────────────────────────────────────────────┐
@@ -105,7 +105,7 @@ document, onboarding reference, and design record.
   │                                                                     │
   │  · RenderSystem creates the Babylon.js Engine and Scene.            │
   │  · CameraSystem acquires the active FreeCamera.                     │
-  │  · Loads prefiltered environment specular map from BabylonJS CDN.   │
+  │  · Generates a procedural studio IBL cube (no network fetch).       │
   │  · Builds all static elevator shaft geometry (ArenaGeometry.ts).    │
   │  · Compiles PBR materials; generates procedural textures            │
   │    (ProceduralTextureGenerator.ts) on HTML5 Canvas contexts.        │
@@ -750,7 +750,7 @@ document, onboarding reference, and design record.
   Camera default position: [0, 14, -38]. Target: [0, 14, 0].
   Camera FOV mode: FOVMODE_HORIZONTAL_FIXED.
 
-  Environment texture: BabylonJS CDN environmentSpecular.env (PBR IBL).
+  Environment texture: procedural studio IBL cube (ProceduralEnvironment.ts), offline-safe.
   Environment intensity: 1.45. All light specular channels are zeroed to
   prevent double-specular on PBR materials (IBL handles specular).
 
@@ -1329,7 +1329,30 @@ document, onboarding reference, and design record.
     window.silkSetWallBugsAllowed(boolean)    — enable/disable wall bug spawns.
     window.silkSetHealthBugsAllowed(boolean)  — enable/disable health bug spawns.
 
-  Cheat key (K): Instantly kills the Weaver during active play for testing.
+  Cheat key (K): Instantly kills the Weaver. Dev server and ?qa=1 only; inert in
+  production builds.
+
+  Deterministic QA bridge  (src/core/qa/qaMode.ts + src/core/qa/QaBridge.ts)
+    Enabled only with ?qa=1 (optional &seed=N). Math.random is replaced by a seeded
+    PRNG, console/page errors are captured, and window.__silkQA exposes:
+      stepSim(seconds)           Freeze the RAF loop; advance exact 1/60 s ticks;
+                                 draw only the final frame.
+      stepUntil(event, max, +s)  Tick until a GameEvent fires, then +s seconds.
+      setKeys({left,right,up,down})  Real KeyboardEvents through PlayerInputSystem.
+      damageWeaver(n) / damagePlayer(n)  Real DAMAGE_REQUEST command pipeline.
+      restoreState(seed)         Reseed + full match reset; resolves after respawn.
+      setHoldFire(bool) / primeTension(v)  Labelled fixtures, echoed in snapshot().
+      snapshot()                 Telemetry: errors, match, player, weaver, entity
+                                 counts, HUD store state, render stats, events.
+    Systems register with explicit labels (SystemManager.register(sys, label)) so
+    lookups and profiler names survive production minification.
+
+  Capture harness  (scripts/qa/capture.cjs)
+    npm run build && npm run preview   (serves dist on :4173)
+    npm run qa:capture                 (writes qa-captures/latest/)
+    Produces 00_boot … 10_desktop PNGs + telemetry.json (console/page errors,
+    failed + external requests, per-shot HUD overflow/truncation audit).
+    Gauntlet rubric and round history: docs/gauntlet/.
 
   Source context script:
     scripts/create_source_context.js / .command
