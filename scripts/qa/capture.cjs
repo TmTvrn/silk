@@ -193,12 +193,11 @@ async function main() {
     return res;
   }
 
-  // One real attack cycle: charge on a wall, release, wait for the hit. Fixtures:
-  // Weaver fire held only while charging; tension primed only if the real charge fell
-  // short of stage 3. Every use is logged per cycle in telemetry (meta.fight).
+  // One real attack cycle: charge on a wall, release, wait for the hit. The only
+  // per-cycle fixture: tension primed if the real charge fell short of stage 3.
+  // Every use is logged per cycle in telemetry (meta.fight).
   const fight = [];
   async function flingCycle(label) {
-    await qa("setHoldFire", true);
     const charge = await chargeAttempt(7);
     const pre = await qa("snapshot");
     let primed = false;
@@ -208,7 +207,6 @@ async function main() {
     }
     await qa("setKeys", {});
     const hit = await qa("stepUntil", "WEAVER_DAMAGED", 1.8, 2 / 60);
-    await qa("setHoldFire", false);
     const post = await qa("snapshot");
     const entry = {
       label,
@@ -233,13 +231,12 @@ async function main() {
   // ignores damage. Hazards, volleys and all Weaver damage remain real. Reported as
   // match.qaPlayerImmuneFixture; the defeat path (08-10) runs without it.
   await qa("setPlayerImmune", true);
-  await qa("setHoldFire", true);
   const charge = await chargeAttempt(9);
   {
     const s2 = await qa("snapshot");
     const t = s2.player.tension || 0;
     const stage = t >= 0.8 ? "stage 3 (overload)" : t >= 0.427 ? "stage 2 (taut)" : "stage 1 (slack)";
-    await shot("02", "wall_charge", `Player clinging to the wall charging the tether; live tension ${t.toFixed(2)} = ${stage}. Fixture: Weaver fire held while charging.`, { meta: { charge } });
+    await shot("02", "wall_charge", `Player clinging to the wall charging the tether; live tension ${t.toFixed(2)} = ${stage}.`, { meta: { charge } });
   }
 
   // ── 03: First fling impact ─────────────────────────────────────────────
@@ -257,7 +254,6 @@ async function main() {
       const c = await flingCycle("first-retry");
       if (c.hit) hit = { fired: true };
     }
-    await qa("setHoldFire", false);
     await shot("03", "fling_impact", "First stage-3 fling impact against the Weaver, same match (2 frames after the damage event).", { meta: { fight: [...fight] } });
   }
 

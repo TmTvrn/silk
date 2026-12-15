@@ -255,7 +255,12 @@ export function installQaBridge(engine: Engine): void {
         state: ai?.state ?? null,
         hue: ai?.hue ?? null,
         x: round(wT?.x),
-        y: round(wT?.y)
+        y: round(wT?.y),
+        vx: round(velocities.get(refs.weaver)?.x),
+        desiredVx: round(ai?.desiredVelocityX),
+        timeInState: round(ai?.timeInState),
+        telegraphKind: ai?.telegraphKind ?? "NONE",
+        telegraphProgress: round(ai?.telegraphProgress ?? 0)
       },
       entities: {
         total: context.world.count(),

@@ -58,7 +58,7 @@ telemetry contradicts) earns nothing.
 Shots 01–07 are ONE continuous match driven by real keyboard input: every point of Weaver
 damage comes from a real stage-3 fling, and altitude/hazards evolve naturally. The per-cycle
 log is in `telemetry.fight`. Labelled fixtures, all reported in telemetry:
-- `match.qaHoldFireFixture`: Weaver volleys held **only while the harness is charging** on a wall.
+- `match.qaHoldFireFixture`: available but **no longer used** by the capture (always false).
 - `match.qaPrimedTensionFixture` / `fight[].primedFixture`: stored tension set to 0.95 at release,
   used **only if** a real charge fell short of stage 3.
 - `match.qaPlayerImmuneFixture`: during the continuous fight (02–07) the scripted player, which
