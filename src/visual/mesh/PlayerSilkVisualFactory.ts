@@ -14,16 +14,24 @@ import {
  */
 export const PLAYER_LARVA_VISUAL = {
   /** Visual enlargement over the gameplay capsule so the hero reads at 720x1280 and 1280x800. */
-  SCALE: 1.22,
+  SCALE: 1.28,
   BODY_ALBEDO: new BABYLON.Color3(0.94, 0.91, 0.84),
   HEAD_ALBEDO: new BABYLON.Color3(0.97, 0.94, 0.88),
   /** Self-illumination floor so the pearl body never sinks into the dark shaft. */
   BASE_EMISSIVE: new BABYLON.Color3(0.3, 0.29, 0.27),
-  RIM_COLOR: new BABYLON.Color3(0.58, 0.92, 1.0),
-  RIM_INTENSITY: 1.35,
-  RIM_POWER: 2.1,
+  RIM_COLOR: new BABYLON.Color3(0.62, 0.95, 1.0),
+  /** Tighter, hotter rim: a crisp cyan-white edge line just inside the dark outline. */
+  RIM_INTENSITY: 1.7,
+  RIM_POWER: 2.6,
   HALO_COLOR: new BABYLON.Color3(0.5, 0.84, 1.0),
-  HALO_ALPHA: 0.2,
+  /** Faint cyan presence beyond the dark backing (never a bright disc over the hero). */
+  HALO_ALPHA: 0.14,
+  /**
+   * Inverted-hull ink outline (local units, pushed along the normals): a crisp near-black
+   * silhouette line so the pearl body reads against white bursts, the reticle and bloom.
+   */
+  OUTLINE_WIDTH: 0.1,
+  OUTLINE_COLOR: new BABYLON.Color3(0.016, 0.006, 0.04),
   /**
    * The larva renders in its own rendering group (depth cleared before it), so impact
    * bursts, sparks and overlays drawn in group 0 can never swallow the hero.
@@ -34,10 +42,11 @@ export const PLAYER_LARVA_VISUAL = {
   IMPACT_RIM_BOOST: 1.0,
   /** Hot cyan-white impact glow (rim tint, halo flare). */
   IMPACT_GLOW_COLOR: new BABYLON.Color3(0.78, 0.98, 1.0),
-  /** Dark soft backing behind the larva while flung/at impact: keeps the pearl body
-   * readable against white bursts and bloom (a drop-shadow, not a black outline). */
-  BACKING_ALPHA_LAUNCH: 0.5,
-  BACKING_ALPHA_IMPACT: 0.88,
+  /** Dark soft backing behind the larva (always on, deeper while flung, near-opaque at
+   * impact and on a hit): keeps the pearl body readable against white bursts and bloom. */
+  BACKING_ALPHA_BASE: 0.34,
+  BACKING_ALPHA_LAUNCH: 0.58,
+  BACKING_ALPHA_IMPACT: 0.92,
   /** Damage flash: a white flash vanishes on a pearl body, so the hero flashes hot red-pink. */
   HIT_FLASH_COLOR: new BABYLON.Color3(1.0, 0.26, 0.3),
   COCOON_STRAND_COLOR: new BABYLON.Color3(0.93, 0.88, 1.0),
@@ -55,6 +64,7 @@ export interface PlayerLarvaRig {
   haloMaterial: BABYLON.StandardMaterial;
   backing: BABYLON.Mesh;
   backingMaterial: BABYLON.StandardMaterial;
+  outlineMaterial: BABYLON.StandardMaterial;
   cocoonRoot: BABYLON.TransformNode;
   cocoonLayers: BABYLON.Mesh[];
   cocoonStrandMaterial: BABYLON.StandardMaterial;
@@ -129,6 +139,38 @@ function surfaceWrap(
     { path: points, radius: tubeRadius, tessellation: 5, cap: BABYLON.Mesh.NO_CAP },
     scene
   );
+}
+
+/**
+ * Inverted-hull outline: a copy of `source` pushed out along its normals, drawn with front
+ * faces culled so only the rim beyond the silhouette shows. Zero shader work, one draw call.
+ */
+function buildOutlineHull(
+  source: BABYLON.Mesh,
+  name: string,
+  width: number,
+  material: BABYLON.Material,
+  scene: BABYLON.Scene
+): BABYLON.Mesh | null {
+  const positions = source.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+  const normals = source.getVerticesData(BABYLON.VertexBuffer.NormalKind);
+  const indices = source.getIndices();
+  if (!positions || !normals || !indices) return null;
+  const pushed = new Float32Array(positions.length);
+  for (let i = 0; i < positions.length; i++) pushed[i] = positions[i] + normals[i] * width;
+  const hull = new BABYLON.Mesh(name, scene);
+  const vd = new BABYLON.VertexData();
+  vd.positions = pushed;
+  vd.normals = Float32Array.from(normals);
+  vd.indices = Uint32Array.from(indices);
+  vd.applyToMesh(hull, false);
+  hull.position.copyFrom(source.position);
+  hull.rotation.copyFrom(source.rotation);
+  hull.scaling.copyFrom(source.scaling);
+  hull.material = material;
+  hull.isPickable = false;
+  hull.receiveShadows = false;
+  return hull;
 }
 
 function mergeOrFirst(meshes: BABYLON.Mesh[], name: string): BABYLON.Mesh {
@@ -270,6 +312,21 @@ export async function decoratePlayerSilkVisual(
   head.material = headMat;
   head.parent = pMesh;
 
+  // ── Ink outline (inverted hulls of body + head) ───────────────────────────
+  const outlineMat = new BABYLON.StandardMaterial("playerOutlineMat", scene);
+  outlineMat.disableLighting = true;
+  outlineMat.diffuseColor.set(0, 0, 0);
+  outlineMat.specularColor.set(0, 0, 0);
+  outlineMat.emissiveColor = PLAYER_LARVA_VISUAL.OUTLINE_COLOR.clone();
+  outlineMat.backFaceCulling = true;
+  outlineMat.cullBackFaces = false;
+  outlineMat.fogEnabled = false;
+  const outlineW = PLAYER_LARVA_VISUAL.OUTLINE_WIDTH;
+  const bodyHull = buildOutlineHull(body, "player_larva_outline_body", outlineW, outlineMat, scene);
+  if (bodyHull) bodyHull.parent = pMesh;
+  const headHull = buildOutlineHull(head, "player_larva_outline_head", outlineW, outlineMat, scene);
+  if (headHull) headHull.parent = pMesh;
+
   // Big dark Knight-style eyes facing the camera (-Z).
   for (let side = -1; side <= 1; side += 2) {
     const eye = BABYLON.MeshBuilder.CreateSphere(
@@ -353,17 +410,18 @@ export async function decoratePlayerSilkVisual(
   halo.position.set(0, 0, R * 0.2);
   halo.material = haloMat;
   halo.isPickable = false;
-  halo.alphaIndex = 1;
+  halo.alphaIndex = 0;
   halo.parent = pMesh;
 
-  // ── Dark soft backing (normal alpha blend, drawn before the additive halo) ──
+  // ── Dark soft backing (normal alpha blend, drawn AFTER the additive halo so the
+  // glow survives only beyond it: dark near the silhouette, faint cyan further out) ──
   const backingMat = new BABYLON.StandardMaterial("playerBackingMat", scene);
   backingMat.disableLighting = true;
   backingMat.diffuseColor.set(0, 0, 0);
   backingMat.specularColor.set(0, 0, 0);
   backingMat.emissiveColor.set(0.01, 0.0, 0.03);
   backingMat.opacityTexture = getCharacterSoftGlowTexture(scene);
-  backingMat.alpha = 0.0;
+  backingMat.alpha = PLAYER_LARVA_VISUAL.BACKING_ALPHA_BASE;
   backingMat.alphaMode = BABYLON.Engine.ALPHA_COMBINE;
   backingMat.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
   backingMat.backFaceCulling = false;
@@ -371,14 +429,13 @@ export async function decoratePlayerSilkVisual(
   backingMat.fogEnabled = false;
   const backing = BABYLON.MeshBuilder.CreatePlane(
     "player_larva_backing",
-    { width: R * 3.8, height: H * 1.32 },
+    { width: R * 4.2, height: H * 1.4 },
     scene
   );
   backing.position.set(0, 0, R * 0.45);
   backing.material = backingMat;
   backing.isPickable = false;
-  backing.alphaIndex = 0;
-  backing.setEnabled(false);
+  backing.alphaIndex = 1;
   backing.parent = pMesh;
 
   // ── Web-trap cocoon (hidden until TraversalState.isWebTrapped) ────────────
@@ -470,6 +527,7 @@ export async function decoratePlayerSilkVisual(
     haloMaterial: haloMat,
     backing,
     backingMaterial: backingMat,
+    outlineMaterial: outlineMat,
     cocoonRoot,
     cocoonLayers,
     cocoonStrandMaterial: strandMat,

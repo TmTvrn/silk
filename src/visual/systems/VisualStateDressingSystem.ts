@@ -87,6 +87,8 @@ export class VisualStateDressingSystem implements ISystem {
 
   private readonly _tracker = new SubscriptionTracker();
   private readonly poseDriver: WeaverPoseDriver;
+  /** The in-world larva hidden while the title screen is up (it has its own larva). */
+  private titleHiddenLarva: BABYLON.TransformNode | null = null;
 
   constructor(private context: SystemContext) {
     this.poseDriver = new WeaverPoseDriver(context);
@@ -115,7 +117,11 @@ export class VisualStateDressingSystem implements ISystem {
       })
     );
     this._tracker.add(
+      this.context.broker.subscribe(GameEvent.GAME_STARTED, () => this.revealTitleLarva())
+    );
+    this._tracker.add(
       this.context.broker.subscribe(GameEvent.GAME_RESET, () => {
+        this.revealTitleLarva();
         this.berserkFlag = false;
         this.berserkBlend = 0.0;
         this.weaverFlash = 0.0;
@@ -223,7 +229,27 @@ export class VisualStateDressingSystem implements ISystem {
     this.updateAestheticDressing(dt);
   }
 
-  public render(): void {}
+  /**
+   * Title world: before the match starts the in-world larva is hidden (the title screen
+   * hangs its own larva from the "I"). Edge-triggered so the death effect, which may hide
+   * or clone larva parts mid-match, is never overridden.
+   */
+  public render(): void {
+    if (this.context.runtime.gameStarted) {
+      if (this.titleHiddenLarva) this.revealTitleLarva();
+      return;
+    }
+    const pNode = this.context.visualQuery.getTransformNode(this.context.refs.player);
+    if (!pNode || pNode === this.titleHiddenLarva) return;
+    pNode.setEnabled(false);
+    this.titleHiddenLarva = pNode;
+  }
+
+  private revealTitleLarva(): void {
+    const node = this.titleHiddenLarva;
+    this.titleHiddenLarva = null;
+    if (node && !node.isDisposed()) node.setEnabled(true);
+  }
 
   private updateAestheticDressing(dt: number): void {
     this.dressPlayer(dt);
@@ -314,23 +340,26 @@ export class VisualStateDressingSystem implements ISystem {
       this.playerFlash * 0.8,
       rig.haloMaterial.emissiveColor
     );
+    // Impact and hits never add light around the hero (that is what washed it out inside
+    // white bursts); the flare goes to the rim, the surroundings go darker instead.
     rig.haloMaterial.alpha =
-      PLAYER_LARVA_VISUAL.HALO_ALPHA * (trapped ? 1.3 : 1.0) +
-      this.playerFlash * 0.3 +
-      launch * 0.1 +
-      impact * 0.2;
-    // The flare spreads wide (beyond the dark backing) instead of piling light on the body.
-    const haloScale = 1.0 + impact * 0.45 + launch * 0.12;
+      PLAYER_LARVA_VISUAL.HALO_ALPHA * (trapped ? 1.3 : 1.0) * (1.0 - impact * 0.6) +
+      this.playerFlash * 0.12 +
+      launch * 0.05;
+    const haloScale = 1.0 + launch * 0.1;
     rig.halo.scaling.set(haloScale, haloScale, 1.0);
 
-    // Dark soft backing: separates the pearl body from white bursts and bloom.
+    // Dark soft backing (always on): separates the pearl body from white bursts, the
+    // reticle and bloom; deepest at impact and on a hit.
     const backingAlpha = Math.max(
+      PLAYER_LARVA_VISUAL.BACKING_ALPHA_BASE,
       launch * PLAYER_LARVA_VISUAL.BACKING_ALPHA_LAUNCH,
-      impact * PLAYER_LARVA_VISUAL.BACKING_ALPHA_IMPACT
+      impact * PLAYER_LARVA_VISUAL.BACKING_ALPHA_IMPACT,
+      this.playerFlash * PLAYER_LARVA_VISUAL.BACKING_ALPHA_LAUNCH
     );
     rig.backingMaterial.alpha = backingAlpha;
-    const showBacking = backingAlpha > 0.01;
-    if (rig.backing.isEnabled(false) !== showBacking) rig.backing.setEnabled(showBacking);
+    const backingScale = 1.0 + impact * 0.3 + launch * 0.08;
+    rig.backing.scaling.set(backingScale, backingScale, 1.0);
 
     this.dressCocoon(
       dt,

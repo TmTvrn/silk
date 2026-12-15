@@ -1,23 +1,41 @@
 import * as BABYLON from "@babylonjs/core";
 import { createCharacterGlowMaterial, getCharacterSoftGlowTexture } from "./CharacterGlowTextures";
+import { CharacterRimMaterialPlugin } from "./CharacterRimMaterialPlugin";
 
 type HealthBugVariant = "NORMAL" | "SPIKED_TOP" | "SPIKED_RIGHT" | "SPIKED_BOTTOM" | "SPIKED_LEFT";
 
-/** Fauna colour language (visual only). GREEN = pickup, RED/ORANGE = danger. */
+/**
+ * Fauna shape + colour language (visual only; gameplay sizes live in the bug systems).
+ *  - Health bug: plump nectar firefly, warm green-gold glow, a glowing PLUS glyph on its sac.
+ *  - Wall bug: broad, flat, armoured isopod hugging the wall; warm umber plates with an ember
+ *    rim and a saw-row of ember-orange serrations along its open edge.
+ *  - Spike bug: tall, narrow, glossy-black walker with an urchin fan of hot-red needles.
+ */
 export const FAUNA_VISUAL = {
-  HEALTH_GREEN_ALBEDO: new BABYLON.Color3(0.22, 0.74, 0.32),
-  /** Softer than the hero: pickups glow, they never out-shine the larva. */
-  HEALTH_GREEN_EMISSIVE: new BABYLON.Color3(0.11, 0.4, 0.16),
-  HEALTH_GLOW: new BABYLON.Color3(0.3, 0.92, 0.4),
-  HEALTH_GLOW_ALPHA: 0.13,
-  /** Visual scale of the whole health bug (gameplay sticky surface untouched). */
-  HEALTH_BUG_SCALE: 0.7,
-  HEALTH_SHELL: new BABYLON.Color3(0.05, 0.09, 0.07),
+  HEALTH_NECTAR_ALBEDO: new BABYLON.Color3(0.7, 0.86, 0.22),
+  /** Warm green-gold "restore" sac: softer than the hero, never teal. */
+  HEALTH_NECTAR_EMISSIVE: new BABYLON.Color3(0.5, 0.66, 0.08),
+  HEALTH_GLOW: new BABYLON.Color3(0.82, 1.0, 0.3),
+  HEALTH_GLOW_ALPHA: 0.2,
+  /** The PLUS glyph: the one icon no hazard shares. */
+  HEALTH_PLUS: new BABYLON.Color3(1.45, 1.36, 0.72),
+  /** Visual scale of the whole health bug: about the larva's size, never bigger. */
+  HEALTH_BUG_SCALE: 1.02,
+  HEALTH_SHELL: new BABYLON.Color3(0.05, 0.07, 0.04),
   HEALTH_SPIKE: new BABYLON.Color3(1.0, 0.16, 0.1),
-  WALL_BUG_BAND: new BABYLON.Color3(0.78, 0.27, 0.04),
-  WALL_BUG_GRIP: new BABYLON.Color3(0.62, 0.38, 0.1),
-  WALL_BUG_SPIKE: new BABYLON.Color3(1.15, 0.16, 0.08),
-  SPIKE_BUG_EYE: new BABYLON.Color3(1.0, 0.58, 0.05)
+  WALL_BUG_PLATE: new BABYLON.Color3(0.075, 0.05, 0.042),
+  WALL_BUG_RIM: new BABYLON.Color3(1.0, 0.46, 0.12),
+  WALL_BUG_SERRATION: new BABYLON.Color3(1.35, 0.36, 0.03),
+  WALL_BUG_GRIP: new BABYLON.Color3(0.34, 0.23, 0.11),
+  SPIKE_BUG_CARAPACE: new BABYLON.Color3(0.03, 0.028, 0.04),
+  SPIKE_BUG_RIM: new BABYLON.Color3(0.6, 0.58, 1.0),
+  SPIKE_BUG_SPIKE: new BABYLON.Color3(1.5, 0.07, 0.05),
+  SPIKE_BUG_EYE: new BABYLON.Color3(1.0, 0.58, 0.05),
+  /**
+   * Live hazards draw in their own rendering group (depth cleared before it), so a web
+   * splat or burst in group 0 can never cover them. The larva (group 2) stays on top.
+   */
+  HAZARD_RENDER_GROUP: 1
 } as const;
 
 /** Rig handles for the health-bug systems (rotor spin, spike visibility). */
@@ -34,7 +52,7 @@ export function getHealthBugVisualRig(
 }
 
 interface FaunaSharedMaterials {
-  hbGreen: BABYLON.PBRMaterial;
+  hbNectar: BABYLON.PBRMaterial;
   hbSplit: BABYLON.PBRMaterial;
   hbShell: BABYLON.PBRMaterial;
   hbEye: BABYLON.StandardMaterial;
@@ -42,12 +60,12 @@ interface FaunaSharedMaterials {
   hbBlur: BABYLON.StandardMaterial;
   hbGlow: BABYLON.StandardMaterial;
   hbSpike: BABYLON.PBRMaterial;
-  wallBand: BABYLON.PBRMaterial;
-  wallGrip: BABYLON.PBRMaterial;
-  wallSpike: BABYLON.PBRMaterial;
+  hbPlus: BABYLON.PBRMaterial;
+  wallPlate: BABYLON.PBRMaterial;
+  wallSerration: BABYLON.PBRMaterial;
+  wallGrip: BABYLON.StandardMaterial;
   spikeBugCarapace: BABYLON.PBRMaterial;
   spikeBugEye: BABYLON.StandardMaterial;
-  spikeBugStripe: BABYLON.PBRMaterial;
   spikeBugSpike: BABYLON.PBRMaterial;
 }
 
@@ -66,32 +84,41 @@ function emissivePBR(name: string, scene: BABYLON.Scene, emissive: BABYLON.Color
   return mat;
 }
 
+function unlitStandard(name: string, scene: BABYLON.Scene, emissive: BABYLON.Color3): BABYLON.StandardMaterial {
+  const mat = new BABYLON.StandardMaterial(name, scene);
+  mat.disableLighting = true;
+  mat.diffuseColor.set(0, 0, 0);
+  mat.specularColor.set(0, 0, 0);
+  mat.emissiveColor = emissive.clone();
+  return mat;
+}
+
 function getFaunaMaterials(scene: BABYLON.Scene): FaunaSharedMaterials {
   const cached = faunaMaterialCache.get(scene);
   if (cached) return cached;
 
-  const hbGreen = new BABYLON.PBRMaterial("health_bug_green_mat", scene);
-  hbGreen.albedoColor = FAUNA_VISUAL.HEALTH_GREEN_ALBEDO.clone();
-  hbGreen.emissiveColor = FAUNA_VISUAL.HEALTH_GREEN_EMISSIVE.clone();
-  hbGreen.metallic = 0.0;
-  hbGreen.roughness = 0.32;
-  hbGreen.clearCoat.isEnabled = true;
-  hbGreen.clearCoat.intensity = 0.7;
-  hbGreen.clearCoat.roughness = 0.1;
+  const hbNectar = new BABYLON.PBRMaterial("health_bug_nectar_mat", scene);
+  hbNectar.albedoColor = FAUNA_VISUAL.HEALTH_NECTAR_ALBEDO.clone();
+  hbNectar.emissiveColor = FAUNA_VISUAL.HEALTH_NECTAR_EMISSIVE.clone();
+  hbNectar.metallic = 0.0;
+  hbNectar.roughness = 0.3;
+  hbNectar.clearCoat.isEnabled = true;
+  hbNectar.clearCoat.intensity = 0.8;
+  hbNectar.clearCoat.roughness = 0.08;
 
   const res = 128;
   const splitTex = new BABYLON.DynamicTexture("health_bug_split_tex", res, scene, true);
   const ctx = splitTex.getContext() as unknown as CanvasRenderingContext2D;
   ctx.fillStyle = "rgb(242, 38, 26)";
   ctx.fillRect(0, 0, res, res / 2);
-  ctx.fillStyle = "rgb(56, 199, 82)";
+  ctx.fillStyle = "rgb(186, 222, 66)";
   ctx.fillRect(0, res / 2, res, res / 2);
   splitTex.update();
 
   const hbSplit = new BABYLON.PBRMaterial("health_bug_split_mat", scene);
   hbSplit.albedoTexture = splitTex;
   hbSplit.emissiveTexture = splitTex;
-  hbSplit.emissiveColor = new BABYLON.Color3(0.62, 0.62, 0.62);
+  hbSplit.emissiveColor = new BABYLON.Color3(0.6, 0.6, 0.6);
   hbSplit.metallic = 0.0;
   hbSplit.roughness = 0.35;
 
@@ -103,23 +130,15 @@ function getFaunaMaterials(scene: BABYLON.Scene): FaunaSharedMaterials {
   hbShell.clearCoat.intensity = 0.8;
   hbShell.clearCoat.roughness = 0.08;
 
-  const hbEye = new BABYLON.StandardMaterial("health_bug_eye_mat", scene);
-  hbEye.disableLighting = true;
-  hbEye.diffuseColor.set(0, 0, 0);
-  hbEye.specularColor.set(0, 0, 0);
-  hbEye.emissiveColor = new BABYLON.Color3(0.86, 1.0, 0.88);
+  const hbEye = unlitStandard("health_bug_eye_mat", scene, new BABYLON.Color3(1.0, 0.96, 0.78));
 
   const hbMetal = new BABYLON.PBRMaterial("health_bug_metal_mat", scene);
   hbMetal.metallic = 0.85;
   hbMetal.roughness = 0.28;
-  hbMetal.albedoColor = new BABYLON.Color3(0.42, 0.46, 0.5);
+  hbMetal.albedoColor = new BABYLON.Color3(0.5, 0.48, 0.4);
 
-  const hbBlur = new BABYLON.StandardMaterial("health_bug_rotor_blur_mat", scene);
-  hbBlur.disableLighting = true;
-  hbBlur.diffuseColor.set(0, 0, 0);
-  hbBlur.specularColor.set(0, 0, 0);
-  hbBlur.emissiveColor = new BABYLON.Color3(0.62, 0.72, 0.68);
-  hbBlur.alpha = 0.16;
+  const hbBlur = unlitStandard("health_bug_rotor_blur_mat", scene, new BABYLON.Color3(0.78, 0.82, 0.6));
+  hbBlur.alpha = 0.18;
   hbBlur.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
   hbBlur.backFaceCulling = false;
 
@@ -132,24 +151,51 @@ function getFaunaMaterials(scene: BABYLON.Scene): FaunaSharedMaterials {
   );
 
   const hbSpike = emissivePBR("health_bug_spike_mat", scene, FAUNA_VISUAL.HEALTH_SPIKE);
-  const wallBand = emissivePBR("wall_bug_band_mat", scene, FAUNA_VISUAL.WALL_BUG_BAND);
-  const wallGrip = emissivePBR("wall_bug_grip_mat", scene, FAUNA_VISUAL.WALL_BUG_GRIP);
-  const wallSpike = emissivePBR("wall_bug_spike_mat", scene, FAUNA_VISUAL.WALL_BUG_SPIKE);
+  const hbPlus = emissivePBR("health_bug_plus_mat", scene, FAUNA_VISUAL.HEALTH_PLUS);
 
+  // Wall bug armour: warm umber plates, glossy, with an ember fresnel rim so the plates
+  // separate from the dark wall and the whole family reads "ember".
+  const wallPlate = new BABYLON.PBRMaterial("wall_bug_plate_mat", scene);
+  wallPlate.albedoColor = FAUNA_VISUAL.WALL_BUG_PLATE.clone();
+  wallPlate.metallic = 0.7;
+  wallPlate.roughness = 0.28;
+  wallPlate.clearCoat.isEnabled = true;
+  wallPlate.clearCoat.intensity = 0.6;
+  wallPlate.clearCoat.roughness = 0.14;
+  wallPlate.emissiveColor = new BABYLON.Color3(0.035, 0.014, 0.006);
+  new CharacterRimMaterialPlugin(wallPlate, {
+    rimColor: FAUNA_VISUAL.WALL_BUG_RIM,
+    rimIntensity: 0.75,
+    rimPower: 2.4,
+    keyColor: new BABYLON.Color3(1.0, 0.78, 0.6),
+    keyIntensity: 0.14,
+    keyGlossPower: 26.0,
+    keyWrap: 0.2
+  });
+  const wallSerration = emissivePBR("wall_bug_serration_mat", scene, FAUNA_VISUAL.WALL_BUG_SERRATION);
+  const wallGrip = unlitStandard("wall_bug_grip_mat", scene, FAUNA_VISUAL.WALL_BUG_GRIP);
+
+  // Spike bug: glossy black with a cold steel-violet rim (no warm tones on the body), so the
+  // hot-red needles are the only colour on it.
   const spikeBugCarapace = new BABYLON.PBRMaterial("spike_bug_carapace_mat", scene);
-  spikeBugCarapace.metallic = 0.95;
-  spikeBugCarapace.roughness = 0.15;
-  spikeBugCarapace.albedoColor = new BABYLON.Color3(0.05, 0.05, 0.07);
+  spikeBugCarapace.metallic = 0.9;
+  spikeBugCarapace.roughness = 0.16;
+  spikeBugCarapace.albedoColor = FAUNA_VISUAL.SPIKE_BUG_CARAPACE.clone();
+  new CharacterRimMaterialPlugin(spikeBugCarapace, {
+    rimColor: FAUNA_VISUAL.SPIKE_BUG_RIM,
+    rimIntensity: 0.5,
+    rimPower: 2.8,
+    keyColor: new BABYLON.Color3(0.82, 0.84, 1.0),
+    keyIntensity: 0.22,
+    keyGlossPower: 40.0,
+    keyWrap: 0.12
+  });
 
-  const spikeBugEye = new BABYLON.StandardMaterial("spike_bug_eye_mat", scene);
-  spikeBugEye.emissiveColor = FAUNA_VISUAL.SPIKE_BUG_EYE.clone();
-  spikeBugEye.disableLighting = true;
-
-  const spikeBugStripe = emissivePBR("spike_bug_stripe_mat", scene, new BABYLON.Color3(0.95, 0.12, 0.12));
-  const spikeBugSpike = emissivePBR("spike_bug_spike_mat", scene, new BABYLON.Color3(0.95, 0.05, 0.05));
+  const spikeBugEye = unlitStandard("spike_bug_eye_mat", scene, FAUNA_VISUAL.SPIKE_BUG_EYE);
+  const spikeBugSpike = emissivePBR("spike_bug_spike_mat", scene, FAUNA_VISUAL.SPIKE_BUG_SPIKE);
 
   const set: FaunaSharedMaterials = {
-    hbGreen,
+    hbNectar,
     hbSplit,
     hbShell,
     hbEye,
@@ -157,12 +203,12 @@ function getFaunaMaterials(scene: BABYLON.Scene): FaunaSharedMaterials {
     hbBlur,
     hbGlow,
     hbSpike,
-    wallBand,
+    hbPlus,
+    wallPlate,
+    wallSerration,
     wallGrip,
-    wallSpike,
     spikeBugCarapace,
     spikeBugEye,
-    spikeBugStripe,
     spikeBugSpike
   };
   faunaMaterialCache.set(scene, set);
@@ -179,11 +225,91 @@ function mergeFaunaParts(parts: BABYLON.Mesh[], name: string): BABYLON.Mesh {
   return parts[0];
 }
 
+/** Rotation about Z that turns a Y-up primitive to point along (dx, dy). */
+function aimZ(dx: number, dy: number): number {
+  return Math.atan2(-dx, dy);
+}
+
+/** A tapered spike/tooth from (x, y, z) along (dx, dy), `flat` squashes it into a blade. */
+function buildSpike(
+  name: string,
+  scene: BABYLON.Scene,
+  x: number,
+  y: number,
+  z: number,
+  dx: number,
+  dy: number,
+  length: number,
+  base: number,
+  tessellation: number,
+  flat: number
+): BABYLON.Mesh {
+  const spike = BABYLON.MeshBuilder.CreateCylinder(
+    name,
+    { height: length, diameterTop: 0.0, diameterBottom: base, tessellation },
+    scene
+  );
+  spike.scaling.z = flat;
+  spike.rotation.z = aimZ(dx, dy);
+  spike.position.set(x + dx * length * 0.5, y + dy * length * 0.5, z);
+  return spike;
+}
+
+function setRenderGroup(root: BABYLON.TransformNode, group: number): void {
+  const meshes = root.getChildMeshes(false);
+  for (let i = 0; i < meshes.length; i++) meshes[i].renderingGroupId = group;
+}
+
+/** Wall bug armour plates, head (cephalon) first: the bug crawls DOWN the wall. */
+interface IsopodPlate {
+  y: number;
+  hw: number;
+  hh: number;
+}
+
+const WALL_BUG_PLATES: readonly IsopodPlate[] = [
+  { y: -3.12, hw: 0.5, hh: 0.4 },
+  { y: -2.58, hw: 0.7, hh: 0.4 },
+  { y: -1.98, hw: 0.8, hh: 0.41 },
+  { y: -1.36, hw: 0.86, hh: 0.41 },
+  { y: -0.73, hw: 0.88, hh: 0.41 },
+  { y: -0.1, hw: 0.87, hh: 0.41 },
+  { y: 0.52, hw: 0.83, hh: 0.41 },
+  { y: 1.13, hw: 0.76, hh: 0.4 },
+  { y: 1.72, hw: 0.66, hh: 0.39 },
+  { y: 2.28, hw: 0.54, hh: 0.37 },
+  { y: 2.86, hw: 0.42, hh: 0.46 }
+];
+const WALL_BUG_PLATE_DEPTH = 0.5;
+const WALL_BUG_PLATE_STEP_Z = 0.022;
+
+/** Spike bug body segments, tail first: the bug walks UP the wall, head on top. */
+const SPIKE_BUG_SEGMENTS: readonly IsopodPlate[] = [
+  { y: -2.08, hw: 0.27, hh: 0.6 },
+  { y: -1.12, hw: 0.36, hh: 0.68 },
+  { y: -0.1, hw: 0.39, hh: 0.64 },
+  { y: 0.86, hw: 0.31, hh: 0.48 },
+  { y: 1.62, hw: 0.25, hh: 0.34 }
+];
+
+function spikeBugHalfWidthAt(y: number): number {
+  let best = 0.12;
+  for (let i = 0; i < SPIKE_BUG_SEGMENTS.length; i++) {
+    const seg = SPIKE_BUG_SEGMENTS[i];
+    const v = (y - seg.y) / seg.hh;
+    if (v <= -1 || v >= 1) continue;
+    const w = seg.hw * Math.sqrt(1 - v * v);
+    if (w > best) best = w;
+  }
+  return best;
+}
+
 export class FaunaVisualFactory {
   /**
-   * Health bug: a small rotor-carried firefly (glowing green abdomen, dark head, eyes,
-   * tilted rotor with a blur disc). Visual span ~1.1 units (HEALTH_BUG_SCALE), clearly
-   * smaller than the hero larva; the gameplay sticky surface (4x4) is untouched.
+   * Health bug: a plump rotor-carried nectar firefly. Warm green-gold glowing sac with a
+   * glowing PLUS glyph (outlined so it reads as an icon), dark head, rotor with a blur disc.
+   * Visual span ~1.6 units: about the larva's size, never bigger. The gameplay sticky
+   * surface (4x4) is untouched.
    */
   public static buildHealthBug(
     id: number,
@@ -192,28 +318,29 @@ export class FaunaVisualFactory {
   ): BABYLON.TransformNode {
     const mats = getFaunaMaterials(scene);
     const root = new BABYLON.TransformNode(`health_bug_root_${id}`, scene);
-    // Visual-only shrink: pickups read clearly smaller than the hero larva.
     const body = new BABYLON.TransformNode(`health_bug_visual_${id}`, scene);
     body.parent = root;
     body.scaling.setAll(FAUNA_VISUAL.HEALTH_BUG_SCALE);
 
-    const glow = BABYLON.MeshBuilder.CreatePlane(`health_bug_glow_${id}`, { size: 2.3 }, scene);
-    // Mid-plane: the body occludes the centre, so only a soft fringe shows.
-    glow.position.set(0, 0.05, 0.1);
+    const glow = BABYLON.MeshBuilder.CreatePlane(`health_bug_glow_${id}`, { size: 2.5 }, scene);
+    // Mid-plane: the body occludes the centre, so only a soft warm fringe shows.
+    glow.position.set(0, -0.08, 0.12);
     glow.material = mats.hbGlow;
     glow.isPickable = false;
     glow.parent = body;
 
+    const sacY = -0.16;
+    const sacRZ = 0.47;
     const abdomen = BABYLON.MeshBuilder.CreateSphere(
       `health_bug_core_${id}`,
-      { diameterX: 0.98, diameterY: 1.1, diameterZ: 0.92, segments: 14 },
+      { diameterX: 1.06, diameterY: 1.16, diameterZ: sacRZ * 2, segments: 16 },
       scene
     );
-    abdomen.position.set(0, -0.14, 0);
+    abdomen.position.set(0, sacY, 0);
     abdomen.parent = body;
 
     if (variant === "NORMAL") {
-      abdomen.material = mats.hbGreen;
+      abdomen.material = mats.hbNectar;
     } else {
       abdomen.material = mats.hbSplit;
       if (variant === "SPIKED_TOP") {
@@ -227,37 +354,69 @@ export class FaunaVisualFactory {
       }
     }
 
-    // Dark head + abdomen bands share one material: merged into a single draw call.
+    // Dark head, two thin sac bands and the PLUS glyph's dark border share one material.
     const shellParts: BABYLON.Mesh[] = [];
     for (let b = 0; b < 2; b++) {
       const band = BABYLON.MeshBuilder.CreateTorus(
         `health_bug_band_${id}_${b}`,
-        { diameter: b === 0 ? 0.94 : 0.8, thickness: 0.07, tessellation: 16 },
+        { diameter: b === 0 ? 0.98 : 0.74, thickness: 0.05, tessellation: 16 },
         scene
       );
-      band.position.set(0, -0.08 - b * 0.3, 0);
-      band.scaling.z = 0.94;
+      band.position.set(0, sacY + 0.36 - b * 0.74, 0);
+      band.scaling.z = 0.9;
       shellParts.push(band);
     }
     const head = BABYLON.MeshBuilder.CreateSphere(
       `health_bug_head_${id}`,
-      { diameterX: 0.62, diameterY: 0.5, diameterZ: 0.58, segments: 12 },
+      { diameterX: 0.6, diameterY: 0.48, diameterZ: 0.56, segments: 12 },
       scene
     );
-    head.position.set(0, 0.46, 0);
+    head.position.set(0, 0.48, 0);
     shellParts.push(head);
+    const plusZ = -sacRZ - 0.012;
+    const borderH = BABYLON.MeshBuilder.CreateBox(
+      `health_bug_plus_border_h_${id}`,
+      { width: 0.66, height: 0.28, depth: 0.05 },
+      scene
+    );
+    borderH.position.set(0, sacY - 0.02, plusZ + 0.012);
+    const borderV = BABYLON.MeshBuilder.CreateBox(
+      `health_bug_plus_border_v_${id}`,
+      { width: 0.28, height: 0.66, depth: 0.05 },
+      scene
+    );
+    borderV.position.set(0, sacY - 0.02, plusZ + 0.012);
+    shellParts.push(borderH, borderV);
     const shell = mergeFaunaParts(shellParts, `health_bug_shell_${id}`);
     shell.material = mats.hbShell;
     shell.parent = body;
+
+    // The glowing PLUS: the pickup's icon (no hazard carries it).
+    const plusH = BABYLON.MeshBuilder.CreateBox(
+      `health_bug_plus_h_${id}`,
+      { width: 0.52, height: 0.15, depth: 0.05 },
+      scene
+    );
+    plusH.position.set(0, sacY - 0.02, plusZ - 0.012);
+    const plusV = BABYLON.MeshBuilder.CreateBox(
+      `health_bug_plus_v_${id}`,
+      { width: 0.15, height: 0.52, depth: 0.05 },
+      scene
+    );
+    plusV.position.set(0, sacY - 0.02, plusZ - 0.012);
+    const plus = mergeFaunaParts([plusH, plusV], `health_bug_plus_${id}`);
+    plus.material = mats.hbPlus;
+    plus.isPickable = false;
+    plus.parent = body;
 
     const eyeParts: BABYLON.Mesh[] = [];
     for (let side = -1; side <= 1; side += 2) {
       const eye = BABYLON.MeshBuilder.CreateSphere(
         `health_bug_eye_${id}_${side < 0 ? "l" : "r"}`,
-        { diameter: 0.14, segments: 6 },
+        { diameter: 0.13, segments: 6 },
         scene
       );
-      eye.position.set(side * 0.14, 0.47, -0.25);
+      eye.position.set(side * 0.14, 0.5, -0.24);
       eyeParts.push(eye);
     }
     const eyes = mergeFaunaParts(eyeParts, `health_bug_eyes_${id}`);
@@ -267,7 +426,7 @@ export class FaunaVisualFactory {
     // Rotor: tilted mount (so the blade disc reads from the side-on camera), spinning hub.
     const mount = new BABYLON.TransformNode(`health_bug_rotor_mount_${id}`, scene);
     mount.parent = body;
-    mount.position.set(0, 0.76, 0);
+    mount.position.set(0, 0.78, 0);
     mount.rotation.x = -0.5;
 
     const rotorRoot = new BABYLON.TransformNode(`health_bug_rotors_${id}`, scene);
@@ -281,12 +440,12 @@ export class FaunaVisualFactory {
     stem.position.set(0, -0.1, 0);
     const blade1 = BABYLON.MeshBuilder.CreateBox(
       `blade1_${id}`,
-      { width: 1.5, height: 0.03, depth: 0.15 },
+      { width: 1.4, height: 0.03, depth: 0.14 },
       scene
     );
     const blade2 = BABYLON.MeshBuilder.CreateBox(
       `blade2_${id}`,
-      { width: 0.15, height: 0.03, depth: 1.5 },
+      { width: 0.14, height: 0.03, depth: 1.4 },
       scene
     );
     const rotorMesh = mergeFaunaParts([stem, blade1, blade2], `health_bug_rotor_${id}`);
@@ -295,7 +454,7 @@ export class FaunaVisualFactory {
 
     const blur = BABYLON.MeshBuilder.CreateDisc(
       `rotor_blur_${id}`,
-      { radius: 0.76, tessellation: 20 },
+      { radius: 0.72, tessellation: 20 },
       scene
     );
     blur.rotation.x = Math.PI / 2;
@@ -308,7 +467,7 @@ export class FaunaVisualFactory {
     if (variant !== "NORMAL") {
       spikeContainer = new BABYLON.TransformNode(`spikes_container_${id}`, scene);
       spikeContainer.parent = body;
-      spikeContainer.position.set(0, -0.1, 0);
+      spikeContainer.position.set(0, sacY, 0);
 
       const spikeCount = 7;
       const baseDist = 0.6;
@@ -345,372 +504,350 @@ export class FaunaVisualFactory {
     return root;
   }
 
+  /**
+   * Wall bug: a broad, flat, armoured isopod hugging the wall (head down: it crawls down).
+   * Eleven shingled dark-umber plates with an ember rim give a scalloped, segmented oval; the
+   * open edge carries a saw-row of ember-orange serrations (`left_spikes`/`right_spikes`),
+   * the safe edge a row of dull rounded grip knobs (`left_safety`/`right_safety`).
+   * Node names and leg rigs are what WallBugSystem / LegJointAnimationSystem drive.
+   */
   public static buildWallBug(
     id: number,
     scene: BABYLON.Scene,
     bugMaterial: BABYLON.Material,
     eyeMaterial: BABYLON.Material
   ): BABYLON.TransformNode {
-    const bugRoot = new BABYLON.TransformNode(`wall_bug_root_${id}`, scene);
-
-    const capsule = BABYLON.MeshBuilder.CreateCapsule(
-      `wall_bug_capsule_${id}`,
-      { height: 7.2, radius: 0.58, subdivisions: 2 },
-      scene
-    );
-    capsule.material = bugMaterial;
-    capsule.parent = bugRoot;
-
-    // Danger language: ember segment bands, amber grip ladder on the stickable side,
-    // hot red spikes. (Cyan is reserved for wall decor.)
     const shared = getFaunaMaterials(scene);
-    const stripeMat = shared.wallBand;
-    const gripMat = shared.wallGrip;
+    const bugRoot = new BABYLON.TransformNode(`wall_bug_root_${id}`, scene);
+    const plates = WALL_BUG_PLATES;
 
-    for (let i = 0; i < 5; i++) {
-      const ring = BABYLON.MeshBuilder.CreateTorus(
-        `ring_${id}_${i}`,
-        { diameter: 1.22, thickness: 0.11, tessellation: 10 },
+    // ── Shingled armour (head plate nearest the camera, each later plate tucked under) ──
+    const plateMeshes: BABYLON.Mesh[] = [];
+    for (let i = 0; i < plates.length; i++) {
+      const p = plates[i];
+      const plate = BABYLON.MeshBuilder.CreateSphere(
+        `wall_bug_plate_${id}_${i}`,
+        { diameterX: p.hw * 2, diameterY: p.hh * 2, diameterZ: WALL_BUG_PLATE_DEPTH, segments: 12 },
         scene
       );
-      ring.position.y = -2.6 + i * 1.3;
-      ring.rotation.x = Math.PI / 2;
-      ring.material = stripeMat;
-      ring.parent = bugRoot;
+      plate.position.set(0, p.y, i * WALL_BUG_PLATE_STEP_Z);
+      plateMeshes.push(plate);
+    }
+    const shell = mergeFaunaParts(plateMeshes, `wall_bug_shell_${id}`);
+    shell.material = shared.wallPlate;
+    shell.parent = bugRoot;
+
+    // ── Antennae (head, bottom) + uropod tail prongs (top) ──
+    const feelers: BABYLON.Mesh[] = [];
+    for (let side = -1; side <= 1; side += 2) {
+      feelers.push(
+        BABYLON.MeshBuilder.CreateTube(
+          `wall_bug_antenna_${id}_${side}`,
+          {
+            path: [
+              new BABYLON.Vector3(side * 0.22, -3.4, -0.12),
+              new BABYLON.Vector3(side * 0.42, -3.78, -0.1),
+              new BABYLON.Vector3(side * 0.74, -4.0, -0.06),
+              new BABYLON.Vector3(side * 1.02, -4.06, 0.0)
+            ],
+            radius: 0.04,
+            tessellation: 5,
+            cap: BABYLON.Mesh.CAP_END
+          },
+          scene
+        )
+      );
+      feelers.push(
+        BABYLON.MeshBuilder.CreateTube(
+          `wall_bug_uropod_${id}_${side}`,
+          {
+            path: [
+              new BABYLON.Vector3(side * 0.24, 3.2, 0.1),
+              new BABYLON.Vector3(side * 0.36, 3.55, 0.08),
+              new BABYLON.Vector3(side * 0.5, 3.82, 0.06)
+            ],
+            radius: 0.06,
+            tessellation: 5,
+            cap: BABYLON.Mesh.CAP_END
+          },
+          scene
+        )
+      );
+    }
+    const feelerMesh = mergeFaunaParts(feelers, `wall_bug_feelers_${id}`);
+    feelerMesh.material = bugMaterial;
+    feelerMesh.parent = bugRoot;
+
+    const eyeParts: BABYLON.Mesh[] = [];
+    for (let side = -1; side <= 1; side += 2) {
+      const eye = BABYLON.MeshBuilder.CreateSphere(
+        `wall_bug_eye_${id}_${side}`,
+        { diameterX: 0.16, diameterY: 0.12, diameterZ: 0.12, segments: 6 },
+        scene
+      );
+      eye.position.set(side * 0.3, -3.2, -0.26);
+      eyeParts.push(eye);
+    }
+    const eyes = mergeFaunaParts(eyeParts, `wall_bug_eyes_${id}`);
+    eyes.material = eyeMaterial;
+    eyes.parent = bugRoot;
+
+    // ── Edges: serrations (danger) and grip knobs (safe), one node per side ──
+    const buildEdge = (side: number, armed: boolean): BABYLON.TransformNode => {
+      const node = new BABYLON.TransformNode(
+        `${side < 0 ? "left" : "right"}_${armed ? "spikes" : "safety"}`,
+        scene
+      );
+      node.parent = bugRoot;
+      const parts: BABYLON.Mesh[] = [];
+      for (let i = 1; i < plates.length; i++) {
+        const p = plates[i];
+        const z = i * WALL_BUG_PLATE_STEP_Z - 0.02;
+        if (armed) {
+          // Two teeth per plate, raked toward the tail: a saw blade, not a comb.
+          for (let k = 0; k < 2; k++) {
+            const v = k === 0 ? -0.42 : 0.3;
+            const y = p.y + v * p.hh;
+            const edge = p.hw * Math.sqrt(1 - v * v);
+            const rake = 0.42;
+            const len = k === 0 ? 0.56 : 0.44;
+            parts.push(
+              buildSpike(
+                `wall_bug_tooth_${id}_${side}_${i}_${k}`,
+                scene,
+                side * (edge - 0.08),
+                y,
+                z,
+                side * Math.cos(rake),
+                Math.sin(rake),
+                len,
+                0.32,
+                4,
+                0.4
+              )
+            );
+          }
+        } else {
+          const knob = BABYLON.MeshBuilder.CreateSphere(
+            `wall_bug_grip_${id}_${side}_${i}`,
+            { diameterX: 0.22, diameterY: 0.26, diameterZ: 0.16, segments: 6 },
+            scene
+          );
+          knob.position.set(side * (p.hw - 0.02), p.y, z);
+          parts.push(knob);
+        }
+      }
+      const edgeMesh = mergeFaunaParts(parts, `wall_bug_${armed ? "serrations" : "grips"}_${id}_${side}`);
+      edgeMesh.material = armed ? shared.wallSerration : shared.wallGrip;
+      edgeMesh.isPickable = false;
+      edgeMesh.parent = node;
+      return node;
+    };
+    buildEdge(-1, true);
+    buildEdge(1, true);
+    buildEdge(-1, false);
+    buildEdge(1, false);
+
+    // ── Legs: short isopod legs tucked under the shell (LegJointAnimationSystem rig) ──
+    const legCount = 6;
+    for (let leg = 0; leg < legCount; leg++) {
+      const legY = -2.3 + leg * 0.88;
+      for (let side = -1; side <= 1; side += 2) {
+        const tag = side < 0 ? "left" : "right";
+        const joint = new BABYLON.TransformNode(`leg_joint_${tag}_${id}_${leg}`, scene);
+        joint.position.set(side * 0.45, legY, 0.16);
+        joint.parent = bugRoot;
+
+        const coxa = BABYLON.MeshBuilder.CreateCylinder(
+          `coxa${side < 0 ? "L" : "R"}_${id}_${leg}`,
+          { height: 0.7, diameterTop: 0.11, diameterBottom: 0.08, tessellation: 6 },
+          scene
+        );
+        coxa.position.set(side * 0.35, 0, 0);
+        coxa.rotation.z = -side * (Math.PI / 2);
+        coxa.material = bugMaterial;
+        coxa.parent = joint;
+
+        const tibiaJoint = new BABYLON.TransformNode(`tibia_joint_${tag}_${id}_${leg}`, scene);
+        tibiaJoint.position.set(side * 0.7, 0, 0);
+        tibiaJoint.rotation.z = -side * (Math.PI / 4);
+        tibiaJoint.parent = joint;
+
+        const tibia = BABYLON.MeshBuilder.CreateCylinder(
+          `tibia${side < 0 ? "L" : "R"}_${id}_${leg}`,
+          { height: 0.5, diameterTop: 0.08, diameterBottom: 0.04, tessellation: 6 },
+          scene
+        );
+        tibia.position.set(0, -0.25, 0);
+        tibia.material = bugMaterial;
+        tibia.parent = tibiaJoint;
+      }
     }
 
-    const eyeL = BABYLON.MeshBuilder.CreateSphere(`eyeL_${id}`, { diameter: 0.18 }, scene);
-    eyeL.position.set(-0.25, -3.1, -0.42);
-    eyeL.material = eyeMaterial;
-    eyeL.parent = bugRoot;
-
-    const eyeR = BABYLON.MeshBuilder.CreateSphere(`eyeR_${id}`, { diameter: 0.18 }, scene);
-    eyeR.position.set(0.25, -3.1, -0.42);
-    eyeR.material = eyeMaterial;
-    eyeR.parent = bugRoot;
-
-    const spikeMat = shared.wallSpike;
-
-    const leftSpikes = new BABYLON.TransformNode("left_spikes", scene);
-    leftSpikes.parent = bugRoot;
-
-    const rightSpikes = new BABYLON.TransformNode("right_spikes", scene);
-    rightSpikes.parent = bugRoot;
-
-    for (let s = 0; s < 11; s++) {
-      const spikeY = -3.0 + s * 0.6;
-
-      const spikeL = BABYLON.MeshBuilder.CreateCylinder(
-        `spikeL_${id}_${s}`,
-        {
-          height: 1.1,
-          diameterTop: 0.0,
-          diameterBottom: 0.38,
-          tessellation: 6
-        },
-        scene
-      );
-      spikeL.position.set(-0.95, spikeY, 0);
-      spikeL.rotation.z = Math.PI / 2;
-      spikeL.material = spikeMat;
-      spikeL.parent = leftSpikes;
-
-      const spikeR = BABYLON.MeshBuilder.CreateCylinder(
-        `spikeR_${id}_${s}`,
-        {
-          height: 1.1,
-          diameterTop: 0.0,
-          diameterBottom: 0.38,
-          tessellation: 6
-        },
-        scene
-      );
-      spikeR.position.set(0.95, spikeY, 0);
-      spikeR.rotation.z = -Math.PI / 2;
-      spikeR.material = spikeMat;
-      spikeR.parent = rightSpikes;
-    }
-
-    const leftSafety = new BABYLON.TransformNode("left_safety", scene);
-    leftSafety.parent = bugRoot;
-
-    const rightSafety = new BABYLON.TransformNode("right_safety", scene);
-    rightSafety.parent = bugRoot;
-
-    const stripL = BABYLON.MeshBuilder.CreateBox(
-      `stripL_${id}`,
-      {
-        width: 0.12,
-        height: 6.2,
-        depth: 0.3
-      },
-      scene
-    );
-    stripL.position.set(-0.59, 0, 0);
-    stripL.material = gripMat;
-    stripL.parent = leftSafety;
-
-    // Add horizontal lines to left safety side
-    for (let h = 0; h < 6; h++) {
-      const hLineL = BABYLON.MeshBuilder.CreateBox(
-        `hLineL_${id}_${h}`,
-        {
-          width: 0.35,
-          height: 0.06,
-          depth: 0.32
-        },
-        scene
-      );
-      hLineL.position.set(-0.59, -2.5 + h * 1.0, 0);
-      hLineL.material = gripMat;
-      hLineL.parent = leftSafety;
-    }
-
-    const stripR = BABYLON.MeshBuilder.CreateBox(
-      `stripR_${id}`,
-      {
-        width: 0.12,
-        height: 6.2,
-        depth: 0.3
-      },
-      scene
-    );
-    stripR.position.set(0.59, 0, 0);
-    stripR.material = gripMat;
-    stripR.parent = rightSafety;
-
-    // Add horizontal lines to right safety side
-    for (let h = 0; h < 6; h++) {
-      const hLineR = BABYLON.MeshBuilder.CreateBox(
-        `hLineR_${id}_${h}`,
-        {
-          width: 0.35,
-          height: 0.06,
-          depth: 0.32
-        },
-        scene
-      );
-      hLineR.position.set(0.59, -2.5 + h * 1.0, 0);
-      hLineR.material = gripMat;
-      hLineR.parent = rightSafety;
-    }
-
-    for (let leg = 0; leg < 4; leg++) {
-      const legY = -2.0 + leg * 1.35;
-
-      const jointL = new BABYLON.TransformNode(`leg_joint_left_${id}_${leg}`, scene);
-      jointL.position.set(-0.45, legY, 0);
-      jointL.parent = bugRoot;
-
-      const coxaL = BABYLON.MeshBuilder.CreateCylinder(
-        `coxaL_${id}_${leg}`,
-        { height: 0.7, diameterTop: 0.11, diameterBottom: 0.08, tessellation: 6 },
-        scene
-      );
-      coxaL.position.set(-0.35, 0, 0);
-      coxaL.rotation.z = Math.PI / 2;
-      coxaL.material = bugMaterial;
-      coxaL.parent = jointL;
-
-      const tibiaJointL = new BABYLON.TransformNode(`tibia_joint_left_${id}_${leg}`, scene);
-      tibiaJointL.position.set(-0.7, 0, 0);
-      tibiaJointL.rotation.z = Math.PI / 4;
-      tibiaJointL.parent = jointL;
-
-      const tibiaL = BABYLON.MeshBuilder.CreateCylinder(
-        `tibiaL_${id}_${leg}`,
-        { height: 0.6, diameterTop: 0.08, diameterBottom: 0.05, tessellation: 6 },
-        scene
-      );
-      tibiaL.position.set(0, -0.3, 0);
-      tibiaL.material = bugMaterial;
-      tibiaL.parent = tibiaJointL;
-
-      const footL = BABYLON.MeshBuilder.CreateSphere(
-        `footL_${id}_${leg}`,
-        { diameterX: 0.14, diameterY: 0.18, diameterZ: 0.14 },
-        scene
-      );
-      footL.position.set(0, -0.6, 0);
-      footL.material = eyeMaterial;
-      footL.parent = tibiaJointL;
-
-      const jointR = new BABYLON.TransformNode(`leg_joint_right_${id}_${leg}`, scene);
-      jointR.position.set(0.45, legY, 0);
-      jointR.parent = bugRoot;
-
-      const coxaR = BABYLON.MeshBuilder.CreateCylinder(
-        `coxaR_${id}_${leg}`,
-        { height: 0.7, diameterTop: 0.11, diameterBottom: 0.08, tessellation: 6 },
-        scene
-      );
-      coxaR.position.set(0.35, 0, 0);
-      coxaR.rotation.z = -Math.PI / 2;
-      coxaR.material = bugMaterial;
-      coxaR.parent = jointR;
-
-      const tibiaJointR = new BABYLON.TransformNode(`tibia_joint_right_${id}_${leg}`, scene);
-      tibiaJointR.position.set(0.7, 0, 0);
-      tibiaJointR.rotation.z = -Math.PI / 4;
-      tibiaJointR.parent = jointR;
-
-      const tibiaR = BABYLON.MeshBuilder.CreateCylinder(
-        `tibiaR_${id}_${leg}`,
-        { height: 0.6, diameterTop: 0.08, diameterBottom: 0.05, tessellation: 6 },
-        scene
-      );
-      tibiaR.position.set(0, -0.3, 0);
-      tibiaR.material = bugMaterial;
-      tibiaR.parent = tibiaJointR;
-
-      const footR = BABYLON.MeshBuilder.CreateSphere(
-        `footR_${id}_${leg}`,
-        { diameterX: 0.14, diameterY: 0.18, diameterZ: 0.14 },
-        scene
-      );
-      footR.position.set(0, -0.6, 0);
-      footR.material = eyeMaterial;
-      footR.parent = tibiaJointR;
-    }
-
+    setRenderGroup(bugRoot, FAUNA_VISUAL.HAZARD_RENDER_GROUP);
     return bugRoot;
   }
 
+  /**
+   * Spike bug: a tall, narrow, glossy-black walker (head up: it walks up the wall) with an
+   * urchin fan of long hot-red needles radiating from its open side and a red horn crown.
+   * `spikes` holds every needle (hidden when disarmed); `leg_joint_*` swing in SpikeBugSystem.
+   */
   public static buildSpikeBug(
     id: number,
     scene: BABYLON.Scene,
     spikedSide: "LEFT" | "RIGHT"
   ): BABYLON.TransformNode {
     const bugRoot = new BABYLON.TransformNode(`spike_bug_root_${id}`, scene);
-
-    // Shared per scene: spike bugs are rebuilt on every spawn. Eyes are amber, not
-    // green, so green stays reserved for health pickups.
     const shared = getFaunaMaterials(scene);
-    const carapaceMat = shared.spikeBugCarapace;
-    const eyeMat = shared.spikeBugEye;
-    const stripeMat = shared.spikeBugStripe;
+    const side = spikedSide === "RIGHT" ? 1 : -1;
+    const legSide = -side;
 
-    const bodyHeight = 5.5;
-    const bodyRadius = 0.52;
-    const capsule = BABYLON.MeshBuilder.CreateCapsule(
-      `spike_bug_capsule_${id}`,
-      { height: bodyHeight, radius: bodyRadius, subdivisions: 2 },
-      scene
-    );
-    capsule.material = carapaceMat;
-    capsule.parent = bugRoot;
-
-    for (let i = 0; i < 4; i++) {
-      const ring = BABYLON.MeshBuilder.CreateTorus(
-        `ring_${id}_${i}`,
-        { diameter: bodyRadius * 2 + 0.1, thickness: 0.1, tessellation: 10 },
+    // ── Narrow segmented body + long antennae ──
+    const bodyParts: BABYLON.Mesh[] = [];
+    for (let i = 0; i < SPIKE_BUG_SEGMENTS.length; i++) {
+      const seg = SPIKE_BUG_SEGMENTS[i];
+      const part = BABYLON.MeshBuilder.CreateSphere(
+        `spike_bug_seg_${id}_${i}`,
+        { diameterX: seg.hw * 2, diameterY: seg.hh * 2, diameterZ: seg.hw * 1.7, segments: 12 },
         scene
       );
-      ring.position.y = -1.8 + i * 1.2;
-      ring.rotation.x = Math.PI / 2;
-      ring.material = stripeMat;
-      ring.parent = bugRoot;
+      part.position.set(0, seg.y, -i * 0.015);
+      bodyParts.push(part);
     }
+    for (let s = -1; s <= 1; s += 2) {
+      bodyParts.push(
+        BABYLON.MeshBuilder.CreateTube(
+          `spike_bug_antenna_${id}_${s}`,
+          {
+            path: [
+              new BABYLON.Vector3(s * 0.08, 1.9, -0.14),
+              new BABYLON.Vector3(s * 0.2, 2.35, -0.12),
+              new BABYLON.Vector3(s * 0.4, 2.78, -0.08),
+              new BABYLON.Vector3(s * 0.68, 3.04, 0.0)
+            ],
+            radius: 0.032,
+            tessellation: 5,
+            cap: BABYLON.Mesh.CAP_END
+          },
+          scene
+        )
+      );
+    }
+    const body = mergeFaunaParts(bodyParts, `spike_bug_body_${id}`);
+    body.material = shared.spikeBugCarapace;
+    body.parent = bugRoot;
 
-    const eyeL = BABYLON.MeshBuilder.CreateSphere(`eyeL_${id}`, { diameter: 0.18 }, scene);
-    eyeL.position.set(-0.25, 2.3, -0.38);
-    eyeL.material = eyeMat;
-    eyeL.parent = bugRoot;
+    const eyeParts: BABYLON.Mesh[] = [];
+    for (let s = -1; s <= 1; s += 2) {
+      const eye = BABYLON.MeshBuilder.CreateSphere(
+        `spike_bug_eye_${id}_${s}`,
+        { diameter: 0.13, segments: 6 },
+        scene
+      );
+      eye.position.set(s * 0.13, 1.72, -0.22);
+      eyeParts.push(eye);
+    }
+    const eyes = mergeFaunaParts(eyeParts, `spike_bug_eyes_${id}`);
+    eyes.material = shared.spikeBugEye;
+    eyes.parent = bugRoot;
 
-    const eyeR = BABYLON.MeshBuilder.CreateSphere(`eyeR_${id}`, { diameter: 0.18 }, scene);
-    eyeR.position.set(0.25, 2.3, -0.38);
-    eyeR.material = eyeMat;
-    eyeR.parent = bugRoot;
-
+    // ── Urchin fan: needles radiate from the open side, down-out at the tail, up-out at
+    // the head, alternating long/short ranks, plus a horn crown on the head ──
     const spikeContainer = new BABYLON.TransformNode("spikes", scene);
     spikeContainer.parent = bugRoot;
-
-    const spikeCount = 8;
-    const spikeSpacing = bodyHeight / spikeCount;
-    const spikeMat = shared.spikeBugSpike;
-
-    for (let s = 0; s < spikeCount; s++) {
-      const spikeY = -2.0 + s * spikeSpacing * 0.85;
-      const spike = BABYLON.MeshBuilder.CreateCylinder(
-        `spike_${id}_${s}`,
-        {
-          height: 1.2,
-          diameterTop: 0.0,
-          diameterBottom: 0.35,
-          tessellation: 6
-        },
-        scene
+    const needles: BABYLON.Mesh[] = [];
+    const fanCount = 11;
+    for (let k = 0; k < fanCount; k++) {
+      const t = k / (fanCount - 1);
+      const y = -2.35 + t * 3.7;
+      const ang = -0.95 + t * 1.85;
+      const long = k % 2 === 0;
+      const len = (long ? 0.92 : 0.58) + 0.4 * Math.sin(Math.PI * t);
+      const edge = spikeBugHalfWidthAt(y);
+      needles.push(
+        buildSpike(
+          `spike_${id}_${k}`,
+          scene,
+          side * edge * 0.6,
+          y,
+          -0.04,
+          side * Math.cos(ang),
+          Math.sin(ang),
+          len,
+          long ? 0.24 : 0.17,
+          6,
+          0.7
+        )
       );
-      spike.material = spikeMat;
-      spike.parent = spikeContainer;
-
-      if (spikedSide === "RIGHT") {
-        spike.position.set(0.85, spikeY, 0);
-        spike.rotation.z = -Math.PI / 2;
-      } else {
-        spike.position.set(-0.85, spikeY, 0);
-        spike.rotation.z = Math.PI / 2;
-      }
     }
+    const crown: readonly [number, number][] = [
+      [0.32, 0.98],
+      [0.85, 0.7],
+      [-0.12, 0.62]
+    ];
+    for (let c = 0; c < crown.length; c++) {
+      const a = crown[c][0];
+      needles.push(
+        buildSpike(
+          `head_spike_${id}_${c}`,
+          scene,
+          side * 0.06,
+          1.84,
+          -0.06,
+          side * Math.sin(a),
+          Math.cos(a),
+          crown[c][1],
+          c === 0 ? 0.26 : 0.18,
+          6,
+          0.7
+        )
+      );
+    }
+    const spikeMesh = mergeFaunaParts(needles, `spike_bug_needles_${id}`);
+    spikeMesh.material = shared.spikeBugSpike;
+    spikeMesh.isPickable = false;
+    spikeMesh.parent = spikeContainer;
 
-    const headSpike = BABYLON.MeshBuilder.CreateCylinder(
-      `head_spike_${id}`,
-      {
-        height: 1.3,
-        diameterTop: 0.0,
-        diameterBottom: 0.48,
-        tessellation: 6
-      },
-      scene
-    );
-    headSpike.material = spikeMat;
-    headSpike.position.set(0, 2.75, 0);
-    headSpike.parent = spikeContainer;
-
-    const legSideSign = spikedSide === "RIGHT" ? -1 : 1;
-
-    for (let leg = 0; leg < 4; leg++) {
-      const legY = -1.6 + leg * 1.1;
-
+    // ── Long spindly walker legs on the wall side (knee high, claw on the wall) ──
+    const legYs = [1.02, 0.4, -0.3, -1.05];
+    for (let leg = 0; leg < legYs.length; leg++) {
       const joint = new BABYLON.TransformNode(`leg_joint_${id}_${leg}`, scene);
-      joint.position.set(legSideSign * 0.45, legY, 0);
+      joint.position.set(legSide * 0.26, legYs[leg], 0.1);
       joint.parent = bugRoot;
 
+      const femurDx = legSide * 0.82;
+      const femurDy = 0.57;
+      const femurLen = 0.82;
       const coxa = BABYLON.MeshBuilder.CreateCylinder(
         `coxa_${id}_${leg}`,
-        { height: 0.65, diameterTop: 0.1, diameterBottom: 0.08, tessellation: 6 },
+        { height: femurLen, diameterTop: 0.06, diameterBottom: 0.1, tessellation: 6 },
         scene
       );
-      coxa.position.set(legSideSign * 0.3, 0, 0);
-      coxa.rotation.z = (legSideSign * Math.PI) / 2;
-      coxa.material = carapaceMat;
+      coxa.rotation.z = aimZ(femurDx, femurDy);
+      coxa.position.set(femurDx * femurLen * 0.5, femurDy * femurLen * 0.5, 0);
+      coxa.material = shared.spikeBugCarapace;
       coxa.parent = joint;
 
       const tibiaJoint = new BABYLON.TransformNode(`tibia_joint_${id}_${leg}`, scene);
-      tibiaJoint.position.set(legSideSign * 0.6, 0, 0);
-      tibiaJoint.rotation.z = (legSideSign * Math.PI) / 4;
+      tibiaJoint.position.set(femurDx * femurLen, femurDy * femurLen, 0);
       tibiaJoint.parent = joint;
 
+      const tibDx = legSide * 0.42;
+      const tibDy = -0.91;
+      const tibLen = 0.9;
       const tibia = BABYLON.MeshBuilder.CreateCylinder(
         `tibia_${id}_${leg}`,
-        { height: 0.55, diameterTop: 0.08, diameterBottom: 0.05, tessellation: 6 },
+        { height: tibLen, diameterTop: 0.065, diameterBottom: 0.025, tessellation: 6 },
         scene
       );
-      tibia.position.set(0, -0.25, 0);
-      tibia.material = carapaceMat;
+      tibia.rotation.z = aimZ(tibDx, tibDy);
+      tibia.position.set(tibDx * tibLen * 0.5, tibDy * tibLen * 0.5, 0);
+      tibia.material = shared.spikeBugCarapace;
       tibia.parent = tibiaJoint;
-
-      const foot = BABYLON.MeshBuilder.CreateSphere(
-        `foot_${id}_${leg}`,
-        { diameterX: 0.12, diameterY: 0.16, diameterZ: 0.12 },
-        scene
-      );
-      foot.position.set(0, -0.5, 0);
-      foot.material = eyeMat;
-      foot.parent = tibiaJoint;
     }
 
+    setRenderGroup(bugRoot, FAUNA_VISUAL.HAZARD_RENDER_GROUP);
     return bugRoot;
   }
-
 }
