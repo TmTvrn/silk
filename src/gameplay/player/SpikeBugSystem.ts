@@ -32,6 +32,12 @@ const BODY_HEIGHT = 5.5;
 const BODY_WIDTH = 1.1;
 const WALK_SPEED = 4.25;
 const LEAVE_TIME = 0.35;
+/**
+ * Minimum vertical gap between a spike bug and a wall bug on the same wall, as a multiple of
+ * their combined half-heights. The two families have distinct silhouettes; stacking them on one
+ * wall section would hide that, so they never share one.
+ */
+const FAMILY_GAP = 1.5;
 
 export class SpikeBugSystem implements ISystem {
   readonly phase = SystemPhase.Gameplay;
@@ -164,7 +170,10 @@ export class SpikeBugSystem implements ISystem {
           } else if (
             (bug.state === "WALKING_UP" && bug.y + halfH > this.band.top - 0.2) ||
             (bug.state !== "WALKING_UP" && bug.y - halfH < this.band.bottom + 0.2) ||
-            Math.abs(bug.y - this.band.cameraY) > 40
+            Math.abs(bug.y - this.band.cameraY) > 40 ||
+            // Climbing into a wall bug crawling down the same wall: yield (burrow out) before
+            // the two families stack on one wall section.
+            this.isNearWallBug(Math.sign(bug.x), bug.y, halfH)
           ) {
             // Burrow into the wall before reaching a HUD bar instead of hiding under it.
             this.beginLeaving(pBug, bug);
@@ -225,6 +234,23 @@ export class SpikeBugSystem implements ISystem {
         return Math.abs(pT.x) > wallX - 1.2 && pT.y < spawnY + BODY_HEIGHT * 0.5 + 6.0;
       }
 
+      /** A wall bug on this wall within FAMILY_GAP x the combined half-heights of `y`. */
+      private isNearWallBug(sideSign: number, y: number, halfH: number): boolean {
+        for (const [, wb] of this.context.stores.get<WallBugComponent>("wallBug").entries()) {
+          if (Math.sign(wb.x) !== sideSign) continue;
+          if (Math.abs(wb.y - y) < FAMILY_GAP * (halfH + wb.height * 0.5)) return true;
+        }
+        return false;
+      }
+
+      /** Any wall bug on this wall that the climbing bug would run into. */
+      private hasWallBugOnSide(sideSign: number): boolean {
+        for (const [, wb] of this.context.stores.get<WallBugComponent>("wallBug").entries()) {
+          if (Math.sign(wb.x) === sideSign) return true;
+        }
+        return false;
+      }
+
       private spawnBugFromPool(): boolean {
         const scene = this.context.visualQuery.getScene();
         if (!scene) return false;
@@ -253,6 +279,17 @@ export class SpikeBugSystem implements ISystem {
         if (this.isSideBlocked(sideSign, startY)) {
           if (!isTwoWallsAllowed || this.isSideBlocked(-sideSign, startY)) return false;
           sideSign = -sideSign;
+        }
+        // Keep the two hazard families on separate wall sections: never materialise near a
+        // wall bug, and prefer a wall with no wall bug to climb into at all.
+        const halfH = BODY_HEIGHT * 0.5;
+        const crowded = (side: number) => this.isSideBlocked(side, startY) || this.isNearWallBug(side, startY, halfH);
+        if (crowded(sideSign) || (isTwoWallsAllowed && this.hasWallBugOnSide(sideSign) && !this.hasWallBugOnSide(-sideSign))) {
+          if (!isTwoWallsAllowed || crowded(-sideSign)) {
+            if (crowded(sideSign)) return false;
+          } else {
+            sideSign = -sideSign;
+          }
         }
 
         const startX = sideSign * ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X;

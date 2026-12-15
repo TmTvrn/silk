@@ -9,20 +9,30 @@ import { GlowSpriteBatch } from "./GlowSpriteBatch";
 import { GlowRings } from "./GlowRings";
 import { vrand } from "./VisualRandom";
 import { computePlayBand, createPlayBand } from "./PlayfieldBounds";
+import { weaverHitPoint } from "./WeaverHitPoint";
 
 /**
- * Weaver death shatter: the boss's OWN parts break apart.
+ * Weaver death: the boss's OWN parts break apart inside a burst of light.
  *
  * On WEAVER_DIED the Weaver's visual hierarchy is walked and every readable part (each leg
  * snapped at the knee into coxa and tibia+foot, the abdomen, thorax and head, the hourglass
  * marking, each eye, any carapace plates) is cloned into world space with its exact pose. The
- * original body is hidden and the clones are flung outward with spin, drag and gravity, each
- * backlit by a red-orange glow so its silhouette reads with a burning edge against a still
- * readable shaft. A few small glowing chitin fragments and embers ride along; the flash is
- * small and brief so it frames the break-up instead of replacing it.
+ * original body is hidden and the clones are flung outward with spin, drag and gravity.
  *
- * Bounded: clones live until the next reset (~40 meshes sharing the Weaver's geometry and
- * materials), 18 fragments, 64 embers, two sprite batches and two rings.
+ * The spectacle is layered so the parts stay readable as dark silhouettes:
+ *  - behind the parts: a warm white-gold wash, a hot inner glow and god-rays (the parts are
+ *    backlit), plus a burning ember rim and a short motion streak shaped to every part;
+ *  - in front: a white-gold core burst at the killing-blow point that blooms then shrinks,
+ *    with a brief anamorphic flare, a dense radial spark cloud, two crisp shock rings, hot
+ *    chitin chips and embers that keep shedding from the flying parts and drift for seconds.
+ *
+ * The burst is sustained for the whole death cinematic (not a one-frame flash): the core
+ * shrinks slowly like a dying star, rays and backlight hold, shock rings pulse three times and
+ * the spark cloud is refilled in waves, so any frame of the slow motion reads as the climax.
+ *
+ * Bounded: ~40 cloned meshes (shared geometry/materials), 14 chips, 170 sparks, 260 embers,
+ * four sprite batches and two rings. Everything runs on its own "shatter clock" so the burst
+ * develops at a readable pace while the rest of the sim hangs in slow motion.
  */
 
 type PartKind = "leg" | "body" | "eye" | "mark";
@@ -37,11 +47,12 @@ interface FlyingPart {
   spinY: number;
   spinZ: number;
   drag: number;
-  /** Glow footprint in the root's local space: centre, long half-axis, and half width. */
+  /** Glow footprint in the root's local space: centre, long half-axis and short half-axis. */
   localCenter: BABYLON.Vector3;
   localAxis: BABYLON.Vector3;
-  halfWidth: number;
+  localPerp: BABYLON.Vector3;
   glow: number;
+  shedTimer: number;
   alive: boolean;
 }
 
@@ -59,6 +70,21 @@ interface Fragment {
   active: boolean;
 }
 
+interface Spark {
+  active: boolean;
+  /** Shatter-clock delay before this spark launches (later waves refill the cloud). */
+  delay: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  size: number;
+  drag: number;
+  tone: number;
+}
+
 interface Ember {
   active: boolean;
   x: number;
@@ -72,26 +98,66 @@ interface Ember {
   seed: number;
 }
 
-const PART_GRAVITY = -20.0;
-/** Break-up playback rate (fraction of real time) while the death cinematic slows the sim. */
-const SLOWMO_SHATTER_RATE = 0.55;
+const PART_GRAVITY = -12.0;
+/**
+ * Break-up playback rate (fraction of real time) while the death cinematic slows the sim. The
+ * ~3.5 s (real) cinematic spans ~1.4 s of shatter clock, which every layer below outlasts.
+ */
+const SLOWMO_SHATTER_RATE = 0.4;
 const FRAGMENT_COUNT = 14;
-const FRAGMENT_HOT_COUNT = 2;
+const FRAGMENT_HOT_COUNT = 6;
 const FRAGMENT_DRAG = 3.4;
 const FRAGMENT_GRAVITY = -26.0;
-const EMBER_COUNT = 44;
-const FLASH_LIFE = 0.16;
-const BACKLIGHT_LIFE = 1.1;
-const RAY_COUNT = 10;
-const RAY_LIFE = 0.75;
-const RING_LIFE = 0.7;
-const COOL_TIME = 2.6;
+const SPARK_COUNT = 170;
+const EMBER_COUNT = 260;
+const EMBER_BURST = 90;
+/** Embers shed per second by each flying part while it is still hot. */
+const PART_SHED_RATE = 1.6;
+const PART_SHED_TIME = 1.8;
+/** The wound itself keeps spitting embers while the core burns. */
+const CORE_SHED_RATE = 40;
+const CORE_SHED_TIME = 1.6;
+/** Spark waves: [count, delay] — the opening blast, then two refills from the core. */
+const SPARK_WAVES: readonly [number, number][] = [
+  [90, 0],
+  [30, 0.3],
+  [28, 0.6],
+  [22, 0.95]
+];
+/** After-shocks: the dying core convulses, re-flares and throws another ring and spark wave. */
+const AFTERSHOCKS: readonly number[] = [0.56, 0.95];
+/** The burst holds near its peak until here (end of the slow motion), then burns out. */
+const HOLD_TIME = 1.3;
+
+/** Core burst (front, at the killing blow): blooms to its peak, then shrinks away. */
+const CORE_PEAK_TIME = 0.07;
+const CORE_LIFE = 1.9;
+const CORE_PEAK_SIZE = 4.8;
+const FLARE_LIFE = 0.55;
+/** Backlight behind the parts. */
+const WASH_LIFE = 2.4;
+const RAY_COUNT = 16;
+const RAY_LIFE = 1.9;
+/**
+ * Shock-ring pulses (start, life, start radius, end radius, half width, r, g, b): a fast
+ * white-gold ring and a slower orange one at the break, then two smaller after-shocks. At most
+ * two are alive at once (pool of two).
+ */
+const RING_PULSES: readonly [number, number, number, number, number, number, number, number][] = [
+  [0.0, 0.55, 1.5, 17.0, 0.24, 2.6, 2.1, 1.2],
+  [0.03, 0.85, 0.8, 10.3, 0.17, 2.3, 0.85, 0.25],
+  [0.56, 0.6, 1.0, 14.0, 0.22, 2.6, 2.0, 1.05],
+  [0.95, 0.7, 0.8, 11.0, 0.18, 2.4, 0.95, 0.3]
+];
+/** Parts glow white-gold hot at the break and cool to a dull ember over this long. */
+const COOL_TIME = 3.2;
 /** Glows sit behind the parts (camera looks down +Z), so the parts' silhouettes read on top. */
 const BACK_Z = 3.2;
 const FRONT_Z = -1.6;
-/** Berserk danger accent #ff3b1f and white-gold core. */
-const CHITIN_GLOW = { r: 1.0, g: 0.231, b: 0.122 };
+/** White-gold core and the ember ramp the debris cools through. */
 const CORE_GLOW = { r: 1.0, g: 0.78, b: 0.45 };
+const RIM_HOT = { r: 2.6, g: 1.5, b: 0.55 };
+const RIM_COOL = { r: 1.5, g: 0.38, b: 0.1 };
 
 /** Parts that break off on their own (detached from whatever they hang from). */
 const DETACH_PATTERN = /coxa|tibia|femur|hourglass|eye|plate|fang|chelicer|mandible|pedipalp|spinneret|stinger/i;
@@ -103,26 +169,43 @@ export class WeaverShatterSystem implements ISystem {
 
   private parts: FlyingPart[] = [];
   private fragments: Fragment[] = [];
+  private sparks: Spark[] = [];
+  private embers: Ember[] = [];
+  private nextEmber = 0;
   private hotShardMat: BABYLON.PBRMaterial | null = null;
   private chitinShardMat: BABYLON.PBRMaterial | null = null;
   private unsubscribes: (() => void)[] = [];
 
+  /** Backlight (depth-tested, behind the parts): wash, inner glow, rays. */
   private fxBack: GlowSpriteBatch | null = null;
+  /** Burning edges and motion streaks of the long parts (legs). */
+  private fxRim: GlowSpriteBatch | null = null;
+  /** Burning edges of the round parts (abdomen, thorax, head, marking). */
+  private fxDisc: GlowSpriteBatch | null = null;
+  /** Overlay: core burst, flare, sparks, chips, embers. */
   private fxFront: GlowSpriteBatch | null = null;
   private fxRings: GlowRings | null = null;
   private hasShattered = false;
-  private embers: Ember[] = [];
-  private blastX = 0;
-  private blastY = 0;
+
+  /** Killing-blow point (core burst) and backlight centre (between the wound and the body). */
+  private coreX = 0;
+  private coreY = 0;
+  private lightX = 0;
+  private lightY = 0;
   private blastAge = -1;
+  private coreShedTimer = 0;
+  private blastNX = 0;
+  private blastNY = -1;
   private cloneSerial = 0;
   private readonly rayAngles = new Float32Array(RAY_COUNT);
   private readonly rayLengths = new Float32Array(RAY_COUNT);
+  private readonly rayWidths = new Float32Array(RAY_COUNT);
   private readonly band = createPlayBand();
   private readonly _q = new BABYLON.Quaternion();
   private readonly _q2 = new BABYLON.Quaternion();
   private readonly _v = new BABYLON.Vector3();
   private readonly _a = new BABYLON.Vector3();
+  private readonly _p = new BABYLON.Vector3();
   private readonly _scale = new BABYLON.Vector3();
   private readonly _pos = new BABYLON.Vector3();
   private readonly _rot = new BABYLON.Quaternion();
@@ -140,23 +223,28 @@ export class WeaverShatterSystem implements ISystem {
     this.hotShardMat = new BABYLON.PBRMaterial("shatterHotShardMat", scene);
     this.hotShardMat.albedoColor = new BABYLON.Color3(0.9, 0.75, 0.5);
     this.hotShardMat.emissiveColor = new BABYLON.Color3(1.0, 0.68, 0.3);
-    this.hotShardMat.emissiveIntensity = 1.6;
+    this.hotShardMat.emissiveIntensity = 2.2;
     this.hotShardMat.metallic = 0.2;
     this.hotShardMat.roughness = 0.5;
     this.hotShardMat.backFaceCulling = false;
 
-    // Carapace chips: dark lacquered chitin whose cracked faces still burn danger red-orange.
+    // Carapace chips: dark lacquered chitin whose cracked faces still burn orange.
     this.chitinShardMat = new BABYLON.PBRMaterial("shatterChitinShardMat", scene);
     this.chitinShardMat.albedoColor = new BABYLON.Color3(0.08, 0.04, 0.1);
-    this.chitinShardMat.emissiveColor = new BABYLON.Color3(CHITIN_GLOW.r, CHITIN_GLOW.g, CHITIN_GLOW.b);
-    this.chitinShardMat.emissiveIntensity = 0.8;
+    this.chitinShardMat.emissiveColor = new BABYLON.Color3(1.0, 0.36, 0.1);
+    this.chitinShardMat.emissiveIntensity = 1.0;
     this.chitinShardMat.metallic = 0.7;
     this.chitinShardMat.roughness = 0.3;
     this.chitinShardMat.backFaceCulling = false;
 
-    this.fxBack = new GlowSpriteBatch("shatterBackGlow", scene, 96, "dot", false);
-    this.fxFront = new GlowSpriteBatch("shatterFrontGlow", scene, 120, "dot", true);
-    this.fxRings = new GlowRings("shatterRing", scene, 1);
+    this.fxBack = new GlowSpriteBatch("shatterBackGlow", scene, 48, "dot", false);
+    this.fxRim = new GlowSpriteBatch("shatterRimBeam", scene, 128, "beam", false);
+    this.fxDisc = new GlowSpriteBatch("shatterRimDisc", scene, 24, "disc", false);
+    this.fxFront = new GlowSpriteBatch("shatterFrontGlow", scene, 480, "dot", true);
+    this.fxRings = new GlowRings("shatterRing", scene, 2);
+    for (let i = 0; i < SPARK_COUNT; i++) {
+      this.sparks.push({ active: false, delay: -1, x: 0, y: 0, vx: 0, vy: 0, age: 0, life: 1, size: 0.3, drag: 3, tone: 0 });
+    }
     for (let i = 0; i < EMBER_COUNT; i++) {
       this.embers.push({
         active: false,
@@ -347,16 +435,39 @@ export class WeaverShatterSystem implements ISystem {
         drag: tuning.drag,
         localCenter: footprint.center,
         localAxis: footprint.axis,
-        halfWidth: footprint.halfWidth,
+        localPerp: footprint.perp,
         glow: tuning.glow,
+        shedTimer: vrand() / PART_SHED_RATE,
         alive: true
       });
     }
 
-    const cx = Math.max(-wallLimit + 4.0, Math.min(wallLimit - 4.0, ox));
-    const cy = oy;
-    this.spawnFragments(cx, cy, oz);
-    this.spawnBlast(cx, cy);
+    // Killing-blow point: where the last hit landed on the carapace (the fling contact, or a
+    // health bug's rupture), nudged into the wound. Falls back to the underside of the body.
+    const radius = ARENA_CONFIG.ENTITY.WEAVER_RADIUS;
+    let hx = ox;
+    let hy = oy - radius * 0.55;
+    let nx = 0;
+    let ny = -1;
+    if (weaverHitPoint.valid) {
+      const ddx = weaverHitPoint.x - ox;
+      const ddy = weaverHitPoint.y - oy;
+      if (ddx * ddx + ddy * ddy < (radius + 4) * (radius + 4)) {
+        hx = weaverHitPoint.x;
+        hy = weaverHitPoint.y;
+        nx = weaverHitPoint.nx;
+        ny = weaverHitPoint.ny;
+      }
+    }
+    const inset = 1.1;
+    const lim = wallLimit - 2.5;
+    this.coreX = Math.max(-lim, Math.min(lim, hx - nx * inset));
+    this.coreY = hy - ny * inset;
+    this.lightX = Math.max(-lim, Math.min(lim, (this.coreX + ox) * 0.5));
+    this.lightY = (this.coreY + oy) * 0.5;
+
+    this.spawnFragments(this.lightX, this.lightY, oz);
+    this.spawnBlast(nx, ny);
   }
 
   /** Clone a part and its attached children, leaving out sub-parts that break off on their own. */
@@ -401,33 +512,84 @@ export class WeaverShatterSystem implements ISystem {
       f.mesh.material = f.hot ? this.hotShardMat : this.chitinShardMat;
       f.mesh.setEnabled(true);
     }
-    if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 1.6;
-    if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 0.8;
+    if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 2.2;
+    if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 1.0;
   }
 
-  private spawnBlast(cx: number, cy: number): void {
-    this.blastX = cx;
-    this.blastY = cy;
+  private spawnBlast(nx: number, ny: number): void {
     this.blastAge = 0;
     for (let i = 0; i < RAY_COUNT; i++) {
-      this.rayAngles[i] = (i / RAY_COUNT) * Math.PI * 2 + (vrand() - 0.5) * 0.4;
-      this.rayLengths[i] = 8 + vrand() * 8;
+      this.rayAngles[i] = (i / RAY_COUNT) * Math.PI * 2 + (vrand() - 0.5) * 0.35;
+      this.rayLengths[i] = (i % 2 === 0 ? 17 : 10) + vrand() * 9;
+      this.rayWidths[i] = (i % 2 === 0 ? 0.9 : 0.55) + vrand() * 0.35;
     }
-    for (let i = 0; i < this.embers.length; i++) {
-      const e = this.embers[i];
+
+    // Dense radial spark cloud from the wound, weighted outward along the blow, refilled in
+    // waves while the core burns.
+    this.blastNX = nx;
+    this.blastNY = ny;
+    let idx = 0;
+    for (let w = 0; w < SPARK_WAVES.length; w++) {
+      const count = SPARK_WAVES[w][0];
+      const delay = SPARK_WAVES[w][1];
+      for (let i = 0; i < count && idx < this.sparks.length; i++, idx++) {
+        const sp = this.sparks[idx];
+        sp.active = false;
+        sp.delay = delay;
+        if (delay <= 0) this.launchSpark(sp, 1.0);
+      }
+    }
+    this.coreShedTimer = 0;
+
+    for (let i = 0; i < EMBER_COUNT; i++) this.embers[i].active = false;
+    this.nextEmber = 0;
+    for (let i = 0; i < EMBER_BURST; i++) {
       const a = vrand() * Math.PI * 2;
-      const speed = 6 + vrand() * 28;
+      const speed = 4 + vrand() * 22;
       const r0 = 0.5 + vrand() * 3.5;
-      e.active = true;
-      e.x = cx + Math.cos(a) * r0;
-      e.y = cy + Math.sin(a) * r0;
-      e.vx = Math.cos(a) * speed;
-      e.vy = Math.sin(a) * speed * 0.8;
-      e.age = 0;
-      e.life = 1.4 + vrand() * 2.2;
-      e.size = 0.12 + vrand() * 0.22;
-      e.hot = vrand();
+      this.spawnEmber(
+        this.lightX + Math.cos(a) * r0,
+        this.lightY + Math.sin(a) * r0,
+        Math.cos(a) * speed,
+        Math.sin(a) * speed * 0.8,
+        1.6 + vrand() * 2.6,
+        0.14 + vrand() * 0.26,
+        vrand()
+      );
     }
+  }
+
+  private launchSpark(sp: Spark, power: number): void {
+    const baseN = Math.atan2(this.blastNY, this.blastNX);
+    const a = vrand() < 0.33 ? baseN + (vrand() - 0.5) * 2.4 : vrand() * Math.PI * 2;
+    const fast = vrand() < 0.42;
+    const speed = (fast ? 36 + vrand() * 42 : 9 + vrand() * 26) * power;
+    const r0 = vrand() * 1.2;
+    sp.active = true;
+    sp.delay = -1;
+    sp.age = 0;
+    sp.life = fast ? 0.45 + vrand() * 0.5 : 0.6 + vrand() * 0.8;
+    sp.x = this.coreX + Math.cos(a) * r0;
+    sp.y = this.coreY + Math.sin(a) * r0;
+    sp.vx = Math.cos(a) * speed;
+    sp.vy = Math.sin(a) * speed;
+    sp.size = fast ? 0.2 + vrand() * 0.14 : 0.26 + vrand() * 0.2;
+    sp.drag = fast ? 2.6 + vrand() * 1.2 : 3.4 + vrand() * 1.6;
+    sp.tone = vrand();
+  }
+
+  private spawnEmber(x: number, y: number, vx: number, vy: number, life: number, size: number, hot: number): void {
+    const e = this.embers[this.nextEmber];
+    this.nextEmber = (this.nextEmber + 1) % EMBER_COUNT;
+    e.active = true;
+    e.x = x;
+    e.y = y;
+    e.vx = vx;
+    e.vy = vy;
+    e.age = 0;
+    e.life = life;
+    e.size = size;
+    e.hot = hot;
   }
 
   // ── Simulation ────────────────────────────────────────────────────────────
@@ -446,13 +608,14 @@ export class WeaverShatterSystem implements ISystem {
     if (this.blastAge >= 0) {
       this.blastAge += dt;
       const cool = Math.max(0, 1 - this.blastAge / COOL_TIME);
-      if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 0.5 + 1.1 * cool;
-      if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 0.25 + 0.55 * cool;
+      if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 0.6 + 1.6 * cool;
+      if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 0.3 + 0.7 * cool;
     }
 
     const scene = this.context.visualQuery.getScene();
     computePlayBand(scene, this.band);
     const killY = this.band.bottom - 12;
+    const shedding = this.blastAge >= 0 && this.blastAge < PART_SHED_TIME;
 
     for (let i = 0; i < this.parts.length; i++) {
       const p = this.parts[i];
@@ -470,6 +633,27 @@ export class WeaverShatterSystem implements ISystem {
       if (n.position.y < killY) {
         p.alive = false;
         n.setEnabled(false);
+        continue;
+      }
+      // Burning parts shed embers into their wake.
+      if (shedding && p.kind !== "eye") {
+        p.shedTimer -= dt;
+        if (p.shedTimer <= 0) {
+          p.shedTimer += (0.6 + vrand() * 0.8) / PART_SHED_RATE;
+          const wm = n.computeWorldMatrix(true);
+          BABYLON.Vector3.TransformCoordinatesToRef(p.localCenter, wm, this._v);
+          BABYLON.Vector3.TransformNormalToRef(p.localAxis, wm, this._a);
+          const along = (vrand() - 0.5) * 1.6;
+          this.spawnEmber(
+            this._v.x + this._a.x * along,
+            this._v.y + this._a.y * along,
+            p.vx * 0.15 + (vrand() - 0.5) * 3,
+            p.vy * 0.15 + (vrand() - 0.5) * 3,
+            0.8 + vrand() * 1.4,
+            0.12 + vrand() * 0.2,
+            0.4 + vrand() * 0.6
+          );
+        }
       }
     }
 
@@ -495,6 +679,45 @@ export class WeaverShatterSystem implements ISystem {
       f.mesh.scaling.setAll(shrink);
     }
 
+    if (this.blastAge >= 0 && this.blastAge < CORE_SHED_TIME) {
+      this.coreShedTimer -= dt;
+      while (this.coreShedTimer <= 0) {
+        this.coreShedTimer += 1 / CORE_SHED_RATE;
+        const a = vrand() * Math.PI * 2;
+        const speed = 3 + vrand() * 9;
+        this.spawnEmber(
+          this.coreX + Math.cos(a) * 0.8,
+          this.coreY + Math.sin(a) * 0.8,
+          Math.cos(a) * speed,
+          Math.sin(a) * speed,
+          0.9 + vrand() * 1.3,
+          0.14 + vrand() * 0.2,
+          0.6 + vrand() * 0.4
+        );
+      }
+    }
+
+    for (let i = 0; i < this.sparks.length; i++) {
+      const sp = this.sparks[i];
+      if (!sp.active) {
+        if (sp.delay > 0) {
+          sp.delay -= dt;
+          if (sp.delay <= 0) this.launchSpark(sp, 0.8);
+        }
+        continue;
+      }
+      sp.age += dt;
+      if (sp.age >= sp.life) {
+        sp.active = false;
+        continue;
+      }
+      const damp = Math.exp(-sp.drag * dt);
+      sp.vx *= damp;
+      sp.vy = sp.vy * damp - 9.0 * dt;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+    }
+
     for (let i = 0; i < this.embers.length; i++) {
       const e = this.embers[i];
       if (!e.active) continue;
@@ -505,9 +728,9 @@ export class WeaverShatterSystem implements ISystem {
       }
       const damp = Math.exp(-2.8 * dt);
       e.vx *= damp;
-      e.vy = e.vy * damp + (1.0 - e.hot * 2.0) * dt;
+      e.vy = e.vy * damp + (1.4 - e.hot * 1.6) * dt;
       // Gentle curl so the embers drift like sparks in rising air.
-      e.vx += Math.sin(e.age * 3.0 + e.seed) * 2.0 * dt;
+      e.vx += Math.sin(e.age * 3.0 + e.seed) * 2.2 * dt;
       e.x += e.vx * dt;
       e.y += e.vy * dt;
     }
@@ -533,120 +756,268 @@ export class WeaverShatterSystem implements ISystem {
     }
 
     const back = this.fxBack;
+    const rim = this.fxRim;
+    const disc = this.fxDisc;
     const front = this.fxFront;
     const rings = this.fxRings;
-    if (!back || !front || !rings) return;
+    if (!back || !rim || !disc || !front || !rings) return;
     back.begin();
+    rim.begin();
+    disc.begin();
     front.begin();
     rings.begin();
     const scene = this.context.visualQuery.getScene();
     const camera = scene ? scene.activeCamera : null;
     this.camX = camera ? camera.position.x : 0;
     this.camY = camera ? camera.position.y : 0;
-    // Backlight sprites sit behind the parts; scale them out from the view axis by the
-    // perspective ratio so each glow lines up on screen with the part it outlines.
+    // Sprites off the gameplay plane are scaled out from (or in toward) the view axis by the
+    // perspective ratio so each glow lines up on screen with what it outlines.
     this.camDist = camera ? Math.max(1, -camera.position.z) : 38;
 
-    const cool = this.blastAge >= 0 ? Math.max(0.22, 1 - this.blastAge / COOL_TIME) : 0.22;
-
-    if (this.blastAge >= 0) {
-      const a = this.blastAge;
-      // Small, brief white-gold core.
-      if (a < FLASH_LIFE) {
-        const t = a / FLASH_LIFE;
-        const k = (1 - t) * (1 - t);
-        const size = 4.2 - 2.6 * t;
-        front.push(this.blastX, this.blastY, FRONT_Z, 0, size, size, 1.9 * k, 1.5 * k, 0.85 * k);
-      }
-      // Red-orange backlight behind the breaking body: the parts silhouette against it.
-      if (a < BACKLIGHT_LIFE) {
-        const t = a / BACKLIGHT_LIFE;
-        const k = Math.pow(1 - t, 1.6);
-        const size = 13 + 7 * t;
-        this.pushBack(this.blastX, this.blastY, BACK_Z + 0.3, 0, size, size, 0.95 * k, 0.22 * k, 0.08 * k);
-        const inner = 6 + 3 * t;
-        this.pushBack(this.blastX, this.blastY, BACK_Z + 0.2, 0, inner, inner, 1.3 * k, 0.6 * k, 0.22 * k);
-      }
-      // God-rays from behind the parts.
-      if (a < RAY_LIFE) {
-        const t = a / RAY_LIFE;
-        const k = (1 - t) * (1 - t);
-        for (let i = 0; i < RAY_COUNT; i++) {
-          const ang = this.rayAngles[i];
-          const len = this.rayLengths[i] * (0.5 + 0.5 * Math.min(1, t * 4));
-          const rx = this.blastX + Math.cos(ang) * len * 0.5;
-          const ry = this.blastY + Math.sin(ang) * len * 0.5;
-          const rk = k * (i % 2 === 0 ? 1.1 : 0.7);
-          this.pushBack(rx, ry, BACK_Z, ang, len, 0.42 + 0.3 * (1 - t), 1.5 * rk, 0.6 * rk, 0.2 * rk);
-        }
-      }
-      if (a < RING_LIFE) {
-        // One thin shock ring that expands past the parts and fades fast: it frames the
-        // break-up rather than competing with it.
-        const t = a / RING_LIFE;
-        const ease = 1 - (1 - t) * (1 - t) * (1 - t);
-        const fade = (1 - t) * (1 - t) * (1 - t);
-        const r1 = 4 + 9 * ease;
-        rings.pushRing(this.blastX, this.blastY, -0.5, r1, 0.2 * (1 - 0.5 * t), 1.1 * fade, 0.42 * fade, 0.14 * fade);
-      }
-      if (a > 8 && this.parts.length === 0) this.blastAge = -1;
+    const age = this.blastAge;
+    if (age >= 0) {
+      this.drawBacklight(age);
+      this.drawCoreBurst(age);
+      this.drawRings(age);
+      if (age > 8 && this.parts.length === 0) this.blastAge = -1;
     }
+    const heat = age >= 0 ? Math.max(0, 1 - age / COOL_TIME) : 0;
+    this.drawParts(heat);
+    this.drawParticles();
 
-    // Burning edges: a glow behind every flying part, shaped to the part.
+    back.end();
+    rim.end();
+    disc.end();
+    front.end();
+    rings.end();
+  }
+
+  /** Behind the parts: a warm wash over the shaft, a hot inner glow and god-rays. */
+  private drawBacklight(a: number): void {
+    const back = this.fxBack;
+    if (!back) return;
+    const lx = this.lightX;
+    const ly = this.lightY;
+    if (a < WASH_LIFE) {
+      const t = a / WASH_LIFE;
+      const k =
+        (1 - 0.3 * smoothstep(0.1, HOLD_TIME, a)) * (1 - smoothstep(HOLD_TIME, WASH_LIFE, a)) * Math.min(1, a / 0.04 + 0.35);
+      const wash = 22 + 10 * t;
+      this.pushOn(back, lx, ly, BACK_Z + 0.4, 0, wash, wash, 1.0 * k, 0.7 * k, 0.32 * k);
+      const inner = (8.5 + 5 * t) * (1 + 0.15 * this.aftershock(a));
+      const ki = (1 - 0.45 * smoothstep(0, HOLD_TIME, a)) * (1 - smoothstep(HOLD_TIME, WASH_LIFE - 0.2, a));
+      this.pushOn(back, lx, ly, BACK_Z + 0.3, 0, inner, inner, 2.4 * ki, 1.75 * ki, 0.85 * ki);
+    }
+    if (a < RAY_LIFE) {
+      const t = a / RAY_LIFE;
+      const k = (1 - 0.35 * smoothstep(0, HOLD_TIME, a)) * (1 - smoothstep(HOLD_TIME, RAY_LIFE, a)) * (1 + 0.25 * this.aftershock(a));
+      const grow = (0.35 + 0.65 * Math.min(1, a / 0.12)) * (1 - 0.15 * t);
+      const drift = a * 0.12;
+      for (let i = 0; i < RAY_COUNT; i++) {
+        const ang = this.rayAngles[i] + (i % 2 === 0 ? drift : -drift);
+        const len = this.rayLengths[i] * grow;
+        const rx = this.coreX + Math.cos(ang) * len * 0.5;
+        const ry = this.coreY + Math.sin(ang) * len * 0.5;
+        const rk = k * (i % 2 === 0 ? 1.0 : 0.65);
+        this.pushOn(back, rx, ry, BACK_Z, ang, len, this.rayWidths[i] * (1 - 0.4 * t), 2.2 * rk, 1.55 * rk, 0.7 * rk);
+      }
+    }
+  }
+
+  /** Front: white-gold core burst at the killing blow (blooms, then shrinks) and a brief flare. */
+  private drawCoreBurst(a: number): void {
+    const front = this.fxFront;
+    if (!front) return;
+    const cx = this.coreX;
+    const cy = this.coreY;
+    if (a < CORE_LIFE) {
+      // Blooms to its peak, then shrinks slowly like a dying star, flickering as it burns out.
+      const grow = Math.min(1, a / CORE_PEAK_TIME);
+      const fade = 1 - smoothstep(HOLD_TIME, CORE_LIFE, a);
+      const shock = this.aftershock(a);
+      const shrink = (1 - 0.25 * smoothstep(CORE_PEAK_TIME, HOLD_TIME, a)) * (0.35 + 0.65 * fade) * (1 + 0.22 * shock);
+      const size = (1.8 + (CORE_PEAK_SIZE - 1.8) * grow) * shrink;
+      const k = fade * (0.9 + 0.1 * Math.sin(a * 21.0));
+      this.pushOn(front, cx, cy, FRONT_Z, 0, size, size, 3.0 * k, 2.6 * k, 1.8 * k);
+      // A tight white-hot heart inside it.
+      const heart = size * 0.42;
+      this.pushOn(front, cx, cy, FRONT_Z - 0.05, 0, heart, heart, 2.6 * k, 2.6 * k, 2.4 * k);
+    }
+    // The opening flare, re-fired (weaker) by each after-shock.
+    let fa = a;
+    let fk = 1;
+    for (let i = 0; i < AFTERSHOCKS.length; i++) {
+      if (a >= AFTERSHOCKS[i]) {
+        fa = a - AFTERSHOCKS[i];
+        fk = i === 0 ? 0.7 : 0.55;
+      }
+    }
+    if (fa < FLARE_LIFE) {
+      const t = fa / FLARE_LIFE;
+      const k = (1 - t) * (1 - t) * Math.min(1, fa / 0.03 + 0.4) * fk;
+      const len = (15 + 7 * t) * (0.75 + 0.25 * fk);
+      this.pushOn(front, cx, cy, FRONT_Z, 0, len, 0.5, 2.0 * k, 1.65 * k, 1.0 * k);
+      this.pushOn(front, cx, cy, FRONT_Z, Math.PI * 0.5, len * 0.5, 0.42, 1.7 * k, 1.4 * k, 0.85 * k);
+      this.pushOn(front, cx, cy, FRONT_Z, Math.PI * 0.25, len * 0.36, 0.3, 1.3 * k, 0.95 * k, 0.5 * k);
+      this.pushOn(front, cx, cy, FRONT_Z, -Math.PI * 0.25, len * 0.36, 0.3, 1.3 * k, 0.95 * k, 0.5 * k);
+    }
+  }
+
+  /** Crisp shock rings: the break, then two after-shocks (never more than two at once). */
+  private drawRings(a: number): void {
+    const rings = this.fxRings;
+    if (!rings) return;
+    for (let i = 0; i < RING_PULSES.length; i++) {
+      const [start, life, r0, r1, hw, cr, cg, cb] = RING_PULSES[i];
+      const b = a - start;
+      if (b <= 0 || b >= life) continue;
+      const t = b / life;
+      const ease = 1 - (1 - t) * (1 - t) * (1 - t);
+      const fade = Math.pow(1 - t, 1.1);
+      const r = r0 + (r1 - r0) * ease;
+      rings.pushRing(this.coreX, this.coreY, -0.5 - i * 0.02, r, hw * (1 - 0.45 * t), cr * fade, cg * fade, cb * fade);
+    }
+  }
+
+  /** Burning ember edge shaped to every flying part, plus a short motion streak behind it. */
+  private drawParts(heat: number): void {
+    const rim = this.fxRim;
+    const disc = this.fxDisc;
+    const front = this.fxFront;
+    if (!rim || !disc || !front) return;
+    const level = 0.3 + 0.7 * heat;
+    const cr = (RIM_COOL.r + (RIM_HOT.r - RIM_COOL.r) * heat) * level;
+    const cg = (RIM_COOL.g + (RIM_HOT.g - RIM_COOL.g) * heat) * level;
+    const cb = (RIM_COOL.b + (RIM_HOT.b - RIM_COOL.b) * heat) * level;
     for (let i = 0; i < this.parts.length; i++) {
       const p = this.parts[i];
       if (!p.alive) continue;
       const wm = p.node.computeWorldMatrix(true);
       BABYLON.Vector3.TransformCoordinatesToRef(p.localCenter, wm, this._v);
       BABYLON.Vector3.TransformNormalToRef(p.localAxis, wm, this._a);
-      const k = p.glow * cool;
-      if (k <= 0.01) continue;
-      const halfLen = Math.sqrt(this._a.x * this._a.x + this._a.y * this._a.y);
+      BABYLON.Vector3.TransformNormalToRef(p.localPerp, wm, this._p);
+      const k = p.glow;
+      const halfLen = Math.max(0.1, Math.sqrt(this._a.x * this._a.x + this._a.y * this._a.y));
+      const halfWid = Math.max(0.08, Math.sqrt(this._p.x * this._p.x + this._p.y * this._p.y));
       const ang = Math.atan2(this._a.y, this._a.x);
+      const x = this._v.x;
+      const y = this._v.y;
+
       if (p.kind === "eye") {
-        const s = 1.1 + p.halfWidth * 3;
-        front.push(this._v.x, this._v.y, FRONT_Z, 0, s, s, 1.6 * k, 0.12 * k, 0.06 * k);
+        const s = 0.9 + halfWid * 4;
+        this.pushOn(front, x, y, FRONT_Z, 0, s, s, 2.2 * k * level, 0.35 * k * level, 0.1 * k * level);
         continue;
       }
-      const width = p.halfWidth * 2 + (p.kind === "leg" ? 0.9 : 1.6);
-      const length = Math.max(width, halfLen * 2 + (p.kind === "leg" ? 0.9 : 1.6));
-      const c = p.kind === "mark" ? CORE_GLOW : CHITIN_GLOW;
-      const gain = p.kind === "body" ? 0.9 : 1.35;
-      this.pushBack(this._v.x, this._v.y, BACK_Z, ang, length, width, c.r * k * gain, c.g * k * gain, c.b * k * gain);
-    }
 
-    // Small chips glow while they cool.
+      // Motion streak: a hot wake trailing the part along its flight.
+      const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+      if (speed > 2.5 && heat > 0.05) {
+        const dirX = -p.vx / speed;
+        const dirY = -p.vy / speed;
+        const span = Math.min(p.kind === "leg" ? halfLen : halfWid, 1.6);
+        const len = Math.min(7.5, speed * 0.11) + span;
+        const wid = (p.kind === "leg" ? halfWid * 2.4 + 0.3 : Math.min(2.4, halfWid * 1.5)) * (0.6 + 0.4 * heat);
+        const sk = heat * Math.min(1, speed / 18) * k;
+        const tAng = Math.atan2(dirY, dirX);
+        this.pushOn(rim, x + dirX * len * 0.5, y + dirY * len * 0.5, BACK_Z + 0.1, tAng, len, wid, 1.7 * sk, 0.75 * sk, 0.24 * sk);
+        const core = len * 0.55;
+        this.pushOn(rim, x + dirX * core * 0.5, y + dirY * core * 0.5, BACK_Z + 0.05, tAng, core, wid * 0.55, 2.2 * sk, 1.3 * sk, 0.5 * sk);
+      }
+
+      if (p.kind === "leg") {
+        const length = halfLen * 2 + 0.6;
+        const width = halfWid * 2 * 1.9 + 0.3;
+        this.pushOn(rim, x, y, BACK_Z, ang, length, width, cr * k, cg * k, cb * k);
+      } else {
+        // Plateau sized so its soft edge starts just outside the silhouette.
+        const length = (halfLen * 2) / 0.68 + 0.3;
+        const width = (halfWid * 2) / 0.68 + 0.3;
+        const gain = p.kind === "mark" ? 1.0 : 1.1;
+        const r = p.kind === "mark" ? CORE_GLOW.r * 2.2 : cr;
+        const g = p.kind === "mark" ? CORE_GLOW.g * 2.2 : cg;
+        const b = p.kind === "mark" ? CORE_GLOW.b * 2.2 : cb;
+        this.pushOn(disc, x, y, BACK_Z, ang, length, width, r * k * gain * level, g * k * gain * level, b * k * gain * level);
+      }
+    }
+  }
+
+  private drawParticles(): void {
+    const front = this.fxFront;
+    if (!front) return;
+
+    // Hot chips glow while they cool.
     for (let i = 0; i < this.fragments.length; i++) {
       const f = this.fragments[i];
       if (!f.active) continue;
       const t = f.age / f.life;
-      const k = (1 - t) * (f.hot ? 1.3 : 0.9);
-      const c = f.hot ? CORE_GLOW : CHITIN_GLOW;
+      const k = (1 - t) * (f.hot ? 1.5 : 1.0);
       const speed = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
       const p = f.mesh.position;
-      front.push(p.x, p.y, FRONT_Z, Math.atan2(f.vy, f.vx), 0.7 + speed * 0.04, 0.55, c.r * k, c.g * k, c.b * k);
+      if (f.hot) {
+        this.pushOn(front, p.x, p.y, FRONT_Z, Math.atan2(f.vy, f.vx), 0.8 + speed * 0.05, 0.55, 2.4 * k, 1.7 * k, 0.8 * k);
+      } else {
+        this.pushOn(front, p.x, p.y, FRONT_Z, Math.atan2(f.vy, f.vx), 0.7 + speed * 0.045, 0.5, 1.7 * k, 0.55 * k, 0.15 * k);
+      }
+    }
+
+    // Spark cloud: white-gold heads cooling through orange to red.
+    for (let i = 0; i < this.sparks.length; i++) {
+      const sp = this.sparks[i];
+      if (!sp.active) continue;
+      const t = sp.age / sp.life;
+      const fade = (1 - t) * (1 - t * 0.4);
+      let r: number;
+      let g: number;
+      let b: number;
+      if (t < 0.3) {
+        const u = t / 0.3;
+        r = 3.0 - 0.4 * u;
+        g = 2.5 - 1.2 * u;
+        b = 1.6 - 1.2 * u;
+      } else {
+        const u = (t - 0.3) / 0.7;
+        r = 2.6 - 1.2 * u;
+        g = 1.3 - 1.05 * u;
+        b = 0.4 - 0.32 * u;
+      }
+      if (sp.tone > 0.8) {
+        // A few cooler white-violet silk flecks from the torn spinneret.
+        r = 1.9 - t;
+        g = 1.7 - t;
+        b = 2.4 - t * 0.8;
+      }
+      const speed = Math.sqrt(sp.vx * sp.vx + sp.vy * sp.vy);
+      const len = sp.size + speed * 0.045;
+      this.pushOn(front, sp.x, sp.y, FRONT_Z + 0.05, Math.atan2(sp.vy, sp.vx), len, sp.size, r * fade, g * fade, b * fade);
     }
 
     for (let i = 0; i < this.embers.length; i++) {
       const e = this.embers[i];
       if (!e.active) continue;
       const t = e.age / e.life;
-      const flicker = 0.75 + 0.25 * Math.sin(e.age * 23.0 + e.seed * 7.0);
-      const k = (1 - t) * flicker;
-      const r = (1.5 + e.hot * 0.8) * k;
-      const g = (0.4 + e.hot * 1.0) * k;
-      const b = (0.15 + e.hot * 0.45) * k;
+      const flicker = 0.72 + 0.28 * Math.sin(e.age * 23.0 + e.seed * 7.0);
+      const k = (1 - t) * Math.min(1, e.age / 0.05 + 0.3) * flicker;
+      const r = (1.6 + e.hot * 0.9) * k;
+      const g = (0.45 + e.hot * 1.05) * k;
+      const b = (0.12 + e.hot * 0.4) * k;
       const speed = Math.sqrt(e.vx * e.vx + e.vy * e.vy);
-      front.push(e.x, e.y, FRONT_Z + 0.1, Math.atan2(e.vy, e.vx), e.size + speed * 0.03, e.size, r, g, b);
+      this.pushOn(front, e.x, e.y, FRONT_Z + 0.1, Math.atan2(e.vy, e.vx), e.size + speed * 0.03, e.size, r, g, b);
     }
-
-    back.end();
-    front.end();
-    rings.end();
   }
 
-  /** Backlight sprite behind the parts, parallax-corrected to line up with them on screen. */
-  private pushBack(
+  /** 0..1 swell around each after-shock (a short Gaussian pulse on the shatter clock). */
+  private aftershock(a: number): number {
+    let v = 0;
+    for (let i = 0; i < AFTERSHOCKS.length; i++) {
+      const d = (a - AFTERSHOCKS[i]) / 0.07;
+      v = Math.max(v, Math.exp(-d * d));
+    }
+    return v;
+  }
+
+  /** Sprite off the gameplay plane, parallax-corrected to line up with the plane on screen. */
+  private pushOn(
+    batch: GlowSpriteBatch,
     x: number,
     y: number,
     z: number,
@@ -657,19 +1028,8 @@ export class WeaverShatterSystem implements ISystem {
     g: number,
     b: number
   ): void {
-    if (!this.fxBack) return;
     const f = (this.camDist + z) / this.camDist;
-    this.fxBack.push(
-      this.camX + (x - this.camX) * f,
-      this.camY + (y - this.camY) * f,
-      z,
-      angle,
-      length * f,
-      width * f,
-      r,
-      g,
-      b
-    );
+    batch.push(this.camX + (x - this.camX) * f, this.camY + (y - this.camY) * f, z, angle, length * f, width * f, r, g, b);
   }
 
   private clearDebris(): void {
@@ -682,9 +1042,15 @@ export class WeaverShatterSystem implements ISystem {
       this.fragments[i].active = false;
       this.fragments[i].mesh.setEnabled(false);
     }
+    for (let i = 0; i < this.sparks.length; i++) {
+      this.sparks[i].active = false;
+      this.sparks[i].delay = -1;
+    }
     for (let i = 0; i < this.embers.length; i++) this.embers[i].active = false;
     this.blastAge = -1;
     if (this.fxBack) this.fxBack.clear();
+    if (this.fxRim) this.fxRim.clear();
+    if (this.fxDisc) this.fxDisc.clear();
     if (this.fxFront) this.fxFront.clear();
     if (this.fxRings) this.fxRings.clear();
   }
@@ -703,18 +1069,20 @@ export class WeaverShatterSystem implements ISystem {
       this.chitinShardMat.dispose();
       this.chitinShardMat = null;
     }
-    if (this.fxBack) {
-      this.fxBack.dispose();
-      this.fxBack = null;
+    const batches = [this.fxBack, this.fxRim, this.fxDisc, this.fxFront];
+    for (let i = 0; i < batches.length; i++) {
+      const batch = batches[i];
+      if (batch) batch.dispose();
     }
-    if (this.fxFront) {
-      this.fxFront.dispose();
-      this.fxFront = null;
-    }
+    this.fxBack = null;
+    this.fxRim = null;
+    this.fxDisc = null;
+    this.fxFront = null;
     if (this.fxRings) {
       this.fxRings.dispose();
       this.fxRings = null;
     }
+    this.sparks = [];
     this.embers = [];
   }
 }
@@ -725,11 +1093,16 @@ export class WeaverShatterSystem implements ISystem {
  * the first 0.1 s of sim time and settles ~8-13 m out.
  */
 const PART_TUNING: Record<PartKind, { speedMin: number; speedMax: number; drag: number; spin: number; pop: number; glow: number }> = {
-  leg: { speedMin: 42, speedMax: 68, drag: 5.0, spin: 9, pop: 1.5, glow: 1.0 },
-  eye: { speedMin: 34, speedMax: 56, drag: 4.6, spin: 4, pop: 1.1, glow: 1.0 },
-  mark: { speedMin: 30, speedMax: 42, drag: 4.6, spin: 6, pop: 1.3, glow: 0.9 },
-  body: { speedMin: 14, speedMax: 24, drag: 4.2, spin: 2.6, pop: 0.85, glow: 0.8 }
+  leg: { speedMin: 34, speedMax: 54, drag: 5.0, spin: 8, pop: 1.5, glow: 1.0 },
+  eye: { speedMin: 30, speedMax: 48, drag: 4.6, spin: 4, pop: 1.1, glow: 1.0 },
+  mark: { speedMin: 26, speedMax: 38, drag: 4.6, spin: 5, pop: 1.3, glow: 0.9 },
+  body: { speedMin: 12, speedMax: 20, drag: 4.2, spin: 2.2, pop: 0.85, glow: 0.85 }
 };
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
 
 function classify(name: string): PartKind {
   if (/eye/i.test(name)) return "eye";
@@ -746,29 +1119,42 @@ function hasVisibleMesh(node: BABYLON.Node): boolean {
   return false;
 }
 
-/** Local-space glow footprint of a part root: bounding centre, long half-axis and half width. */
+/**
+ * Local-space glow footprint of a part root: bounding centre, long half-axis and the larger
+ * of the two short half-axes (both transformed to world space each frame, so scale applies).
+ */
 function measureFootprint(node: BABYLON.TransformNode): {
   center: BABYLON.Vector3;
   axis: BABYLON.Vector3;
-  halfWidth: number;
+  perp: BABYLON.Vector3;
 } {
   if (node instanceof BABYLON.AbstractMesh) {
     const bb = node.getBoundingInfo().boundingBox;
     const c = bb.center.clone();
     const e = bb.extendSize;
-    let axis: BABYLON.Vector3;
-    let halfWidth: number;
     if (e.y >= e.x && e.y >= e.z) {
-      axis = new BABYLON.Vector3(0, e.y, 0);
-      halfWidth = Math.max(e.x, e.z);
-    } else if (e.x >= e.z) {
-      axis = new BABYLON.Vector3(e.x, 0, 0);
-      halfWidth = Math.max(e.y, e.z);
-    } else {
-      axis = new BABYLON.Vector3(0, 0, e.z);
-      halfWidth = Math.max(e.x, e.y);
+      return {
+        center: c,
+        axis: new BABYLON.Vector3(0, e.y, 0),
+        perp: e.x >= e.z ? new BABYLON.Vector3(e.x, 0, 0) : new BABYLON.Vector3(0, 0, e.z)
+      };
     }
-    return { center: c, axis, halfWidth };
+    if (e.x >= e.z) {
+      return {
+        center: c,
+        axis: new BABYLON.Vector3(e.x, 0, 0),
+        perp: e.y >= e.z ? new BABYLON.Vector3(0, e.y, 0) : new BABYLON.Vector3(0, 0, e.z)
+      };
+    }
+    return {
+      center: c,
+      axis: new BABYLON.Vector3(0, 0, e.z),
+      perp: e.x >= e.y ? new BABYLON.Vector3(e.x, 0, 0) : new BABYLON.Vector3(0, e.y, 0)
+    };
   }
-  return { center: BABYLON.Vector3.Zero(), axis: new BABYLON.Vector3(0, 0.5, 0), halfWidth: 0.4 };
+  return {
+    center: BABYLON.Vector3.Zero(),
+    axis: new BABYLON.Vector3(0, 0.5, 0),
+    perp: new BABYLON.Vector3(0.4, 0, 0)
+  };
 }

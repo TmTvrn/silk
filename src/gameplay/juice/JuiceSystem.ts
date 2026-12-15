@@ -15,13 +15,15 @@ import {
   IParticleEmitContext,
   GlowParticleSpec,
   FlingImpactStrategy,
-  PlayerDeathBurstStrategy,
+  HealthBugWeaverHitStrategy,
   WebSplatStrategy
 } from "./ParticleStrategies";
 import { GlowSpriteBatch } from "./GlowSpriteBatch";
 import { GlowRibbon } from "./GlowRibbon";
 import { GlowRings } from "./GlowRings";
 import { vrand } from "./VisualRandom";
+import { PlayerDeathShatter } from "./PlayerDeathShatter";
+import { clearWeaverHit, isHealthBugSource, markWeaverHit, weaverHitPoint } from "./WeaverHitPoint";
 
 /** Particle budget (single draw call per batch). Oldest particles are recycled when full. */
 const MAX_PARTICLES = 420;
@@ -38,6 +40,12 @@ const TRAIL_CORE_HALF_WIDTH = 0.78;
 const TRAIL_Z = 0.45;
 /** Burst origin on the visible carapace (the collision radius sits outside the body shell). */
 const IMPACT_CARAPACE_FRACTION = 0.78;
+/**
+ * The comet fades in over this distance behind the larva, so its white-hot head never sits on
+ * (and bleaches) the pearl body: a dark gap keeps the hero's silhouette crisp at the contact.
+ */
+const TRAIL_HEAD_GAP = 0.55;
+const TRAIL_HEAD_FADE = 1.6;
 
 interface GlowParticle extends GlowParticleSpec {
   active: boolean;
@@ -88,8 +96,9 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
   private trailCount = 0;
 
   private readonly impactStrategy = new FlingImpactStrategy();
-  private readonly deathStrategy = new PlayerDeathBurstStrategy();
+  private readonly bugHitStrategy = new HealthBugWeaverHitStrategy();
   private readonly splatStrategy = new WebSplatStrategy();
+  private readonly playerDeath = new PlayerDeathShatter();
   private readonly _origin = new BABYLON.Vector3();
   private readonly _tracker = new SubscriptionTracker();
   private legacyTrailHidden: BABYLON.TrailMesh | null = null;
@@ -158,21 +167,32 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     this.ringBatch = new GlowRings("juiceShockRing", scene, MAX_RINGS);
     this.trailRibbon = new GlowRibbon("flingTrailGlow", scene, TRAIL_CAPACITY + 1, 3.2);
     this.trailCore = new GlowRibbon("flingTrailCore", scene, TRAIL_CAPACITY + 1, 2.6);
+    this.playerDeath.init(scene);
 
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.WEAVER_DAMAGED, (payload) => {
-        if (payload.amount > 0) this.spawnWeaverImpact(payload.amount);
+        if (payload.amount <= 0) return;
+        if (isHealthBugSource(payload.source)) this.spawnHealthBugImpact(payload.amount, payload.source);
+        else this.spawnWeaverImpact(payload.amount, payload.source);
       })
     );
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.PLAYER_DIED, () => {
-        const pT = this.context.stores
-          .get<TransformComponent>("transform")
-          .get(this.context.refs.player);
-        if (pT) {
-          this._origin.set(pT.x, pT.y, 0);
-          this.deathStrategy.emit(this, this._origin);
-        }
+        if (this.playerDeath.isActive) return;
+        const transforms = this.context.stores.get<TransformComponent>("transform");
+        const pT = transforms.get(this.context.refs.player);
+        if (!pT) return;
+        const wT = transforms.get(this.context.refs.weaver);
+        const pNode = this.context.visualQuery.getTransformNode(this.context.refs.player);
+        // The comet would otherwise stay glued to a larva that is no longer there.
+        this.trailCount = 0;
+        this.playerDeath.trigger(
+          pNode,
+          pT.x,
+          pT.y,
+          wT ? wT.x - pT.x : 0,
+          wT ? wT.y - pT.y : 1
+        );
       })
     );
     this._tracker.add(
@@ -187,7 +207,11 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
       })
     );
     this._tracker.add(
-      this.context.broker.subscribe(GameEvent.GAME_RESET, () => this.clearAll())
+      this.context.broker.subscribe(GameEvent.GAME_RESET, () => {
+        this.clearAll();
+        this.playerDeath.reset();
+        clearWeaverHit();
+      })
     );
   }
 
@@ -307,7 +331,7 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
 
   // ── Event bursts ──────────────────────────────────────────────────────────
 
-  private spawnWeaverImpact(amount: number): void {
+  private spawnWeaverImpact(amount: number, source: string): void {
     const transforms = this.context.stores.get<TransformComponent>("transform");
     const wT = transforms.get(this.context.refs.weaver);
     const pT = transforms.get(this.context.refs.player);
@@ -359,6 +383,30 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     this.impactStrategy.power = amount >= 20 ? 1.0 : 0.65;
     this._origin.set(cx, cy, 0);
     this.impactStrategy.emit(this, this._origin);
+    markWeaverHit(cx, cy, nx, ny, source);
+  }
+
+  /** Green-gold burst where a health bug struck the carapace (marked by HealthBugSystem). */
+  private spawnHealthBugImpact(amount: number, source: string): void {
+    const wT = this.context.stores.get<TransformComponent>("transform").get(this.context.refs.weaver);
+    if (!wT) return;
+    const radius = ARENA_CONFIG.ENTITY.WEAVER_RADIUS;
+    let cx = wT.x;
+    let cy = wT.y - radius * IMPACT_CARAPACE_FRACTION;
+    let nx = 0;
+    let ny = -1;
+    if (weaverHitPoint.valid && weaverHitPoint.source === source) {
+      cx = weaverHitPoint.x;
+      cy = weaverHitPoint.y;
+      nx = weaverHitPoint.nx;
+      ny = weaverHitPoint.ny;
+    }
+    this.bugHitStrategy.normalX = nx;
+    this.bugHitStrategy.normalY = ny;
+    this.bugHitStrategy.power = amount >= 30 ? 1.2 : amount >= 20 ? 1.0 : 0.8;
+    this._origin.set(cx, cy, 0);
+    this.bugHitStrategy.emit(this, this._origin);
+    markWeaverHit(cx, cy, nx, ny, source);
   }
 
   private emitWallSplash(x: number, y: number, normalX: number): void {
@@ -456,6 +504,7 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     }
 
     this.updateTrail(dt);
+    this.playerDeath.update(dt, this.context.runtime.activeTimeScale);
   }
 
   private updateTrail(dt: number): void {
@@ -548,6 +597,17 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     rings.end();
 
     this.renderTrail();
+
+    if (this.playerDeath.isActive) {
+      // Once the match is over the sim stops ticking; let the broken larva keep sinking slowly
+      // behind the defeat card instead of hanging frozen.
+      if (this.context.runtime.gameFinished) {
+        const scene = this.context.visualQuery.getScene();
+        const ms = scene ? scene.getEngine().getDeltaTime() : 0;
+        this.playerDeath.step(Math.min(0.05, Math.max(0, ms / 1000)) * 0.35);
+      }
+      this.playerDeath.render();
+    }
   }
 
   private refreshCameraFrame(): void {
@@ -579,6 +639,9 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     core.begin();
     const trailF = (this.camDist + TRAIL_Z) / this.camDist;
     const total = this.trailCount + 1;
+    let travelled = 0;
+    let prevX = headX;
+    let prevY = headY;
     for (let i = 0; i < total; i++) {
       let x: number;
       let y: number;
@@ -595,6 +658,13 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
         age = s.age;
         sampleHot = s.hot;
       }
+      const sdx = x - prevX;
+      const sdy = y - prevY;
+      travelled += Math.sqrt(sdx * sdx + sdy * sdy);
+      prevX = x;
+      prevY = y;
+      const gapT = Math.max(0, Math.min(1, (travelled - TRAIL_HEAD_GAP) / TRAIL_HEAD_FADE));
+      const gap = gapT * gapT * (3 - 2 * gapT);
       const lifeT = Math.min(1, age / TRAIL_LIFE);
       const along = i / (total - 1);
       // Comet taper: swells to full width a short way behind the larva, then thins to a
@@ -602,7 +672,7 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
       const swell = Math.min(1, 0.45 + along * 5.0);
       const taper = Math.max(0, 1 - Math.pow(along, 1.3)) * swell * (1 - lifeT * 0.7);
       const fade = Math.max(0, (1 - Math.pow(lifeT, 1.3)) * (1 - Math.pow(along, 1.5)));
-      const k = fade * (0.45 + 0.55 * fade);
+      const k = fade * (0.45 + 0.55 * fade) * gap;
       // Stage-3: white-gold head cooling through amber to hot magenta-red.
       // Lower stages: pearl-white head cooling to silk violet.
       let r: number;
@@ -660,6 +730,7 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
 
   public dispose(): void {
     this._tracker.clear();
+    this.playerDeath.dispose();
     if (this.dotBatch) this.dotBatch.dispose();
     if (this.backBatch) this.backBatch.dispose();
     if (this.shardBatch) this.shardBatch.dispose();

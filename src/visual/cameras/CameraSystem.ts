@@ -12,6 +12,7 @@ import {
 
 import * as BABYLON from "@babylonjs/core";
 import { HUD_BAR_FRACTION, visibleHalfHeight } from "../../gameplay/juice/PlayfieldBounds";
+import { isHealthBugSource, weaverHitPoint } from "../../gameplay/juice/WeaverHitPoint";
 
 /** Impact kick: a critically-damped-ish spring offset that snaps the frame on heavy hits. */
 const KICK_STIFFNESS = 260.0;
@@ -27,6 +28,15 @@ const WEAVER_TOP_EXTENT = 4.8;
 const FRAME_MARGIN = 1.2;
 /** During the death cinematic the Weaver is held this far above the frame centre. */
 const DEATH_FOCUS_OFFSET = 5.0;
+/**
+ * Larva death: the frame pushes in on the broken larva (held in place on screen), holds while
+ * the pieces tumble apart, then eases back out before the defeat card. Real-time seconds.
+ */
+const PLAYER_DEATH_ZOOM = 0.11;
+const PLAYER_DEATH_ZOOM_IN = 9.0;
+const PLAYER_DEATH_HOLD = 0.9;
+const PLAYER_DEATH_RELEASE = 1.6;
+const ZOOM_TOTAL_MAX = 0.17;
 
 export class CameraSystem implements ISystem {
   readonly phase = SystemPhase.RenderSync;
@@ -58,6 +68,8 @@ export class CameraSystem implements ISystem {
   private focusX = 0.0;
   private focusY = 0.0;
   private deathFocus = false;
+  private playerDeathZoom = 0.0;
+  private playerDeathTimer = -1.0;
 
   constructor(private context: SystemContext) {}
 
@@ -107,6 +119,8 @@ export class CameraSystem implements ISystem {
         this.kickVY = 0;
         this.fovPunch = 0;
         this.deathFocus = false;
+        this.playerDeathZoom = 0;
+        this.playerDeathTimer = -1;
       })
     );
 
@@ -129,7 +143,14 @@ export class CameraSystem implements ISystem {
           }
         }
         const heavy = payload.amount >= 20;
-        if (pT && wT) {
+        const bugHit = isHealthBugSource(payload.source) && weaverHitPoint.valid && weaverHitPoint.source === payload.source;
+        if (bugHit && wT) {
+          // A health bug struck the boss: kick along ITS blow, lean toward its contact.
+          dx = -weaverHitPoint.nx;
+          dy = -weaverHitPoint.ny;
+          this.focusX = weaverHitPoint.x;
+          this.focusY = weaverHitPoint.y;
+        } else if (pT && wT) {
           // Lean the punch toward the contact (between larva and carapace).
           this.focusX = pT.x * 0.6 + wT.x * 0.4;
           this.focusY = pT.y * 0.6 + wT.y * 0.4;
@@ -185,6 +206,7 @@ export class CameraSystem implements ISystem {
           this.focusY = pT.y;
         }
         this.addFovPunch(0.05);
+        this.playerDeathTimer = 0;
       })
     );
 
@@ -231,6 +253,20 @@ export class CameraSystem implements ISystem {
     this.kickY = Math.max(-KICK_MAX_OFFSET, Math.min(KICK_MAX_OFFSET, this.kickY));
     this.fovPunch *= Math.exp(-FOV_PUNCH_RECOVERY * dt);
     if (this.fovPunch < 0.0005) this.fovPunch = 0;
+
+    if (this.playerDeathTimer >= 0) {
+      const realStep = dt / Math.max(0.05, this.context.runtime.activeTimeScale);
+      this.playerDeathTimer += realStep;
+      if (this.playerDeathTimer < PLAYER_DEATH_HOLD) {
+        this.playerDeathZoom += (PLAYER_DEATH_ZOOM - this.playerDeathZoom) * (1 - Math.exp(-PLAYER_DEATH_ZOOM_IN * realStep));
+      } else {
+        this.playerDeathZoom *= Math.exp(-PLAYER_DEATH_RELEASE * realStep);
+        if (this.playerDeathZoom < 0.0005) {
+          this.playerDeathZoom = 0;
+          this.playerDeathTimer = -1;
+        }
+      }
+    }
 
     let strainOffsetX = 0.0;
     let strainOffsetY = 0.0;
@@ -382,7 +418,8 @@ export class CameraSystem implements ISystem {
     // magnified out toward (or under) the HUD bars.
     const baseCamX = preset.DEFAULT_POS.x;
     const baseCamY = preset.DEFAULT_POS.y + targetScrollY;
-    const lean = this.fovPunch * FOV_FOCUS_LEAN;
+    const zoom = Math.min(ZOOM_TOTAL_MAX, this.fovPunch + this.playerDeathZoom);
+    const lean = zoom * FOV_FOCUS_LEAN;
     const leanX = (this.focusX - baseCamX) * lean;
     const leanY = (this.focusY - baseCamY) * lean;
 
@@ -399,7 +436,7 @@ export class CameraSystem implements ISystem {
     camera.setTarget(this.cameraTarget);
 
     // Zoom punch relative to whatever FOV the renderer configured (preserves external changes).
-    const desiredScale = 1.0 - this.fovPunch;
+    const desiredScale = 1.0 - zoom;
     if (Math.abs(desiredScale - this.appliedFovScale) > 1e-5) {
       const baseFov = camera.fov / this.appliedFovScale;
       camera.fov = baseFov * desiredScale;

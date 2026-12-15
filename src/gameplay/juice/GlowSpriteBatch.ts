@@ -10,7 +10,7 @@ import * as BABYLON from "@babylonjs/core";
  *
  * Colours are linear and may exceed 1.0 to push the HDR bloom pass; black adds nothing.
  */
-export type GlowSpriteShape = "dot" | "ring" | "shard";
+export type GlowSpriteShape = "dot" | "ring" | "shard" | "beam" | "disc";
 
 const TEX_SIZE = 64;
 
@@ -33,6 +33,16 @@ function buildShapePixels(shape: GlowSpriteShape): Uint8Array {
         v = Math.exp(-d * d) + Math.max(0, 0.12 * (1.0 - Math.abs(r - 0.72) * 4.0));
         if (r > 1.0) v = 0;
         v = Math.min(1, v);
+      } else if (shape === "beam") {
+        // Even glow along the length, Gaussian across it, short soft taper at the ends:
+        // backlights a long part (a leg) with a uniform burning edge, or draws a motion streak.
+        const across = Math.exp(-ny * ny * 4.5);
+        const ends = Math.min(1, (1.0 - Math.abs(nx)) * 5.0);
+        v = across * Math.max(0, ends);
+      } else if (shape === "disc") {
+        // Soft-edged plateau: sized just past a silhouette, only a bright rim peeks out.
+        const t = Math.max(0, Math.min(1, (r - 0.6) / 0.4));
+        v = r > 1.0 ? 0 : 1.0 - t * t * (3.0 - 2.0 * t);
       } else {
         // Diamond shard with a bright spine: silk splinters / chitin flakes.
         const diamond = 1.0 - (Math.abs(nx) * 0.9 + Math.abs(ny) * 1.6);

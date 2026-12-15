@@ -180,19 +180,27 @@ export class PlayerSparkStrategy implements IParticleEmitterStrategy {
 
   public emit(context: IParticleEmitContext, position: BABYLON.Vector3): void {
     const count = this.count ?? VISUAL_JUICE_CONFIG.PARTICLES.BURST.PLAYER.COUNT;
-    // Pearl-white core cooling to cyan: the hero's own colour, never mistaken for a hazard.
-    emitStreakBurst(
-      context,
-      position,
-      count + 6,
-      9,
-      22,
-      0.22,
-      0.5,
-      { r: 2.2, g: 2.2, b: 2.4 },
-      { r: 0.2, g: 0.7, b: 1.0 }
-    );
-    context.emitRing(position.x, position.y, position.z - 0.6, 0.4, 3.2, 0.24, 1.2, 1.3, 1.6);
+    // Cyan-white streaks (the hero's own colour, never mistaken for a hazard) that are born
+    // OUTSIDE the larva's body and race away, so the hit never paints a white blob over it.
+    for (let i = 0; i < count + 6; i++) {
+      const s = resetSpec(position);
+      const a = vrand() * Math.PI * 2;
+      const speed = rand(10, 24);
+      const r0 = rand(1.0, 1.5);
+      s.x += Math.cos(a) * r0;
+      s.y += Math.sin(a) * r0;
+      s.vx = Math.cos(a) * speed;
+      s.vy = Math.sin(a) * speed + 1.5;
+      s.life = rand(0.2, 0.42);
+      s.size0 = rand(0.2, 0.3);
+      s.size1 = 0.05;
+      s.stretch = 0.05;
+      s.drag = 5.5;
+      s.gravity = -12;
+      setColors(s, 1.5, 2.0, 2.4, 0.15, 0.55, 1.0);
+      context.emitGlow(s);
+    }
+    context.emitRing(position.x, position.y, position.z - 0.6, 1.5, 4.2, 0.24, 1.0, 1.5, 1.9);
   }
 }
 
@@ -461,14 +469,17 @@ export class FlingImpactStrategy implements IParticleEmitterStrategy {
     const baseT = Math.atan2(ty * tSign, tx * tSign);
     const channel = Math.min(0.62, Math.max(0.36, 1.05 / Math.max(1.0, this.larvaDistance)));
 
-    // 1. Contact flash: small and brief, it never blankets the larva.
+    // 1. Contact flash: small, brief, gold (not white) and set into the carapace, away from
+    //    the larva, so the hero's pearl silhouette keeps its contrast at the contact point.
     const core = resetSpec(position);
     core.z -= 0.3;
+    core.x -= nx * 0.7;
+    core.y -= ny * 0.7;
     core.life = 0.085;
-    core.size0 = 2.1 * p;
-    core.size1 = 0.7;
+    core.size0 = 1.6 * p;
+    core.size1 = 0.6;
     core.drag = 0;
-    setColors(core, 2.3, 1.85, 1.05, 1.3, 0.3, 0.55);
+    setColors(core, 2.4, 1.55, 0.55, 1.3, 0.25, 0.45);
     context.emitGlow(core);
 
     // 2. Backlit rim glow: depth-tested behind the carapace, so it outlines the silhouette.
@@ -594,6 +605,93 @@ export class FlingImpactStrategy implements IParticleEmitterStrategy {
   }
 }
 
+/**
+ * A health bug rupturing (or pinballing) into the Weaver: a distinct green-gold "restore"
+ * burst on the carapace where it struck, so every chunk of boss damage has a visible cause.
+ * A plus-shaped flare echoes the health bug's own icon; green-gold sparks, two rings and a
+ * few hot chitin chips knocked off the Weaver complete it.
+ */
+export class HealthBugWeaverHitStrategy implements IParticleEmitterStrategy {
+  /** Outward carapace normal at the contact (Weaver -> bug). */
+  public normalX = 0;
+  public normalY = -1;
+  public power = 1;
+
+  public emit(context: IParticleEmitContext, position: BABYLON.Vector3): void {
+    const p = Math.max(0.6, Math.min(1.3, this.power));
+    const nx = this.normalX;
+    const ny = this.normalY;
+    const baseN = Math.atan2(ny, nx);
+
+    const core = resetSpec(position);
+    core.z -= 0.3;
+    core.life = 0.14;
+    core.size0 = 2.6 * p;
+    core.size1 = 0.9;
+    core.drag = 0;
+    setColors(core, 1.5, 2.6, 0.7, 0.4, 1.2, 0.15);
+    context.emitGlow(core);
+
+    // Plus-shaped flare (two crossed bars), the health bug's icon.
+    for (let i = 0; i < 2; i++) {
+      const s = resetSpec(position);
+      s.z -= 0.35;
+      s.vx = i === 0 ? 0.01 : 0;
+      s.vy = i === 0 ? 0 : 0.01;
+      s.drag = 0;
+      s.life = 0.22;
+      s.size0 = 0.42;
+      s.size1 = 0.16;
+      s.length = 3.4 * p;
+      setColors(s, 1.9, 2.5, 0.5, 0.5, 1.3, 0.1);
+      context.emitGlow(s);
+    }
+
+    // Green-gold spark spray, mostly out of the carapace along the contact normal.
+    const sparkCount = Math.round(30 * p);
+    for (let i = 0; i < sparkCount; i++) {
+      const s = resetSpec(position);
+      const a = i % 3 === 0 ? vrand() * Math.PI * 2 : baseN + (vrand() - 0.5) * 2.6;
+      const speed = rand(10, 32);
+      s.vx = Math.cos(a) * speed;
+      s.vy = Math.sin(a) * speed + 2;
+      s.x += Math.cos(a) * rand(0.2, 0.8);
+      s.y += Math.sin(a) * rand(0.2, 0.8);
+      s.life = rand(0.28, 0.6);
+      s.size0 = rand(0.3, 0.46);
+      s.size1 = 0.07;
+      s.stretch = 0.07;
+      s.drag = 4.2;
+      s.gravity = -12;
+      if (i % 2 === 0) setColors(s, 2.5, 2.2, 0.55, 0.9, 0.6, 0.02);
+      else setColors(s, 0.9, 2.6, 0.6, 0.12, 0.9, 0.1);
+      context.emitGlow(s);
+    }
+
+    // A few hot chitin chips knocked off the boss: the hit hurt it.
+    for (let i = 0; i < 5; i++) {
+      const s = resetSpec(position);
+      const a = baseN + (vrand() - 0.5) * 2.0;
+      const speed = rand(10, 20);
+      s.vx = Math.cos(a) * speed;
+      s.vy = Math.sin(a) * speed + 3;
+      s.life = rand(0.45, 0.75);
+      s.size0 = rand(0.4, 0.56);
+      s.size1 = 0.14;
+      s.drag = 2.2;
+      s.gravity = -24;
+      s.shard = true;
+      s.spin = (vrand() - 0.5) * 22;
+      s.aspect = 1.7;
+      setColors(s, 2.3, 0.8, 0.2, 0.7, 0.06, 0.02);
+      context.emitGlow(s);
+    }
+
+    context.emitRing(position.x, position.y, position.z - 0.7, 0.9, 5.8 * p, 0.32, 0.9, 2.2, 0.45);
+    context.emitRing(position.x, position.y, position.z - 0.75, 0.6, 3.4 * p, 0.22, 2.2, 1.9, 0.35);
+  }
+}
+
 /** Push an angle out of the +-half-width channel around `center` (the larva's rebound line). */
 function clearChannel(angle: number, center: number, halfWidth: number): number {
   let d = angle - center;
@@ -601,49 +699,4 @@ function clearChannel(angle: number, center: number, halfWidth: number): number 
   while (d < -Math.PI) d += Math.PI * 2;
   if (Math.abs(d) >= halfWidth) return angle;
   return center + (d >= 0 ? halfWidth : -halfWidth);
-}
-
-/** Larva death: the cocoon bursts into pearl silk shards with a cold flash and a ring. */
-export class PlayerDeathBurstStrategy implements IParticleEmitterStrategy {
-  public emit(context: IParticleEmitContext, position: BABYLON.Vector3): void {
-    const core = resetSpec(position);
-    core.life = 0.3;
-    core.size0 = 4.2;
-    core.size1 = 1.2;
-    core.drag = 0;
-    setColors(core, 1.8, 1.9, 2.2, 0.6, 0.1, 0.5);
-    context.emitGlow(core);
-
-    for (let i = 0; i < 26; i++) {
-      const s = resetSpec(position);
-      const a = vrand() * Math.PI * 2;
-      const speed = rand(10, 30);
-      s.vx = Math.cos(a) * speed;
-      s.vy = Math.sin(a) * speed + 3;
-      s.x += Math.cos(a) * rand(0.2, 0.9);
-      s.y += Math.sin(a) * rand(0.2, 0.9);
-      s.life = rand(0.6, 1.2);
-      s.size0 = rand(0.5, 0.9);
-      s.size1 = 0.15;
-      s.drag = 2.2;
-      s.gravity = -18;
-      s.shard = true;
-      s.spin = (vrand() - 0.5) * 16;
-      s.aspect = 2.2;
-      setColors(s, 2.0, 2.0, 2.3, 0.6, 0.1, 0.5);
-      context.emitGlow(s);
-    }
-    emitStreakBurst(
-      context,
-      position,
-      20,
-      16,
-      36,
-      0.3,
-      0.6,
-      { r: 2.6, g: 1.2, b: 2.0 },
-      { r: 0.9, g: 0.02, b: 0.3 }
-    );
-    context.emitRing(position.x, position.y, position.z - 0.7, 0.8, 8.0, 0.55, 1.6, 0.5, 1.4);
-  }
 }

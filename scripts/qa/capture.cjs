@@ -365,16 +365,21 @@ async function main() {
       const s = await qa("snapshot");
       await qa("damageWeaver", s.weaver.hp, "QA_FINISHER_FALLBACK");
     }
-    await qa("stepSim", 0.3);
-    const dlog = (await qa("snapshot")).weaverDamageLog || [];
+    // Shoot exactly 0.3s of sim after the death, however the killing blow landed.
+    let snap6 = await qa("snapshot");
+    const dlog = snap6.weaverDamageLog || [];
     const killing = dlog.filter((d) => d.hpAfter === 0)[0] || dlog[dlog.length - 1];
+    const sinceDeath = killing && killing.t !== null ? snap6.simSeconds - killing.t : 0;
+    if (sinceDeath < 0.3) await qa("stepSim", Math.max(1 / 60, 0.3 - sinceDeath));
+    snap6 = await qa("snapshot");
     const killedByFling = !!(killing && killing.source === "PLAYER_FLING");
     const how = finisher
       ? "FALLBACK: killing blow injected by QA"
       : killedByFling
         ? "killing blow was a real stage-3 fling"
         : `killing blow was real in-match damage from ${killing ? killing.source : "unknown"} (see weaverDamageLog)`;
-    await shot("06", "climax_weaver_shatter", `Weaver death shatter 0.3s into the slow-mo (${how}).`, { meta: { finisher, killedByFling, killingBlow: killing || null, fight: [...fight] } });
+    const tDeath = killing && killing.t !== null ? (snap6.simSeconds - killing.t).toFixed(2) : "?";
+    await shot("06", "climax_weaver_shatter", `Weaver death shatter ${tDeath}s of sim after the killing blow (${how}).`, { meta: { finisher, killedByFling, killingBlow: killing || null, fight: [...fight] } });
   }
 
   // ── 07: Victory end screen ─────────────────────────────────────────────

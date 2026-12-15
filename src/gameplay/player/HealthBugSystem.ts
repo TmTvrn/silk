@@ -22,6 +22,7 @@ import { PlayerStateUtils } from "./states/PlayerStateUtils";
 import { MaterializeImplosionStrategy } from "../juice/ParticleStrategies";
 import { HealthBugPool } from "./HealthBugPool";
 import { computePlayBand, createPlayBand } from "../juice/PlayfieldBounds";
+import { markWeaverHit } from "../juice/WeaverHitPoint";
 import { getHealthBugVisualRig } from "../../visual/mesh/FaunaVisualFactory";
 import * as BABYLON from "@babylonjs/core";
 
@@ -486,6 +487,7 @@ export class HealthBugSystem implements ISystem {
         if (dist < combinedRadius) {
           if (bug.state === "SHOVED") {
             if (bug.variant !== "NORMAL") {
+              this.markCarapaceHit(weaverTrans.x, weaverTrans.y, dx, dy, dist, "HEALTH_BUG_SPIKES");
               this.context.commands.dispatch({
                 type: "DAMAGE_REQUEST",
                 targetId: this.context.refs.weaver,
@@ -504,6 +506,14 @@ export class HealthBugSystem implements ISystem {
           } else if (bug.state === "PINBALL") {
             const isSpiked = bug.variant !== "NORMAL";
             const damage = isSpiked ? 35 : 20;
+            this.markCarapaceHit(
+              weaverTrans.x,
+              weaverTrans.y,
+              dx,
+              dy,
+              dist,
+              isSpiked ? "HEALTH_BUG_PINBALL_SPIKES" : "HEALTH_BUG_PINBALL"
+            );
             this.context.commands.dispatch({
               type: "DAMAGE_REQUEST",
               targetId: this.context.refs.weaver,
@@ -709,6 +719,17 @@ const bugId = this.pool.acquire(startX, startY, calculatedPauseY, chosenVariant)
         bugVel.y = 2.0;
       }
     }
+  }
+
+  /**
+   * Record where the bug struck the Weaver's carapace, so the juice track can burst green-gold
+   * exactly there (the damage then always has a visible cause). Cosmetic only.
+   */
+  private markCarapaceHit(wx: number, wy: number, dx: number, dy: number, dist: number, source: string): void {
+    const nx = dist > 0.001 ? dx / dist : 0;
+    const ny = dist > 0.001 ? dy / dist : -1;
+    const r = ARENA_CONFIG.ENTITY.WEAVER_RADIUS * 0.78;
+    markWeaverHit(wx + nx * r, wy + ny * r, nx, ny, source);
   }
 
   public popBug(bugId: number, bySpikes: boolean = false): void {

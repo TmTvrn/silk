@@ -40,6 +40,11 @@ const WALL_X = ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X;
 const LEAVE_TIME = 0.35;
 /** Gap kept between a fresh spawn and the HUD bar / other bugs on the same wall. */
 const SPAWN_MARGIN = 0.4;
+/**
+ * Minimum vertical gap to a spike bug on the same wall, as a multiple of the two bugs' combined
+ * half-heights, so the two hazard families never stack on one wall section.
+ */
+const FAMILY_GAP = 1.5;
 
 export class WallBugSystem implements ISystem {
   readonly phase = SystemPhase.Gameplay;
@@ -281,6 +286,10 @@ export class WallBugSystem implements ISystem {
         const ob = this.context.stores.get<WallBugComponent>("wallBug").get(other.entityId);
         if (!ob || Math.sign(ob.x) !== side) continue;
         if (Math.abs(ob.y - spawnY) < ob.height * 0.5 + halfH + 2.0) return true;
+      }
+      for (const [, sb] of spikeStore.entries()) {
+        if (Math.sign(sb.x) !== side) continue;
+        if (Math.abs(sb.y - spawnY) < FAMILY_GAP * (sb.height * 0.5 + halfH)) return true;
       }
       return false;
     };

@@ -184,6 +184,18 @@ export class RenderSystem implements ISystem {
         }
       })
     );
+    // The lethal hit's aberration would otherwise decay at slow-mo speed and smear the
+    // broken larva through the whole death cinematic: cap it as the death begins.
+    this._tracker.add(
+      this.broker.subscribe(GameEvent.PLAYER_DIED, () => {
+        if (this.pipeline) {
+          this.pipeline.chromaticAberration.aberrationAmount = Math.min(
+            this.pipeline.chromaticAberration.aberrationAmount,
+            12.0
+          );
+        }
+      })
+    );
     this._tracker.add(
       this.broker.subscribe(GameEvent.PLAYER_STATE_CHANGE, (payload) => {
         if (
