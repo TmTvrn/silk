@@ -181,8 +181,17 @@ async function main() {
   // so the launch → flight → collision → damage pipeline runs at full overload.
   let fling = null;
   const attempts = [];
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const s = await qa("snapshot");
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let s = await qa("snapshot");
+    // If hazards wore the player down while charging, restart this act from a clean,
+    // re-seeded state rather than letting a death cascade into the impact frame.
+    if (s.match.state !== "PLAYING" || (s.player.hp ?? 0) <= 1) {
+      await qa("restoreState", SEED + 20 + attempt);
+      await qa("setHoldFire", true);
+      await qa("stepSim", 1.0);
+      attempts.push("restored");
+      s = await qa("snapshot");
+    }
     if (s.player.state !== "WALL_STICKING") attempts.push(await chargeAttempt(6));
     await qa("primeTension", 0.95);
     await qa("setKeys", {});
