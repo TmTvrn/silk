@@ -40,13 +40,14 @@ const CALIBRATION_STEPS: Record<number, CalibrationStepMeta> = {
 };
 
 const MAX_HP_LEDS = 5;
-const BERSERK_BANNER_MS = 4000;
+/** Berserk onset call-out. It lives in the header's centre slot, never over the play space. */
+const BERSERK_BANNER_MS = 3600;
 
-function AltitudeReadout() {
+function AltitudeReadout({ berserk }: { berserk: boolean }) {
   const altitude = useOverlayStore((s) => s.altitude);
   return (
-    <div className="silk-alt" aria-label={`Altitude ${altitude} metres`}>
-      <span className="silk-alt-mark">S I L K</span>
+    <div className={`silk-alt ${berserk ? "is-berserk" : ""}`} aria-label={`Altitude ${altitude} metres`}>
+      <span className="silk-alt-mark">{berserk ? "ENRAGED" : "S I L K"}</span>
       <span className="silk-alt-row">
         <span className="silk-alt-label">ALT</span>
         <span className="silk-alt-value">{String(Math.min(9999, altitude)).padStart(4, "0")}</span>
@@ -101,7 +102,8 @@ export const HudOverlay: React.FC = () => {
     bootStatus,
     calibrationStep,
     tutorialLearned,
-    cinematic
+    cinematic,
+    matchSerial
   } = useOverlayStore(
     useShallow((s) => ({
       traversalHint: s.traversalHint,
@@ -113,7 +115,8 @@ export const HudOverlay: React.FC = () => {
       bootStatus: s.bootStatus,
       calibrationStep: s.calibrationStep,
       tutorialLearned: s.tutorialLearned,
-      cinematic: s.cinematic
+      cinematic: s.cinematic,
+      matchSerial: s.matchSerial
     }))
   );
 
@@ -244,6 +247,7 @@ export const HudOverlay: React.FC = () => {
   const showEscape = (isWebTrapped || isWebBreaking) && !suppressPrompts;
 
   const activeStep = suppressPrompts || isWebTrapped ? undefined : CALIBRATION_STEPS[displayedStep];
+  const showBerserkCallout = showBerserkBanner && showBerserkFx;
 
   return (
     <>
@@ -293,12 +297,27 @@ export const HudOverlay: React.FC = () => {
 
             <div className="header-center">
               <AnimatePresence mode="wait">
-                {activeStep ? (
+                {showBerserkCallout ? (
+                  <motion.div
+                    key="berserk-callout"
+                    className="silk-berserk-callout"
+                    // Full strength from the first frame (only the scale slams in), so even a
+                    // frame caught mid-animation reads clearly.
+                    initial={{ opacity: 1, scale: 1.3 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                    transition={{ type: "spring", stiffness: 520, damping: 20 }}
+                    role="status"
+                  >
+                    <span className="silk-berserk-callout-title">BERSERK</span>
+                    <span className="silk-berserk-callout-sub">THE WEAVER IS ENRAGED</span>
+                  </motion.div>
+                ) : activeStep ? (
                   <motion.div
                     key={`step-${displayedStep}-${stepSuccess ? "ok" : "todo"}`}
-                    initial={{ opacity: 0, y: -10 }}
+                    initial={{ opacity: 1, y: -8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
+                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
                     transition={{ type: "spring", stiffness: 350, damping: 25 }}
                     className={`silk-prompt ${stepSuccess ? "is-success" : ""}`}
                   >
@@ -317,35 +336,22 @@ export const HudOverlay: React.FC = () => {
                 ) : (
                   <motion.div
                     key="altitude"
-                    initial={{ opacity: 0, scale: 0.95 }}
+                    // Header readouts enter at full strength: a frame caught mid-transition
+                    // must never show a faded HUD.
+                    initial={{ opacity: 1, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.25 }}
+                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                    transition={{ duration: 0.2 }}
                   >
-                    <AltitudeReadout />
+                    <AltitudeReadout berserk={showBerserkFx} />
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
 
-            <BossBar />
+            <BossBar key={`boss-${matchSerial}`} />
+            <div className="silk-header-hazard" aria-hidden="true" />
           </div>
-
-          <AnimatePresence>
-            {showBerserkBanner && showBerserkFx && (
-              <motion.div
-                key="berserk-banner"
-                className="silk-berserk-banner"
-                initial={{ opacity: 0, scaleX: 0.4 }}
-                animate={{ opacity: 1, scaleX: 1 }}
-                exit={{ opacity: 0, scaleX: 1.15 }}
-                transition={{ type: "spring", stiffness: 260, damping: 22 }}
-              >
-                <span className="silk-berserk-banner-title">BERSERK</span>
-                <span className="silk-berserk-banner-sub">THE WEAVER IS ENRAGED</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
 
           <div className="hud-bottom">
             <AnimatePresence>
@@ -376,7 +382,7 @@ export const HudOverlay: React.FC = () => {
           </div>
 
           <div className="cabinet-footer-panel">
-            <TensionMeter />
+            <TensionMeter key={`meter-${matchSerial}`} />
           </div>
         </div>
       )}

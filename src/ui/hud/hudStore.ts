@@ -81,6 +81,12 @@ export interface OverlayState {
   runStats: RunStats;
   setRunStats: (stats: RunStats) => void;
 
+  /**
+   * Increments on every match reset. HUD bars key on it so a new match mounts fresh DOM at the
+   * true values: no width transition or damage trail can carry over from the previous match.
+   */
+  matchSerial: number;
+
   setBootStatus: (status: string) => void;
   setBootPhase: (phase: number) => void;
   addBootLog: (log: string) => void;
@@ -207,6 +213,7 @@ export const useOverlayStore = create<OverlayState>((set) => ({
   wins: 0,
   losses: 0,
   tutorialLearned: false,
+  matchSerial: 0,
   setBootStatus: (status) => set({ bootStatus: status }),
   setBootPhase: (phase) => set({ bootPhase: phase }),
   addBootLog: (log) => set((state) => ({ bootLogs: [...state.bootLogs, log] })),
@@ -252,7 +259,8 @@ export const useOverlayStore = create<OverlayState>((set) => ({
       ...OVERLAY_RESET,
       wins: state.wins,
       losses: state.losses,
-      tutorialLearned: state.tutorialLearned
+      tutorialLearned: state.tutorialLearned,
+      matchSerial: state.matchSerial + 1
     }))
 }));
 

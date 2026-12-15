@@ -5,6 +5,8 @@ import { GAMEPLAY_TUNING } from "../../core/engine/ArenaConfig";
 /** Fling stage thresholds (PlayerStateUtils.triggerFling): stage 2 >= 0.427, stage 3 >= 0.8. */
 const STAGE2 = 0.427;
 const STAGE3 = 0.8;
+/** Reel capacity floor: the faint "reach" outline never collapses to nothing. */
+const MIN_CAPACITY = 0.15;
 const STAGE_COLORS = {
   1: { fill: "linear-gradient(90deg, #15803d, #22c55e)", glow: "rgba(34, 197, 94, 0.55)" },
   2: { fill: "linear-gradient(90deg, #b45309, #f5a524)", glow: "rgba(245, 165, 36, 0.7)" },
@@ -12,9 +14,11 @@ const STAGE_COLORS = {
 } as const;
 
 /**
- * Footer tension meter. The dim fill is the reel capacity (the maximum tension the current
- * line length allows); the bright fill is live tension, coloured by fling stage. Driven straight
- * from PlayerKinematicsSystem's per-frame "silk-tension-render-tick" without React re-renders.
+ * Footer tension meter. The faint outlined region is the reel capacity (the maximum tension the
+ * current line length allows); the bright fill is live tension, coloured by fling stage. Driven
+ * straight from PlayerKinematicsSystem's per-frame "silk-tension-render-tick" without React
+ * re-renders. Widths are applied without CSS transitions so every frame shows the true value,
+ * and "silk-hud-reset" (match reset / death) snaps the meter back to slack.
  */
 export const TensionMeter: React.FC = () => {
   const tetherDamage = usePlayerStore((s) => s.tetherDamage);
@@ -29,19 +33,9 @@ export const TensionMeter: React.FC = () => {
     let lastLive = -1;
     let lastCap = -1;
     let lastStage = 0;
-    let capacity = 0.15;
+    let capacity = MIN_CAPACITY;
 
-    const handleTensionTick = (e: Event) => {
-      const detail = (e as CustomEvent<{ tension?: number; maxLength?: number }>).detail;
-      if (!detail) return;
-      const tension = Math.max(0, Math.min(1, detail.tension ?? 0));
-
-      if (typeof detail.maxLength === "number") {
-        const reelProgress = (detail.maxLength - minLen) / Math.max(0.001, maxLen - minLen);
-        const maxAch = tensionConfig.MAX_ACHIEVABLE_TENSION;
-        capacity = Math.max(0.15, Math.min(maxAch, reelProgress * maxAch));
-      }
-
+    const apply = (tension: number) => {
       const live = Math.round(tension * 1000) / 10;
       const cap = Math.round(Math.max(capacity, tension) * 1000) / 10;
       const stage = tension >= STAGE3 ? 3 : tension >= STAGE2 ? 2 : 1;
@@ -63,8 +57,33 @@ export const TensionMeter: React.FC = () => {
       }
     };
 
+    const handleTensionTick = (e: Event) => {
+      const detail = (e as CustomEvent<{ tension?: number; maxLength?: number }>).detail;
+      if (!detail) return;
+      const tension = Math.max(0, Math.min(1, detail.tension ?? 0));
+
+      if (typeof detail.maxLength === "number") {
+        const reelProgress = (detail.maxLength - minLen) / Math.max(0.001, maxLen - minLen);
+        const maxAch = tensionConfig.MAX_ACHIEVABLE_TENSION;
+        capacity = Math.max(MIN_CAPACITY, Math.min(maxAch, reelProgress * maxAch));
+      }
+      apply(tension);
+    };
+
+    // Match reset or the line snapping on death: drop straight to slack, no carried-over fill.
+    const handleHudReset = (e: Event) => {
+      const reason = (e as CustomEvent<{ reason?: string }>).detail?.reason;
+      if (reason === "reset") capacity = MIN_CAPACITY;
+      apply(0);
+    };
+
+    apply(0);
     window.addEventListener("silk-tension-render-tick", handleTensionTick);
-    return () => window.removeEventListener("silk-tension-render-tick", handleTensionTick);
+    window.addEventListener("silk-hud-reset", handleHudReset);
+    return () => {
+      window.removeEventListener("silk-tension-render-tick", handleTensionTick);
+      window.removeEventListener("silk-hud-reset", handleHudReset);
+    };
   }, []);
 
   return (

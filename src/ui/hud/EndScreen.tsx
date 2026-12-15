@@ -1,17 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { RotateCcw, Trash2, Download } from "lucide-react";
-import confetti from "canvas-confetti";
 import { useShallow } from "zustand/react/shallow";
 import { useOverlayStore } from "./hudStore";
 import { useCursorStore } from "../cursor/useCursorStore";
 import { GameEvent } from "../../core/events/GameEvents";
 import { AshField } from "./AshField";
+import { SilkFall } from "./SilkFall";
 
 const GITHUB_URL = "https://github.com/stevencasteel/silk";
 const MENU_SIZE = 4; // 0 retry · 1 github · 2 download · 3 clear
-
-const VICTORY_CONFETTI = ["#10b981", "#34d399", "#a7f3d0", "#ffffff", "#f4ecdf", "#ffd27a"];
 
 function GithubIcon({ size = 12 }: { size?: number }) {
   return (
@@ -161,64 +159,6 @@ export const EndScreen: React.FC = () => {
     };
   }, [wins, losses, playTick]);
 
-  // Victory: celebratory confetti. Defeat uses the CSS ash/ember field instead.
-  useEffect(() => {
-    if (isDefeat) return;
-    const confettiCanvas = document.getElementById("confetti-canvas") as HTMLCanvasElement | null;
-    if (!confettiCanvas) return;
-    const myConfetti = confetti.create(confettiCanvas, { resize: true, useWorker: true });
-
-    // Twin cannons fired from just outside the lower corners arc over the banner, so the dense
-    // just-launched cluster never sits on screen.
-    const fireBurst = () => {
-      myConfetti({
-        particleCount: 150,
-        angle: 64,
-        spread: 46,
-        startVelocity: 72,
-        origin: { x: -0.06, y: 1.08 },
-        colors: VICTORY_CONFETTI
-      });
-      myConfetti({
-        particleCount: 150,
-        angle: 116,
-        spread: 46,
-        startVelocity: 72,
-        origin: { x: 1.06, y: 1.08 },
-        colors: VICTORY_CONFETTI
-      });
-    };
-    fireBurst();
-    const burstId = setInterval(fireBurst, 3200);
-
-    let lane = 0;
-    const LANES = 8;
-    const rainId = setInterval(() => {
-      for (let k = 0; k < 10; k++) {
-        const l = (lane + k) % LANES;
-        const x = (l / (LANES - 1)) * 0.8 + 0.1 + (Math.random() - 0.5) * 0.05;
-        myConfetti({
-          particleCount: 1,
-          angle: 270 + (Math.random() - 0.5) * 10,
-          spread: 15,
-          startVelocity: 10 + Math.random() * 6,
-          decay: 0.95,
-          gravity: 0.7,
-          scalar: 0.8,
-          origin: { y: -0.05, x: Math.max(0.02, Math.min(0.98, x)) },
-          colors: [VICTORY_CONFETTI[Math.floor(Math.random() * VICTORY_CONFETTI.length)]]
-        });
-      }
-      lane = (lane + 3) % LANES;
-    }, 180);
-
-    return () => {
-      clearInterval(burstId);
-      clearInterval(rainId);
-      myConfetti.reset();
-    };
-  }, [isDefeat]);
-
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const code = e.code;
@@ -274,7 +214,7 @@ export const EndScreen: React.FC = () => {
       ) : (
         <>
           <div className="silk-end-rays" aria-hidden="true" />
-          <canvas id="confetti-canvas" className="silk-end-confetti" />
+          <SilkFall />
         </>
       )}
 
@@ -337,40 +277,47 @@ export const EndScreen: React.FC = () => {
             <span className="silk-end-retry-key">R</span>
             {menuIndex === 0 && <span className="gameover-inline-arrow">◀</span>}
           </button>
-
-          <div className="silk-end-secondary">
-            <button
-              onClick={handleGithub}
-              onMouseEnter={hover(1)}
-              onMouseLeave={unhover}
-              className={`silk-end-link ${menuIndex === 1 ? "is-focused" : ""}`}
-            >
-              <GithubIcon />
-              <span>GITHUB</span>
-            </button>
-            <span className="silk-end-link-sep" aria-hidden="true">·</span>
-            <button
-              onClick={handleDownloadSource}
-              onMouseEnter={hover(2)}
-              onMouseLeave={unhover}
-              className={`silk-end-link ${menuIndex === 2 ? "is-focused" : ""}`}
-            >
-              <Download size={12} strokeWidth={2.5} />
-              <span>DOWNLOAD .TXT</span>
-            </button>
-            <span className="silk-end-link-sep" aria-hidden="true">·</span>
-            <button
-              onClick={handleClearStats}
-              onMouseEnter={hover(3)}
-              onMouseLeave={unhover}
-              className={`silk-end-link ${menuIndex === 3 ? "is-focused" : ""}`}
-            >
-              <Trash2 size={12} strokeWidth={2.5} />
-              <span>CLEAR</span>
-            </button>
-          </div>
         </motion.div>
       </motion.div>
+
+      {/* Out-of-fiction utilities: a tiny corner row, off the card. */}
+      <motion.nav
+        className="silk-end-utility"
+        aria-label="Utilities"
+        {...reveal(3, 0)}
+        style={{ pointerEvents: staggerPhase >= 3 ? "auto" : "none" }}
+      >
+        <button
+          onClick={handleGithub}
+          onMouseEnter={hover(1)}
+          onMouseLeave={unhover}
+          className={`silk-end-link ${menuIndex === 1 ? "is-focused" : ""}`}
+          title="Source on GitHub"
+        >
+          <GithubIcon size={10} />
+          <span>GITHUB</span>
+        </button>
+        <button
+          onClick={handleDownloadSource}
+          onMouseEnter={hover(2)}
+          onMouseLeave={unhover}
+          className={`silk-end-link ${menuIndex === 2 ? "is-focused" : ""}`}
+          title="Download the source as .txt"
+        >
+          <Download size={10} strokeWidth={2.5} />
+          <span>.TXT</span>
+        </button>
+        <button
+          onClick={handleClearStats}
+          onMouseEnter={hover(3)}
+          onMouseLeave={unhover}
+          className={`silk-end-link ${menuIndex === 3 ? "is-focused" : ""}`}
+          title="Clear win/loss record"
+        >
+          <Trash2 size={10} strokeWidth={2.5} />
+          <span>CLEAR</span>
+        </button>
+      </motion.nav>
     </motion.div>
   );
 };

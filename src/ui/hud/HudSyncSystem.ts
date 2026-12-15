@@ -4,7 +4,11 @@ import { IEventBroker } from "../../contracts/ICore";
 import { GameEvent, GameEventMap } from "../../core/events/GameEvents";
 import { SystemContext } from "../../core/engine/SystemContext";
 import { PlayerStateHints } from "../../gameplay/player/states/PlayerStateHints";
-import { TraversalStateComponent, TetherStrainComponent } from "../../core/ecs/Components";
+import {
+  TraversalStateComponent,
+  TetherStrainComponent,
+  HealthComponent
+} from "../../core/ecs/Components";
 import {
   usePlayerStore,
   useWeaverStore,
@@ -20,6 +24,8 @@ export class HudSyncSystem implements ISystem, IUpdateable {
   private subscriptions: (() => void)[] = [];
   private currentState: string = "AIRBORNE";
   private broker: IEventBroker;
+  /** Set at PLAYER_DIED / WEAVER_DIED: run stats and the altitude readout stop counting. */
+  private runFrozen = false;
 
   private statsUpdateListener: ((e: Event) => void) | null = null;
 
@@ -47,8 +53,11 @@ export class HudSyncSystem implements ISystem, IUpdateable {
     }
 
     // Whole metres only, so the altitude readout re-renders a handful of times per second at most.
-    const altitude = Math.max(0, Math.floor(this.context.runtime.altitude || 0));
-    useOverlayStore.getState().setAltitude(altitude);
+    // Frozen once the match is decided: the shaft keeps scrolling through the death cinematic,
+    // but the run is over.
+    if (!this.runFrozen) {
+      useOverlayStore.getState().setAltitude(this.currentAltitude());
+    }
 
     const strainStore = this.context.stores.get<TetherStrainComponent>("tetherStrain");
     const pStrain = strainStore.get(this.context.refs.player);
@@ -105,31 +114,37 @@ export class HudSyncSystem implements ISystem, IUpdateable {
     );
     this.subscriptions.push(
       this.broker.subscribe(GameEvent.PLAYER_DIED, () => {
+        this.freezeRunStats(true);
         overlayStore.setCinematic("PLAYER_DEATH");
+        // The line snaps: the tension meter drops to slack with the larva.
+        window.dispatchEvent(new CustomEvent("silk-hud-reset", { detail: { reason: "death" } }));
       })
     );
     this.subscriptions.push(
       this.broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        this.freezeRunStats(false);
         overlayStore.setCinematic("WEAVER_DEATH");
       })
     );
     this.subscriptions.push(
       this.broker.subscribe(GameEvent.GAME_OVER, () => {
-        this.captureRunStats();
+        this.freezeRunStats(true);
         overlayStore.setCinematic("NONE");
         overlayStore.showOverlay("DEFEATED", "rgb(239, 68, 68)", "The line was severed.");
       })
     );
     this.subscriptions.push(
       this.broker.subscribe(GameEvent.GAME_WIN, () => {
-        this.captureRunStats();
+        this.freezeRunStats(false);
         overlayStore.setCinematic("NONE");
         overlayStore.showOverlay("VICTORY", "rgb(16, 185, 129)", "The shaft is clear.");
       })
     );
     this.subscriptions.push(
       this.broker.subscribe(GameEvent.GAME_RESET, () => {
+        this.runFrozen = false;
         resetAllStores();
+        window.dispatchEvent(new CustomEvent("silk-hud-reset", { detail: { reason: "reset" } }));
       })
     );
     this.subscriptions.push(
@@ -155,14 +170,38 @@ export class HudSyncSystem implements ISystem, IUpdateable {
     );
   }
 
-  private captureRunStats(): void {
+  private currentAltitude(): number {
+    return Math.max(0, Math.floor(this.context.runtime.altitude || 0));
+  }
+
+  /**
+   * Snapshot the end-card stats at the instant the match is decided (the first of PLAYER_DIED /
+   * WEAVER_DIED / GAME_OVER / GAME_WIN). Later calls in the same match are ignored, so neither the
+   * cinematic's continued scrolling nor the duplicate WEAVER_DIED can move the numbers.
+   */
+  private freezeRunStats(playerDied: boolean): void {
+    if (this.runFrozen) return;
+    this.runFrozen = true;
+
+    const health = this.context.stores.get<HealthComponent>("health");
+    const pHealth = health.get(this.context.refs.player);
+    const wHealth = health.get(this.context.refs.weaver);
     const player = usePlayerStore.getState();
     const weaver = useWeaverStore.getState();
-    useOverlayStore.getState().setRunStats({
-      altitude: Math.max(0, Math.floor(this.context.runtime.altitude || 0)),
-      playerHp: Math.max(0, player.playerHp),
-      playerMaxHp: 5,
-      weaverHpRatio: weaver.weaverMaxHp > 0 ? Math.max(0, weaver.weaverHp / weaver.weaverMaxHp) : 0
+
+    const playerMaxHp = pHealth?.max ?? 5;
+    const playerHp = playerDied ? 0 : Math.max(0, pHealth?.current ?? player.playerHp);
+    const weaverHp = wHealth?.current ?? weaver.weaverHp;
+    const weaverMaxHp = wHealth?.max ?? weaver.weaverMaxHp;
+    const altitude = this.currentAltitude();
+
+    const overlay = useOverlayStore.getState();
+    overlay.setAltitude(altitude);
+    overlay.setRunStats({
+      altitude,
+      playerHp,
+      playerMaxHp,
+      weaverHpRatio: weaverMaxHp > 0 ? Math.max(0, weaverHp / weaverMaxHp) : 0
     });
   }
 

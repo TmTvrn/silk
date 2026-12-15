@@ -42,7 +42,7 @@ const Keycap: React.FC<KeycapProps> = ({ label, active }) => (
   </motion.span>
 );
 
-function SilkWordmark() {
+export function SilkWordmark() {
   const uid = useId().replace(/:/g, "");
   const bodyGrad = `silk-body-${uid}`;
   const cocoonGrad = `silk-cocoon-${uid}`;

@@ -1,3 +1,6 @@
+/* ── Page shell ─────────────────────────────────────────────────────────────────────
+   Portrait / narrow: the cabinet fills the screen.
+   Desktop landscape: [run log] [cabinet, full height] [controls], balanced around the centre. */
 .app-wrapper {
   width: 100vw;
   height: 100vh;
@@ -13,11 +16,13 @@
 
 .cabinet-outer {
   position: relative;
-  width: min(95vw, 55vh);
-  height: min(168vw, 95vh);
+  flex: 0 0 auto;
+  /* Full viewport height; the screen keeps the portrait shaft's proportions. */
+  height: calc(100vh - 24px);
+  width: min(95vw, calc((100vh - 24px - 28px) * 0.56 + 28px));
   border-radius: 20px;
   background: linear-gradient(180deg, #141824 0%, #0d1016 40%, #0b0d13 100%);
-  padding: 2.5vmin;
+  padding: 14px;
   box-shadow:
     -8px -8px 24px rgba(255, 255, 255, 0.02),
     8px 8px 36px rgba(0, 0, 0, 0.95),
@@ -29,7 +34,6 @@
   flex-direction: column;
   overflow: visible;
   box-sizing: border-box;
-  transition: all 0.2s ease-in-out;
 }
 
 .viewport-container {
@@ -39,45 +43,43 @@
   /* HUD typography and layout scale with the cabinet screen, not the browser window. */
   container-type: size;
   container-name: cabinet;
+  /* Header and footer bar height; the play region (canvas) sits between them. */
+  --hud-bar-h: clamp(50px, 9.5cqw, 74px);
   border: 2px solid rgb(22, 22, 26);
   background: rgb(5, 5, 6);
   overflow: hidden;
   border-radius: 12px;
   box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8);
-  display: flex;
-  flex-direction: column;
+}
+
+/* The 3D view occupies only the area between the HUD bars, so no gameplay is ever drawn
+   under HUD chrome. The title gate keeps the shaft full-bleed behind the wordmark. */
+.playfield {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--hud-bar-h);
+  bottom: var(--hud-bar-h);
+  overflow: hidden;
+  background: rgb(5, 5, 6);
+}
+
+.viewport-container.is-title .playfield {
+  top: 0;
+  bottom: 0;
+}
+
+.playfield canvas {
+  display: block;
 }
 
 .vignette-overlay {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle, transparent 60%, rgba(0, 0, 0, 0.6) 100%);
+  background: radial-gradient(ellipse 80% 72% at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.5) 100%);
   pointer-events: none;
-  z-index: 80;
+  z-index: 1;
   transition: opacity 0.3s ease;
-}
-
-#debug-telemetry-root {
-  position: absolute;
-  right: calc(100% + 44px);
-  top: 2.5vmin;
-  width: 250px;
-  z-index: 100;
-}
-
-#debug-telemetry-root > div {
-  position: relative !important;
-  top: 0 !important;
-  left: 0 !important;
-  right: auto !important;
-  width: 100% !important;
-  margin: 0 !important;
-}
-
-@media (max-width: 1000px) {
-  #debug-telemetry-root {
-    display: none !important;
-  }
 }
 
 @media (max-width: 768px) {
@@ -117,71 +119,348 @@
 }
 
 canvas {
-  transition: opacity 0.4s ease;
+  /* Returning to full brightness (new match, unpause) snaps; dimming eases in. */
+  transition: none;
   opacity: 1;
   will-change: opacity;
 }
 
 .canvas-dim-title {
   opacity: 0.6 !important;
+  transition: opacity 0.4s ease;
 }
 
 .canvas-dim-end {
-  opacity: 0.88 !important;
+  opacity: 0.96 !important;
+  transition: opacity 0.4s ease;
 }
 
 .canvas-dim-pause {
   opacity: 0.45 !important;
+  transition: opacity 0.4s ease;
 }
 
-/* Desktop-only control legend on the cabinet's right flank. */
-.cabinet-legend {
+/* ── Desktop flanking panels ─────────────────────────────────────────────────────── */
+.silk-side {
   display: none;
 }
 
-@media (min-width: 1000px) and (min-height: 560px) {
-  .cabinet-legend {
-    position: absolute;
-    left: calc(100% + 36px);
-    top: 50%;
-    transform: translateY(-50%);
+@media (min-width: 1000px) and (min-height: 560px) and (min-aspect-ratio: 5/4) {
+  .app-wrapper {
+    gap: clamp(36px, 4.4vw, 72px);
+    background-image:
+      radial-gradient(ellipse 30% 72% at 50% 46%, rgba(58, 36, 92, 0.34) 0%, rgba(20, 14, 36, 0.1) 60%, transparent 85%),
+      radial-gradient(ellipse 22% 60% at 16% 52%, rgba(20, 90, 96, 0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 22% 60% at 84% 52%, rgba(70, 40, 120, 0.1) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 50% 100%, rgba(20, 90, 96, 0.1) 0%, transparent 70%);
+  }
+
+  .silk-side {
+    position: relative;
+    flex: 0 0 auto;
+    width: clamp(220px, 19vw, 290px);
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    width: 150px;
+    gap: 18px;
     font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    color: #565664;
+    color: #8a8a96;
     pointer-events: none;
     user-select: none;
   }
 
-  .cabinet-legend::before {
-    content: "";
+  /* Each panel hangs from a silk thread that runs up off the top of the screen. */
+  .silk-side-thread {
     position: absolute;
-    left: -18px;
-    top: -40px;
-    bottom: -40px;
-    width: 1px;
-    background: linear-gradient(180deg, transparent, rgba(240, 236, 228, 0.22), transparent);
+    top: -100vh;
+    bottom: calc(100% - 6px);
+    width: 1.5px;
+    background: linear-gradient(180deg, transparent 0%, rgba(235, 245, 255, 0.18) 60%, rgba(250, 246, 238, 0.55) 100%);
+    box-shadow: 0 0 6px rgba(190, 235, 255, 0.25);
   }
 
-  .cabinet-legend-mark {
-    font-family: var(--font-display);
-    font-size: 22px;
-    font-weight: 900;
-    letter-spacing: 0.5em;
-    color: rgba(244, 238, 228, 0.82);
-    text-shadow: 0 0 14px rgba(170, 230, 255, 0.25);
-    margin-bottom: 6px;
+  /* Left: the thread runs straight into the stem of the wordmark's I (x = 128/372 of an 82%
+     wide, centred mark), echoing the title screen. */
+  .silk-side-left .silk-side-thread {
+    left: calc(9% + 82% * 0.344 - 0.75px);
+    bottom: 100%;
   }
 
-  .cabinet-legend-row b {
-    display: inline-block;
-    min-width: 64px;
-    color: #9a9aa6;
+  .silk-side-right .silk-side-thread {
+    left: 28px;
+  }
+
+  .silk-side-brand {
+    width: 82%;
+    align-self: center;
+    margin-bottom: -8px;
+    opacity: 0.94;
+  }
+
+  .silk-side-lore {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 1.55;
+    color: rgba(231, 226, 216, 0.62);
+    letter-spacing: 0.02em;
+    text-wrap: balance;
+  }
+
+  .silk-side-lore b {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    color: var(--signal-green);
+    text-shadow: 0 0 10px rgba(34, 197, 94, 0.45);
+  }
+
+  .silk-side-lore b.is-red {
+    color: #ff5a2a;
+    text-shadow: 0 0 10px rgba(255, 59, 31, 0.45);
+  }
+
+  .silk-side-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 14px 16px 15px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(17, 19, 28, 0.92) 0%, rgba(8, 9, 13, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.04),
+      0 12px 30px rgba(0, 0, 0, 0.55);
+  }
+
+  .silk-side-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 9px;
+    margin-bottom: 1px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 10px;
     font-weight: 800;
+    letter-spacing: 0.3em;
+    color: #b4b4bd;
+  }
+
+  .silk-side-led {
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--signal-green);
+    box-shadow: 0 0 6px var(--signal-green-glow);
+  }
+
+  .silk-side-led.is-amber {
+    background: #f5a524;
+    box-shadow: 0 0 6px rgba(245, 165, 36, 0.6);
+  }
+
+  .silk-side-led.is-red {
+    background: #ff2d55;
+    box-shadow: 0 0 6px rgba(255, 45, 85, 0.6);
+  }
+
+  .silk-side-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 16px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    white-space: nowrap;
+  }
+
+  .silk-side-key {
+    color: #6b6b76;
+  }
+
+  .silk-side-val {
+    color: #e7e2d8;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .silk-side-alt {
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    text-shadow: 0 0 8px rgba(200, 230, 255, 0.25);
+  }
+
+  .silk-side-alt small {
+    margin-left: 4px;
+    font-size: 9px;
+    color: #6b7280;
+    letter-spacing: 0.2em;
+  }
+
+  .silk-side-val em {
+    font-style: normal;
+    margin-left: 10px;
+  }
+
+  .silk-side-val em.is-win {
+    color: var(--signal-green);
+  }
+
+  .silk-side-val em.is-loss {
+    color: var(--signal-red);
+  }
+
+  .silk-side-leds {
+    display: flex;
+    gap: 5px;
+  }
+
+  .silk-side-leds i {
+    display: block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #161a24;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .silk-side-leds i.is-on {
+    background: var(--signal-green);
+    border-color: rgba(0, 0, 0, 0.5);
+    box-shadow: 0 0 6px var(--signal-green-glow);
+  }
+
+  .silk-side-leds i.is-crit {
+    background: var(--signal-red);
+    border-color: rgba(0, 0, 0, 0.5);
+    box-shadow: 0 0 6px var(--signal-red-glow);
+  }
+
+  .silk-side-boss {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .silk-side-boss b {
+    min-width: 34px;
+    text-align: right;
+    color: var(--signal-red);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .silk-side-boss-bar {
+    position: relative;
+    width: 84px;
+    height: 7px;
+    border-radius: 2px;
+    background: #07080b;
+    border: 1px solid rgba(255, 80, 60, 0.28);
+    overflow: hidden;
+  }
+
+  .silk-side-boss-bar i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: linear-gradient(180deg, #ff7b7b 0%, #ef4444 45%, #a51b1b 100%);
+  }
+
+  .silk-side-boss.is-berserk .silk-side-boss-bar {
+    border-color: rgba(255, 59, 31, 0.85);
+    box-shadow: 0 0 8px rgba(255, 59, 31, 0.5);
+  }
+
+  .silk-side-boss.is-berserk .silk-side-boss-bar i {
+    background: linear-gradient(180deg, #ffc08a 0%, #ff6a2a 38%, #ff3b1f 62%, #b3200b 100%);
+  }
+
+  .silk-side-boss.is-berserk b {
+    color: #ff5a2a;
+  }
+
+  .silk-side-phase.is-idle {
+    color: #a1a1aa;
+  }
+
+  .silk-side-phase.is-berserk {
+    color: #ff5a2a;
+    text-shadow: 0 0 8px rgba(255, 59, 31, 0.6);
+  }
+
+  .silk-side-phase.is-slain {
+    color: #71717a;
+    text-decoration: line-through;
+  }
+
+  .silk-side-cap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: #10131a;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow:
+      2px 2px 5px rgba(0, 0, 0, 0.7),
+      inset 1px 1px 0 rgba(255, 255, 255, 0.04);
+    color: #c4c4cc;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    box-sizing: border-box;
+  }
+
+  .silk-side-action {
+    color: #8a8a96;
+    text-align: right;
+  }
+
+  .silk-side-stage {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+  }
+
+  .silk-side-stage i {
+    display: block;
+    width: 18px;
+    height: 7px;
+    border-radius: 2px;
+  }
+
+  .silk-side-stage.is-slack {
+    color: #22c55e;
+  }
+
+  .silk-side-stage.is-slack i {
+    background: #22c55e;
+    box-shadow: 0 0 6px rgba(34, 197, 94, 0.55);
+  }
+
+  .silk-side-stage.is-taut {
+    color: #f5a524;
+  }
+
+  .silk-side-stage.is-taut i {
+    background: #f5a524;
+    box-shadow: 0 0 6px rgba(245, 165, 36, 0.6);
+  }
+
+  .silk-side-stage.is-over {
+    color: #ff2d55;
+  }
+
+  .silk-side-stage.is-over i {
+    background: #ff2d55;
+    box-shadow: 0 0 8px rgba(255, 45, 85, 0.8);
   }
 }

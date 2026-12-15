@@ -38,7 +38,7 @@ My Stack:
   - Icons: Lucide
   - 3D Render & Physics Engine: Babylon.js & Havok
   - Audio Engine: Tone.js
-  - Special Effects: Canvas Confetti
+  - Special Effects: procedural Babylon.js FX + CSS (silk-fall, embers)
   - Dev Server & Bundler: Vite
   - Code Quality & Formatting: ESLint & Prettier
   - Runtime Environment: Node.js

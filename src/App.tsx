@@ -6,11 +6,13 @@ import { ErrorBoundary } from "./ui/hud/ErrorBoundary";
 import { Engine } from "./core/engine/Engine";
 import { Cursor } from "./ui/cursor/Cursor";
 import { useOverlayStore } from "./ui/hud/hudStore";
+import { CabinetPanelLeft, CabinetPanelRight } from "./ui/hud/CabinetPanels";
 import { GameEvent } from "./core/events/GameEvents";
 import "./App.css";
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const playfieldRef = useRef<HTMLDivElement | null>(null);
 
   const awaitingGesture = useOverlayStore((state) => state.awaitingGesture);
   const overlayVisible = useOverlayStore((state) => state.overlayVisible);
@@ -26,6 +28,29 @@ export default function App() {
       : isPaused
         ? "canvas-dim-pause"
         : "";
+
+  // The canvas lives only in the play region between the header and footer bars (full-bleed
+  // on the title). Babylon resizes on window "resize", so forward any container-size change
+  // (title -> match, cabinet reflow) as one. Engine.resize is a no-op when nothing changed.
+  useEffect(() => {
+    const playfield = playfieldRef.current;
+    if (!playfield || typeof ResizeObserver === "undefined") return;
+    let lastW = -1;
+    let lastH = -1;
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[entries.length - 1]?.contentRect;
+      if (!rect) return;
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+      if (w === lastW && h === lastH) return;
+      const first = lastW < 0;
+      lastW = w;
+      lastH = h;
+      if (!first) window.dispatchEvent(new Event("resize"));
+    });
+    observer.observe(playfield);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const handleFocus = () => {
@@ -90,37 +115,23 @@ export default function App() {
 
   return (
     <div className="app-wrapper">
+      <CabinetPanelLeft />
       <div className="cabinet-outer">
-        <div className="viewport-container">
-          <canvas
-            ref={canvasRef}
-            className={canvasClass}
-            style={{ width: "100%", height: "100%", touchAction: "none" }}
-          />
-          <div className="vignette-overlay" />
+        <div className={`viewport-container ${onTitle ? "is-title" : "is-framed"}`}>
+          <div className="playfield" ref={playfieldRef}>
+            <canvas
+              ref={canvasRef}
+              className={canvasClass}
+              style={{ width: "100%", height: "100%", touchAction: "none" }}
+            />
+            <div className="vignette-overlay" />
+          </div>
           <ErrorBoundary>
             <HudOverlay />
           </ErrorBoundary>
         </div>
-        <aside className="cabinet-legend" aria-hidden="true">
-          <span className="cabinet-legend-mark">SILK</span>
-          <span className="cabinet-legend-row">
-            <b>◀ ▶</b> CLING
-          </span>
-          <span className="cabinet-legend-row">
-            <b>HOLD</b> STRETCH
-          </span>
-          <span className="cabinet-legend-row">
-            <b>RELEASE</b> FLING
-          </span>
-          <span className="cabinet-legend-row">
-            <b>▲</b> REEL IN
-          </span>
-          <span className="cabinet-legend-row">
-            <b>P</b> PAUSE
-          </span>
-        </aside>
       </div>
+      <CabinetPanelRight />
       <Cursor />
     </div>
   );

@@ -57,11 +57,13 @@ body,
   pointer-events: none;
   font-family: var(--font-mono);
   z-index: 85;
-  transition: opacity 0.5s ease;
+  /* Un-dimming on a new match snaps; only the end-screen dim eases in. */
+  transition: none;
 }
 
 .hud-root.is-dimmed {
   opacity: 0.4;
+  transition: opacity 0.5s ease;
 }
 
 /* ── Header: player HP · centre readout/prompt · boss bar ─────────────────────────────
@@ -71,7 +73,8 @@ body,
   position: relative;
   z-index: 2;
   width: 100%;
-  height: clamp(50px, 9.5cqw, 74px);
+  height: var(--hud-bar-h, clamp(50px, 9.5cqw, 74px));
+  flex: 0 0 auto;
   background: linear-gradient(180deg, #11131c 0%, #07080d 100%);
   border-bottom: 2px solid #1c202d;
   box-shadow:
@@ -89,11 +92,114 @@ body,
 }
 
 .cabinet-header-panel.is-berserk {
-  border-bottom-color: rgba(255, 59, 31, 0.6);
+  border-bottom-color: rgba(255, 59, 31, 0.85);
+  background: linear-gradient(180deg, #1d0d0c 0%, #0c0606 100%);
   box-shadow:
     0 4px 22px rgba(255, 59, 31, 0.28),
     inset 0 -1px 0 rgba(255, 120, 80, 0.12);
 }
+
+/* One-shot eruption flash at berserk onset, on its own layer behind the header's content so
+   the hurt-shiver animation on the panel itself can never retrigger it. */
+.cabinet-header-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 140% at 80% 100%, rgba(255, 200, 150, 0.9) 0%, transparent 60%),
+    linear-gradient(180deg, #ff6a3a 0%, #b3200b 100%);
+}
+
+.cabinet-header-panel.is-berserk::before {
+  animation: silk-header-erupt 1.2s ease-out 1;
+}
+
+@keyframes silk-header-erupt {
+  0% {
+    opacity: 1;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Berserk hazard stripe: drawn inside the header's bottom edge, never over the play space. */
+.silk-header-hazard {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  opacity: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    45deg,
+    #ff3b1f 25%,
+    #1a0603 25%,
+    #1a0603 50%,
+    #ff3b1f 50%,
+    #ff3b1f 75%,
+    #1a0603 75%,
+    #1a0603
+  );
+  background-size: 16px 16px;
+  transition: opacity 0.3s ease;
+}
+
+.cabinet-header-panel.is-berserk .silk-header-hazard {
+  opacity: 0.95;
+  animation: silk-hazard-crawl 0.6s linear infinite;
+}
+
+@keyframes silk-hazard-crawl {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 16px 0;
+  }
+}
+
+/* Berserk onset call-out in the header's centre slot. */
+.silk-berserk-callout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.silk-berserk-callout-title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(17px, 3.6cqw, 27px);
+  letter-spacing: 0.24em;
+  margin-right: -0.24em;
+  color: #ff4a26;
+  text-shadow:
+    0 0 14px rgba(255, 59, 31, 0.95),
+    0 0 4px rgba(255, 120, 80, 0.9),
+    0 0 1px rgba(255, 230, 210, 0.9);
+}
+
+.silk-berserk-callout-sub {
+  font-size: clamp(9px, 1.35cqw, 10.5px);
+  letter-spacing: 0.12em;
+  margin-right: -0.12em;
+  color: #ffb08a;
+  font-weight: 800;
+}
+
 
 .header-center {
   display: flex;
@@ -103,7 +209,7 @@ body,
 }
 
 .bezel-panel-label {
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.2em;
   color: var(--text-muted);
@@ -130,7 +236,8 @@ body,
   position: relative;
   z-index: 2;
   width: 100%;
-  height: clamp(50px, 9.5cqw, 74px);
+  height: var(--hud-bar-h, clamp(50px, 9.5cqw, 74px));
+  flex: 0 0 auto;
   background: linear-gradient(180deg, #07080d 0%, #11131c 100%);
   border-top: 2px solid #1c202d;
   box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.65);
@@ -142,7 +249,7 @@ body,
 
 .hud-bottom {
   position: absolute;
-  bottom: calc(clamp(50px, 9.5cqw, 74px) + clamp(10px, 2.4cqw, 20px));
+  bottom: calc(var(--hud-bar-h, clamp(50px, 9.5cqw, 74px)) + clamp(8px, 1.8cqw, 16px));
   left: 0;
   right: 0;
   display: flex;
@@ -975,11 +1082,19 @@ body,
 }
 
 .silk-alt-mark {
-  font-size: clamp(7px, 1.2cqw, 9px);
+  font-size: clamp(9px, 1.2cqw, 10px);
   letter-spacing: 0.5em;
   margin-right: -0.5em;
   color: rgba(244, 236, 223, 0.42);
   font-weight: 800;
+}
+
+.silk-alt.is-berserk .silk-alt-mark {
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  color: #ff5a2a;
+  text-shadow: 0 0 8px rgba(255, 59, 31, 0.75);
+  animation: silk-crit-pulse 0.9s ease-in-out infinite;
 }
 
 .silk-alt-row {
@@ -990,7 +1105,7 @@ body,
 
 .silk-alt-label,
 .silk-alt-unit {
-  font-size: clamp(7.5px, 1.2cqw, 9px);
+  font-size: clamp(9px, 1.2cqw, 10px);
   color: #6b7280;
   letter-spacing: 0.2em;
   font-weight: 800;
@@ -1035,7 +1150,7 @@ body,
 }
 
 .silk-prompt-label {
-  font-size: clamp(8.5px, 1.4cqw, 10px);
+  font-size: clamp(9px, 1.4cqw, 10px);
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #eab308;
@@ -1076,7 +1191,7 @@ body,
 }
 
 .silk-boss-tag {
-  font-size: 0.74em;
+  font-size: max(9px, 0.74em);
   padding: 2px 5px;
   border-radius: 3px;
   background: #ff3b1f;
@@ -1108,6 +1223,7 @@ body,
 
 .silk-boss-bar {
   position: relative;
+  transform-origin: right center;
   width: clamp(104px, 27cqw, 210px);
   height: clamp(9px, 1.7cqw, 13px);
   border-radius: 3px;
@@ -1130,13 +1246,27 @@ body,
 
 .silk-boss-ghost {
   background: rgba(255, 236, 210, 0.85);
+  /* Snaps by default (reset / heal); only a drop drains a trail, see BossBar. */
+  transition: none;
+}
+
+.silk-boss-ghost.is-trailing {
   transition: width 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.45s;
 }
 
 .silk-boss-fill {
   background: linear-gradient(180deg, #ff7b7b 0%, #ef4444 45%, #a51b1b 100%);
   box-shadow: 0 0 10px rgba(239, 68, 68, 0.6);
-  transition: width 0.2s ease-out;
+  /* The true value lands on the very next frame (the capture rig runs at ~2 fps). */
+  transition: none;
+}
+
+.silk-boss-flare {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 240, 220, 0.95), rgba(255, 120, 60, 0.9));
 }
 
 .silk-boss-segments {
@@ -1173,6 +1303,37 @@ body,
   box-shadow:
     0 0 12px rgba(255, 59, 31, 0.6),
     inset 0 1px 4px rgba(0, 0, 0, 0.9);
+  /* The bar erupts once at onset, then settles into the steady berserk pulse. */
+  animation: silk-boss-erupt 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) 1;
+}
+
+.silk-boss.is-berserk .silk-boss-flare {
+  animation: silk-boss-flare 0.9s ease-out 1;
+}
+
+@keyframes silk-boss-erupt {
+  0% {
+    transform: scale(1.18, 1.9);
+    box-shadow: 0 0 28px rgba(255, 90, 31, 1);
+  }
+  40% {
+    transform: scale(0.97, 0.9);
+  }
+  100% {
+    transform: scale(1, 1);
+    box-shadow:
+      0 0 12px rgba(255, 59, 31, 0.6),
+      inset 0 1px 4px rgba(0, 0, 0, 0.9);
+  }
+}
+
+@keyframes silk-boss-flare {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 .silk-boss.is-berserk .silk-boss-fill {
@@ -1207,7 +1368,8 @@ body,
 .silk-danger-vignette,
 .silk-berserk-glow {
   position: absolute;
-  inset: 0;
+  /* Framed to the play region between the header and footer bars. */
+  inset: var(--hud-bar-h, clamp(50px, 9.5cqw, 74px)) 0;
   pointer-events: none;
   opacity: 0;
   z-index: 0;
@@ -1253,11 +1415,11 @@ body,
 }
 
 .silk-berserk-glow {
-  transition: opacity 0.6s ease;
+  /* Edge-only heat: a thin rim, never a wash over the centre where the larva fights. */
   background:
-    linear-gradient(180deg, rgba(255, 59, 31, 0.32) 0%, rgba(255, 59, 31, 0) 24%),
-    linear-gradient(0deg, rgba(255, 59, 31, 0.16) 0%, rgba(255, 59, 31, 0) 14%);
-  box-shadow: inset 0 0 44px rgba(255, 59, 31, 0.3);
+    linear-gradient(180deg, rgba(255, 59, 31, 0.22) 0%, rgba(255, 59, 31, 0) 7%),
+    linear-gradient(0deg, rgba(255, 59, 31, 0.12) 0%, rgba(255, 59, 31, 0) 6%);
+  box-shadow: inset 0 0 30px rgba(255, 59, 31, 0.32);
 }
 
 .silk-berserk-glow.is-on {
@@ -1272,66 +1434,6 @@ body,
   to {
     opacity: 1;
   }
-}
-
-.silk-berserk-banner {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 30%;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: clamp(8px, 1.8cqw, 16px) 0;
-  background: linear-gradient(
-    90deg,
-    rgba(30, 4, 2, 0) 0%,
-    rgba(30, 4, 2, 0.5) 18%,
-    rgba(30, 4, 2, 0.5) 82%,
-    rgba(30, 4, 2, 0) 100%
-  );
-  pointer-events: none;
-}
-
-.silk-berserk-banner::before,
-.silk-berserk-banner::after {
-  content: "";
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 90, 40, 0.85), transparent);
-}
-
-.silk-berserk-banner::before {
-  top: 0;
-}
-
-.silk-berserk-banner::after {
-  bottom: 0;
-}
-
-.silk-berserk-banner-title {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: clamp(28px, 8cqw, 56px);
-  line-height: 1;
-  letter-spacing: 0.3em;
-  margin-right: -0.3em;
-  color: #ff3b1f;
-  text-shadow:
-    0 0 18px rgba(255, 59, 31, 0.9),
-    0 0 3px rgba(255, 220, 200, 0.5);
-}
-
-.silk-berserk-banner-sub {
-  font-size: clamp(8.5px, 1.6cqw, 12px);
-  letter-spacing: 0.36em;
-  margin-right: -0.36em;
-  color: #ffb08a;
-  font-weight: 800;
 }
 
 /* Cinematic letterbox for the death slow-mo beats (hard cut in, no transition). */
@@ -1351,7 +1453,8 @@ body,
   position: absolute;
   left: 0;
   right: 0;
-  height: clamp(22px, 5.5cqh, 64px);
+  /* Thin cinematic bars hugging the play region's edges; the caption sits in the lower one. */
+  height: clamp(20px, 3.4cqh, 44px);
   background: #020203;
   display: flex;
   align-items: center;
@@ -1359,17 +1462,17 @@ body,
 }
 
 .silk-letterbox-top {
-  top: clamp(50px, 9.5cqw, 74px);
+  top: var(--hud-bar-h, clamp(50px, 9.5cqw, 74px));
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
 }
 
 .silk-letterbox-bottom {
-  bottom: clamp(50px, 9.5cqw, 74px);
+  bottom: var(--hud-bar-h, clamp(50px, 9.5cqw, 74px));
   box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.7);
 }
 
 .silk-letterbox-caption {
-  font-size: clamp(8.5px, 1.6cqw, 12px);
+  font-size: clamp(9px, 1.6cqw, 12px);
   letter-spacing: 0.5em;
   margin-right: -0.5em;
   font-weight: 800;
@@ -1517,7 +1620,7 @@ body,
 }
 
 .silk-qte-instruction {
-  font-size: clamp(8.5px, 1.5cqw, 11px);
+  font-size: clamp(9px, 1.5cqw, 11px);
   letter-spacing: 0.14em;
   color: #fca5a5;
   font-weight: 800;
@@ -1546,7 +1649,7 @@ body,
 
 .silk-meter-title,
 .silk-line-label {
-  font-size: clamp(7.5px, 1.35cqw, 10px);
+  font-size: clamp(9px, 1.35cqw, 10.5px);
   font-weight: 800;
   letter-spacing: 0.16em;
   color: #71717a;
@@ -1596,9 +1699,9 @@ body,
   top: 0;
   bottom: 0;
   width: 15%;
-  background: rgba(200, 220, 255, 0.09);
-  border-right: 1px solid rgba(220, 235, 255, 0.4);
-  transition: width 0.15s ease-out;
+  background: rgba(200, 220, 255, 0.06);
+  border-right: 1px dashed rgba(220, 235, 255, 0.32);
+  transition: none;
 }
 
 .silk-meter-live {
@@ -1609,7 +1712,7 @@ body,
   width: 0;
   border-radius: 2px;
   background: linear-gradient(90deg, #15803d, #22c55e);
-  transition: width 0.08s linear;
+  transition: none;
 }
 
 .silk-meter-grid {
@@ -1645,8 +1748,8 @@ body,
 
 .silk-meter-labels {
   position: relative;
-  height: clamp(8px, 1.4cqw, 11px);
-  font-size: clamp(7px, 1.25cqw, 9.5px);
+  height: clamp(9px, 1.4cqw, 11px);
+  font-size: clamp(9px, 1.3cqw, 10px);
   font-weight: 800;
   letter-spacing: 0.12em;
   line-height: 1;
@@ -1863,9 +1966,9 @@ body,
 }
 
 .silk-title-step-label {
-  font-size: clamp(8px, 1.5cqw, 10.5px);
+  font-size: clamp(9px, 1.5cqw, 10.5px);
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   color: #b4b4bd;
   text-align: center;
   line-height: 1.3;
@@ -1933,8 +2036,8 @@ body,
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: clamp(7.5px, 1.35cqw, 9.5px);
-  letter-spacing: 0.14em;
+  font-size: clamp(9px, 1.35cqw, 10px);
+  letter-spacing: 0.12em;
   color: #7b7b85;
   font-weight: 700;
   white-space: nowrap;
@@ -2012,7 +2115,7 @@ body,
 }
 
 .silk-title-cta-hint {
-  font-size: clamp(7.5px, 1.3cqw, 9px);
+  font-size: clamp(9px, 1.3cqw, 10px);
   letter-spacing: 0.3em;
   color: rgba(161, 161, 170, 0.6);
   font-weight: 700;
@@ -2036,8 +2139,8 @@ body,
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: clamp(7px, 1.2cqw, 8.5px);
-  letter-spacing: 0.16em;
+  font-size: clamp(9px, 1.2cqw, 10px);
+  letter-spacing: 0.14em;
   color: #52525b;
   font-weight: 800;
   white-space: nowrap;
@@ -2107,10 +2210,10 @@ body,
   --end-accent-soft: rgba(52, 211, 153, 0.45);
   --end-glow: rgba(16, 185, 129, 0.6);
   background: radial-gradient(
-    ellipse 95% 60% at 50% 46%,
-    rgba(16, 185, 129, 0.16) 0%,
-    rgba(4, 10, 8, 0.36) 55%,
-    rgba(2, 4, 4, 0.72) 100%
+    ellipse 100% 70% at 50% 46%,
+    rgba(16, 185, 129, 0.14) 0%,
+    rgba(4, 10, 8, 0.26) 60%,
+    rgba(2, 4, 4, 0.55) 100%
   );
 }
 
@@ -2118,14 +2221,16 @@ body,
   --end-accent: #ff5a4d;
   --end-accent-soft: rgba(239, 68, 68, 0.45);
   --end-glow: rgba(239, 68, 68, 0.6);
+  /* Dusky red tint with a soft edge vignette: the shaft and the Weaver stay recognisable
+     behind the card (no heavy black edge, no brightness cut). */
   background: radial-gradient(
-    ellipse 95% 60% at 50% 46%,
-    rgba(127, 20, 12, 0.3) 0%,
-    rgba(20, 4, 4, 0.46) 55%,
-    rgba(6, 2, 2, 0.8) 100%
+    ellipse 100% 70% at 50% 46%,
+    rgba(150, 28, 16, 0.12) 0%,
+    rgba(60, 10, 6, 0.16) 60%,
+    rgba(14, 3, 2, 0.42) 100%
   );
-  backdrop-filter: blur(1.5px) saturate(0.45) brightness(0.85);
-  -webkit-backdrop-filter: blur(1.5px) saturate(0.45) brightness(0.85);
+  backdrop-filter: blur(1px) saturate(0.72) brightness(1.12);
+  -webkit-backdrop-filter: blur(1px) saturate(0.72) brightness(1.12);
 }
 
 .silk-end-rays {
@@ -2151,13 +2256,103 @@ body,
   }
 }
 
-.silk-end-confetti {
+/* Victory: severed silk strands drift down; gold motes from the broken hourglass rise. */
+.silk-fall-field {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
   pointer-events: none;
   z-index: 1;
+}
+
+.silk-strand,
+.silk-mote {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.silk-strand {
+  width: 1.4px;
+  border-radius: 1px;
+  /* Brightest mid-strand, fading at both cut ends: a drifting thread, not a falling streak. */
+  background: linear-gradient(
+    180deg,
+    rgba(255, 252, 244, 0) 0%,
+    rgba(255, 252, 244, 0.75) 22%,
+    rgba(255, 252, 244, 0.95) 50%,
+    rgba(214, 244, 255, 0.75) 78%,
+    rgba(214, 244, 255, 0) 100%
+  );
+  box-shadow:
+    0 0 5px rgba(220, 245, 255, 0.75),
+    0 0 12px rgba(160, 230, 255, 0.35);
+  transform-origin: 50% 50%;
+  animation-name: silk-strand-fall;
+  animation-timing-function: ease-in-out;
+}
+
+.silk-mote {
+  border-radius: 50%;
+  box-shadow:
+    0 0 6px 1px var(--glow),
+    0 0 14px 3px rgba(255, 190, 80, 0.3);
+  animation-name: silk-mote-rise;
+}
+
+/* Strands sway as they sink (tilt swings side to side) and stay inside the frame. */
+@keyframes silk-strand-fall {
+  0% {
+    transform: translate3d(0, 2cqh, 0) rotate(calc(var(--tilt) * -1));
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--o);
+  }
+  30% {
+    transform: translate3d(calc(var(--dx) * 0.4), calc(28cqh - 30%), 0) rotate(var(--tilt));
+  }
+  55% {
+    transform: translate3d(calc(var(--dx) * -0.2), calc(52cqh - 55%), 0) rotate(calc(var(--tilt) * -0.8));
+  }
+  80% {
+    transform: translate3d(calc(var(--dx) * 0.6), calc(76cqh - 80%), 0) rotate(calc(var(--tilt) * 0.7));
+    opacity: var(--o);
+  }
+  100% {
+    transform: translate3d(var(--dx), calc(96cqh - 100%), 0) rotate(calc(var(--tilt) * -0.4));
+    opacity: 0;
+  }
+}
+
+@keyframes silk-mote-rise {
+  0% {
+    transform: translate3d(0, 96cqh, 0) scale(0.6);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--o);
+  }
+  30% {
+    opacity: calc(var(--o) * 0.35);
+  }
+  44% {
+    transform: translate3d(calc(var(--dx) * 0.6), 60cqh, 0) scale(1);
+    opacity: var(--o);
+  }
+  62% {
+    opacity: calc(var(--o) * 0.45);
+  }
+  78% {
+    opacity: var(--o);
+  }
+  100% {
+    transform: translate3d(var(--dx), 18cqh, 0) scale(0.4);
+    opacity: 0;
+  }
 }
 
 .silk-end-band {
@@ -2302,8 +2497,8 @@ body,
 }
 
 .silk-end-stat-label {
-  font-size: clamp(7px, 1.3cqw, 9.5px);
-  letter-spacing: 0.14em;
+  font-size: clamp(9px, 1.3cqw, 10px);
+  letter-spacing: 0.12em;
   color: #7b7b85;
   font-weight: 800;
   white-space: nowrap;
@@ -2377,7 +2572,7 @@ body,
 }
 
 .silk-end-retry-key {
-  font-size: 0.68em;
+  font-size: max(9px, 0.68em);
   padding: 2px 6px;
   border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -2386,24 +2581,32 @@ body,
   text-shadow: none;
 }
 
-.silk-end-secondary {
+/* Out-of-fiction utilities live in a tiny corner row, off the card. */
+.silk-end-utility {
+  position: absolute;
+  right: clamp(8px, 1.6cqw, 14px);
+  bottom: clamp(6px, 1.2cqw, 10px);
+  z-index: 3;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: clamp(6px, 1.4cqw, 12px);
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(4, 5, 7, 0.55);
 }
 
 .silk-end-link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   background: none;
   border: none;
-  padding: 4px 2px;
+  padding: 2px 1px;
   font-family: var(--font-mono);
-  font-size: clamp(8px, 1.4cqw, 10px);
-  letter-spacing: 0.14em;
+  font-size: 9px;
+  letter-spacing: 0.12em;
   font-weight: 700;
-  color: #5b5b66;
+  color: #4a4a55;
   cursor: pointer;
   outline: none;
   white-space: nowrap;
@@ -2412,12 +2615,7 @@ body,
 
 .silk-end-link:hover,
 .silk-end-link.is-focused {
-  color: #d4d4d8;
-}
-
-.silk-end-link-sep {
-  color: #3f3f46;
-  font-size: 10px;
+  color: #c4c4cc;
 }
 
 /* Defeat: drifting ash and a few rising embers. */
