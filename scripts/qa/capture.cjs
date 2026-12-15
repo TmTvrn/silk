@@ -207,6 +207,7 @@ async function main() {
       const w = await qa("snapshot");
       if (w.player.state !== "WALL_STICKING" || w.player.isWebTrapped) break;
       if (w.weaver.telegraphKind !== "NONE" || Math.abs(w.weaver.vx || 0) < 1.5) break;
+      if ((w.player.tension || 0) >= 0.97) break; // don't hold overload into a tether strike
       await qa("setKeys", { [holdKey]: true });
       await qa("stepSim", 0.15);
     }

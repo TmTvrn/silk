@@ -20,9 +20,14 @@ export class TetherStrainSystem implements ISystem {
   private readonly OVERLOAD_THRESHOLD = CANONICAL_UNITS.TETHER_STRAIN.OVERLOAD_LIMIT;
   private readonly SNAP_LIMIT = CANONICAL_UNITS.TETHER_STRAIN.SNAP_LIMIT;
 
+  /** Accumulated simulation time (ms). Strike cooldowns use sim time, not the wall clock,
+   *  so overload risk is identical under slow-mo, pauses, low frame rates and replays. */
+  private simTimeMs = 0;
+
   constructor(private context: SystemContext) {}
 
-  public update(): void {
+  public update(dt: number): void {
+    this.simTimeMs += dt * 1000;
     const tether = this.context.stores.get<TetherComponent>("tether").get(this.context.refs.player);
     const health = this.context.stores.get<HealthComponent>("health").get(this.context.refs.player);
     const strainStore = this.context.stores.get<TetherStrainComponent>("tetherStrain");
@@ -36,7 +41,7 @@ export class TetherStrainSystem implements ISystem {
         strainTimer: 0,
         isOverloaded: false,
         damageCount: 0,
-        lastDamageTime: 0
+        lastDamageTime: Number.NEGATIVE_INFINITY
       });
     }
     const tStrain = strainStore.get(pId)!;
@@ -54,8 +59,8 @@ export class TetherStrainSystem implements ISystem {
     tStrain.strain = tether.tension;
 
     if (isOverloaded && tether.tension >= this.SNAP_LIMIT) {
-      const now = performance.now();
-      const lastHit = tStrain.lastDamageTime ?? 0;
+      const now = this.simTimeMs;
+      const lastHit = tStrain.lastDamageTime ?? Number.NEGATIVE_INFINITY;
 
       if (now - lastHit > CANONICAL_UNITS.TETHER_STRAIN.DAMAGE_COOLDOWN_MS) {
         tStrain.damageCount = (tStrain.damageCount ?? 0) + 1;
@@ -65,7 +70,7 @@ export class TetherStrainSystem implements ISystem {
           new CustomEvent("silk-tether-damaged", { detail: { count: tStrain.damageCount } })
         );
 
-        if (tStrain.damageCount >= 3) {
+        if (tStrain.damageCount >= 3 && !this.context.runtime.qaPlayerImmune) {
           this.snapTether(tether, health);
         } else {
           // REFINED FATIGUE PHYSICS: Violent Snap-Back
