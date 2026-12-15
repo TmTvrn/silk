@@ -79,6 +79,12 @@ export function installQaBridge(engine: Engine): void {
     playerHitEvents[key] = (playerHitEvents[key] ?? 0) + 1;
     if (p.amount > 0) damageSources[p.source] = (damageSources[p.source] ?? 0) + p.amount;
   });
+  const launchLog: { t: number | null; flingStage: number | null; launchPower: number | null }[] = [];
+  context.broker.subscribe(GameEvent.PLAYER_STATE_CHANGE, (p) => {
+    if (p && p.state === "LAUNCHING") {
+      launchLog.push({ t: round(simSeconds, 2), flingStage: p.flingStage ?? null, launchPower: round(p.launchPower) });
+    }
+  });
   context.broker.subscribe(GameEvent.WEAVER_DAMAGED, (p) => {
     if (!p) return;
     const w = context.stores.get<HealthComponent>("health").get(context.refs.weaver);
@@ -285,6 +291,7 @@ export function installQaBridge(engine: Engine): void {
       playerDamageBySource: { ...damageSources },
       playerHitEventsBySource: { ...playerHitEvents },
       weaverDamageLog: weaverDamageLog.slice(),
+      launchLog: launchLog.slice(),
       hud: {
         bootStatus: overlay.bootStatus,
         awaitingGesture: overlay.awaitingGesture,
@@ -326,6 +333,7 @@ export function installQaBridge(engine: Engine): void {
     for (const k of Object.keys(damageSources)) delete damageSources[k];
     for (const k of Object.keys(playerHitEvents)) delete playerHitEvents[k];
     weaverDamageLog.length = 0;
+    launchLog.length = 0;
     primedTension = null;
     // Settle one tick so HUD stores and transforms reflect the respawned actors.
     stepSim(FIXED_STEP);

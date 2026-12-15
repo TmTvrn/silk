@@ -197,6 +197,10 @@ async function main() {
   // per-cycle fixture: tension primed if the real charge fell short of stage 3.
   // Every use is logged per cycle in telemetry (meta.fight).
   const fight = [];
+  // Cursors into the match-wide logs so every damage event / launch lands in exactly one
+  // cycle (including hits that land late, between cycles).
+  let damageCursor = 0;
+  let launchCursor = 0;
   async function flingCycle(label) {
     const charge = await chargeAttempt(7);
     // Skilled timing: keep holding the charge and release while the Weaver is planted
@@ -219,11 +223,13 @@ async function main() {
       await qa("primeTension", 0.95);
       primed = true;
     }
-    const logBefore = (pre.weaverDamageLog || []).length;
     await qa("setKeys", {});
     await qa("stepUntil", "WEAVER_DAMAGED", 1.8, 2 / 60);
     const post = await qa("snapshot");
-    const newDamage = (post.weaverDamageLog || []).slice(logBefore);
+    const newDamage = (post.weaverDamageLog || []).slice(damageCursor);
+    const launches = (post.launchLog || []).slice(launchCursor);
+    damageCursor = (post.weaverDamageLog || []).length;
+    launchCursor = (post.launchLog || []).length;
     const flingHits = newDamage.filter((d) => d.source === "PLAYER_FLING");
     const entry = {
       label,
@@ -234,6 +240,7 @@ async function main() {
       waitedForOpening: +(waited * 0.15).toFixed(2),
       weaverAtRelease: { state: pre.weaver.state, vx: pre.weaver.vx, telegraph: pre.weaver.telegraphKind },
       hit: flingHits.length > 0,
+      launchesThisCycle: launches,
       weaverDamageThisCycle: newDamage,
       weaverHpBefore: pre.weaver.hp,
       weaverHpAfter: post.weaver.hp,
@@ -269,8 +276,11 @@ async function main() {
     await qa("setKeys", {});
     let hit = await qa("stepUntil", "WEAVER_DAMAGED", 1.8, 2 / 60);
     const post = await qa("snapshot");
+    damageCursor = (post.weaverDamageLog || []).length;
+    launchCursor = (post.launchLog || []).length;
     fight.push({
       label: "first",
+      launchesThisCycle: post.launchLog || [],
       released: pre.player.state === "WALL_STICKING",
       stage3: real ? "real" : "primed-fixture",
       tensionBeforeRelease: +(pre.player.tension || 0).toFixed(3),
@@ -327,11 +337,16 @@ async function main() {
       s = await qa("snapshot");
     }
     await qa("stepSim", 0.6);
-    const vol = await stepUntilTelegraph("VOLLEY", 0.7, 8.0);
+    let vol = null;
+    for (let tries = 0; tries < 4 && !vol; tries++) {
+      const cand = await stepUntilTelegraph("VOLLEY", 0.7, 6.0);
+      if (cand && cand.weaver.state === "PATROLLING") vol = cand;
+      else if (cand) await qa("stepSim", 0.6);
+    }
     const s5 = vol || (await qa("snapshot"));
     const hits = fight.filter((f) => f.hit).length;
     const what = vol
-      ? `berserk fan-volley wind-up at ${(s5.weaver.telegraphProgress * 100).toFixed(0)}%`
+      ? `berserk patrol fan-volley wind-up at ${(s5.weaver.telegraphProgress * 100).toFixed(0)}% (state ${s5.weaver.state}, telegraphKind VOLLEY)`
       : `no volley wind-up within 8s (Weaver ${s5.weaver.state})`;
     await shot("05", "berserk_escalation", `Weaver at ${s5.weaver.hp}/${s5.weaver.maxHp} HP (berserk below 50%) after ${hits} landed fling hits in this match${fellBack ? " (FALLBACK: harness player died; HP injected)" : ""}: ${what}.`, { meta: { berserkVolleyFound: !!vol, fellBack, fight: [...fight] } });
   }
