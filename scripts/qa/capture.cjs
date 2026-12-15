@@ -229,6 +229,10 @@ async function main() {
   };
 
   // ── 02: Wall stick + charged tension ───────────────────────────────────
+  // Fixture for the continuous fight (02-07): the scripted player can't dodge, so it
+  // ignores damage. Hazards, volleys and all Weaver damage remain real. Reported as
+  // match.qaPlayerImmuneFixture; the defeat path (08-10) runs without it.
+  await qa("setPlayerImmune", true);
   await qa("setHoldFire", true);
   const charge = await chargeAttempt(9);
   {

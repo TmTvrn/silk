@@ -21,6 +21,8 @@ export class RuntimeState {
   public gameFinished: boolean = false;
   /** QA fixture flag (only toggled by the `?qa=1` bridge): suppresses Weaver volleys. */
   public qaHoldFire: boolean = false;
+  /** QA fixture flag (only toggled by the `?qa=1` bridge): player ignores incoming damage. */
+  public qaPlayerImmune: boolean = false;
 
   public get activeTimeScale(): number {
     if (this.hitLagTimer > 0) {
@@ -52,5 +54,6 @@ export class RuntimeState {
     this.weaverDamageCount = 0;
     this.gameFinished = false;
     this.qaHoldFire = false;
+    this.qaPlayerImmune = false;
   }
 }

@@ -229,6 +229,7 @@ export function installQaBridge(engine: Engine): void {
         scrollSpeed: round(context.runtime.currentScrollSpeed),
         weaverDamageCount: context.runtime.weaverDamageCount,
         qaHoldFireFixture: context.runtime.qaHoldFire,
+        qaPlayerImmuneFixture: context.runtime.qaPlayerImmune,
         qaPrimedTensionFixture: primedTension
       },
       player: {
@@ -337,6 +338,10 @@ export function installQaBridge(engine: Engine): void {
       const t = context.stores.get<TetherComponent>("tether").get(context.refs.player);
       if (t) t.tension = value;
       primedTension = value;
+    },
+    /** Labelled test fixture: the non-dodging harness player ignores damage (reported in telemetry). */
+    setPlayerImmune: (immune: boolean) => {
+      context.runtime.qaPlayerImmune = immune;
     },
     /** Labelled test fixture: suppress Weaver volleys (reported in telemetry). */
     setHoldFire: (hold: boolean) => {

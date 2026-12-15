@@ -61,5 +61,7 @@ log is in `telemetry.fight`. Labelled fixtures, all reported in telemetry:
 - `match.qaHoldFireFixture`: Weaver volleys held **only while the harness is charging** on a wall.
 - `match.qaPrimedTensionFixture` / `fight[].primedFixture`: stored tension set to 0.95 at release,
   used **only if** a real charge fell short of stage 3.
-- Shots 08–10 are a second match: QA chip damage to 1 HP (08), then lethal damage (09).
+- `match.qaPlayerImmuneFixture`: during the continuous fight (02–07) the scripted player, which
+  cannot dodge, ignores incoming damage. Hazards and volleys are fully live; Weaver damage is real.
+- Shots 08–10 are a second match (no immunity): QA chip damage to 1 HP (08), then lethal damage (09).
 - Any fallback (harness player died before the climax) is stated in the shot description.

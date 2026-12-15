@@ -30,6 +30,9 @@ export class HealthSystem implements ISystem {
     if (!health || health.current <= 0) return;
 
     const isPlayer = cmd.targetId === this.context.refs.player;
+    // QA capture fixture only (never set outside `?qa=1`): the scripted harness player
+    // can't dodge, so it may be made immune while demonstrating the real fight arc.
+    if (isPlayer && cmd.amount > 0 && this.context.runtime.qaPlayerImmune) return;
 
     const transforms = this.context.stores.get<TransformComponent>("transform");
     const targetTrans = transforms.get(cmd.targetId);
