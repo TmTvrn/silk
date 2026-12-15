@@ -435,6 +435,9 @@ async function main() {
       brokenImages: shots.reduce((n, s) => n + s.layout.brokenImages.length, 0)
     },
     fight,
+    // Every Weaver damage event of the continuous fight (from shot 06's snapshot), so hits
+    // that land after a cycle's observation window are still accounted for.
+    weaverDamageLog: ((shots.find((x) => x.id === "06") || {}).snapshot || {}).weaverDamageLog || [],
     shots
   };
   fs.writeFileSync(path.join(OUT, "telemetry.json"), JSON.stringify(telemetry, null, 2));
