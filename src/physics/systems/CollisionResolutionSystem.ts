@@ -62,7 +62,10 @@ export class CollisionResolutionSystem implements ISystem {
 
           const response = responses.get(hubId);
           if (response && response.onHit) {
-            response.onHit(hb.damage, "PLAYER_FLING", dx / len, dy / len, this.context);
+            // Label the hit by who dealt it: the Weaver's strike hitbox must not be
+            // reported as a player fling.
+            const source = hb.ownerId === this.context.refs.weaver ? "WEAVER_STRIKE" : "PLAYER_FLING";
+            response.onHit(hb.damage, source, dx / len, dy / len, this.context);
             hb.lastHitTime = this.currentTime;
           }
         }

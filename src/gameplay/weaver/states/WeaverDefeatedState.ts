@@ -1,5 +1,4 @@
 import { IWeaverState, WeaverStateType } from "../IWeaverState";
-import { GameEvent } from "../../../core/events/GameEvents";
 import { VISUAL_JUICE_CONFIG, WEAVER_AI_TUNING } from "../../../core/engine/ArenaConfig";
 import { SystemContext } from "../../../core/engine/SystemContext";
 import { WeaverAIComponent, ActorCosmeticComponent } from "../../../core/ecs/Components";
@@ -33,10 +32,8 @@ export class WeaverDefeatedState implements IWeaverState {
         cosmetic.gaitTuck = 0.82;
       }
     }
-    // Note: HealthSystem has already published WEAVER_DIED when HP hit 0; this second
-    // publish is kept because downstream timing (cinematic hooks, QA stepUntil) relies on it.
-    // WeaverShatterSystem guards against shattering twice.
-    ctx.broker.publish(GameEvent.WEAVER_DIED, undefined);
+    // WEAVER_DIED is published exactly once, by HealthSystem when HP reaches 0 (the dev/QA
+    // kill cheat publishes it itself). Publishing again here doubled every death hook.
   }
 
   public exit(): void {}

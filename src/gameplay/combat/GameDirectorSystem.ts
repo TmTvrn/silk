@@ -99,8 +99,13 @@ export class GameDirectorSystem implements ISystem {
     );
 
     this._tracker.add(
-      this.context.broker.subscribe(GameEvent.WEAVER_DAMAGED, () => {
+      this.context.broker.subscribe(GameEvent.WEAVER_DAMAGED, (payload) => {
         this.context.runtime.weaverDamageCount++;
+        // Global hit-stop on a landed fling: a short, heavy time dip sells the impact.
+        if (payload && payload.source === "PLAYER_FLING") {
+          this.context.runtime.hitLagTimer = 0.09;
+          this.context.runtime.hitLagScale = 0.12;
+        }
         const hs = this.context.stores
           .get<HitStopComponent>("hitStop")
           .get(this.context.refs.weaver);
@@ -172,6 +177,7 @@ export class GameDirectorSystem implements ISystem {
           hp: 0,
           maxHp: wHealth.max
         });
+        this.context.broker.publish(GameEvent.WEAVER_DIED, undefined);
       }
     }
   };
