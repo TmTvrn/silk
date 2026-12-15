@@ -9,7 +9,27 @@ import { SubscriptionTracker } from "../../core/utils/EngineUtils";
 import { ProceduralTextureGenerator } from "./ProceduralTextureGenerator";
 import { createProceduralEnvironment } from "./ProceduralEnvironment";
 import { isQaMode } from "../../core/qa/qaMode";
+import { ArenaAtmosphere } from "../mesh/ArenaAtmosphere";
 import * as BABYLON from "@babylonjs/core";
+
+/**
+ * Chromatic aberration is a small, radial accent centred on the contact point
+ * (the Weaver for fling hits, the larva for hits it takes): a steep radial
+ * falloff keeps everything near the contact crisp, and the far frame edges
+ * shift by ~1-2 px at most. Hit feel comes from the flash and particles, not
+ * from RGB doubling.
+ */
+const ABERRATION = {
+  WEAVER_HIT: 7.0,
+  PLAYER_HIT: 9.0,
+  LAUNCH_PER_POWER: 4.0,
+  /** Lethal-hit cap (coordinator patch): the death cinematic never smears. */
+  DEATH_CAP: 12.0,
+  DECAY_PER_SEC: 45.0,
+  RADIAL_INTENSITY: 2.4
+} as const;
+
+type AberrationFocus = "weaver" | "player";
 
 export class RenderSystem implements ISystem {
   readonly phase = SystemPhase.PostRender;
@@ -23,6 +43,10 @@ export class RenderSystem implements ISystem {
   private climaxBloomDuck = 0;
   /** When false, render() skips the GPU draw (used by deterministic QA stepping). */
   public drawEnabled = true;
+  private aberrationFocus: AberrationFocus = "weaver";
+  private readonly focusWorld = new BABYLON.Vector3();
+  private readonly focusScreen = new BABYLON.Vector3();
+  private readonly focusViewport = new BABYLON.Viewport(0, 0, 1, 1);
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -118,7 +142,11 @@ export class RenderSystem implements ISystem {
 
     pipeline.chromaticAberrationEnabled = true;
     pipeline.chromaticAberration.aberrationAmount = 0.0;
-    pipeline.chromaticAberration.radialIntensity = 1.2;
+    pipeline.chromaticAberration.radialIntensity = ABERRATION.RADIAL_INTENSITY;
+    // (0, 0) = radial separation around centerPosition (Babylon's default is a
+    // fixed diagonal, which doubles every edge in the frame).
+    pipeline.chromaticAberration.direction.set(0, 0);
+    pipeline.chromaticAberration.centerPosition.set(0.5, 0.5);
     this.pipeline = pipeline;
 
     this.visualRegistry.setSceneAndShadows(this.scene!, null);
@@ -171,17 +199,13 @@ export class RenderSystem implements ISystem {
     }
 
     this._tracker.add(
-      this.broker.subscribe(GameEvent.PLAYER_DAMAGED, () => {
-        if (this.pipeline) {
-          this.pipeline.chromaticAberration.aberrationAmount = 45.0;
-        }
+      this.broker.subscribe(GameEvent.PLAYER_DAMAGED, (payload) => {
+        if (payload && payload.amount > 0) this.kickAberration(ABERRATION.PLAYER_HIT, "player");
       })
     );
     this._tracker.add(
-      this.broker.subscribe(GameEvent.WEAVER_DAMAGED, () => {
-        if (this.pipeline) {
-          this.pipeline.chromaticAberration.aberrationAmount = 25.0;
-        }
+      this.broker.subscribe(GameEvent.WEAVER_DAMAGED, (payload) => {
+        if (payload && payload.amount > 0) this.kickAberration(ABERRATION.WEAVER_HIT, "weaver");
       })
     );
     // The lethal hit's aberration would otherwise decay at slow-mo speed and smear the
@@ -191,7 +215,7 @@ export class RenderSystem implements ISystem {
         if (this.pipeline) {
           this.pipeline.chromaticAberration.aberrationAmount = Math.min(
             this.pipeline.chromaticAberration.aberrationAmount,
-            12.0
+            ABERRATION.DEATH_CAP
           );
         }
       })
@@ -203,9 +227,7 @@ export class RenderSystem implements ISystem {
           payload.launchPower !== undefined &&
           payload.launchPower >= 0.72
         ) {
-          if (this.pipeline) {
-            this.pipeline.chromaticAberration.aberrationAmount = 20.0 * payload.launchPower;
-          }
+          this.kickAberration(ABERRATION.LAUNCH_PER_POWER * payload.launchPower, "player");
         }
       })
     );
@@ -231,6 +253,44 @@ export class RenderSystem implements ISystem {
     this.handleResize();
   }
 
+  /** Raises the aberration to `amount` (never lowers a stronger live kick) around `focus`. */
+  private kickAberration(amount: number, focus: AberrationFocus): void {
+    if (!this.pipeline) return;
+    const ca = this.pipeline.chromaticAberration;
+    if (amount >= ca.aberrationAmount) this.aberrationFocus = focus;
+    ca.aberrationAmount = Math.max(ca.aberrationAmount, amount);
+    this.updateAberrationCentre();
+  }
+
+  /** Centres the radial aberration on the contact point, in screen UV (y up). */
+  private updateAberrationCentre(): void {
+    if (!this.pipeline || !this.scene || !this.engine) return;
+    const camera = this.scene.activeCamera;
+    const atmosphere = ArenaAtmosphere.forScene(this.scene);
+    if (!camera || !atmosphere) return;
+    if (this.aberrationFocus === "player") {
+      this.focusWorld.set(atmosphere.heroWorldX, atmosphere.heroWorldY, 0);
+    } else {
+      this.focusWorld.set(atmosphere.impactWorldX, atmosphere.impactWorldY, 0);
+    }
+    const w = this.engine.getRenderWidth();
+    const h = this.engine.getRenderHeight();
+    if (w <= 0 || h <= 0) return;
+    camera.viewport.toGlobalToRef(w, h, this.focusViewport);
+    BABYLON.Vector3.ProjectToRef(
+      this.focusWorld,
+      BABYLON.Matrix.IdentityReadOnly,
+      this.scene.getTransformMatrix(),
+      this.focusViewport,
+      this.focusScreen
+    );
+    const cx = Math.min(1, Math.max(0, this.focusScreen.x / w));
+    const cy = Math.min(1, Math.max(0, 1 - this.focusScreen.y / h));
+    if (Number.isFinite(cx) && Number.isFinite(cy)) {
+      this.pipeline.chromaticAberration.centerPosition.set(cx, cy);
+    }
+  }
+
   /** Bloom weight/threshold are plain uniforms: changing them never recompiles. */
   private applyClimaxBloom(): void {
     if (!this.pipeline) return;
@@ -250,9 +310,12 @@ export class RenderSystem implements ISystem {
       this.applyClimaxBloom();
     }
     if (this.pipeline && this.pipeline.chromaticAberration.aberrationAmount > 0.0) {
-      this.pipeline.chromaticAberration.aberrationAmount -= dt * 110.0;
+      this.pipeline.chromaticAberration.aberrationAmount -= dt * ABERRATION.DECAY_PER_SEC;
       if (this.pipeline.chromaticAberration.aberrationAmount < 0.0) {
         this.pipeline.chromaticAberration.aberrationAmount = 0.0;
+      } else {
+        // The contact point moves (camera kick, larva flight): keep it centred.
+        this.updateAberrationCentre();
       }
     }
   }

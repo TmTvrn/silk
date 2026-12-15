@@ -7,7 +7,7 @@ import * as BABYLON from "@babylonjs/core";
  * runtime (so the palette can shift for berserk / death without re-painting):
  *   R = surface shade (stone grain, seams, block variation)
  *   G = rim light (edges that face the light from the top / shaft centre)
- *   B = bioluminescent lichen glow mask
+ *   B = unused (0): the old lichen speckle read as noise on the walls
  *   A = coverage
  *
  * All layers tile seamlessly in V (they scroll forever) and span exactly the
@@ -22,10 +22,15 @@ import * as BABYLON from "@babylonjs/core";
  *   B = dew beads strung on the near strands (tiny twinkling glints)
  *
  * Nothing here is shaped like a creature or a pickup: there are no pods,
- * cocoons or blobs in the backdrop, only architecture, silk and lichen.
+ * cocoons or blobs in the backdrop, only architecture, machinery and silk.
  */
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+/** Near and mid layers share one 512 x 2048 layout (one 120-unit tile each). */
+const NEAR_W = 512;
+const NEAR_H = 2048;
+const MID_H = 2048;
 
 interface PaintSurface {
   ctx: Ctx2D;
@@ -376,22 +381,184 @@ function orbWeb(
   ctx.globalAlpha = 1;
 }
 
-function lichenCluster(ctx: Ctx2D, x: number, y: number, spread: number, seed: number): void {
-  const rng = makeRng(seed);
-  const n = 3 + Math.floor(rng() * 5);
-  for (let i = 0; i < n; i++) {
-    const r = 1.2 + rng() * 2.6;
-    ctx.globalAlpha = 0.55 + rng() * 0.45;
+// ---------------------------------------------------------------------------
+// Structural drawing helpers (filled coverage, canvas space).
+// ---------------------------------------------------------------------------
+
+/** A straight beam between two points (butt ends). */
+function beam(ctx: Ctx2D, x0: number, y0: number, x1: number, y1: number, width: number): void {
+  ctx.lineCap = "butt";
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+  ctx.lineCap = "round";
+}
+
+/**
+ * A sagging girder span from xa to xb (top edge at yTop + sag profile across
+ * the full shaft width), optionally with a broken, jagged end on either side.
+ */
+function girderSpan(
+  ctx: Ctx2D,
+  W: number,
+  xa: number,
+  xb: number,
+  yTop: number,
+  t: number,
+  sag: number,
+  jagA: boolean,
+  jagB: boolean
+): void {
+  const segs = 32;
+  const yAt = (x: number) => {
+    const k = (x / W) * 2 - 1;
+    return yTop + sag * (1 - k * k);
+  };
+  ctx.beginPath();
+  for (let i = 0; i <= segs; i++) {
+    const x = xa + ((xb - xa) * i) / segs;
+    if (i === 0) ctx.moveTo(x, yAt(x));
+    else ctx.lineTo(x, yAt(x));
+  }
+  if (jagB) {
+    const yb = yAt(xb);
+    ctx.lineTo(xb - 8, yb + t * 0.45);
+    ctx.lineTo(xb + 3, yb + t * 0.7);
+  }
+  for (let i = segs; i >= 0; i--) {
+    const x = xa + ((xb - xa) * i) / segs;
+    ctx.lineTo(x, yAt(x) + t);
+  }
+  if (jagA) {
+    const ya = yAt(xa);
+    ctx.lineTo(xa - 4, ya + t * 0.6);
+    ctx.lineTo(xa + 7, ya + t * 0.3);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Curved bracket under a beam where it meets a buttress. */
+function corbel(ctx: Ctx2D, xEdge: number, yb: number, size: number, dir: number): void {
+  ctx.beginPath();
+  ctx.moveTo(xEdge - dir * 4, yb);
+  ctx.lineTo(xEdge + dir * size, yb);
+  ctx.quadraticCurveTo(xEdge + dir * 6, yb + 6, xEdge - dir * 4, yb + size);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Old elevator machinery: a toothed wheel with spokes and a hub. */
+function gearWheel(
+  ctx: Ctx2D,
+  cx: number,
+  cy: number,
+  r: number,
+  rim: number,
+  teeth: number,
+  hubR: number,
+  spokes: number,
+  rot: number
+): void {
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r - rim, 0, Math.PI * 2, true);
+  ctx.fill();
+  for (let i = 0; i < teeth; i++) {
+    const a = rot + (i * Math.PI * 2) / teeth;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const tw = 5.5;
+    const tl = 11;
     ctx.beginPath();
-    ctx.arc(x + (rng() - 0.5) * spread, y + (rng() - 0.5) * spread, r, 0, Math.PI * 2);
+    ctx.moveTo(cx + ca * (r - 2) - sa * tw, cy + sa * (r - 2) + ca * tw);
+    ctx.lineTo(cx + ca * (r + tl) - sa * tw * 0.7, cy + sa * (r + tl) + ca * tw * 0.7);
+    ctx.lineTo(cx + ca * (r + tl) + sa * tw * 0.7, cy + sa * (r + tl) - ca * tw * 0.7);
+    ctx.lineTo(cx + ca * (r - 2) + sa * tw, cy + sa * (r - 2) - ca * tw);
+    ctx.closePath();
     ctx.fill();
   }
-  ctx.globalAlpha = 1;
+  for (let i = 0; i < spokes; i++) {
+    const a = rot + 0.3 + (i * Math.PI * 2) / spokes;
+    beam(
+      ctx,
+      cx + Math.cos(a) * hubR * 0.6,
+      cy + Math.sin(a) * hubR * 0.6,
+      cx + Math.cos(a) * (r - rim * 0.5),
+      cy + Math.sin(a) * (r - rim * 0.5),
+      9
+    );
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** A hanging chain of alternating face-on / side-on links, ending in a hook. */
+function chain(ctx: Ctx2D, x: number, y0: number, y1: number): void {
+  ctx.lineWidth = 2.2;
+  let i = 0;
+  for (let y = y0; y < y1; y += 9, i++) {
+    ctx.beginPath();
+    if (i % 2 === 0) {
+      ctx.ellipse(x, y + 4.5, 3.2, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.moveTo(x, y - 1);
+      ctx.lineTo(x, y + 10);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.lineWidth = 2.2;
+    }
+  }
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(x + 7, y1 + 6, 8, Math.PI, Math.PI * 0.15, true);
+  ctx.stroke();
+}
+
+interface ProfileBump {
+  y: number;
+  len: number;
+  depth: number;
+  /** "round" = bulge / alcove; "block" = flat setback with short ramps. */
+  block: boolean;
+}
+
+/**
+ * Irregular (non-periodic) buttress profile: a slow fbm wobble plus a hand-set
+ * list of bulges, setbacks and alcoves, so no two chambers share a silhouette.
+ */
+function buttressProfile(H: number, base: number, wobble: number, seed: number, bumps: ProfileBump[]): Float32Array {
+  const out = new Float32Array(H);
+  for (let y = 0; y < H; y++) {
+    let v = base + fbm(0.5 + seed, y / 128, H / 128, seed, 2) * wobble;
+    for (const b of bumps) {
+      let d = Math.abs(y - b.y);
+      d = Math.min(d, H - d);
+      if (d >= b.len) continue;
+      const k = d / b.len;
+      if (b.block) {
+        const e = Math.min(1, (1 - k) / 0.18);
+        v += b.depth * e * e * (3 - 2 * e);
+      } else {
+        const q = 1 - k * k;
+        v += b.depth * q * q;
+      }
+    }
+    out[y] = v;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
 // NEAR layer: the shaft's own back wall structure (closest backdrop plane).
-// 512 x 2048, spans 30 x 120 world units at the backdrop plane.
+// 512 x 2048, spans 30 x 120 world units at the backdrop plane. Every
+// "chamber" between spans gets its own set piece (riveted girder, a broken
+// girder with a fallen beam, the old elevator's gear wheel, a vaulted arch,
+// cross-bracing, twin rails, a gapped girder) so stacked chambers never repeat.
 // ---------------------------------------------------------------------------
 
 interface SilkLayout {
@@ -412,25 +579,39 @@ function paintNear(scene: BABYLON.Scene): PaintedLayer {
   const ctx = s.ctx;
   const rng = makeRng(0x51a7);
 
-  // Buttress edge profiles (sampled so seams/lichen can follow them).
+  const leftThick = buttressProfile(H, 30, 16, 11, [
+    { y: 110, len: 80, depth: 20, block: false },
+    { y: 420, len: 150, depth: 26, block: true },
+    { y: 700, len: 46, depth: -12, block: false },
+    { y: 1015, len: 60, depth: 28, block: false },
+    { y: 1290, len: 190, depth: 14, block: true },
+    { y: 1610, len: 58, depth: 30, block: false },
+    { y: 1790, len: 100, depth: -9, block: true }
+  ]);
+  const rightThick = buttressProfile(H, 32, 18, 23, [
+    { y: 260, len: 60, depth: 30, block: false },
+    { y: 600, len: 120, depth: -10, block: true },
+    { y: 1180, len: 210, depth: 22, block: true },
+    { y: 1520, len: 44, depth: 24, block: false },
+    { y: 1960, len: 130, depth: 18, block: true }
+  ]);
   const leftEdge = new Float32Array(H);
   const rightEdge = new Float32Array(H);
   for (let y = 0; y < H; y++) {
-    const n1 = fbm(0.5, y / 128, H / 128, 11, 2);
-    const n2 = fbm(3.5, y / 128, H / 128, 23, 2);
-    const ledgeL = Math.pow(Math.max(0, Math.sin((y / H) * Math.PI * 2 * 5 + 0.7)), 18) * 26;
-    const ledgeR = Math.pow(Math.max(0, Math.sin((y / H) * Math.PI * 2 * 4 + 2.1)), 18) * 24;
-    leftEdge[y] = 40 + n1 * 20 + ledgeL;
-    rightEdge[y] = W - (38 + n2 * 22 + ledgeR);
+    leftEdge[y] = leftThick[y];
+    rightEdge[y] = W - rightThick[y];
   }
+  const edgeL = (y: number) => leftEdge[wrapInt(Math.round(y), H)];
+  const edgeR = (y: number) => rightEdge[wrapInt(Math.round(y), H)];
 
-  const girders = [
-    { y: 170, t: 30, sag: 16, gap: 0, mid: 0.5 },
-    { y: 640, t: 24, sag: 10, gap: 96, mid: 0.47 },
-    { y: 1060, t: 36, sag: 20, gap: 0, mid: 0.5 },
-    { y: 1500, t: 22, sag: 8, gap: 130, mid: 0.54 },
-    { y: 1850, t: 28, sag: 14, gap: 0, mid: 0.5 }
-  ];
+  // Set-piece placements (canvas px; 17 px per world unit).
+  const GIRDER_A = { y: 150, t: 30, sag: 14 };
+  const BROKEN_B = { y: 520, t: 24, sag: 10, leftEnd: W * 0.46, rightStart: W * 0.8 };
+  const GEAR = { x: W * 0.68, y: 860, r: 116 };
+  const ARCH_D = { y: 1085, band: 24, rise: 118 };
+  const BRACE_E = { yA: 1300, yB: 1470 };
+  const RAILS_F = { y: 1655 };
+  const GIRDER_G = { y: 1880, t: 24, sag: 10, gap: 120, mid: 0.54 };
 
   // ---- coverage ----
   clearSurface(s);
@@ -450,92 +631,154 @@ function paintNear(scene: BABYLON.Scene): PaintedLayer {
   ctx.closePath();
   ctx.fill();
 
-  for (const g of girders) {
-    wrapped(s, (dy) => {
-      const yTop = g.y + dy;
-      const segs = 32;
-      const drawSpan = (xa: number, xb: number, jagA: boolean, jagB: boolean) => {
-        ctx.beginPath();
-        for (let i = 0; i <= segs; i++) {
-          const x = xa + ((xb - xa) * i) / segs;
-          const k = (x / W) * 2 - 1;
-          const yy = yTop + g.sag * (1 - k * k);
-          if (i === 0) ctx.moveTo(x, yy);
-          else ctx.lineTo(x, yy);
-        }
-        if (jagB) {
-          const k = (xb / W) * 2 - 1;
-          const yb = yTop + g.sag * (1 - k * k);
-          ctx.lineTo(xb - 8, yb + g.t * 0.45);
-          ctx.lineTo(xb + 3, yb + g.t * 0.7);
-        }
-        for (let i = segs; i >= 0; i--) {
-          const x = xa + ((xb - xa) * i) / segs;
-          const k = (x / W) * 2 - 1;
-          const yy = yTop + g.sag * (1 - k * k) + g.t;
-          ctx.lineTo(x, yy);
-        }
-        if (jagA) {
-          const k = (xa / W) * 2 - 1;
-          const ya = yTop + g.sag * (1 - k * k);
-          ctx.lineTo(xa - 4, ya + g.t * 0.6);
-          ctx.lineTo(xa + 7, ya + g.t * 0.3);
-        }
-        ctx.closePath();
-        ctx.fill();
-      };
-      if (g.gap > 0) {
-        const mid = W * g.mid;
-        drawSpan(0, mid - g.gap * 0.5, false, true);
-        drawSpan(mid + g.gap * 0.5, W, true, false);
-      } else {
-        drawSpan(0, W, false, false);
+  wrapped(s, (dy) => {
+    // A: heavy riveted girder with corbels and struts on both sides.
+    {
+      const g = GIRDER_A;
+      girderSpan(ctx, W, 0, W, g.y + dy, g.t, g.sag, false, false);
+      const yb = g.y + g.t + 2 + dy;
+      corbel(ctx, edgeL(g.y + g.t), yb, 46 + g.t, 1);
+      corbel(ctx, edgeR(g.y + g.t), yb, 46 + g.t, -1);
+      const ys = g.y + g.t + 4;
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(edgeL(ys + 70) - 6, ys + 72 + dy);
+      ctx.lineTo(edgeL(ys + 70) + 64, ys + 2 + dy);
+      ctx.moveTo(edgeR(ys + 70) + 6, ys + 72 + dy);
+      ctx.lineTo(edgeR(ys + 70) - 64, ys + 2 + dy);
+      ctx.stroke();
+    }
+    // B: broken girder; a fallen section hangs from the left stub.
+    {
+      const g = BROKEN_B;
+      girderSpan(ctx, W, 0, g.leftEnd, g.y + dy, g.t, g.sag, false, true);
+      girderSpan(ctx, W, g.rightStart, W, g.y + dy, g.t, g.sag, true, false);
+      corbel(ctx, edgeL(g.y + g.t), g.y + g.t + 2 + dy, 40, 1);
+      const k = (g.leftEnd / W) * 2 - 1;
+      const yEnd = g.y + g.sag * (1 - k * k) + g.t * 0.5 + dy;
+      beam(ctx, g.leftEnd - 14, yEnd, g.leftEnd + 58, yEnd + 150, 17);
+      beam(ctx, g.leftEnd + 50, yEnd + 140, g.leftEnd + 66, yEnd + 162, 21);
+    }
+    // C: the old elevator's gear wheel, axled into the right buttress.
+    {
+      const c = GEAR;
+      gearWheel(ctx, c.x, c.y + dy, c.r, 13, 24, 24, 6, 0.21);
+      ctx.fillRect(c.x, c.y - 8 + dy, edgeR(c.y) - c.x + 6, 16);
+      ctx.fillRect(edgeR(c.y) - 18, c.y - 26 + dy, 24, 52);
+    }
+    // D: vaulted arch spanning the shaft.
+    {
+      const a = ARCH_D;
+      const top = a.y + dy;
+      ctx.fillRect(0, top, W, a.band);
+      const xl = edgeL(a.y + a.band + a.rise) - 6;
+      const xr = edgeR(a.y + a.band + a.rise) + 6;
+      const mid = (xl + xr) * 0.5;
+      const half = (xr - xl) * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(xl, top + a.band);
+      for (let i = 0; i <= 48; i++) {
+        const x = xl + ((xr - xl) * i) / 48;
+        const k = (x - mid) / half;
+        const yy = top + a.band + a.rise * (1 - Math.sqrt(Math.max(0, 1 - k * k)));
+        ctx.lineTo(x, yy);
       }
-      // Corbels: curved brackets under the girder at both buttresses.
-      const corbel = (xEdge: number, dir: number) => {
-        const r = 46 + g.t;
-        const yb = yTop + g.t + 2;
-        ctx.beginPath();
-        ctx.moveTo(xEdge - dir * 4, yb);
-        ctx.lineTo(xEdge + dir * r, yb);
-        ctx.quadraticCurveTo(xEdge + dir * 6, yb + 6, xEdge - dir * 4, yb + r);
-        ctx.closePath();
-        ctx.fill();
-      };
-      corbel(leftEdge[wrapInt(Math.round(g.y + g.t), H)], 1);
-      corbel(rightEdge[wrapInt(Math.round(g.y + g.t), H)], -1);
-    });
-  }
+      ctx.lineTo(xr, top + a.band);
+      ctx.closePath();
+      ctx.fill();
+      // Keystone
+      ctx.beginPath();
+      ctx.moveTo(mid - 16, top - 6);
+      ctx.lineTo(mid + 16, top - 6);
+      ctx.lineTo(mid + 10, top + a.band + 16);
+      ctx.lineTo(mid - 10, top + a.band + 16);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // E: cross-bracing between two tie beams, with a gusset plate.
+    {
+      const e = BRACE_E;
+      const lA = edgeL(e.yA);
+      const rA = edgeR(e.yA);
+      const lB = edgeL(e.yB);
+      const rB = edgeR(e.yB);
+      girderSpan(ctx, W, 0, W, e.yA - 5 + dy, 10, 4, false, false);
+      girderSpan(ctx, W, 0, W, e.yB - 7 + dy, 15, 6, false, false);
+      beam(ctx, lA - 6, e.yA + dy, rB + 6, e.yB + dy, 11);
+      beam(ctx, rA + 6, e.yA + dy, lB - 6, e.yB + dy, 11);
+      const gx = (lA + rB + rA + lB) * 0.25;
+      const gy = (e.yA + e.yB) * 0.5 + dy;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 20);
+      ctx.lineTo(gx + 20, gy);
+      ctx.lineTo(gx, gy + 20);
+      ctx.lineTo(gx - 20, gy);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // F: twin thin rails with stiffeners.
+    {
+      const f = RAILS_F;
+      girderSpan(ctx, W, 0, W, f.y + dy, 8, 6, false, false);
+      girderSpan(ctx, W, 0, W, f.y + 20 + dy, 8, 6, false, false);
+      for (let x = 40; x < W; x += 58) {
+        const k = (x / W) * 2 - 1;
+        const yy = f.y + 6 * (1 - k * k) + dy;
+        ctx.fillRect(x, yy + 4, 4, 22);
+      }
+    }
+    // G: girder with a central gap; corbel right, strut left.
+    {
+      const g = GIRDER_G;
+      const m = W * g.mid;
+      girderSpan(ctx, W, 0, m - g.gap * 0.5, g.y + dy, g.t, g.sag, false, true);
+      girderSpan(ctx, W, m + g.gap * 0.5, W, g.y + dy, g.t, g.sag, true, false);
+      corbel(ctx, edgeR(g.y + g.t), g.y + g.t + 2 + dy, 52, -1);
+      const ys = g.y + g.t + 4;
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(edgeL(ys + 80) - 6, ys + 82 + dy);
+      ctx.lineTo(edgeL(ys + 80) + 70, ys + 2 + dy);
+      ctx.stroke();
+    }
+  });
 
-  // Short chunky struts from the buttresses up to the girder undersides.
-  for (let i = 0; i < girders.length; i++) {
-    const g = girders[i];
-    const yb = g.y + g.t + 4;
-    const yi = wrapInt(Math.round(yb + 70), H);
-    const lx = leftEdge[yi];
-    const rx = rightEdge[yi];
-    ctx.lineWidth = 12;
+  // A pipe with flanges running down the right buttress (only part of the tile).
+  {
+    const y0 = 1150;
+    const y1 = 1900;
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.moveTo(lx - 6, yb + 72);
-    ctx.lineTo(lx + 64, yb + 2);
-    ctx.moveTo(rx + 6, yb + 72);
-    ctx.lineTo(rx - 64, yb + 2);
+    for (let y = y0; y <= y1; y += 8) {
+      const x = edgeR(y) - 7;
+      if (y === y0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
     ctx.stroke();
+    for (let y = y0 + 40; y < y1; y += 95) ctx.fillRect(edgeR(y) - 13, y, 13, 6);
   }
+  // A chain hangs from the broken girder's stub into the gear chamber.
+  chain(ctx, W * 0.2, BROKEN_B.y + BROKEN_B.t + 12, 930);
 
   // Hanging silk strands: thin, light-catching threads (no pods or bundles,
-  // which read as possible hazards). Every third drop is a loose pair of
-  // threads, like torn silk curtain.
-  for (let i = 0; i < 14; i++) {
-    const g = girders[i % girders.length];
-    const x = 90 + rng() * (W - 180);
+  // which read as possible hazards). Some are loose pairs, like torn curtain.
+  const anchors = [
+    { y: GIRDER_A.y + GIRDER_A.t, x0: 70, x1: W - 70, sag: GIRDER_A.sag },
+    { y: BROKEN_B.y + BROKEN_B.t, x0: 70, x1: BROKEN_B.leftEnd - 20, sag: BROKEN_B.sag },
+    { y: ARCH_D.y + ARCH_D.band, x0: W * 0.3, x1: W * 0.7, sag: 0 },
+    { y: RAILS_F.y + 28, x0: 60, x1: W - 60, sag: 6 },
+    { y: GIRDER_G.y + GIRDER_G.t, x0: 70, x1: W * 0.4, sag: GIRDER_G.sag }
+  ];
+  for (let i = 0; i < 12; i++) {
+    const a = anchors[i % anchors.length];
+    const x = a.x0 + rng() * (a.x1 - a.x0);
     const k = (x / W) * 2 - 1;
-    const y0 = g.y + g.sag * (1 - k * k) + g.t - 2;
-    const len = 60 + rng() * 150;
+    const y0 = a.y + a.sag * (1 - k * k) - 2;
+    const len = 50 + rng() * 150;
     const drift = (rng() - 0.5) * 30;
     const width = 1.1 + rng() * 0.6;
     silk.strands.push({ x0: x, y0, x1: x + drift, y1: y0 + len, sag: drift * 0.3, width, alpha: 0.32 });
-    if (i % 3 === 0) {
+    if (i % 4 === 1) {
       const off = 5 + rng() * 6;
       silk.strands.push({
         x0: x + off,
@@ -550,36 +793,44 @@ function paintNear(scene: BABYLON.Scene): PaintedLayer {
   }
 
   // Sagging cross-strands between buttresses (old, torn silk).
-  for (let i = 0; i < 4; i++) {
-    const y = 120 + rng() * (H - 240);
-    const sag = 30 + rng() * 70;
+  for (const y of [360, 1240, 1760]) {
+    const sag = 30 + rng() * 60;
     const yEnd = y + (rng() - 0.5) * 50;
-    const xa = leftEdge[Math.round(y)] - 6;
-    const xb = rightEdge[Math.round(yEnd)] + 6;
-    silk.strands.push({ x0: xa, y0: y, x1: xb, y1: yEnd, sag, width: 1.0, alpha: 0.16 });
+    silk.strands.push({ x0: edgeL(y) - 6, y0: y, x1: edgeR(yEnd) + 6, y1: yEnd, sag, width: 1.0, alpha: 0.16 });
   }
 
-  // Corner webs between girder undersides and buttresses.
-  for (let i = 0; i < girders.length; i++) {
-    const g = girders[i];
-    const left = i % 2 === 0;
-    const yb = g.y + g.t + g.sag * 0.15;
-    const xb = left ? leftEdge[Math.round(yb) % H] : rightEdge[Math.round(yb) % H];
-    const radius = 90 + rng() * 50;
-    const seed = 700 + i * 31;
+  // Corner webs at a few (not all) junctions, plus old silk in the gear.
+  const cornerWebs = [
+    { x: edgeL(GIRDER_A.y + GIRDER_A.t), y: GIRDER_A.y + GIRDER_A.t + 4, left: true, r: 120 },
+    { x: edgeR(BRACE_E.yB + 10), y: BRACE_E.yB + 10, left: false, r: 100 },
+    { x: edgeL(GIRDER_G.y + GIRDER_G.t), y: GIRDER_G.y + GIRDER_G.t + 2, left: true, r: 90 }
+  ];
+  cornerWebs.forEach((c, i) => {
     silk.webs.push({
-      cx: xb,
-      cy: yb,
-      radius,
+      cx: c.x,
+      cy: c.y,
+      radius: c.r,
       spokes: 7,
       rings: 5,
-      seed,
+      seed: 700 + i * 31,
       width: 1.0,
       alpha: 0.3,
-      arcStart: left ? 0 : Math.PI * 0.5,
-      arcEnd: left ? Math.PI * 0.5 : Math.PI
+      arcStart: c.left ? 0 : Math.PI * 0.5,
+      arcEnd: c.left ? Math.PI * 0.5 : Math.PI
     });
-  }
+  });
+  silk.webs.push({
+    cx: GEAR.x,
+    cy: GEAR.y,
+    radius: GEAR.r - 16,
+    spokes: 9,
+    rings: 5,
+    seed: 913,
+    width: 1.0,
+    alpha: 0.28,
+    arcStart: Math.PI * 0.75,
+    arcEnd: Math.PI * 1.55
+  });
   for (const st of silk.strands) wrapped(s, (dy) => drawStrand(ctx, st, dy));
   for (const web of silk.webs) wrapped(s, (dy) => drawOrbWeb(ctx, web, dy));
   const cover = readAlpha(s);
@@ -593,59 +844,52 @@ function paintNear(scene: BABYLON.Scene): PaintedLayer {
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
     ctx.moveTo(0, yy);
-    ctx.lineTo(leftEdge[Math.floor(yy) % H], yy + 2);
+    ctx.lineTo(edgeL(yy), yy + 2);
     ctx.moveTo(W, yy + 10);
-    ctx.lineTo(rightEdge[Math.floor(yy + 10) % H], yy + 12);
+    ctx.lineTo(edgeR(yy + 10), yy + 12);
     ctx.stroke();
     // Vertical joints between blocks.
     ctx.beginPath();
-    const jx = 8 + rng() * 26;
+    const jx = 8 + rng() * 22;
     ctx.moveTo(jx, yy);
     ctx.lineTo(jx, yy + 40);
     ctx.moveTo(W - jx - 6, yy + 10);
     ctx.lineTo(W - jx - 6, yy + 50);
     ctx.stroke();
   }
-  // Girder rivet rows and plate joints.
-  for (const g of girders) {
-    wrapped(s, (dy) => {
-      for (let x = 30; x < W; x += 38) {
+  // Rivet rows on the riveted spans; joints on the arch band.
+  const rivetRows = [
+    { y: GIRDER_A.y, t: GIRDER_A.t, sag: GIRDER_A.sag, x0: 30, x1: W },
+    { y: BROKEN_B.y, t: BROKEN_B.t, sag: BROKEN_B.sag, x0: 30, x1: BROKEN_B.leftEnd - 20 },
+    { y: BRACE_E.yB - 7, t: 15, sag: 6, x0: 30, x1: W },
+    { y: GIRDER_G.y, t: GIRDER_G.t, sag: GIRDER_G.sag, x0: 30, x1: W * GIRDER_G.mid - 70 }
+  ];
+  wrapped(s, (dy) => {
+    for (const r of rivetRows) {
+      for (let x = r.x0; x < r.x1; x += 38) {
         const k = (x / W) * 2 - 1;
-        const yy = g.y + g.sag * (1 - k * k) + dy;
+        const yy = r.y + r.sag * (1 - k * k) + dy;
         ctx.globalAlpha = 0.9;
         ctx.beginPath();
-        ctx.arc(x, yy + g.t * 0.5, 2.2, 0, Math.PI * 2);
+        ctx.arc(x, yy + r.t * 0.5, 2.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 0.6;
-        ctx.fillRect(x + 17, yy + 3, 2, g.t - 6);
+        ctx.fillRect(x + 17, yy + 3, 2, Math.max(2, r.t - 6));
       }
-    });
-  }
+    }
+    ctx.globalAlpha = 0.7;
+    for (let x = 20; x < W; x += 34) ctx.fillRect(x, ARCH_D.y + 3 + dy, 2, ARCH_D.band - 6);
+    // Gear hub bolt ring.
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(GEAR.x, GEAR.y + dy, 14, 0, Math.PI * 2);
+    ctx.stroke();
+  });
   ctx.globalAlpha = 1;
   const seams = readAlpha(s);
 
-  // ---- lichen glow ----
-  clearSurface(s);
-  for (let i = 0; i < 46; i++) {
-    const y = rng() * H;
-    const yi = Math.floor(y) % H;
-    const onLeft = rng() < 0.5;
-    const x = onLeft ? leftEdge[yi] - 6 - rng() * 22 : rightEdge[yi] + 6 + rng() * 22;
-    const seed = 900 + i * 13;
-    wrapped(s, (dy) => lichenCluster(ctx, x, y + dy, 14, seed));
-  }
-  for (const g of girders) {
-    for (let j = 0; j < 3; j++) {
-      const x = 60 + rng() * (W - 120);
-      const k = (x / W) * 2 - 1;
-      const y = g.y + g.sag * (1 - k * k) + 2;
-      const seed = 1500 + Math.round(g.y) + j * 7;
-      wrapped(s, (dy) => lichenCluster(ctx, x, y + dy, 18, seed));
-    }
-  }
-  const glow = blurMask(readAlpha(s), W, H, 1);
-
-  const data = compose(W, H, cover, seams, glow, {
+  const data = compose(W, H, cover, seams, null, {
     grainScale: 16,
     grainPeriod: H / 16,
     grainSeed: 101,
@@ -662,26 +906,49 @@ function paintNear(scene: BABYLON.Scene): PaintedLayer {
 }
 
 // ---------------------------------------------------------------------------
-// MID layer: distant lair structure - columns, a giant orb web, hanging silk.
-// 512 x 1024 (scaled so it reads smaller / further away).
+// MID layer: distant lair structure - broken columns, an aqueduct, a giant
+// orb web and, further down the same tile, a collapsed bridge and a torn web.
+// 512 x 2048 (one 120-unit tile with two different halves).
 // ---------------------------------------------------------------------------
 
 function paintMid(scene: BABYLON.Scene): PaintedLayer {
   const W = 512;
-  const H = 1024;
+  const H = MID_H;
   const silk: SilkLayout = { strands: [], webs: [] };
   const s = createSurface(W, H);
   const ctx = s.ctx;
   const rng = makeRng(0x0b5e);
 
   clearSurface(s);
+  // Columns, each broken once (jagged ends) at a different height.
   const columns = [
-    { x: W * 0.16, w: 20 },
-    { x: W * 0.83, w: 24 }
+    { x: W * 0.16, w: 20, breakTop: 1230, breakBottom: 1420 },
+    { x: W * 0.83, w: 24, breakTop: 250, breakBottom: 390 }
   ];
   for (const c of columns) {
-    ctx.fillRect(c.x - c.w * 0.5, 0, c.w, H);
-    for (let y = 30; y < H; y += 150 + Math.floor(rng() * 40)) {
+    const x0 = c.x - c.w * 0.5;
+    // Upper piece ends in a jag at breakTop; lower piece starts with a jag at breakBottom.
+    ctx.beginPath();
+    ctx.moveTo(x0, c.breakBottom - H);
+    ctx.lineTo(x0 + c.w, c.breakBottom - H);
+    ctx.lineTo(x0 + c.w, c.breakTop - 10);
+    ctx.lineTo(x0 + c.w * 0.6, c.breakTop + 6);
+    ctx.lineTo(x0 + c.w * 0.3, c.breakTop - 4);
+    ctx.lineTo(x0, c.breakTop + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x0, c.breakBottom + 8);
+    ctx.lineTo(x0 + c.w * 0.45, c.breakBottom - 6);
+    ctx.lineTo(x0 + c.w, c.breakBottom + 4);
+    ctx.lineTo(x0 + c.w, c.breakTop - 10 + H);
+    ctx.lineTo(x0 + c.w * 0.6, c.breakTop + 6 + H);
+    ctx.lineTo(x0 + c.w * 0.3, c.breakTop - 4 + H);
+    ctx.lineTo(x0, c.breakTop + 10 + H);
+    ctx.closePath();
+    ctx.fill();
+    for (let y = 30; y < H; y += 150 + Math.floor(rng() * 70)) {
+      if (y > c.breakTop - 30 && y < c.breakBottom + 30) continue;
       wrapped(s, (dy) => {
         ctx.fillRect(c.x - c.w * 0.85, y + dy, c.w * 1.7, 9);
         ctx.fillRect(c.x - c.w * 0.7, y + 12 + dy, c.w * 1.4, 4);
@@ -689,9 +956,9 @@ function paintMid(scene: BABYLON.Scene): PaintedLayer {
     }
   }
 
-  // Aqueduct-style bridge with arches.
+  // Aqueduct-style bridge with arches (upper half only).
   wrapped(s, (dy) => {
-    const by = H * 0.82 + dy;
+    const by = 840 + dy;
     ctx.fillRect(0, by, W, 16);
     ctx.fillRect(0, by - 6, W, 3);
     for (let x = 0; x < W; x += 64) {
@@ -706,10 +973,27 @@ function paintMid(scene: BABYLON.Scene): PaintedLayer {
     }
   });
 
+  // Collapsed bridge (lower half): a tilted slab with a broken end and a
+  // dangling fragment.
+  wrapped(s, (dy) => {
+    const y0 = 1700 + dy;
+    const xEnd = W * 0.58;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.lineTo(xEnd, y0 + 26);
+    ctx.lineTo(xEnd - 10, y0 + 36);
+    ctx.lineTo(xEnd + 4, y0 + 44);
+    ctx.lineTo(0, y0 + 16);
+    ctx.closePath();
+    ctx.fill();
+    beam(ctx, xEnd - 6, y0 + 40, xEnd + 24, y0 + 120, 9);
+    for (let x = 18; x < xEnd - 30; x += 70) ctx.fillRect(x, y0 + 14 + (x / xEnd) * 24, 6, 26);
+  });
+
   // Giant orb web anchored between the columns (the lair's signature shape).
   silk.webs.push({
     cx: W * 0.5,
-    cy: H * 0.38,
+    cy: 390,
     radius: W * 0.36,
     spokes: 18,
     rings: 11,
@@ -720,13 +1004,27 @@ function paintMid(scene: BABYLON.Scene): PaintedLayer {
     arcEnd: Math.PI * 2
   });
   silk.strands.push(
-    { x0: W * 0.5 - W * 0.36, y0: H * 0.38, x1: columns[0].x, y1: H * 0.2, sag: 8, width: 1.4, alpha: 0.5 },
-    { x0: W * 0.5 + W * 0.36, y0: H * 0.38, x1: columns[1].x, y1: H * 0.24, sag: 8, width: 1.4, alpha: 0.5 }
+    { x0: W * 0.5 - W * 0.36, y0: 390, x1: columns[0].x, y1: 205, sag: 8, width: 1.4, alpha: 0.5 },
+    { x0: W * 0.5 + W * 0.36, y0: 390, x1: columns[1].x, y1: 246, sag: 8, width: 1.4, alpha: 0.5 }
   );
+  // A smaller, torn web lower down (partial arc).
+  silk.webs.push({
+    cx: W * 0.46,
+    cy: 1470,
+    radius: W * 0.25,
+    spokes: 13,
+    rings: 7,
+    seed: 777,
+    width: 1.2,
+    alpha: 0.4,
+    arcStart: -Math.PI * 0.35,
+    arcEnd: Math.PI * 1.1
+  });
+  silk.strands.push({ x0: W * 0.46 + W * 0.25, y0: 1450, x1: columns[1].x, y1: 1380, sag: 10, width: 1.3, alpha: 0.45 });
 
   // Long hanging silk threads (formerly cocoon pods: dark ovals read as
   // possible hazards, so the lair is dressed with light-catching silk only).
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 15; i++) {
     const x = 50 + rng() * (W - 100);
     const y0 = rng() * H;
     const len = 90 + rng() * 200;
@@ -737,7 +1035,7 @@ function paintMid(scene: BABYLON.Scene): PaintedLayer {
   for (const st of silk.strands) wrapped(s, (dy) => drawStrand(ctx, st, dy));
 
   // Chains / cables.
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     const x = 30 + rng() * (W - 60);
     const y0 = rng() * H;
     const xEnd = x + (rng() - 0.5) * 20;
@@ -745,17 +1043,7 @@ function paintMid(scene: BABYLON.Scene): PaintedLayer {
   }
   const cover = readAlpha(s);
 
-  clearSurface(s);
-  for (let i = 0; i < 22; i++) {
-    const c = columns[i % 2];
-    const y = rng() * H;
-    const x = c.x + (rng() - 0.5) * c.w * 1.6;
-    const seed = 2100 + i * 11;
-    wrapped(s, (dy) => lichenCluster(ctx, x, y + dy, 10, seed));
-  }
-  const glow = blurMask(readAlpha(s), W, H, 1);
-
-  const data = compose(W, H, cover, null, glow, {
+  const data = compose(W, H, cover, null, null, {
     grainScale: 16,
     grainPeriod: H / 16,
     grainSeed: 202,
@@ -933,10 +1221,6 @@ function paintWall(scene: BABYLON.Scene): BABYLON.RawTexture {
 // make exactly those threads catch the light shafts. Near layout, 512 x 2048.
 // ---------------------------------------------------------------------------
 
-const NEAR_W = 512;
-const NEAR_H = 2048;
-const MID_H = 1024;
-
 function paintSilk(scene: BABYLON.Scene, near: SilkLayout, mid: SilkLayout): BABYLON.RawTexture {
   const W = NEAR_W;
   const H = NEAR_H;
@@ -1005,7 +1289,7 @@ export interface ArenaPaintedTextureSet {
 /** World-unit tile heights matching the painted layouts above. */
 export const ARENA_LAYER_TILE = {
   NEAR: 120.0,
-  MID: 60.0,
+  MID: 120.0,
   FAR: 60.0,
   WALL: 24.0
 } as const;

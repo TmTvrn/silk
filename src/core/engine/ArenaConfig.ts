@@ -432,13 +432,14 @@ export const POST_PROCESSING_PRESETS = {
     BLOOM_WEIGHT: 0.45,
     BLOOM_KERNEL: 56,
     BLOOM_SCALE: 0.5,
-    // Climax guard: at the Weaver's death the threshold rises a touch (weight
-    // barely moves) so the shatter VFX bloom without saturating the frame into
-    // a flat wash, while the climax light itself (painted into the shaft,
-    // below threshold) stays crisp. Fully released by the end of the ~0.9 s
-    // (sim) death slow-mo, so the victory frame has normal bloom.
-    CLIMAX_BLOOM_WEIGHT_SCALE: 0.9,
-    CLIMAX_BLOOM_THRESHOLD_ADD: 0.1,
+    // Climax guard: at the Weaver's death the threshold rises and the weight
+    // drops, so the shatter core and VFX stay crisp hot-spots instead of
+    // blooming into a white blob / flat wash, while the climax light itself
+    // (painted into the shaft, below threshold) stays crisp. Fully released by
+    // the end of the ~0.9 s (sim) death slow-mo, so the victory frame has
+    // normal bloom.
+    CLIMAX_BLOOM_WEIGHT_SCALE: 0.7,
+    CLIMAX_BLOOM_THRESHOLD_ADD: 0.3,
     CLIMAX_BLOOM_RELEASE_PER_SEC: 1.15,
     VIGNETTE_WEIGHT: 2.0,
     // ACES crushes the toe hard; lower contrast + slightly higher exposure keeps

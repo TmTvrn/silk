@@ -20,17 +20,17 @@ import * as BABYLON from "@babylonjs/core";
  *   3 shaftAmbientLight   hemispheric teal-sky / violet-ground fill; berserk ember
  *
  * Mood (all driven by sim dt, never wall-clock):
- *   - berserk (Weaver < 50% HP): red-orange light at the shaft edges, far
- *     layers and god rays with a slow pulse; the centre stays dark and
- *     low-saturation so red/orange gameplay cues keep popping
+ *   - berserk (Weaver < 50% HP): the whole shaft drops into a dark, low
+ *     saturation oxblood-charcoal range; red-orange survives only as thin rim
+ *     light on edges, light-shaft cores and a few embers (slow pulse), so
+ *     saturated red keeps meaning THREAT and entities out-value the walls
  *   - Weaver death (the climax, timed in cinematic real time so it plays out
- *     across the slow-mo): the berserk red holds right up to the kill, then a
- *     white-gold light front radiates from the death position over the red
- *     shaft, god rays flare outward, walls / far spires / silk catch warm
- *     light and the lights turn gold. It holds through the slow-mo and
- *     settles into a warm "dawn" palette that stays behind the victory card.
- *     The Weaver's own core area gets no added light (the parts silhouette
- *     against the lit shaft) and exposure is never pumped.
+ *     across the slow-mo): behind the burst the shaft drops darker and
+ *     desaturated (contrast frames the shatter) while narrow gold god rays,
+ *     an expanding light front and rim light on the architecture radiate
+ *     from the death point and the cast's key / rim lights turn gold. Once
+ *     the burst has played, the shaft settles into a warm "dawn" palette
+ *     that stays behind the victory card. Exposure is never pumped.
  *   - player at 1 HP: subtle red pulse (backdrop edges + post vignette)
  *   - player death: dusky, rose-tinted shaft (~half brightness, still legible)
  *   - GAME_RESET restores the calm palette.
@@ -44,6 +44,9 @@ const IMPACT_DECAY = 3.5;
 const CLIMAX_ATTACK = 0.06;
 const CLIMAX_HOLD = 1.3;
 const CLIMAX_SETTLE = 1.7;
+/** Background darkening behind the shatter: full through the hold, gone by the end card. */
+const CLIMAX_BURST_RELEASE_START = 1.1;
+const CLIMAX_BURST_RELEASE_END = 2.6;
 /** Residual radial light from the death point once settled (behind the victory card). */
 const CLIMAX_REST = 0.3;
 /** Extra punch at the very start of the burst, decaying quickly. */
@@ -51,10 +54,11 @@ const CLIMAX_PUNCH = 0.12;
 const CLIMAX_FRONT_START = 3.0;
 const CLIMAX_FRONT_TRAVEL = 78.0;
 const CLIMAX_FRONT_TIME = 1.4;
-/** Berserk red fades out under the incoming light over this long. */
-const CLIMAX_RED_FADE = 1.1;
-const CLIMAX_DAWN_START = 0.1;
-const CLIMAX_DAWN_FULL = 1.3;
+/** Berserk red clears fast at the kill, so the burst plays on a dark neutral shaft. */
+const CLIMAX_RED_FADE = 0.35;
+// Dawn only rises once the burst has played (the end card lands ~3.5 s in).
+const CLIMAX_DAWN_START = 1.0;
+const CLIMAX_DAWN_FULL = 2.9;
 const CLIMAX_RAY_DRIFT = 0.05;
 const BERSERK_PULSE_HZ = 0.4;
 const LOW_HP_PULSE_HZ = 1.1;
@@ -64,10 +68,11 @@ const KEY_DANGER = new BABYLON.Color3(1.0, 0.62, 0.45);
 const RIM_CALM = new BABYLON.Color3(0.55, 0.86, 1.0);
 const RIM_DANGER = new BABYLON.Color3(1.0, 0.55, 0.4);
 const SKY_CALM = new BABYLON.Color3(0.42, 0.52, 0.72);
-// Muted rose fill: berserk reads on the shaft, not as a red cast on the hero.
-const SKY_DANGER = new BABYLON.Color3(0.72, 0.4, 0.38);
+// Muted, near-neutral warm fill: berserk reads on the shaft's edges, never as
+// a red cast on the cast (brown wall bugs must keep their own colour).
+const SKY_DANGER = new BABYLON.Color3(0.6, 0.47, 0.45);
 const GROUND_CALM = new BABYLON.Color3(0.1, 0.05, 0.16);
-const GROUND_DANGER = new BABYLON.Color3(0.26, 0.05, 0.03);
+const GROUND_DANGER = new BABYLON.Color3(0.16, 0.05, 0.04);
 const WEAVER_IDLE = new BABYLON.Color3(0.38, 0.32, 0.75);
 const WEAVER_BERSERK = new BABYLON.Color3(1.0, 0.231, 0.122); // #ff3b1f
 const FLASH_GOLD = new BABYLON.Color3(1.0, 0.86, 0.58);
@@ -78,7 +83,9 @@ const RIM_DAWN = new BABYLON.Color3(1.0, 0.8, 0.5);
 const SKY_DAWN = new BABYLON.Color3(0.7, 0.54, 0.34);
 const GROUND_DAWN = new BABYLON.Color3(0.16, 0.08, 0.03);
 const VIGNETTE_CALM = new BABYLON.Color3(0.03, 0.0, 0.07);
-const VIGNETTE_EMBER = new BABYLON.Color3(0.5, 0.07, 0.02);
+// Dark oxblood: the berserk frame edges sink, they do not glow red.
+const VIGNETTE_EMBER = new BABYLON.Color3(0.2, 0.05, 0.04);
+const VIGNETTE_BURST = new BABYLON.Color3(0.02, 0.015, 0.012);
 const VIGNETTE_BLOOD = new BABYLON.Color3(0.62, 0.0, 0.03);
 const VIGNETTE_DAWN = new BABYLON.Color3(0.34, 0.16, 0.04);
 
@@ -284,6 +291,7 @@ export class LightingSystem implements ISystem {
     let dawn = 0;
     let front = 0;
     let rayDrift = 0;
+    let burst = 0;
     if (this.climaxAge >= 0) {
       const ts = this.context.runtime.activeTimeScale;
       this.climaxAge += ts < 0.999 ? dt / Math.max(ts, 0.05) : dt;
@@ -297,7 +305,10 @@ export class LightingSystem implements ISystem {
       const k = Math.min(1, age / CLIMAX_FRONT_TIME);
       front = CLIMAX_FRONT_START + CLIMAX_FRONT_TRAVEL * (1 - Math.pow(1 - k, 2.2));
       rayDrift = age * CLIMAX_RAY_DRIFT;
-      // Berserk red holds at the kill and is carried off by the light.
+      burst =
+        smooth01(0, CLIMAX_ATTACK, age) *
+        (1 - smooth01(CLIMAX_BURST_RELEASE_START, CLIMAX_BURST_RELEASE_END, age));
+      // Berserk red clears in the first beat of the burst.
       this.danger = this.climaxRedStart * (1 - smooth01(0, CLIMAX_RED_FADE, age));
     }
     const glow = Math.max(Math.min(1, peak), dawn * 0.6);
@@ -333,14 +344,14 @@ export class LightingSystem implements ISystem {
     if (this.rimLight) {
       BABYLON.Color3.LerpToRef(RIM_CALM, RIM_DANGER, this.danger * 0.2, this.rimLight.diffuse);
       BABYLON.Color3.LerpToRef(this.rimLight.diffuse, RIM_DAWN, warm * 0.65, this.rimLight.diffuse);
-      this.rimLight.intensity = (1.6 + peak * 0.6) * duck;
+      this.rimLight.intensity = (1.6 + peak * 0.9) * duck;
     }
     if (this.ambientLight) {
       BABYLON.Color3.LerpToRef(SKY_CALM, SKY_DANGER, dangerLevel, this.ambientLight.diffuse);
       BABYLON.Color3.LerpToRef(this.ambientLight.diffuse, SKY_DAWN, warm, this.ambientLight.diffuse);
       BABYLON.Color3.LerpToRef(GROUND_CALM, GROUND_DANGER, dangerLevel, this.ambientLight.groundColor);
       BABYLON.Color3.LerpToRef(this.ambientLight.groundColor, GROUND_DAWN, warm, this.ambientLight.groundColor);
-      this.ambientLight.intensity = (0.38 + dangerLevel * 0.12 + glow * 0.1) * duck;
+      this.ambientLight.intensity = (0.38 + dangerLevel * 0.04 + glow * 0.1 - burst * 0.1) * duck;
     }
 
     // The Weaver's own light carries its hue (berserk red) onto nearby parts;
@@ -348,7 +359,8 @@ export class LightingSystem implements ISystem {
     BABYLON.Color3.LerpToRef(this.hueColor, WEAVER_BERSERK, this.danger, this.tmpColor);
     BABYLON.Color3.LerpToRef(this.weaverColor, this.tmpColor, Math.min(1, dt * 5.0), this.weaverColor);
     BABYLON.Color3.LerpToRef(this.weaverColor, FLASH_GOLD, Math.min(1, warm * 1.3), this.weaverLight.diffuse);
-    this.weaverLight.intensity = (1.6 + dangerLevel * 0.9 + this.impact * 1.2) * duck + Math.min(1, peak) * 1.1;
+    // At the kill it stays modest: the core must not blow the frame out.
+    this.weaverLight.intensity = (1.6 + dangerLevel * 0.9 + this.impact * 1.2) * duck + Math.min(1, peak) * 0.45;
     this.weaverLight.range = 18.0 + glow * 8.0;
 
     const weaverNode = this.context.visualQuery.getTransformNode(this.context.refs.weaver);
@@ -370,9 +382,10 @@ export class LightingSystem implements ISystem {
     if (atmosphere) {
       // The top-down shafts make way for the radial climax rays, then return
       // as warm dawn light from the opening.
-      const rayStrength = (1.0 + this.danger * 0.3) * (1 - Math.min(1, peak) * 0.45) + dawn * 0.45;
+      // In berserk only their thin cores survive (as red-orange accents).
+      const rayStrength = (1.0 - this.danger * 0.2) * (1 - Math.min(1, peak) * 0.75) + dawn * 0.45;
       atmosphere.setMood(t, dangerLevel, lowPulse, this.playerDeath, rayStrength, dawn);
-      atmosphere.setClimax(this.flashX, this.flashY, peak, dawn, front, rayDrift);
+      atmosphere.setClimax(this.flashX, this.flashY, peak, dawn, front, rayDrift, burst);
 
       if (this.impact > 0 && this.climaxAge < 0) {
         const ring = 2.5 + (1 - this.impact) * 14.0;
@@ -382,11 +395,12 @@ export class LightingSystem implements ISystem {
       }
 
       // Weaver light spill on the shaft behind it (hue, berserk ember). Kept
-      // tight so berserk red does not flood the play space around the Weaver.
-      // After the kill the body is gone, so the spill fades out.
-      const spill = (0.035 + dangerLevel * 0.035) * (1 - warm);
+      // tight (and tighter in berserk) so red reads as the Weaver's threat
+      // aura, not as a shaft-wide flood. After the kill the body is gone, so
+      // the spill fades out.
+      const spill = (0.035 + dangerLevel * 0.012) * (1 - warm);
       this.weaverColor.scaleToRef(spill, this.tmpColor2);
-      atmosphere.setWeaverGlow(wx, wy, 1.0, 9.0 + dangerLevel * 1.5, this.tmpColor2.r, this.tmpColor2.g, this.tmpColor2.b);
+      atmosphere.setWeaverGlow(wx, wy, 1.0, 9.0 - dangerLevel * 2.5, this.tmpColor2.r, this.tmpColor2.g, this.tmpColor2.b);
 
       const playerNode = this.context.visualQuery.getTransformNode(this.context.refs.player);
       if (playerNode) {
@@ -403,25 +417,27 @@ export class LightingSystem implements ISystem {
     const ip = scene.imageProcessingConfiguration;
     if (ip) {
       const preset = POST_PROCESSING_PRESETS.RENDERER;
-      // Berserk ember and the death tint ride the vignette, i.e. the frame
-      // edges, never the centre of the play space. The climax opens the frame
-      // up and warms its edges to amber.
+      // Berserk and the death tint ride the vignette, i.e. the frame edges,
+      // never the centre of the play space. The climax burst closes the frame
+      // down to a dark neutral (contrast frames the shatter); the dawn then
+      // opens it up and warms its edges to amber.
       ip.vignetteWeight =
         preset.VIGNETTE_WEIGHT +
-        dangerLevel * 0.7 +
+        dangerLevel * 0.3 +
         lowPulse * 0.9 +
-        this.playerDeath * 0.4 -
-        Math.min(1, peak) * 0.35 -
+        this.playerDeath * 0.4 +
+        burst * 0.6 -
         dawn * 0.25;
-      BABYLON.Color3.LerpToRef(VIGNETTE_CALM, VIGNETTE_EMBER, dangerLevel * 0.6, this.tmpColor);
+      BABYLON.Color3.LerpToRef(VIGNETTE_CALM, VIGNETTE_EMBER, dangerLevel * 0.8, this.tmpColor);
       BABYLON.Color3.LerpToRef(
         this.tmpColor,
         VIGNETTE_BLOOD,
         Math.max(lowPulse * 0.6, this.playerDeath * 0.6),
         this.tmpColor
       );
-      // The frame edges hold the berserk ember while the light sweeps in,
-      // then warm to amber as the palette settles into dawn.
+      // The frame edges sink to a dark neutral during the burst, then warm to
+      // amber as the palette settles into dawn.
+      BABYLON.Color3.LerpToRef(this.tmpColor, VIGNETTE_BURST, burst * 0.8, this.tmpColor);
       BABYLON.Color3.LerpToRef(this.tmpColor, VIGNETTE_DAWN, dawn * 0.85, this.tmpColor);
       ip.vignetteColor.r = this.tmpColor.r;
       ip.vignetteColor.g = this.tmpColor.g;

@@ -7,18 +7,22 @@ import { ARENA_LAYER_TILE, ArenaPaintedTextureSet } from "../scene/ArenaPaintedT
  * One camera-locked backdrop plane (just behind the play slab) composites, in
  * a single fragment pass and with true perspective parallax:
  *   abyss gradient + teal haze column -> far rib spires -> drifting fog ->
- *   slow far motes -> mid lair structure (orb web, hanging silk) -> patchy
- *   fog -> volumetric god rays -> near back-wall structure (buttresses,
- *   girders) -> light-catching silk strands + dew -> dust motes -> actor
- *   light bleed (Weaver hue, hero halo) -> impact ring -> climax light.
- * The side walls and their ledges use a matching shader so berserk tint,
+ *   slow far motes -> mid lair structure (orb webs, broken columns) -> patchy
+ *   fog -> volumetric god rays -> near back-wall structure (a different set
+ *   piece per chamber) -> light-catching silk strands + dew -> dust motes ->
+ *   berserk grade -> climax light -> actor light bleed (Weaver hue, hero
+ *   halo) -> impact flash.
+ * The side walls and their ledges use a matching shader so berserk grading,
  * fog, flashes and the climax read as one lighting environment.
  *
- * Climax (Weaver death): a white-gold light front radiates from the death
- * position over the berserk-red shaft, with god rays flaring outward, the
- * architecture, far spires and silk catching warm light, then settles into a
- * warm "dawn" palette that persists behind the victory card. The Weaver's own
- * core area gets no added light, so its breaking parts silhouette against it.
+ * Berserk: the composite drops into a dark, low-saturation oxblood-charcoal
+ * range; saturated red-orange is spent only on thin rim edges, light-shaft
+ * cores and a few rising embers, so red keeps meaning threat.
+ *
+ * Climax (Weaver death): behind the burst the shaft drops darker and
+ * desaturated, while narrow gold god rays, an expanding light front and rim
+ * light on architecture and silk radiate from the death point; it then
+ * settles into a warm "dawn" palette that persists behind the victory card.
  *
  * It is purely visual: no physics, no gameplay state. ParallaxScrollSystem
  * feeds scroll/camera via sync(); LightingSystem feeds mood via setMood() etc.
@@ -78,7 +82,6 @@ uniform vec3 uDeep;
 uniform vec3 uHaze;
 uniform vec3 uRim;
 uniform vec3 uRay;
-uniform vec3 uGlow;
 uniform vec3 uEmber;
 uniform vec3 uSilk;
 uniform vec3 uMoteFar;
@@ -97,77 +100,39 @@ uniform sampler2D uMidTex;
 uniform sampler2D uFarTex;
 uniform sampler2D uSilkTex;
 ${NOISE_FUNCS}
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 void main(void) {
   float ny = clamp(vLocal.y / uViewHalfH, -1.0, 1.0);
   float t = ny * 0.5 + 0.5;
   float nx = vLocal.x / 15.0;
   float u = clamp(vLocal.x / 30.0 + 0.5, 0.0, 1.0);
   float danger = uMood.x;
-  // Berserk red lives at the shaft edges (walls, buttresses), in the far
-  // layers and in the god rays; the centre play space keeps a dark, low
-  // saturation value range so red/orange gameplay cues still pop.
   float edgeX = smoothstep(0.3, 0.95, abs(nx));
-  float centreKeep = mix(1.0, 0.3 + 0.7 * edgeX, danger);
+  // Climax burst (0..1): the shaft drops dark and desaturated behind the shatter.
+  float burst = uClimaxPos.z;
 
   vec2 nearUV = vec2(u, vLocal.y / ${ARENA_LAYER_TILE.NEAR.toFixed(1)} + uScroll.x);
   vec2 midUV = vec2(u, vLocal.y / ${ARENA_LAYER_TILE.MID.toFixed(1)} + uScroll.y);
 
   // Impact-flash geometry: an expanding ring of light from a Weaver hit.
-  // There is no hot core: the Weaver's own area stays dark so it still reads.
   vec2 fd = vLocal - uFlash.xy;
   float fdist = length(fd);
   float rq = (fdist - uFlash.w) / 2.5;
   float ring = exp(-rq * rq) * uFlash.z;
   float flashReach = exp(-fdist * fdist / 700.0) * uFlash.z;
 
-  // Climax light (Weaver death). uClimax: x peak, y dawn, z front radius, w ray
-  // rotation. Light fills everything inside the expanding front; god rays are
-  // periodic noise around the death point (no seam), and the core keeps no
-  // added light so the shatter reads as dark parts against a lit shaft.
-  float cPeak = uClimax.x;
-  float cLit = 0.0;
-  float cRays = 0.0;
-  float cRing = 0.0;
-  float cFall = 0.0;
-  float cHalo = 0.0;
-  vec3 cGold = uClimaxColor;
-  if (cPeak > 0.0005) {
-    vec2 cd = vLocal - uClimaxPos.xy;
-    float cdist = length(cd);
-    vec2 cdir = cd / max(cdist, 0.001);
-    float cr = cos(uClimax.w);
-    float sr = sin(uClimax.w);
-    vec2 cp = vec2(cdir.x * cr - cdir.y * sr, cdir.x * sr + cdir.y * cr);
-    float spokes = vnoise(cp * 5.5 + vec2(11.0, 3.0)) * 0.62 + vnoise(cp * 14.0 + vec2(37.0, 5.0)) * 0.48;
-    spokes = smoothstep(0.42, 0.95, spokes);
-    float coreGap = smoothstep(2.6, 7.5, cdist);
-    cFall = 1.0 / (1.0 + cdist * cdist * 0.0017);
-    float front = 1.0 - smoothstep(uClimax.z - 7.0, uClimax.z, cdist);
-    cLit = cPeak * front * coreGap;
-    cRays = spokes * cFall * (0.35 + 0.65 * smoothstep(7.0, 16.0, cdist));
-    cHalo = exp(-cdist * cdist / 160.0);
-    float rq2 = (cdist - uClimax.z) / 3.2;
-    cRing = exp(-rq2 * rq2) * cPeak * coreGap * (0.35 + 0.65 * cFall);
-    // White-gold near the death point, deeper gold further out.
-    cGold = mix(uClimaxColor * vec3(1.0, 1.06, 1.3), uClimaxColor * vec3(1.0, 0.86, 0.62), smoothstep(5.0, 42.0, cdist));
-  }
-  // Berserk ember recedes where the climax light has already arrived.
-  float emberKeep = 1.0 - min(1.0, cLit * 1.6);
-
   // Abyss: deep violet-black below, teal haze column lit from the shaft opening.
   float column = exp(-nx * nx * 1.8);
   vec3 col = mix(uDeep, uHaze * 0.5, smoothstep(-0.15, 1.05, t));
   col += uHaze * column * (0.1 + 0.6 * t * t);
-  col += uEmber * danger * emberKeep * (edgeX * (0.45 + 0.55 * (1.0 - t)) + (1.0 - t) * (1.0 - t) * 0.12);
   vec3 fogCol = mix(uDeep * 1.5, uHaze * 0.9, 0.25 + 0.75 * t);
 
-  // Far rib spires (heavy aerial perspective); in berserk they smoulder.
+  // Far rib spires (heavy aerial perspective).
   vec4 farS = texture2D(uFarTex, vec2(u, vLocal.y / ${ARENA_LAYER_TILE.FAR.toFixed(1)} + uScroll.z));
   vec3 farCol = mix(uDeep * 2.0, uHaze * 0.6, farS.r) + uRim * farS.g * 0.12;
   farCol = mix(farCol, fogCol, 0.5);
-  farCol += uEmber * danger * emberKeep * (0.35 + 0.65 * farS.r) * (0.7 + 0.5 * edgeX);
-  // Far spires catch the climax light (and keep a warm glow at dawn).
-  farCol += cGold * farS.r * (cLit * cFall * (0.3 + cRays * 0.5) + uClimax.y * 0.035);
+  // Far spires keep a faint warm glow at dawn.
+  farCol += uClimaxColor * farS.r * uClimax.y * 0.03;
   col = mix(col, farCol, farS.a * 0.85);
 
   float fogA = fbm2(vec2(vLocal.x * 0.065 + uTime * 0.018, (vLocal.y + uScroll.w * 0.5) * 0.045 - uTime * 0.006));
@@ -180,71 +145,62 @@ void main(void) {
   float fh = hash12(fcell + 19.7);
   vec2 fc = vec2(hash12(fcell + 5.3), hash12(fcell + 9.1)) * 0.5 + 0.25;
   fc += 0.16 * vec2(sin(uTime * 0.21 + fh * 6.28), cos(uTime * 0.17 + fh * 5.1));
-  float farMote = step(0.74, fh) * smoothstep(0.1, 0.015, length(ff - fc));
+  float farMote = step(0.8, fh) * smoothstep(0.1, 0.015, length(ff - fc));
   farMote *= 0.55 + 0.45 * sin(uTime * 0.9 + fh * 25.0);
   col += uMoteFar * farMote * (0.4 + 0.6 * t);
 
-  // Volumetric light shafts fanning down from the opening above.
+  // Volumetric light shafts fanning down from the opening above. Cores and
+  // soft halos are kept apart: berserk keeps only the thin cores.
   vec2 src = vec2(-2.5, uViewHalfH * 1.85);
   vec2 dr = vLocal - src;
   float ang = atan(dr.x, -dr.y);
-  float rays = 0.0;
+  float rayCore = 0.0;
+  float rayHalo = 0.0;
   for (int i = 0; i < 4; i++) {
     float fi = float(i);
     float c = -0.21 + fi * 0.135 + 0.018 * sin(uTime * 0.11 + fi * 2.3);
     float w = 0.022 + 0.014 * fract(fi * 0.618 + 0.35);
     float q = (ang - c) / w;
     float flick = 0.65 + 0.35 * sin(uTime * (0.27 + fi * 0.06) + fi * 1.9);
-    rays += (exp(-q * q) + exp(-q * q * 0.12) * 0.28) * flick;
+    rayCore += exp(-q * q) * flick;
+    rayHalo += exp(-q * q * 0.12) * flick;
   }
   float rayDust = 0.55 + 0.45 * fbm2(vec2(ang * 38.0, length(dr) * 0.07 - uTime * 0.05));
-  rays *= smoothstep(-1.15, 0.85, ny) * rayDust * uMood.w;
+  float rayMask = smoothstep(-1.15, 0.85, ny) * rayDust * uMood.w;
+  rayCore *= rayMask;
+  float rays = rayCore + rayHalo * rayMask * 0.28 * (1.0 - danger * 0.85);
 
   // Mid lair structure.
   vec4 midS = texture2D(uMidTex, midUV);
   vec3 midCol = mix(uDeep * 0.8, uDeep * 1.6 + uHaze * 0.22, midS.r);
-  midCol += (uRim * midS.g * 0.3 + uGlow * midS.b * 0.35) * centreKeep;
+  midCol += uRim * midS.g * 0.3;
   midCol = mix(midCol, fogCol, 0.25);
   col = mix(col, midCol, midS.a);
 
   // Mid silk (giant orb web, hanging threads) catches the light shafts.
   float silkM = texture2D(uSilkTex, midUV).g;
   float midGlide = pow(0.5 + 0.5 * sin(vLocal.y * 0.21 + vLocal.x * 0.8 - uTime * 0.7), 10.0);
-  float midSilkKeep = mix(1.0, 0.55 + 0.45 * edgeX, danger);
-  col += uSilk * silkM * (0.03 + rays * 0.38 + midGlide * 0.16 + ring * 0.6) * 0.5 * midSilkKeep;
+  col += uSilk * silkM * (0.03 + rays * 0.38 + midGlide * 0.16 + ring * 0.6) * 0.5;
 
   float fogB = fbm2(vec2(vLocal.x * 0.11 - uTime * 0.03, (vLocal.y + uScroll.w * 0.8) * 0.07) + vec2(7.3, 1.9));
   col = mix(col, fogCol, smoothstep(0.5, 0.95, fogB) * 0.2);
 
-  // Near back-wall structure: dark silhouettes, rim-lit edges, lichen.
+  // Near back-wall structure: dark silhouettes with rim-lit edges.
   vec4 nearS = texture2D(uNearTex, nearUV);
   vec3 nearCol = mix(uDeep * 0.55, uDeep * 2.4 + uHaze * 0.15, nearS.r) * (0.75 + 0.45 * t);
-  nearCol += uRim * nearS.g * (0.3 + 0.35 * t + rays * 1.2) * centreKeep;
-  float lichenPulse = 0.75 + 0.25 * sin(uTime * 1.4 + vLocal.y * 0.6 + vLocal.x * 0.3);
-  nearCol += uGlow * nearS.b * lichenPulse * centreKeep;
+  nearCol += uRim * nearS.g * (0.3 + 0.35 * t + rays * 1.2);
   nearCol += uRay * rays * nearS.r * 0.3;
   col = mix(col, nearCol, nearS.a);
 
   col += uRay * rays * (1.0 - nearS.a * 0.5);
 
-  // Climax: god rays through the open air, the mid lair and near rims
-  // catching the light, and a soft warm bloom around (not on) the death point.
-  if (cPeak > 0.0005) {
-    float air = 1.0 - nearS.a * 0.6;
-    col += cGold * cLit * (0.05 * cFall + cRays * 0.42 * air + cHalo * 0.14);
-    col += cGold * cLit * cFall * (nearS.g * nearS.a * 0.5 + nearS.r * nearS.a * 0.1 + midS.g * midS.a * 0.24 * (1.0 - nearS.a));
-    col += cGold * cRing * (0.12 + nearS.g * 0.45);
-  }
-
   // Near silk strands: light slides down them, and they flare where a light
-  // shaft (or the death-flash ring) crosses. Dew beads twinkle on them.
+  // shaft (or the hit ring) crosses. Dew beads twinkle on them.
   vec4 silkN = texture2D(uSilkTex, nearUV);
   float nearGlide = pow(0.5 + 0.5 * sin(vLocal.y * 0.3 - uTime * 0.85 + u * 37.0), 12.0);
   col += uSilk * silkN.r * (0.07 + rays * 0.8 + nearGlide * 0.4 + ring * 0.8);
   float dew = 0.5 + 0.5 * sin(uTime * 2.1 + vLocal.y * 3.7 + vLocal.x * 5.3);
   col += uSilk * silkN.b * dew * dew * (0.15 + rays * 1.4 + ring * 1.2);
-  // Silk glints gold in the climax light (strands, dew and the giant orb web).
-  col += cGold * (cLit * cFall + cRing) * (silkN.r * (0.25 + cRays * 0.9) + silkN.b * (0.3 + dew * 0.6) + silkM * 0.2);
 
   // Dust motes drifting with the shaft, catching the light shafts.
   vec2 mp = vec2(vLocal.x, vLocal.y + uScroll.w * 0.9) * 0.45;
@@ -254,8 +210,61 @@ void main(void) {
   vec2 mc = vec2(hash12(cell + 3.1), hash12(cell + 7.7)) * 0.6 + 0.2;
   mc += 0.12 * vec2(sin(uTime * 0.5 + h * 6.28), cos(uTime * 0.37 + h * 4.1));
   float md = length(cf - mc);
-  float mote = step(0.86, h) * smoothstep(0.08, 0.0, md) * (0.55 + 0.45 * sin(uTime * 1.6 + h * 40.0));
-  col += (uRay * 0.9 + uHaze * 0.4) * mote * (0.3 + rays * 1.5);
+  float mote = step(0.9, h) * smoothstep(0.08, 0.0, md) * (0.55 + 0.45 * sin(uTime * 1.6 + h * 40.0));
+  col += (uRay * 0.9 + uHaze * 0.4) * mote * (0.3 + rays * 1.5) * (1.0 - danger);
+
+  // Berserk: the environment drops into a dark, low-saturation oxblood /
+  // charcoal value range. Saturated red-orange comes back only as thin
+  // accents (architecture rim edges, light-shaft cores, a few rising embers),
+  // so red keeps meaning THREAT and every entity on the walls out-values them.
+  if (danger > 0.001) {
+    float lumB = dot(col, LUMA);
+    col = mix(col, lumB * vec3(1.16, 0.86, 0.86), danger * 0.85) * (1.0 - danger * 0.32);
+    float rimEdge = nearS.g * nearS.a * (0.3 + 0.7 * edgeX) + midS.g * midS.a * 0.15;
+    col += uEmber * danger * (rimEdge * 2.4 + rayCore * 0.7);
+    vec2 ep = vec2(vLocal.x * 0.34, (vLocal.y + uScroll.w * 0.9) * 0.34 - uTime * 0.55);
+    vec2 ecell = floor(ep);
+    vec2 ef = fract(ep);
+    float eh = hash12(ecell + 41.3);
+    vec2 ec = vec2(hash12(ecell + 2.9), hash12(ecell + 6.1)) * 0.6 + 0.2;
+    ec.x += 0.14 * sin(uTime * 1.3 + eh * 17.0 + ep.y * 0.7);
+    float ember = step(0.93, eh) * smoothstep(0.07, 0.0, length(ef - ec));
+    ember *= 0.5 + 0.5 * sin(uTime * 3.1 + eh * 31.0);
+    col += vec3(0.85, 0.28, 0.06) * ember * danger * 0.75;
+  }
+
+  // Climax (Weaver death). uClimax: x peak, y dawn, z front radius, w ray
+  // rotation. Behind the burst the shaft first drops darker and desaturated
+  // (contrast frames the shatter); the gold then lives in narrow god rays
+  // from the death point, the expanding light front and the rims of the
+  // architecture and silk it sweeps over. No uniform veil, no hot core.
+  if (uClimax.x > 0.0005 || burst > 0.001) {
+    float lumC = dot(col, LUMA);
+    col = mix(col, vec3(lumC) * vec3(1.0, 0.95, 0.92), burst * 0.85) * (1.0 - burst * 0.62);
+    float cPeak = uClimax.x;
+    vec2 cd = vLocal - uClimaxPos.xy;
+    float cdist = length(cd);
+    vec2 cdir = cd / max(cdist, 0.001);
+    float cr = cos(uClimax.w);
+    float sr = sin(uClimax.w);
+    vec2 cp = vec2(cdir.x * cr - cdir.y * sr, cdir.x * sr + cdir.y * cr);
+    float spokes = vnoise(cp * 6.5 + vec2(11.0, 3.0)) * 0.62 + vnoise(cp * 17.0 + vec2(37.0, 5.0)) * 0.48;
+    spokes = smoothstep(0.6, 0.95, spokes);
+    float coreGap = smoothstep(3.0, 8.0, cdist);
+    float cFall = 1.0 / (1.0 + cdist * cdist * 0.0035);
+    float front = 1.0 - smoothstep(uClimax.z - 7.0, uClimax.z, cdist);
+    float cLit = cPeak * front * coreGap;
+    float cRays = spokes * cFall * (0.3 + 0.7 * smoothstep(7.0, 15.0, cdist));
+    float rq2 = (cdist - uClimax.z) / 2.6;
+    float cRing = exp(-rq2 * rq2) * cPeak * coreGap * (0.3 + 0.7 * cFall);
+    // White-gold near the death point, deeper gold further out.
+    vec3 cGold = mix(uClimaxColor * vec3(1.0, 1.06, 1.3), uClimaxColor * vec3(1.0, 0.84, 0.6), smoothstep(5.0, 40.0, cdist));
+    float air = 1.0 - nearS.a * 0.7;
+    col += cGold * cLit * (cRays * 0.6 * air + exp(-cdist * cdist / 220.0) * 0.04);
+    col += cGold * cLit * cFall * (nearS.g * nearS.a * 0.55 + midS.g * midS.a * 0.18 * (1.0 - nearS.a));
+    col += cGold * cRing * (0.06 + nearS.g * 0.5);
+    col += cGold * (cLit * cFall + cRing) * (silkN.r * (0.2 + cRays * 0.9) + silkN.b * (0.25 + dew * 0.5) + silkM * 0.12);
+  }
 
   // Actor light bleed onto the backdrop (hero halo stays cool in every mood).
   vec2 wd = vLocal - uWeaverGlow.xy;
@@ -267,10 +276,11 @@ void main(void) {
   col *= 1.0 - uHeroShade * exp(-dot(hd, hd) / (heroR2 * 2.4));
   col += vec3(0.085, 0.17, 0.2) * uHeroGlow.z * exp(-dot(hd, hd) / heroR2);
 
-  // Impact flash: the ring front lights the architecture it sweeps over (edges
-  // catch it hardest); open air only gets a faint band. The Weaver's own area
-  // is pushed slightly darker so it silhouettes against the shaft.
-  float catchLit = 0.12 + nearS.g * 1.4 + nearS.r * nearS.a * 0.3;
+  // Impact flash: the whole shaft dips darker for a beat (contrast frames the
+  // contact), the ring front lights the architecture it sweeps over (edges
+  // catch it hardest), and the Weaver's own area silhouettes against it.
+  col *= 1.0 - uFlash.z * 0.85;
+  float catchLit = 0.1 + nearS.g * 1.4 + nearS.r * nearS.a * 0.3;
   col += uFlashColor * (ring * catchLit + flashReach * nearS.g * nearS.a * 0.22);
   col *= 1.0 - min(0.4, uFlash.z * 0.45) * exp(-fdist * fdist / 45.0);
 
@@ -279,7 +289,7 @@ void main(void) {
   col = mix(col, col * vec3(1.7, 0.6, 0.6) + vec3(0.012, 0.0, 0.002), uMood.y * edge * 0.7);
 
   // Player death: dusky and rose-tinted, but the shaft stays recognisable.
-  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  float lum = dot(col, LUMA);
   vec3 mourn = mix(col, vec3(lum * 1.25, lum * 0.72, lum * 0.84), 0.7) * 0.72;
   col = mix(col, mourn, uMood.z);
 
@@ -322,20 +332,25 @@ uniform vec3 uFlashColor;
 uniform vec4 uClimax;
 uniform vec4 uClimaxWorld;
 uniform vec3 uClimaxColor;
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 void main(void) {
   float side = step(0.5, abs(vNormalW.x));
   float depthT = clamp((vWorld.z - (${WALL_FRONT_Z.toFixed(1)})) / ${(WALL_BACK_Z - WALL_FRONT_Z).toFixed(1)}, 0.0, 1.0);
   float rel = vWorld.y - uCamY;
   float ny = clamp(rel / uViewHalfH0, -1.0, 1.0);
   float t = ny * 0.5 + 0.5;
+  float danger = uMood.x;
 
   vec3 c;
   float up = clamp(vNormalW.y, 0.0, 1.0);
   float catchW = 0.0;
+  // Thin edges that take accent light (berserk ember, climax gold).
+  float edgeLight = 0.0;
   if (uTrim > 0.5) {
     // Ledges: lit tops, mid sides, dark undersides.
     float down = clamp(-vNormalW.y, 0.0, 1.0);
     catchW = 0.1 + up * 0.75;
+    edgeLight = up * (1.0 - depthT * 0.6);
     c = uDeep * 1.8 + uHaze * 0.08;
     c = mix(c, uRim * 0.3 + uHaze * 0.25, up);
     c = mix(c, uDeep * 0.35, down);
@@ -349,37 +364,50 @@ void main(void) {
     c += uRim * 0.32 * frontEdge;
     c *= mix(0.55, 1.0, side);
     catchW = 0.05 + tx.g * 0.75 * (1.0 - depthT * 0.6) + frontEdge * 0.45 + tx.r * 0.08;
+    edgeLight = (frontEdge + tx.g * 0.22 * (1.0 - depthT)) * side;
   }
   vec3 fogCol = mix(uDeep * 1.5, uHaze * 0.8, 0.25 + 0.7 * t);
   c = mix(c, fogCol, depthT * depthT * 0.6);
-  // Climax: the walls are lit by the light front from the death point (their
-  // stone courses and front edges catch it hardest), then hold a warm glow.
-  vec3 climaxAdd = vec3(0.0);
-  float climaxHere = 0.0;
-  if (uClimax.x > 0.0005) {
-    vec2 cd = vWorld.xy - uClimaxWorld.xy;
-    float cdist = length(cd);
-    float fall = 1.0 / (1.0 + cdist * cdist * 0.0017);
-    float front = 1.0 - smoothstep(uClimax.z - 6.0, uClimax.z, cdist);
-    float cq = (cdist - uClimax.z) / 2.8;
-    vec3 gold = mix(uClimaxColor * vec3(1.0, 1.04, 1.2), uClimaxColor * vec3(1.0, 0.85, 0.6), smoothstep(6.0, 40.0, cdist));
-    climaxHere = uClimax.x * front;
-    climaxAdd = gold * uClimax.x * (front * fall * catchW * 0.85 + exp(-cq * cq) * (0.08 + catchW * 0.5) * (0.4 + 0.6 * fall));
+
+  // Berserk: the walls drop to a dark oxblood-charcoal (well below every
+  // entity crawling on them); only their front edges and ledge lips carry a
+  // thin red-orange rim light.
+  if (danger > 0.001) {
+    float wl = dot(c, LUMA);
+    c = mix(c, wl * vec3(1.14, 0.86, 0.86), danger * 0.85) * (1.0 - danger * 0.4);
   }
 
-  // Berserk: the walls are the shaft's edges, so they carry the ember glow
-  // along their whole height (strongest low and towards the back); it recedes
-  // where the climax light has arrived.
-  c += uEmber * uMood.x * (1.0 - min(1.0, climaxHere * 1.6)) * (0.3 + 0.45 * (1.0 - t)) * (0.6 + 0.4 * depthT);
+  // Climax: the walls first drop darker behind the burst, then their front
+  // edges, stone-course lips and ledge tops catch the light front from the
+  // death point (thin rim light, never a flat wash).
+  vec3 climaxAdd = vec3(0.0);
+  float climaxHere = 0.0;
+  float burst = uClimaxWorld.z;
+  if (uClimax.x > 0.0005 || burst > 0.001) {
+    float cl = dot(c, LUMA);
+    c = mix(c, vec3(cl) * vec3(1.0, 0.95, 0.92), burst * 0.85) * (1.0 - burst * 0.62);
+    vec2 cd = vWorld.xy - uClimaxWorld.xy;
+    float cdist = length(cd);
+    float fall = 1.0 / (1.0 + cdist * cdist * 0.0035);
+    float front = 1.0 - smoothstep(uClimax.z - 6.0, uClimax.z, cdist);
+    float cq = (cdist - uClimax.z) / 2.6;
+    vec3 gold = mix(uClimaxColor * vec3(1.0, 1.04, 1.2), uClimaxColor * vec3(1.0, 0.85, 0.6), smoothstep(6.0, 40.0, cdist));
+    climaxHere = uClimax.x * front;
+    climaxAdd = gold * uClimax.x * (front * fall * (edgeLight * 0.7 + catchW * 0.08) + exp(-cq * cq) * (0.04 + edgeLight * 0.4) * (0.4 + 0.6 * fall));
+  }
 
-  // Impact flash: the expanding ring front sweeps across the wall faces.
+  c += uEmber * danger * edgeLight * 1.3 * (1.0 - min(1.0, climaxHere * 1.6));
+
+  // Impact flash: the walls dip darker for a beat while the expanding ring
+  // front sweeps across their faces.
+  c *= 1.0 - uFlashWorld.z * 0.85;
   vec2 fd = vWorld.xy - uFlashWorld.xy;
   float fq = (length(fd) - uFlashWorld.w) / 2.6;
   c += uFlashColor * uFlashWorld.z * (exp(-fq * fq) * 0.32 + exp(-dot(fd, fd) / 500.0) * 0.06);
   c += climaxAdd;
 
   c = mix(c, c * vec3(1.6, 0.6, 0.6), uMood.y * 0.3);
-  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float lum = dot(c, LUMA);
   vec3 mourn = mix(c, vec3(lum * 1.25, lum * 0.72, lum * 0.84), 0.7) * 0.72;
   c = mix(c, mourn, uMood.z);
   gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
@@ -391,39 +419,38 @@ interface Palette {
   haze: BABYLON.Color3;
   rim: BABYLON.Color3;
   ray: BABYLON.Color3;
-  glow: BABYLON.Color3;
   ember: BABYLON.Color3;
   silk: BABYLON.Color3;
   moteFar: BABYLON.Color3;
   tick: BABYLON.Color3;
 }
 
-// Linear-space palettes. Calm: violet-black + cool teal haze. Danger keeps the
-// centre (deep / haze) dark and low-saturation; the red lives in rim, rays,
-// lichen and ember, which the shaders concentrate at the edges and far layers.
+// Linear-space palettes. Calm: violet-black + cool teal haze.
 const CALM: Palette = {
   deep: new BABYLON.Color3(0.006, 0.004, 0.014),
   haze: new BABYLON.Color3(0.045, 0.095, 0.115),
   rim: new BABYLON.Color3(0.1, 0.22, 0.24),
   ray: new BABYLON.Color3(0.07, 0.115, 0.125),
-  glow: new BABYLON.Color3(0.0, 0.075, 0.11),
   ember: new BABYLON.Color3(0.0, 0.0, 0.0),
   silk: new BABYLON.Color3(0.15, 0.21, 0.22),
   moteFar: new BABYLON.Color3(0.03, 0.06, 0.07),
   // Wall decor only: a subdued teal inlay, well below gameplay brightness.
-  tick: new BABYLON.Color3(0.04, 0.17, 0.215)
+  tick: new BABYLON.Color3(0.03, 0.12, 0.15)
 };
 
+// Berserk: the structure palette goes dark, warm-neutral charcoal (the
+// shaders also desaturate and darken the composite). Only `ember` is a
+// saturated red-orange, and the shaders spend it on thin accents: rim edges,
+// light-shaft cores and a few rising embers.
 const DANGER: Palette = {
-  deep: new BABYLON.Color3(0.011, 0.004, 0.008),
-  haze: new BABYLON.Color3(0.046, 0.03, 0.04),
-  rim: new BABYLON.Color3(0.26, 0.075, 0.03),
-  ray: new BABYLON.Color3(0.13, 0.035, 0.012),
-  glow: new BABYLON.Color3(0.16, 0.04, 0.0),
-  ember: new BABYLON.Color3(0.15, 0.03, 0.008),
-  silk: new BABYLON.Color3(0.2, 0.085, 0.05),
-  moteFar: new BABYLON.Color3(0.07, 0.025, 0.012),
-  tick: new BABYLON.Color3(0.18, 0.045, 0.015)
+  deep: new BABYLON.Color3(0.008, 0.004, 0.005),
+  haze: new BABYLON.Color3(0.028, 0.02, 0.021),
+  rim: new BABYLON.Color3(0.075, 0.045, 0.04),
+  ray: new BABYLON.Color3(0.05, 0.03, 0.024),
+  ember: new BABYLON.Color3(0.2, 0.045, 0.012),
+  silk: new BABYLON.Color3(0.1, 0.065, 0.058),
+  moteFar: new BABYLON.Color3(0.025, 0.016, 0.014),
+  tick: new BABYLON.Color3(0.045, 0.02, 0.014)
 };
 
 // Victory "dawn": the shaft settles into warm gold light after the climax
@@ -433,7 +460,6 @@ const DAWN: Palette = {
   haze: new BABYLON.Color3(0.11, 0.07, 0.035),
   rim: new BABYLON.Color3(0.32, 0.215, 0.09),
   ray: new BABYLON.Color3(0.17, 0.115, 0.045),
-  glow: new BABYLON.Color3(0.11, 0.06, 0.012),
   ember: new BABYLON.Color3(0.06, 0.035, 0.01),
   silk: new BABYLON.Color3(0.34, 0.25, 0.12),
   moteFar: new BABYLON.Color3(0.085, 0.055, 0.022),
@@ -475,7 +501,6 @@ export class ArenaAtmosphere {
   private readonly cHaze = CALM.haze.clone();
   private readonly cRim = CALM.rim.clone();
   private readonly cRay = CALM.ray.clone();
-  private readonly cGlow = CALM.glow.clone();
   private readonly cEmber = CALM.ember.clone();
   private readonly cSilk = CALM.silk.clone();
   private readonly cMoteFar = CALM.moteFar.clone();
@@ -483,6 +508,8 @@ export class ArenaAtmosphere {
   private readonly cWeaverGlow = new BABYLON.Color3(0.02, 0.015, 0.045);
 
   private camY = 14.0;
+  private heroX = 0.0;
+  private heroY = 0.0;
   private planeDist = 44.0;
   private viewHalfH = 33.0;
 
@@ -516,7 +543,6 @@ export class ArenaAtmosphere {
           "uHaze",
           "uRim",
           "uRay",
-          "uGlow",
           "uEmber",
           "uSilk",
           "uMoteFar",
@@ -552,7 +578,6 @@ export class ArenaAtmosphere {
     this.backdropMat.setColor3("uClimaxColor", this.cClimax);
     this.bindPalette(this.backdropMat);
     this.backdropMat.setColor3("uRay", this.cRay);
-    this.backdropMat.setColor3("uGlow", this.cGlow);
     this.backdropMat.setColor3("uSilk", this.cSilk);
     this.backdropMat.setColor3("uMoteFar", this.cMoteFar);
     this.backdropMat.setColor3("uWeaverGlowColor", this.cWeaverGlow);
@@ -744,7 +769,6 @@ export class ArenaAtmosphere {
     blendPalette(CALM.haze, DANGER.haze, DAWN.haze, d, w, this.cHaze);
     blendPalette(CALM.rim, DANGER.rim, DAWN.rim, d, w, this.cRim);
     blendPalette(CALM.ray, DANGER.ray, DAWN.ray, d, w, this.cRay);
-    blendPalette(CALM.glow, DANGER.glow, DAWN.glow, d, w, this.cGlow);
     blendPalette(CALM.ember, DANGER.ember, DAWN.ember, d, w, this.cEmber);
     blendPalette(CALM.silk, DANGER.silk, DAWN.silk, d, w, this.cSilk);
     blendPalette(CALM.moteFar, DANGER.moteFar, DAWN.moteFar, d, w, this.cMoteFar);
@@ -756,7 +780,8 @@ export class ArenaAtmosphere {
   /**
    * Climax light from the Weaver's death position (world units).
    * peak: light-front strength (0 = off); dawn: settled warm glow (0..1);
-   * frontRadius: how far the light has travelled; rayRotation: god-ray drift.
+   * frontRadius: how far the light has travelled; rayRotation: god-ray drift;
+   * burst: how far the shaft drops dark and desaturated behind the shatter.
    */
   public setClimax(
     worldX: number,
@@ -764,13 +789,33 @@ export class ArenaAtmosphere {
     peak: number,
     dawn: number,
     frontRadius: number,
-    rayRotation: number
+    rayRotation: number,
+    burst: number = 0
   ): void {
     const s = this.planeDist / Math.max(1, this.planeDist - PLANE_Z);
+    const b = Math.min(1, Math.max(0, burst));
     this.uClimax.set(peak, dawn, frontRadius * s, rayRotation);
-    this.uClimaxPos.set(worldX * s, (worldY - this.camY) * s, 0, 0);
+    this.uClimaxPos.set(worldX * s, (worldY - this.camY) * s, b, 0);
     this.uClimaxWall.set(peak, dawn, frontRadius, 0);
-    this.uClimaxWorld.set(worldX, worldY, 0, 0);
+    this.uClimaxWorld.set(worldX, worldY, b, 0);
+  }
+
+  /** World position of the last impact flash (the Weaver at the moment it was hit). */
+  public get impactWorldX(): number {
+    return this.uFlashWorld.x;
+  }
+
+  public get impactWorldY(): number {
+    return this.uFlashWorld.y;
+  }
+
+  /** Last known hero (larva) world position, as fed by setHeroGlow(). */
+  public get heroWorldX(): number {
+    return this.heroX;
+  }
+
+  public get heroWorldY(): number {
+    return this.heroY;
   }
 
   /** Light bloom flash on the backdrop at a world position (death flash / impacts). */
@@ -794,6 +839,8 @@ export class ArenaAtmosphere {
    */
   public setHeroGlow(worldX: number, worldY: number, intensity: number, shade: number = 0): void {
     const s = this.planeDist / Math.max(1, this.planeDist - PLANE_Z);
+    this.heroX = worldX;
+    this.heroY = worldY;
     this.uHeroGlow.x = worldX * s;
     this.uHeroGlow.y = (worldY - this.camY) * s;
     this.uHeroGlow.z = intensity;
