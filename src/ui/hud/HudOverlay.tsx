@@ -376,7 +376,8 @@ export const HudOverlay: React.FC = () => {
             <div className="silk-header-hazard" aria-hidden="true" />
           </div>
 
-          <div className="hud-bottom">
+          {/* Play-region layer (same box as the canvas): the web-trap cue is pinned to the larva. */}
+          <div className="silk-playfield-layer">
             <AnimatePresence>
               {showEscape && (
                 <EscapePrompt
@@ -390,6 +391,9 @@ export const HudOverlay: React.FC = () => {
                 />
               )}
             </AnimatePresence>
+          </div>
+
+          <div className="hud-bottom">
             {!isWebTrapped && !suppressPrompts && (
               <div
                 className="hud-hint"

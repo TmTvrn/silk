@@ -209,7 +209,7 @@ canvas {
   }
 
   .silk-side-lore b {
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.16em;
     color: var(--signal-green);
     text-shadow: 0 0 10px rgba(34, 197, 94, 0.45);
@@ -241,7 +241,7 @@ canvas {
     padding-bottom: 9px;
     margin-bottom: 1px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.3em;
     color: #b4b4bd;
@@ -272,9 +272,9 @@ canvas {
     justify-content: space-between;
     gap: 10px;
     min-height: 16px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.12em;
     white-space: nowrap;
   }
 
@@ -296,7 +296,7 @@ canvas {
 
   .silk-side-alt small {
     margin-left: 4px;
-    font-size: 9px;
+    font-size: 11px;
     color: #6b7280;
     letter-spacing: 0.2em;
   }
@@ -418,7 +418,7 @@ canvas {
       2px 2px 5px rgba(0, 0, 0, 0.7),
       inset 1px 1px 0 rgba(255, 255, 255, 0.04);
     color: #c4c4cc;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 900;
     letter-spacing: 0.08em;
     box-sizing: border-box;
@@ -468,5 +468,32 @@ canvas {
   .silk-side-stage.is-over i {
     background: #ff2d55;
     box-shadow: 0 0 8px rgba(255, 45, 85, 0.8);
+  }
+
+  /* Project links: under the run log on the title gate (the cabinet's own footer row hides). */
+  .silk-links-title {
+    display: none;
+  }
+
+  .silk-links-side {
+    pointer-events: auto;
+    align-items: stretch;
+    padding: 4px 0 0;
+  }
+
+  .silk-links-side .silk-links-row {
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .silk-links-side .silk-link {
+    font-size: 11px;
+    padding: 5px 6px;
+    color: #6b6b76;
+  }
+
+  .silk-links-side .silk-link:hover,
+  .silk-links-side .silk-link:focus-visible {
+    color: #d4d4dc;
   }
 }

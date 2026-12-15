@@ -3,6 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useOverlayStore, usePlayerStore, useWeaverStore } from "./hudStore";
 import { isWeaverBerserk } from "./hudSelectors";
 import { SilkWordmark } from "./TitleScreen";
+import { SourceLinks } from "./SourceLinks";
 
 /**
  * Desktop-only flanking panels that frame the portrait cabinet (hidden by CSS below ~1000px
@@ -99,19 +100,27 @@ function RunLog() {
   );
 }
 
-export const CabinetPanelLeft: React.FC = () => (
-  <aside className="silk-side silk-side-left" aria-hidden="true">
-    <span className="silk-side-thread" />
-    <div className="silk-side-brand">
-      <SilkWordmark />
-    </div>
-    <p className="silk-side-lore">
-      You are tethered to the thing trying to kill you.
-      <b>TENSION IS YOUR ONLY WEAPON.</b>
-    </p>
-    <RunLog />
-  </aside>
-);
+export const CabinetPanelLeft: React.FC = () => {
+  // Project links sit under the run log on the title gate only: never during play or on an
+  // end screen.
+  const onTitle = useOverlayStore((s) => s.awaitingGesture || s.bootStatus !== "READY");
+  return (
+    <aside className="silk-side silk-side-left">
+      <span className="silk-side-thread" aria-hidden="true" />
+      <div className="silk-side-brand" aria-hidden="true">
+        <SilkWordmark />
+      </div>
+      <p className="silk-side-lore" aria-hidden="true">
+        You are tethered to the thing trying to kill you.
+        <b>TENSION IS YOUR ONLY WEAPON.</b>
+      </p>
+      <div aria-hidden="true">
+        <RunLog />
+      </div>
+      {onTitle && <SourceLinks variant="side" />}
+    </aside>
+  );
+};
 
 const CONTROLS: ReadonlyArray<[string, string]> = [
   ["◀ ▶", "CLING TO A WALL"],

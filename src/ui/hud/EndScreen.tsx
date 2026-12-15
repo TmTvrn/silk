@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { RotateCcw, Trash2, Download } from "lucide-react";
+import { RotateCcw, ChevronsUp } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useOverlayStore } from "./hudStore";
 import { useCursorStore } from "../cursor/useCursorStore";
@@ -8,26 +8,6 @@ import { GameEvent } from "../../core/events/GameEvents";
 import { AshField } from "./AshField";
 import { SilkFall } from "./SilkFall";
 import { VictoryAscent, VictorySigil } from "./VictoryArt";
-
-const GITHUB_URL = "https://github.com/stevencasteel/silk";
-const MENU_SIZE = 4; // 0 retry · 1 github · 2 download · 3 clear
-
-function GithubIcon({ size = 12 }: { size?: number }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      stroke="currentColor"
-      strokeWidth="2.5"
-      fill="none"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22" />
-    </svg>
-  );
-}
 
 interface StatCellProps {
   label: string;
@@ -54,23 +34,12 @@ const StatCell: React.FC<StatCellProps> = ({ label, value, tone = "neutral", tic
 );
 
 export const EndScreen: React.FC = () => {
-  const {
-    overlayTitle,
-    overlaySubtitle,
-    wins,
-    losses,
-    menuIndex,
-    setMenuIndex,
-    publishEvent,
-    runStats
-  } = useOverlayStore(
+  const { overlayTitle, overlaySubtitle, wins, losses, publishEvent, runStats } = useOverlayStore(
     useShallow((s) => ({
       overlayTitle: s.overlayTitle,
       overlaySubtitle: s.overlaySubtitle,
       wins: s.wins,
       losses: s.losses,
-      menuIndex: s.menuIndex,
-      setMenuIndex: s.setMenuIndex,
       publishEvent: s.publishEvent,
       runStats: s.runStats
     }))
@@ -89,32 +58,12 @@ export const EndScreen: React.FC = () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "r" }));
   }, []);
 
-  const handleClearStats = useCallback(() => {
-    window.dispatchEvent(new CustomEvent("silk-clear-stats"));
-    setTickerWins(0);
-    setTickerLosses(0);
-  }, []);
-
-  const handleGithub = useCallback(() => {
-    window.open(GITHUB_URL, "_blank");
-  }, []);
-
-  const handleDownloadSource = useCallback(() => {
-    playConfirm();
-    const link = document.createElement("a");
-    link.href = "./silk_source_code.txt";
-    link.download = "silk_source_code.txt";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  }, [playConfirm]);
-
   useEffect(() => {
     if (staggerPhase === 3) publishEvent(GameEvent.UI_SFX_REVEAL, undefined);
   }, [staggerPhase, publishEvent]);
 
   // Staged reveal: title → stats (tickers count up) → actions. Runs once; later stat changes
-  // (e.g. CLEAR) just update the numbers without hiding the actions again.
+  // just update the numbers without hiding the actions again.
   useEffect(() => {
     if (revealedRef.current) {
       const syncTimer = setTimeout(() => {
@@ -168,34 +117,20 @@ export const EndScreen: React.FC = () => {
     };
   }, [wins, losses, playTick]);
 
+  // The only action is in-world: Enter (like R) starts the next climb.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const code = e.code;
-      const prev = code === "ArrowLeft" || code === "KeyA" || code === "ArrowUp" || code === "KeyW";
-      const next = code === "ArrowRight" || code === "KeyD" || code === "ArrowDown" || code === "KeyS";
-      if (prev) {
-        e.preventDefault();
-        playTick();
-        setMenuIndex((menuIndex - 1 + MENU_SIZE) % MENU_SIZE);
-      } else if (next) {
-        e.preventDefault();
-        playTick();
-        setMenuIndex((menuIndex + 1) % MENU_SIZE);
-      } else if (code === "Enter") {
+      if (e.code === "Enter" || e.code === "NumpadEnter") {
         e.preventDefault();
         playConfirm();
-        if (menuIndex === 0) handleRetry();
-        else if (menuIndex === 1) handleGithub();
-        else if (menuIndex === 2) handleDownloadSource();
-        else if (menuIndex === 3) handleClearStats();
+        handleRetry();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [menuIndex, setMenuIndex, playTick, playConfirm, handleRetry, handleGithub, handleDownloadSource, handleClearStats]);
+  }, [playConfirm, handleRetry]);
 
-  const hover = (index: number) => () => {
-    setMenuIndex(index);
+  const hover = () => {
     playTick();
     useCursorStore.getState().setCursorType("button");
   };
@@ -305,58 +240,22 @@ export const EndScreen: React.FC = () => {
         >
           <button
             onClick={handleRetry}
-            onMouseEnter={hover(0)}
+            onMouseEnter={hover}
             onMouseLeave={unhover}
-            className={`silk-end-retry ${menuIndex === 0 ? "is-focused" : ""}`}
+            className="silk-end-retry is-focused"
           >
-            {menuIndex === 0 && <span className="gameover-inline-arrow">▶</span>}
-            <RotateCcw size={17} className="flex-shrink-0" />
-            <span>RETRY</span>
+            <span className="gameover-inline-arrow">▶</span>
+            {isDefeat ? (
+              <RotateCcw size={17} className="flex-shrink-0" />
+            ) : (
+              <ChevronsUp size={19} className="flex-shrink-0" />
+            )}
+            <span>{isDefeat ? "RETRY" : "CLIMB AGAIN"}</span>
             <span className="silk-end-retry-key">R</span>
-            {menuIndex === 0 && <span className="gameover-inline-arrow">◀</span>}
+            <span className="gameover-inline-arrow">◀</span>
           </button>
         </motion.div>
       </motion.div>
-
-      {/* Out-of-fiction utilities: their own band where the in-game footer was (the footer's
-          meter and LINE readout are hidden under the end screen, so nothing overprints). */}
-      <motion.nav
-        className="silk-end-utility"
-        aria-label="Utilities"
-        {...reveal(3, 0)}
-        style={{ pointerEvents: staggerPhase >= 3 ? "auto" : "none" }}
-      >
-        <button
-          onClick={handleGithub}
-          onMouseEnter={hover(1)}
-          onMouseLeave={unhover}
-          className={`silk-end-link ${menuIndex === 1 ? "is-focused" : ""}`}
-          title="Source on GitHub"
-        >
-          <GithubIcon size={10} />
-          <span>GITHUB</span>
-        </button>
-        <button
-          onClick={handleDownloadSource}
-          onMouseEnter={hover(2)}
-          onMouseLeave={unhover}
-          className={`silk-end-link ${menuIndex === 2 ? "is-focused" : ""}`}
-          title="Download the source as .txt"
-        >
-          <Download size={10} strokeWidth={2.5} />
-          <span>.TXT</span>
-        </button>
-        <button
-          onClick={handleClearStats}
-          onMouseEnter={hover(3)}
-          onMouseLeave={unhover}
-          className={`silk-end-link ${menuIndex === 3 ? "is-focused" : ""}`}
-          title="Clear win/loss record"
-        >
-          <Trash2 size={10} strokeWidth={2.5} />
-          <span>CLEAR</span>
-        </button>
-      </motion.nav>
     </motion.div>
   );
 };

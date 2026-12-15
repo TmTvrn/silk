@@ -1,10 +1,11 @@
-import { ISystem, IUpdateable } from "../../contracts/ISystem";
+import * as BABYLON from "@babylonjs/core";
+import { ISystem, IUpdateable, IRenderable } from "../../contracts/ISystem";
 import { SystemPhase, InitPhase } from "../../contracts/SystemPhase";
 import { IEventBroker } from "../../contracts/ICore";
 import { GameEvent, GameEventMap } from "../../core/events/GameEvents";
 import { SystemContext } from "../../core/engine/SystemContext";
 import { PlayerStateHints } from "../../gameplay/player/states/PlayerStateHints";
-import { TraversalStateComponent, HealthComponent } from "../../core/ecs/Components";
+import { TraversalStateComponent, HealthComponent, TransformComponent } from "../../core/ecs/Components";
 import {
   usePlayerStore,
   useWeaverStore,
@@ -14,7 +15,12 @@ import {
   type EscapeDirection
 } from "./hudStore";
 
-export class HudSyncSystem implements ISystem, IUpdateable {
+/** Render frames the web-trap cue keeps following the larva after the web breaks ("FREE!" beat). */
+const CUE_FOLLOW_FRAMES = 90;
+/** Anchor quantum (fraction of the play region): sub-pixel jitter never re-places the cue. */
+const ANCHOR_STEPS = 400;
+
+export class HudSyncSystem implements ISystem, IUpdateable, IRenderable {
   readonly phase = SystemPhase.RenderSync;
   readonly initPhase = InitPhase.UI;
   private subscriptions: (() => void)[] = [];
@@ -24,6 +30,13 @@ export class HudSyncSystem implements ISystem, IUpdateable {
   private runFrozen = false;
   /** Match clock (scaled sim seconds) for the end-card; counts only while the match is live. */
   private matchTime = 0;
+
+  /** Frames left to keep projecting the larva for the web-trap cue. */
+  private cueFollowFrames = 0;
+  private readonly viewProj = new BABYLON.Matrix();
+  private readonly larvaWorld = new BABYLON.Vector3();
+  private readonly larvaScreen = new BABYLON.Vector3();
+  private readonly unitViewport = new BABYLON.Viewport(0, 0, 1, 1);
 
   private statsUpdateListener: ((e: Event) => void) | null = null;
   private tetherDamagedListener: ((e: Event) => void) | null = null;
@@ -42,25 +55,71 @@ export class HudSyncSystem implements ISystem, IUpdateable {
       this.matchTime += dt;
     }
 
-    const playerStore = usePlayerStore.getState();
-    const travStore = this.context.stores.get<TraversalStateComponent>("traversal");
-    const pTrav = travStore.get(this.context.refs.player);
-    if (pTrav) {
-      playerStore.setWebTrapped(
-        !!pTrav.isWebTrapped,
-        pTrav.escapeProgress || 0,
-        pTrav.escapeRequired || 5,
-        pTrav.webMass || 1,
-        (pTrav.lastEscapeDirection || "") as EscapeDirection
-      );
-    }
-
     // Whole metres only, so the altitude readout re-renders a handful of times per second at most.
     // Frozen once the match is decided: the shaft keeps scrolling through the death cinematic,
     // but the run is over.
     if (!this.runFrozen) {
       overlay.setAltitude(this.currentAltitude());
     }
+  }
+
+  /**
+   * Every rendered frame, including after the match is decided (update() stops ticking once the
+   * game is finished): the HUD's player state and web-trap readout always mirror the sim, and the
+   * web-trap cue is anchored to where the larva is actually drawn.
+   */
+  public render(): void {
+    const pTrav = this.context.stores.get<TraversalStateComponent>("traversal").get(this.context.refs.player);
+    if (!pTrav) return;
+    const playerStore = usePlayerStore.getState();
+
+    this.currentState = pTrav.state;
+    playerStore.setCurrentState(pTrav.state);
+    playerStore.setWebTrapped(
+      !!pTrav.isWebTrapped,
+      pTrav.escapeProgress || 0,
+      pTrav.escapeRequired || 5,
+      pTrav.webMass || 1,
+      (pTrav.lastEscapeDirection || "") as EscapeDirection
+    );
+
+    if (pTrav.isWebTrapped) this.cueFollowFrames = CUE_FOLLOW_FRAMES;
+    if (this.cueFollowFrames > 0) {
+      this.cueFollowFrames--;
+      this.projectLarva();
+    }
+  }
+
+  /** Project the larva through the live camera into 0..1 play-region coordinates (no allocation). */
+  private projectLarva(): void {
+    const scene = this.context.visualQuery.getScene();
+    const camera = scene ? scene.activeCamera : null;
+    if (!camera) return;
+    const node = this.context.visualQuery.getTransformNode(this.context.refs.player);
+    if (node) {
+      this.larvaWorld.copyFrom(node.getAbsolutePosition());
+    } else {
+      const t = this.context.stores.get<TransformComponent>("transform").get(this.context.refs.player);
+      if (!t) return;
+      this.larvaWorld.set(t.x, t.y, t.z);
+    }
+    camera.getViewMatrix().multiplyToRef(camera.getProjectionMatrix(), this.viewProj);
+    BABYLON.Vector3.ProjectToRef(
+      this.larvaWorld,
+      BABYLON.Matrix.IdentityReadOnly,
+      this.viewProj,
+      this.unitViewport,
+      this.larvaScreen
+    );
+    const x = this.larvaScreen.x;
+    const y = this.larvaScreen.y;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    usePlayerStore
+      .getState()
+      .setLarvaAnchor(
+        Math.round(Math.max(0, Math.min(1, x)) * ANCHOR_STEPS) / ANCHOR_STEPS,
+        Math.round(Math.max(0, Math.min(1, y)) * ANCHOR_STEPS) / ANCHOR_STEPS
+      );
   }
 
   private registerSubscriptions(): void {

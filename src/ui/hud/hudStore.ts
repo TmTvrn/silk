@@ -16,6 +16,13 @@ export interface PlayerState {
   lineStrikes: number;
   /** The line has snapped (any player death): every LINE pip shows broken until GAME_RESET. */
   lineSnapped: boolean;
+  /**
+   * The larva's on-screen position as a 0..1 fraction of the play region (x from the left, y from
+   * the top), projected through the live camera by HudSyncSystem while the web-trap cue is up.
+   */
+  larvaScreenX: number;
+  larvaScreenY: number;
+  setLarvaAnchor: (x: number, y: number) => void;
   setLineStrikes: (strikes: number) => void;
   snapLine: () => void;
   setPlayerHp: (hp: number, maxHp: number) => void;
@@ -129,7 +136,9 @@ const PLAYER_RESET = {
   lastEscapeDirection: "" as EscapeDirection,
   webMass: 1,
   lineStrikes: 0,
-  lineSnapped: false
+  lineSnapped: false,
+  larvaScreenX: 0.5,
+  larvaScreenY: 0.5
 };
 
 /** Matches the spawned Weaver's HealthComponent (GameDirectorSystem falls back to 200 too). */
@@ -170,6 +179,8 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   setLineStrikes: (strikes) =>
     set((state) => (state.lineStrikes === strikes ? {} : { lineStrikes: strikes })),
   snapLine: () => set((state) => (state.lineSnapped ? {} : { lineSnapped: true })),
+  setLarvaAnchor: (x, y) =>
+    set((state) => (state.larvaScreenX === x && state.larvaScreenY === y ? {} : { larvaScreenX: x, larvaScreenY: y })),
   setPlayerHp: (hp, maxHp) =>
     set((state) => {
       void maxHp;

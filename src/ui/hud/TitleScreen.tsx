@@ -4,6 +4,7 @@ import { Unlock, Loader2 } from "lucide-react";
 import { useOverlayStore, useInputStore } from "./hudStore";
 import { useCursorStore } from "../cursor/useCursorStore";
 import { GameEvent } from "../../core/events/GameEvents";
+import { SourceLinks } from "./SourceLinks";
 
 /**
  * Title / gesture gate. The SILK wordmark is drawn as stroked silk thread; the stem of the "I"
@@ -249,6 +250,9 @@ export const TitleScreen: React.FC<{ useWasd: boolean }> = ({ useWasd }) => {
       </div>
 
       <div className="silk-title-spacer" />
+
+      {/* Quiet footer: project links and the record reset live here, never on an end screen. */}
+      <SourceLinks variant="title" />
 
       <div className="silk-boot-strip" aria-label="Boot progress">
         <div className="silk-boot-stages">
