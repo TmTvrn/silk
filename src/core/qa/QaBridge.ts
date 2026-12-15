@@ -70,6 +70,10 @@ export function installQaBridge(engine: Engine): void {
   let primedTension: number | null = null;
   const heldKeys = new Set<KeyName>();
   const eventCounts: Record<string, number> = {};
+  const damageSources: Record<string, number> = {};
+  context.broker.subscribe(GameEvent.PLAYER_DAMAGED, (p) => {
+    if (p && p.amount > 0) damageSources[p.source] = (damageSources[p.source] ?? 0) + p.amount;
+  });
 
   for (const ev of Object.values(GameEvent)) {
     if (ev === GameEvent.GAME_BOOT_PROGRESS || ev === GameEvent.TETHER_TENSION_CHANGE) continue;
@@ -172,14 +176,20 @@ export function installQaBridge(engine: Engine): void {
         if (p.isStuck) projectilesStuck++;
       }
     }
+    const hazards: { kind: string; x: number | null; y: number | null }[] = [];
     let wallBugs = 0;
-    for (const [, b] of stores.get<WallBugComponent>("wallBug").entries()) {
-      if (b.state !== "INACTIVE") wallBugs++;
+    for (const [id, b] of stores.get<WallBugComponent>("wallBug").entries()) {
+      if (b.state !== "INACTIVE") {
+        wallBugs++;
+        const t = transforms.get(id);
+        hazards.push({ kind: "wallBug", x: round(t?.x ?? b.x, 2), y: round(t?.y ?? b.y, 2) });
+      }
     }
     let spikeBugs = 0;
-    for (const [, b] of stores.get<SpikeBugComponent>("spikeBug").entries()) {
-      void b;
+    for (const [id, b] of stores.get<SpikeBugComponent>("spikeBug").entries()) {
       spikeBugs++;
+      const t = transforms.get(id);
+      hazards.push({ kind: "spikeBug", x: round(t?.x ?? b.x, 2), y: round(t?.y ?? b.y, 2) });
     }
     let healthBugs = 0;
     for (const [, b] of stores.get<HealthBugComponent>("healthBug").entries()) {
@@ -253,8 +263,10 @@ export function installQaBridge(engine: Engine): void {
         wallBugs,
         spikeBugs,
         healthBugs,
-        pendingParticleRequests
+        pendingParticleRequests,
+        hazards
       },
+      playerDamageBySource: { ...damageSources },
       hud: {
         bootStatus: overlay.bootStatus,
         awaitingGesture: overlay.awaitingGesture,
@@ -293,6 +305,7 @@ export function installQaBridge(engine: Engine): void {
     reseedQaRandom(seed);
     if (director) await director.forceReset();
     for (const k of Object.keys(eventCounts)) delete eventCounts[k];
+    for (const k of Object.keys(damageSources)) delete damageSources[k];
     primedTension = null;
     // Settle one tick so HUD stores and transforms reflect the respawned actors.
     stepSim(FIXED_STEP);

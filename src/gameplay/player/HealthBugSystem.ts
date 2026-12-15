@@ -21,6 +21,7 @@ import { WEB_SPLAT_STRATEGY } from "../juice/ParticleStrategies";
 import { PlayerStateUtils } from "./states/PlayerStateUtils";
 import { MaterializeImplosionStrategy } from "../juice/ParticleStrategies";
 import { HealthBugPool } from "./HealthBugPool";
+import { computePlayBand, createPlayBand } from "../juice/PlayfieldBounds";
 import { getHealthBugVisualRig } from "../../visual/mesh/FaunaVisualFactory";
 import * as BABYLON from "@babylonjs/core";
 
@@ -37,6 +38,7 @@ export class HealthBugSystem implements ISystem {
   private readonly LANES = [-5.0, -3.0, -1.0, 0.0, 1.0, 3.0, 5.0];
   private lastSelectedLaneIndex = -1;
   private lastSpawnedX = -999.0;
+  private readonly band = createPlayBand();
 
   private _tracker = new SubscriptionTracker();
   private activeHealParticles: { mesh: BABYLON.Mesh; life: number }[] = [];
@@ -528,7 +530,10 @@ export class HealthBugSystem implements ISystem {
       ? scene.activeCamera.position.y
       : POST_PROCESSING_PRESETS.CAMERA.DEFAULT_TARGET.y;
 
-    const startY = cameraY - 28.0;
+    // Enter from just below the bottom HUD bar (not deep under it), so the materialise burst
+    // is seen and the bug is never parked under the cabinet.
+    computePlayBand(scene, this.band);
+    const startY = Math.max(cameraY - 28.0, this.band.bottom - 1.6);
 
     const activeUpMinions = [];
     const transforms = this.context.stores.get<TransformComponent>("transform");

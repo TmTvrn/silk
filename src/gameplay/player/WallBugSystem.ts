@@ -5,6 +5,8 @@ import { SystemPhase, InitPhase } from "../../contracts/SystemPhase";
 import { SystemContext } from "../../core/engine/SystemContext";
 import {
   TransformComponent,
+  TraversalStateComponent,
+  SpikeBugComponent,
   WallBugComponent,
   StickySurfaceComponent,
   ProjectileComponent,
@@ -12,8 +14,14 @@ import {
   ParticleRequestComponent
 } from "../../core/ecs/Components";
 import { MaterializeImplosionStrategy } from "../juice/ParticleStrategies";
+import {
+  computeHazardPressure,
+  computePlayBand,
+  createPlayBand,
+  isWeaverBerserk
+} from "../juice/PlayfieldBounds";
 
-import { POST_PROCESSING_PRESETS } from "../../core/engine/ArenaConfig";
+import { ARENA_CONFIG } from "../../core/engine/ArenaConfig";
 import { GameEvent } from "../../core/events/GameEvents";
 import { FaunaVisualFactory } from "../../visual/mesh/FaunaVisualFactory";
 import * as BABYLON from "@babylonjs/core";
@@ -22,24 +30,32 @@ interface PooledBug {
   entityId: number;
   rootNode: BABYLON.TransformNode;
   active: boolean;
+  meshes: BABYLON.AbstractMesh[];
+  /** > 0 while the bug burrows back into the wall at the bottom of the play band. */
+  leaving: number;
 }
+
+/** Wall bugs ride the side walls (never mid-shaft), spikes facing into the shaft. */
+const WALL_X = ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X;
+const LEAVE_TIME = 0.35;
+/** Gap kept between a fresh spawn and the HUD bar / other bugs on the same wall. */
+const SPAWN_MARGIN = 0.4;
 
 export class WallBugSystem implements ISystem {
   readonly phase = SystemPhase.Gameplay;
   readonly initPhase = InitPhase.Gameplay;
 
   private spawnTimer = 0.0;
-  private readonly spawnInterval = 3.2;
+  private wasEnabled = false;
+  private spawnedThisMatch = 0;
+  private sideToggle = 1;
+  private readonly band = createPlayBand();
   private bugMaterial: BABYLON.PBRMaterial | null = null;
   private eyeMaterial: BABYLON.StandardMaterial | null = null;
   private _tracker = new SubscriptionTracker();
 
   private bugPool: PooledBug[] = [];
-  private readonly POOL_SIZE = 2;
-
-  private laneBag: number[] = [];
-  private readonly LANES = [-5.0, -3.0, -1.0, 0.0, 1.0, 3.0, 5.0];
-  private lastSelectedLaneIndex = -1;
+  private readonly POOL_SIZE = 3;
 
   constructor(private context: SystemContext) {}
 
@@ -74,7 +90,9 @@ export class WallBugSystem implements ISystem {
       this.bugPool.push({
         entityId: bugId,
         rootNode: bugRoot,
-        active: false
+        active: false,
+        meshes: bugRoot.getChildMeshes(false),
+        leaving: 0
       });
     }
 
@@ -84,8 +102,9 @@ export class WallBugSystem implements ISystem {
       this.context.broker.subscribe(GameEvent.GAME_RESET, () => {
         this.clearAllBugs();
         this.spawnTimer = 0.0;
-        this.laneBag = [];
-        this.lastSelectedLaneIndex = -1;
+        this.wasEnabled = false;
+        this.spawnedThisMatch = 0;
+        this.sideToggle = 1;
       })
     );
 
@@ -102,34 +121,65 @@ export class WallBugSystem implements ISystem {
     );
   }
 
+  /** Spawn cadence (s) and simultaneous cap scale with hazard pressure (hits, altitude, berserk). */
+  private getSpawnInterval(pressure: number): number {
+    return 4.8 - 1.9 * pressure;
+  }
+
+  private getMaxActive(pressure: number): number {
+    let cap = 1;
+    if (pressure >= 0.3) cap++;
+    if (isWeaverBerserk(this.context)) cap++;
+    return Math.min(this.POOL_SIZE, cap);
+  }
+
+  /** On-screen descent speed: slower than the scroll so a bug stays readable on its wall. */
+  private getDescentSpeed(pressure: number): number {
+    return 4.6 + 2.4 * pressure;
+  }
+
   public update(dt: number): void {
     const scene = this.context.visualQuery.getScene();
     if (!scene) return;
 
     const healthStore = this.context.stores.get<HealthComponent>("health");
     const wHealth = healthStore.get(this.context.refs.weaver);
+    computePlayBand(scene, this.band);
+    const pressure = computeHazardPressure(this.context);
 
-    const isSpawningEnabled = this.context.runtime.wallBugsSpawningAllowed &&
+    const isSpawningEnabled = !!(
+      this.context.runtime.wallBugsSpawningAllowed &&
       this.context.runtime.weaverDamageCount >= 1 &&
       wHealth &&
-      wHealth.current > 0;
+      wHealth.current > 0
+    );
 
     if (isSpawningEnabled) {
+      const interval = this.getSpawnInterval(pressure);
+      if (!this.wasEnabled) {
+        // First wall bug lands shortly after the first hit: pressure answers the player's blow.
+        this.spawnTimer = Math.max(this.spawnTimer, interval - 0.9);
+      }
       this.spawnTimer += dt;
-      const activeCount = this.bugPool.filter((p) => p.active).length;
+      let activeCount = 0;
+      for (let i = 0; i < this.bugPool.length; i++) if (this.bugPool[i].active) activeCount++;
 
-      if (this.spawnTimer >= this.spawnInterval && activeCount < this.POOL_SIZE) {
-        this.spawnTimer = 0.0;
-        this.spawnBugFromPool();
+      if (this.spawnTimer >= interval && activeCount < this.getMaxActive(pressure)) {
+        if (this.spawnBugFromPool()) {
+          this.spawnTimer = 0.0;
+        } else {
+          // Spawn blocked (player or another bug in the way): retry shortly.
+          this.spawnTimer = interval - 0.4;
+        }
       }
     }
+    this.wasEnabled = isSpawningEnabled;
 
-    const cameraY = scene.activeCamera
-      ? scene.activeCamera.position.y
-      : POST_PROCESSING_PRESETS.CAMERA.DEFAULT_TARGET.y;
     const currentScrollSpeed = this.context.runtime.currentScrollSpeed;
+    const descent = this.getDescentSpeed(pressure);
     const transformStore = this.context.stores.get<TransformComponent>("transform");
     const bugStore = this.context.stores.get<WallBugComponent>("wallBug");
+    const stickyStore = this.context.stores.get<StickySurfaceComponent>("stickySurface");
 
     for (let i = 0; i < this.bugPool.length; i++) {
       const pBug = this.bugPool[i];
@@ -139,12 +189,24 @@ export class WallBugSystem implements ISystem {
       const trans = transformStore.get(pBug.entityId);
       if (!bug || !trans) continue;
 
-      const extraCrawlSpeed = 3.42;
-      bug.y -= (currentScrollSpeed + extraCrawlSpeed) * dt;
+      // Relative to the wall it crawls down; relative to the screen it drifts down slower
+      // than the scroll, so it stays on its wall inside the play band for several seconds.
+      bug.speed = descent - currentScrollSpeed;
+      const sticky = stickyStore.get(pBug.entityId);
+      if (sticky) sticky.speed = bug.speed;
+      bug.y -= descent * dt;
 
-      if (bug.y < cameraY - 24.0) {
-        this.recycleBug(pBug);
-        continue;
+      if (pBug.leaving > 0) {
+        pBug.leaving -= dt;
+        const k = Math.max(0, pBug.leaving / LEAVE_TIME);
+        for (let m = 0; m < pBug.meshes.length; m++) pBug.meshes[m].visibility = k;
+        if (pBug.leaving <= 0) {
+          this.recycleBug(pBug);
+          continue;
+        }
+      } else if (bug.y - bug.height * 0.5 < this.band.bottom + 0.2 || bug.y < this.band.cameraY - 40) {
+        // Burrow back into the wall before sliding under the bottom HUD bar.
+        this.beginLeaving(pBug, bug);
       }
 
       trans.x = bug.x;
@@ -159,10 +221,10 @@ export class WallBugSystem implements ISystem {
 
       pBug.rootNode.getChildren().forEach((child) => {
         if (child.name === "left_spikes") {
-          child.setEnabled(bug.spikedSide === "LEFT");
+          child.setEnabled(bug.spikedSide === "LEFT" && !bug.spikesDisarmed);
         }
         if (child.name === "right_spikes") {
-          child.setEnabled(bug.spikedSide === "RIGHT");
+          child.setEnabled(bug.spikedSide === "RIGHT" && !bug.spikesDisarmed);
         }
         if (child.name === "left_safety") {
           child.setEnabled(bug.spikedSide === "RIGHT" || bug.spikedSide === "NONE");
@@ -174,58 +236,88 @@ export class WallBugSystem implements ISystem {
     }
   }
 
-  private getNextLane(): number {
-    if (this.laneBag.length === 0) {
-      this.refillLaneBag();
+  private beginLeaving(pBug: PooledBug, bug: WallBugComponent): void {
+    pBug.leaving = LEAVE_TIME;
+    const sticky = this.context.stores.get<StickySurfaceComponent>("stickySurface").get(pBug.entityId);
+    if (sticky) sticky.isActive = false;
+    const reqStore = this.context.stores.get<ParticleRequestComponent>("particleRequest");
+    if (reqStore) {
+      const reqId = this.context.world.create();
+      reqStore.add(reqId, {
+        strategy: new MaterializeImplosionStrategy(
+          bug.spikedSide === "NONE" ? new BABYLON.Color3(0.95, 0.42, 0.08) : new BABYLON.Color3(0.95, 0.12, 0.12)
+        ),
+        x: bug.x,
+        y: bug.y,
+        z: 0
+      });
     }
-    const laneIndex = this.laneBag.pop()!;
-    this.lastSelectedLaneIndex = laneIndex;
-    return this.LANES[laneIndex];
   }
 
-  private refillLaneBag(): void {
-    const indices = [0, 1, 2, 3, 4, 5, 6];
-
-    for (let i = indices.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const temp = indices[i];
-      indices[i] = indices[j];
-      indices[j] = temp;
+  /**
+   * Pick the wall for the next bug: alternate, but prefer the wall with fewer spike bugs on it
+   * and never materialise on top of (or right above) a player clinging to that wall.
+   */
+  private chooseSide(spawnY: number, halfH: number): number {
+    const transforms = this.context.stores.get<TransformComponent>("transform");
+    const spikeStore = this.context.stores.get<SpikeBugComponent>("spikeBug");
+    let spikesLeft = 0;
+    let spikesRight = 0;
+    for (const [, sb] of spikeStore.entries()) {
+      if (sb.x < 0) spikesLeft++;
+      else spikesRight++;
     }
+    const pT = transforms.get(this.context.refs.player);
+    const trav = this.context.stores.get<TraversalStateComponent>("traversal").get(this.context.refs.player);
 
-    if (indices[indices.length - 1] === this.lastSelectedLaneIndex && indices.length > 1) {
-      const temp = indices[indices.length - 1];
-      indices[indices.length - 1] = indices[0];
-      indices[0] = temp;
-    }
+    const blocked = (side: number): boolean => {
+      if (pT && Math.sign(pT.x) === side && Math.abs(pT.x) > WALL_X - 3.0) {
+        const clinging = !!trav && trav.state === "WALL_STICKING";
+        if ((clinging || Math.abs(pT.x) > WALL_X - 1.5) && pT.y > spawnY - halfH - 5.0) return true;
+      }
+      for (let i = 0; i < this.bugPool.length; i++) {
+        const other = this.bugPool[i];
+        if (!other.active) continue;
+        const ob = this.context.stores.get<WallBugComponent>("wallBug").get(other.entityId);
+        if (!ob || Math.sign(ob.x) !== side) continue;
+        if (Math.abs(ob.y - spawnY) < ob.height * 0.5 + halfH + 2.0) return true;
+      }
+      return false;
+    };
 
-    this.laneBag = indices;
+    let preferred = this.sideToggle;
+    if (spikesLeft !== spikesRight) preferred = spikesLeft < spikesRight ? -1 : 1;
+    if (!blocked(preferred)) return preferred;
+    if (!blocked(-preferred)) return -preferred;
+    return 0;
   }
 
-  private spawnBugFromPool(): void {
+  private spawnBugFromPool(): boolean {
     const scene = this.context.visualQuery.getScene();
-    if (!scene) return;
+    if (!scene) return false;
 
     const pBug = this.bugPool.find((p) => !p.active);
-    if (!pBug) return;
+    if (!pBug) return false;
 
-    const cameraY = scene.activeCamera
-      ? scene.activeCamera.position.y
-      : POST_PROCESSING_PRESETS.CAMERA.DEFAULT_TARGET.y;
-
-    const startY = cameraY + 28.0;
-    const startX = this.getNextLane();
-
-    const heightScale = 1.0 + Math.random() * 0.6;
+    computePlayBand(scene, this.band);
+    const heightScale = 0.9 + Math.random() * 0.4;
     const finalHeight = 7.2 * heightScale;
     const finalWidth = 1.15;
+    // Materialise fully inside the play band, just under the top HUD bar.
+    const startY = this.band.top - finalHeight * 0.5 - SPAWN_MARGIN;
 
-    const rand = Math.random();
-    
-    const isSpikedAllowed = this.context.runtime.weaverDamageCount >= 3;
-    const spikedSide: "LEFT" | "RIGHT" | "NONE" = isSpikedAllowed
-      ? (rand < 0.45 ? "LEFT" : rand < 0.9 ? "RIGHT" : "NONE")
-      : "NONE";
+    const side = this.chooseSide(startY, finalHeight * 0.5);
+    if (side === 0) return false;
+    this.sideToggle = -side;
+    const startX = side * WALL_X;
+
+    // Spikes always face into the shaft. The first bug after the opening hit is armed so the
+    // fight visibly escalates; later ones arm more often as pressure rises.
+    const pressure = computeHazardPressure(this.context);
+    const armChance = 0.45 + 0.35 * pressure;
+    const armed = this.spawnedThisMatch === 0 || Math.random() < armChance;
+    const spikedSide: "LEFT" | "RIGHT" | "NONE" = armed ? (side > 0 ? "LEFT" : "RIGHT") : "NONE";
+    this.spawnedThisMatch++;
 
     this.context.stores.get<TransformComponent>("transform").add(pBug.entityId, {
       x: startX,
@@ -250,13 +342,14 @@ export class WallBugSystem implements ISystem {
       prevScaleZ: 1.0
     });
 
+    const relSpeed = this.getDescentSpeed(pressure) - this.context.runtime.currentScrollSpeed;
     this.context.stores.get<WallBugComponent>("wallBug").add(pBug.entityId, {
       state: "CRAWLING_DOWN",
       x: startX,
       y: startY,
       width: finalWidth,
       height: finalHeight,
-      speed: 3.42,
+      speed: relSpeed,
       gaitPhase: 0.0,
       spikedSide
     });
@@ -265,7 +358,7 @@ export class WallBugSystem implements ISystem {
       isActive: true,
       width: finalWidth,
       height: finalHeight,
-      speed: 3.42
+      speed: relSpeed
     });
 
     pBug.rootNode.getChildren().forEach((child) => {
@@ -283,7 +376,8 @@ export class WallBugSystem implements ISystem {
       }
     });
 
-pBug.active = true;
+    pBug.active = true;
+    pBug.leaving = 0;
     pBug.rootNode.position.set(startX, startY, 0);
     pBug.rootNode.setEnabled(true);
     triggerMeshFadeIn(pBug.rootNode, 0.4);
@@ -302,10 +396,13 @@ pBug.active = true;
         z: 0
       });
     }
+    return true;
   }
 
   private recycleBug(pBug: PooledBug): void {
     pBug.active = false;
+    pBug.leaving = 0;
+    for (let m = 0; m < pBug.meshes.length; m++) pBug.meshes[m].visibility = 1;
     pBug.rootNode.setEnabled(false);
     pBug.rootNode.position.set(0, -999, 0);
 

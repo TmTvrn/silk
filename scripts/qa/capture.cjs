@@ -136,13 +136,23 @@ async function main() {
   // ── Shared helpers ─────────────────────────────────────────────────────
   const struggle = ["up", "down", "left", "right"];
 
-  // Real input only. Commit to one wall per attempt, hold into it, struggle free if webbed.
+  // Real input only, played like a careful human: commit to one wall, hold into it,
+  // struggle free if webbed, avoid walls with a hazard crawling nearby, and let go
+  // (drop off) when a hazard on our wall closes in.
+  const WALL_X = 10.5;
+  const hazardNear = (s, side, range) =>
+    (s.entities.hazards || []).some(
+      (h) => h.x !== null && h.y !== null && Math.sign(h.x) === side && Math.abs(h.x) > WALL_X && Math.abs(h.y - (s.player.y || 0)) < range
+    );
   async function chargeAttempt(maxSeconds) {
     let s = await qa("snapshot");
     // Cling to the wall on the Weaver's side (reachable on a short rope); as the Weaver
-    // patrols away the rope stretches and tension builds.
+    // patrols away the rope stretches and tension builds. Skip a wall with a hazard nearby.
     let dir = (s.weaver.x || 0) > 0 ? "right" : "left";
-    const res = { dir, best: 0, reached: false, escapes: 0, flips: 0 };
+    if (hazardNear(s, dir === "right" ? 1 : -1, 7) && !hazardNear(s, dir === "right" ? -1 : 1, 7)) {
+      dir = dir === "right" ? "left" : "right";
+    }
+    const res = { dir, best: 0, reached: false, escapes: 0, flips: 0, bails: 0 };
     const iters = Math.round(maxSeconds / 0.2);
     let airborneIters = 0;
     for (let i = 0; i < iters; i++) {
@@ -161,6 +171,14 @@ async function main() {
         await qa("setKeys", {});
         await qa("stepSim", 0.1);
         res.escapes++;
+        continue;
+      }
+      if (s.player.state === "WALL_STICKING" && hazardNear(s, Math.sign(s.player.x || 0), 4.5)) {
+        // Hazard closing in on our wall: let go and swing for the other side.
+        await qa("setKeys", {});
+        await qa("stepSim", 0.3);
+        dir = (s.player.x || 0) > 0 ? "left" : "right";
+        res.bails++;
         continue;
       }
       await qa("setKeys", { [dir]: true });
@@ -199,7 +217,8 @@ async function main() {
       primedFixture: primed,
       hit: hit.fired,
       weaverHpAfter: post.weaver.hp,
-      playerHpAfter: post.player.hp
+      playerHpAfter: post.player.hp,
+      playerDamageBySource: post.playerDamageBySource
     };
     fight.push(entry);
     return entry;

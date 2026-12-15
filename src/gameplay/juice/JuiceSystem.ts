@@ -28,15 +28,23 @@ const MAX_PARTICLES = 420;
 const MAX_RINGS = 8;
 
 /** Fling motion trail: sampled in sim time so it follows the real arc even under QA stepping. */
-const TRAIL_CAPACITY = 30;
-const TRAIL_LIFE = 0.34;
+const TRAIL_CAPACITY = 36;
+const TRAIL_LIFE = 0.42;
 const TRAIL_MIN_SPEED = 13.0;
-const TRAIL_HEAD_HALF_WIDTH = 0.62;
+/** Bold comet trail: soft sheath + bright core, thickest just behind the larva. */
+const TRAIL_GLOW_HALF_WIDTH = 2.0;
+const TRAIL_CORE_HALF_WIDTH = 0.78;
+/** Drawn just behind the larva's centre plane so the hero's own body always occludes it. */
+const TRAIL_Z = 0.45;
+/** Burst origin on the visible carapace (the collision radius sits outside the body shell). */
+const IMPACT_CARAPACE_FRACTION = 0.78;
 
 interface GlowParticle extends GlowParticleSpec {
   active: boolean;
   age: number;
   angle: number;
+  length: number;
+  depthTested: boolean;
 }
 
 interface ShockRing {
@@ -69,6 +77,7 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
   private nextRing = 0;
 
   private dotBatch: GlowSpriteBatch | null = null;
+  private backBatch: GlowSpriteBatch | null = null;
   private shardBatch: GlowSpriteBatch | null = null;
   private ringBatch: GlowRings | null = null;
   private trailRibbon: GlowRibbon | null = null;
@@ -84,6 +93,9 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
   private readonly _origin = new BABYLON.Vector3();
   private readonly _tracker = new SubscriptionTracker();
   private legacyTrailHidden: BABYLON.TrailMesh | null = null;
+  private camX = 0;
+  private camY = 0;
+  private camDist = 38;
 
   constructor(private context: SystemContext) {}
 
@@ -116,7 +128,9 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
         b1: 0,
         shard: false,
         spin: 0,
-        aspect: 1
+        aspect: 1,
+        length: 0,
+        depthTested: false
       });
     }
     for (let i = 0; i < MAX_RINGS; i++) {
@@ -139,10 +153,11 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     }
 
     this.dotBatch = new GlowSpriteBatch("juiceGlowDots", scene, MAX_PARTICLES, "dot", true);
+    this.backBatch = new GlowSpriteBatch("juiceBackGlow", scene, 48, "dot", false);
     this.shardBatch = new GlowSpriteBatch("juiceGlowShards", scene, 128, "shard", true);
     this.ringBatch = new GlowRings("juiceShockRing", scene, MAX_RINGS);
-    this.trailRibbon = new GlowRibbon("flingTrailGlow", scene, TRAIL_CAPACITY + 1, 4.0);
-    this.trailCore = new GlowRibbon("flingTrailCore", scene, TRAIL_CAPACITY + 1, 26.0);
+    this.trailRibbon = new GlowRibbon("flingTrailGlow", scene, TRAIL_CAPACITY + 1, 3.2);
+    this.trailCore = new GlowRibbon("flingTrailCore", scene, TRAIL_CAPACITY + 1, 2.6);
 
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.WEAVER_DAMAGED, (payload) => {
@@ -218,7 +233,13 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     p.shard = spec.shard;
     p.spin = spec.spin;
     p.aspect = spec.aspect;
-    p.angle = vrand() * Math.PI * 2;
+    p.length = spec.length ?? 0;
+    p.depthTested = spec.depthTested ?? false;
+    // Streaks keep their launch heading even once drag has bled their speed away.
+    p.angle =
+      !spec.shard && (spec.vx !== 0 || spec.vy !== 0)
+        ? Math.atan2(spec.vy, spec.vx)
+        : vrand() * Math.PI * 2;
   }
 
   public emitRawParticle(
@@ -253,6 +274,8 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     p.spin = 0;
     p.aspect = 1;
     p.angle = 0;
+    p.length = 0;
+    p.depthTested = false;
   }
 
   public emitRing(
@@ -294,38 +317,45 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     let nx = 0;
     let ny = -1;
     let cx = wT.x;
-    let cy = wT.y;
-    let dirX = 0;
-    let dirY = 1;
+    let cy = wT.y - radius * IMPACT_CARAPACE_FRACTION;
+    let larvaDistance = 2.2;
 
     if (pT) {
       const dx = pT.x - wT.x;
       const dy = pT.y - wT.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > 0.001 && dist < radius + 6.0) {
-        // A real contact: burst on the carapace facing the larva.
+      if (dist > 0.001 && dist < radius + 8.0) {
+        // A real contact: burst on the visible carapace facing the larva.
         nx = dx / dist;
         ny = dy / dist;
-        cx = wT.x + nx * radius * 0.85;
-        cy = wT.y + ny * radius * 0.85;
+        const r = radius * IMPACT_CARAPACE_FRACTION;
+        cx = wT.x + nx * r;
+        cy = wT.y + ny * r;
+        larvaDistance = Math.max(0.8, dist - r);
       }
-      const pV = this.context.stores
-        .get<KinematicVelocityComponent>("velocity")
-        .get(this.context.refs.player);
-      const speed = pV ? Math.sqrt(pV.x * pV.x + pV.y * pV.y) : 0;
-      if (pV && speed > 1.0) {
-        dirX = pV.x / speed;
-        dirY = pV.y / speed;
-      } else {
-        dirX = -nx;
-        dirY = -ny;
+    }
+
+    // Incoming direction from the trail's recorded arc (the collision has already applied
+    // the rebound to the larva's velocity, so the velocity no longer says where it came from).
+    let inX = -nx;
+    let inY = -ny;
+    if (this.trailCount >= 3) {
+      const a = this.trail[(this.trailHead - 1 + TRAIL_CAPACITY) % TRAIL_CAPACITY];
+      const b = this.trail[(this.trailHead - Math.min(this.trailCount, 5) + TRAIL_CAPACITY) % TRAIL_CAPACITY];
+      const ddx = a.x - b.x;
+      const ddy = a.y - b.y;
+      const l = Math.sqrt(ddx * ddx + ddy * ddy);
+      if (l > 0.5 && (ddx * nx + ddy * ny) / l < -0.1) {
+        inX = ddx / l;
+        inY = ddy / l;
       }
     }
 
     this.impactStrategy.normalX = nx;
     this.impactStrategy.normalY = ny;
-    this.impactStrategy.dirX = dirX;
-    this.impactStrategy.dirY = dirY;
+    this.impactStrategy.dirX = inX;
+    this.impactStrategy.dirY = inY;
+    this.impactStrategy.larvaDistance = larvaDistance;
     this.impactStrategy.power = amount >= 20 ? 1.0 : 0.65;
     this._origin.set(cx, cy, 0);
     this.impactStrategy.emit(this, this._origin);
@@ -383,6 +413,8 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     p.spin = 0;
     p.aspect = 1;
     p.angle = 0;
+    p.length = 0;
+    p.depthTested = false;
   }
 
   // ── Simulation ────────────────────────────────────────────────────────────
@@ -452,7 +484,7 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     s.x = pT.x;
     s.y = pT.y;
     s.age = 0;
-    s.hot = trav.state === "LAUNCHING" && (trav.launchPower ?? 0) >= 0.8 ? 1 : 0;
+    s.hot = trav.state === "LAUNCHING" && ((trav.flingStage ?? 0) >= 3 || (trav.launchPower ?? 0) >= 0.8) ? 1 : 0;
     this.trailHead = (this.trailHead + 1) % TRAIL_CAPACITY;
     this.trailCount = Math.min(TRAIL_CAPACITY, this.trailCount + 1);
   }
@@ -461,12 +493,15 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
 
   public render(): void {
     this.hideLegacyTrailMesh();
-    if (!this.dotBatch || !this.shardBatch || !this.ringBatch) return;
+    if (!this.dotBatch || !this.shardBatch || !this.ringBatch || !this.backBatch) return;
 
     const dots = this.dotBatch;
+    const back = this.backBatch;
     const shards = this.shardBatch;
     dots.begin();
+    back.begin();
     shards.begin();
+    this.refreshCameraFrame();
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       if (!p.active) continue;
@@ -478,15 +513,23 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
       const b = (p.b0 + (p.b1 - p.b0) * t) * fade;
       if (p.shard) {
         shards.push(p.x, p.y, p.z, p.angle, size * p.aspect, size, r, g, b);
-      } else if (p.stretch > 0) {
+      } else if (p.depthTested) {
+        // Behind the gameplay plane: push out from the view axis so it lines up on screen.
+        const f = (this.camDist + p.z) / this.camDist;
+        const bx = this.camX + (p.x - this.camX) * f;
+        const by = this.camY + (p.y - this.camY) * f;
+        back.push(bx, by, p.z, 0, size * f, size * f, r, g, b);
+      } else if (p.stretch > 0 || p.length > 0) {
         const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
-        const angle = speed > 0.01 ? Math.atan2(p.vy, p.vx) : p.angle;
-        dots.push(p.x, p.y, p.z, angle, size + speed * p.stretch, size, r, g, b);
+        const angle = speed > 0.05 ? Math.atan2(p.vy, p.vx) : p.angle;
+        const len = size + speed * p.stretch + p.length * (1 - t);
+        dots.push(p.x, p.y, p.z, angle, len, size, r, g, b);
       } else {
         dots.push(p.x, p.y, p.z, 0, size, size, r, g, b);
       }
     }
     dots.end();
+    back.end();
     shards.end();
 
     const rings = this.ringBatch;
@@ -498,13 +541,21 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
       const ease = 1 - (1 - t) * (1 - t) * (1 - t);
       const radius = ring.r0 + (ring.r1 - ring.r0) * ease;
       const fade = (1 - t) * (1 - t);
-      // Crisp band that thins as it expands.
-      const halfWidth = (0.2 + ring.r1 * 0.035) * (1 - 0.5 * t);
+      // Crisp, thin band that thins further as it expands.
+      const halfWidth = (0.13 + ring.r1 * 0.018) * (1 - 0.5 * t);
       rings.pushRing(ring.x, ring.y, ring.z, radius, halfWidth, ring.cr * fade, ring.cg * fade, ring.cb * fade);
     }
     rings.end();
 
     this.renderTrail();
+  }
+
+  private refreshCameraFrame(): void {
+    const scene = this.context.visualQuery.getScene();
+    const camera = scene ? scene.activeCamera : null;
+    this.camX = camera ? camera.position.x : 0;
+    this.camY = camera ? camera.position.y : 0;
+    this.camDist = camera ? Math.max(1, -camera.position.z) : 38;
   }
 
   private renderTrail(): void {
@@ -526,11 +577,13 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
 
     glow.begin();
     core.begin();
+    const trailF = (this.camDist + TRAIL_Z) / this.camDist;
     const total = this.trailCount + 1;
     for (let i = 0; i < total; i++) {
       let x: number;
       let y: number;
       let age: number;
+      let sampleHot = hot;
       if (i === 0) {
         x = headX;
         y = headY;
@@ -540,17 +593,35 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
         x = s.x;
         y = s.y;
         age = s.age;
+        sampleHot = s.hot;
       }
       const lifeT = Math.min(1, age / TRAIL_LIFE);
       const along = i / (total - 1);
-      const taper = Math.max(0, 1 - Math.max(lifeT, along));
-      const fade = taper * taper;
-      // White-gold head cooling to magenta (overload) or violet (normal) along the tail.
-      const r = hot ? 2.2 - along * 1.0 : 1.7 - along * 1.0;
-      const g = hot ? 1.8 - along * 1.6 : 1.6 - along * 1.3;
-      const b = hot ? 1.2 - along * 0.6 : 2.2 - along * 0.9;
-      glow.addPoint(x, y, -0.3, TRAIL_HEAD_HALF_WIDTH * taper + 0.02, r * 0.45 * fade, g * 0.45 * fade, b * 0.45 * fade);
-      core.addPoint(x, y, -0.35, TRAIL_HEAD_HALF_WIDTH * 0.42 * taper + 0.01, r * fade, g * fade, b * fade);
+      // Comet taper: swells to full width a short way behind the larva, then thins to a
+      // point along the recorded arc while the whole trail fades with age.
+      const swell = Math.min(1, 0.45 + along * 5.0);
+      const taper = Math.max(0, 1 - Math.pow(along, 1.3)) * swell * (1 - lifeT * 0.7);
+      const fade = Math.max(0, (1 - Math.pow(lifeT, 1.3)) * (1 - Math.pow(along, 1.5)));
+      const k = fade * (0.45 + 0.55 * fade);
+      // Stage-3: white-gold head cooling through amber to hot magenta-red.
+      // Lower stages: pearl-white head cooling to silk violet.
+      let r: number;
+      let g: number;
+      let b: number;
+      if (sampleHot) {
+        r = 2.6 - along * 0.6;
+        g = 2.1 - along * 1.9;
+        b = 1.1 + along * 0.35;
+      } else {
+        r = 2.0 - along * 0.9;
+        g = 2.0 - along * 1.4;
+        b = 2.4 - along * 0.5;
+      }
+      // Parallax-correct so the comet head stays glued to the larva anywhere on screen.
+      x = this.camX + (x - this.camX) * trailF;
+      y = this.camY + (y - this.camY) * trailF;
+      glow.addPoint(x, y, TRAIL_Z + 0.05, TRAIL_GLOW_HALF_WIDTH * taper + 0.03, r * 0.42 * k, g * 0.42 * k, b * 0.42 * k);
+      core.addPoint(x, y, TRAIL_Z, TRAIL_CORE_HALF_WIDTH * taper + 0.02, r * k, g * k, b * k);
     }
     glow.end();
     core.end();
@@ -580,6 +651,7 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     for (let i = 0; i < this.rings.length; i++) this.rings[i].active = false;
     this.trailCount = 0;
     if (this.dotBatch) this.dotBatch.clear();
+    if (this.backBatch) this.backBatch.clear();
     if (this.shardBatch) this.shardBatch.clear();
     if (this.ringBatch) this.ringBatch.clear();
     if (this.trailRibbon) this.trailRibbon.clear();
@@ -589,11 +661,13 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
   public dispose(): void {
     this._tracker.clear();
     if (this.dotBatch) this.dotBatch.dispose();
+    if (this.backBatch) this.backBatch.dispose();
     if (this.shardBatch) this.shardBatch.dispose();
     if (this.ringBatch) this.ringBatch.dispose();
     if (this.trailRibbon) this.trailRibbon.dispose();
     if (this.trailCore) this.trailCore.dispose();
     this.dotBatch = null;
+    this.backBatch = null;
     this.shardBatch = null;
     this.ringBatch = null;
     this.trailRibbon = null;

@@ -2,23 +2,61 @@ import { ISystem } from "../../contracts/ISystem";
 import { SystemPhase } from "../../contracts/SystemPhase";
 import { SystemContext } from "../../core/engine/SystemContext";
 import { GameEvent } from "../../core/events/GameEvents";
-import {
-  ARENA_CONFIG,
-  VISUAL_JUICE_CONFIG,
-  POST_PROCESSING_PRESETS
-} from "../../core/engine/ArenaConfig";
+import { ARENA_CONFIG } from "../../core/engine/ArenaConfig";
+import { ActorCosmeticComponent } from "../../core/ecs/Components";
 import * as BABYLON from "@babylonjs/core";
 import { GlowSpriteBatch } from "./GlowSpriteBatch";
 import { GlowRings } from "./GlowRings";
 import { vrand } from "./VisualRandom";
+import { computePlayBand, createPlayBand } from "./PlayfieldBounds";
 
-interface ActiveDebris {
+/**
+ * Weaver death shatter: the boss's OWN parts break apart.
+ *
+ * On WEAVER_DIED the Weaver's visual hierarchy is walked and every readable part (each leg
+ * snapped at the knee into coxa and tibia+foot, the abdomen, thorax and head, the hourglass
+ * marking, each eye, any carapace plates) is cloned into world space with its exact pose. The
+ * original body is hidden and the clones are flung outward with spin, drag and gravity, each
+ * backlit by a red-orange glow so its silhouette reads with a burning edge against a still
+ * readable shaft. A few small glowing chitin fragments and embers ride along; the flash is
+ * small and brief so it frames the break-up instead of replacing it.
+ *
+ * Bounded: clones live until the next reset (~40 meshes sharing the Weaver's geometry and
+ * materials), 18 fragments, 64 embers, two sprite batches and two rings.
+ */
+
+type PartKind = "leg" | "body" | "eye" | "mark";
+
+interface FlyingPart {
+  node: BABYLON.TransformNode;
+  kind: PartKind;
+  vx: number;
+  vy: number;
+  vz: number;
+  spinX: number;
+  spinY: number;
+  spinZ: number;
+  drag: number;
+  /** Glow footprint in the root's local space: centre, long half-axis, and half width. */
+  localCenter: BABYLON.Vector3;
+  localAxis: BABYLON.Vector3;
+  halfWidth: number;
+  glow: number;
+  alive: boolean;
+}
+
+interface Fragment {
   mesh: BABYLON.Mesh;
-  body: BABYLON.PhysicsBody | null;
-  velocity: BABYLON.Vector3;
-  angularVelocity: BABYLON.Vector3;
-  lifeRemaining: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  spinX: number;
+  spinY: number;
+  spinZ: number;
+  life: number;
+  age: number;
   hot: boolean;
+  active: boolean;
 }
 
 interface Ember {
@@ -34,49 +72,63 @@ interface Ember {
   seed: number;
 }
 
-/** Death-shatter tuning (sim seconds / metres). Bounded: 28 shards, 90 embers, 1 draw for FX. */
-const SHATTER_SPEED_MIN = 24.0;
-const SHATTER_SPEED_MAX = 54.0;
-const SHATTER_DRAG = 2.0;
-const SHATTER_GRAVITY = -26.0;
-const SHATTER_SPAWN_SPREAD = 1.25;
-const EMBER_COUNT = 90;
-const FLASH_LIFE = 0.55;
-const RAY_COUNT = 12;
+const PART_GRAVITY = -20.0;
+/** Break-up playback rate (fraction of real time) while the death cinematic slows the sim. */
+const SLOWMO_SHATTER_RATE = 0.55;
+const FRAGMENT_COUNT = 14;
+const FRAGMENT_HOT_COUNT = 2;
+const FRAGMENT_DRAG = 3.4;
+const FRAGMENT_GRAVITY = -26.0;
+const EMBER_COUNT = 44;
+const FLASH_LIFE = 0.16;
+const BACKLIGHT_LIFE = 1.1;
+const RAY_COUNT = 10;
+const RAY_LIFE = 0.75;
 const RING_LIFE = 0.7;
-const SHARD_COOL_TIME = 2.2;
+const COOL_TIME = 2.6;
+/** Glows sit behind the parts (camera looks down +Z), so the parts' silhouettes read on top. */
+const BACK_Z = 3.2;
+const FRONT_Z = -1.6;
 /** Berserk danger accent #ff3b1f and white-gold core. */
 const CHITIN_GLOW = { r: 1.0, g: 0.231, b: 0.122 };
-const CORE_GLOW = { r: 1.0, g: 0.82, b: 0.5 };
+const CORE_GLOW = { r: 1.0, g: 0.78, b: 0.45 };
 
-interface PrebuiltDebris {
-  mesh: BABYLON.Mesh;
-  centroid: BABYLON.Vector3;
-  outward: BABYLON.Vector3;
-  initialScale: BABYLON.Vector3;
-  speedMult: number;
-  lifeMult: number;
-}
+/** Parts that break off on their own (detached from whatever they hang from). */
+const DETACH_PATTERN = /coxa|tibia|femur|hourglass|eye|plate|fang|chelicer|mandible|pedipalp|spinneret|stinger/i;
+/** Decorations that must never fly as debris (auras, telegraph cues, glow cards). */
+const SKIP_PATTERN = /aura|halo|telegraph|aim|reticle|glow|beam|indicator|shadow|cue|tracer|flash/i;
 
 export class WeaverShatterSystem implements ISystem {
   readonly phase = SystemPhase.RenderSync;
 
-  private activeDebrisList: ActiveDebris[] = [];
-  private pooledDebris: PrebuiltDebris[] = [];
-  private debrisMat: BABYLON.PBRMaterial | null = null;
+  private parts: FlyingPart[] = [];
+  private fragments: Fragment[] = [];
   private hotShardMat: BABYLON.PBRMaterial | null = null;
   private chitinShardMat: BABYLON.PBRMaterial | null = null;
   private unsubscribes: (() => void)[] = [];
 
-  private fxDots: GlowSpriteBatch | null = null;
+  private fxBack: GlowSpriteBatch | null = null;
+  private fxFront: GlowSpriteBatch | null = null;
   private fxRings: GlowRings | null = null;
   private hasShattered = false;
   private embers: Ember[] = [];
   private blastX = 0;
   private blastY = 0;
   private blastAge = -1;
+  private cloneSerial = 0;
   private readonly rayAngles = new Float32Array(RAY_COUNT);
   private readonly rayLengths = new Float32Array(RAY_COUNT);
+  private readonly band = createPlayBand();
+  private readonly _q = new BABYLON.Quaternion();
+  private readonly _q2 = new BABYLON.Quaternion();
+  private readonly _v = new BABYLON.Vector3();
+  private readonly _a = new BABYLON.Vector3();
+  private readonly _scale = new BABYLON.Vector3();
+  private readonly _pos = new BABYLON.Vector3();
+  private readonly _rot = new BABYLON.Quaternion();
+  private camX = 0;
+  private camY = 0;
+  private camDist = 38;
 
   constructor(private context: SystemContext) {}
 
@@ -84,33 +136,27 @@ export class WeaverShatterSystem implements ISystem {
     const scene = this.context.visualQuery.getScene();
     if (!scene) return;
 
-    this.debrisMat = new BABYLON.PBRMaterial("debrisMat", scene);
-    this.debrisMat.albedoColor = new BABYLON.Color3(0.1, 0.1, 0.15);
-    this.debrisMat.emissiveColor = new BABYLON.Color3(0.9, 0.1, 0.1);
-    this.debrisMat.emissiveIntensity = 3.5;
-    this.debrisMat.metallic = 0.8;
-    this.debrisMat.roughness = 0.4;
-
     // Molten core splinters: white-gold, self-lit.
     this.hotShardMat = new BABYLON.PBRMaterial("shatterHotShardMat", scene);
     this.hotShardMat.albedoColor = new BABYLON.Color3(0.9, 0.75, 0.5);
     this.hotShardMat.emissiveColor = new BABYLON.Color3(1.0, 0.68, 0.3);
-    this.hotShardMat.emissiveIntensity = 1.5;
+    this.hotShardMat.emissiveIntensity = 1.6;
     this.hotShardMat.metallic = 0.2;
     this.hotShardMat.roughness = 0.5;
     this.hotShardMat.backFaceCulling = false;
 
-    // Carapace plates: dark lacquered chitin whose cracked faces still burn danger red-orange.
+    // Carapace chips: dark lacquered chitin whose cracked faces still burn danger red-orange.
     this.chitinShardMat = new BABYLON.PBRMaterial("shatterChitinShardMat", scene);
     this.chitinShardMat.albedoColor = new BABYLON.Color3(0.08, 0.04, 0.1);
     this.chitinShardMat.emissiveColor = new BABYLON.Color3(CHITIN_GLOW.r, CHITIN_GLOW.g, CHITIN_GLOW.b);
-    this.chitinShardMat.emissiveIntensity = 2.2;
+    this.chitinShardMat.emissiveIntensity = 0.8;
     this.chitinShardMat.metallic = 0.7;
     this.chitinShardMat.roughness = 0.3;
     this.chitinShardMat.backFaceCulling = false;
 
-    this.fxDots = new GlowSpriteBatch("shatterGlow", scene, 220, "dot", true);
-    this.fxRings = new GlowRings("shatterRing", scene, 2);
+    this.fxBack = new GlowSpriteBatch("shatterBackGlow", scene, 96, "dot", false);
+    this.fxFront = new GlowSpriteBatch("shatterFrontGlow", scene, 120, "dot", true);
+    this.fxRings = new GlowRings("shatterRing", scene, 1);
     for (let i = 0; i < EMBER_COUNT; i++) {
       this.embers.push({
         active: false,
@@ -126,15 +172,28 @@ export class WeaverShatterSystem implements ISystem {
       });
     }
 
-    this.prebuildDebrisPool(scene);
+    this.buildFragments(scene);
 
     this.unsubscribes.push(
       this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
         const weaverNode = this.context.visualQuery.getTransformNode(this.context.refs.weaver);
         if (weaverNode && !this.hasShattered) {
           this.hasShattered = true;
-          this.spawnDeathDebris(weaverNode.position);
-          weaverNode.setEnabled(false);
+          // The killing blow's full-body hit flash would bleach the (material-sharing) parts
+          // white for the whole slow-motion break-up; the shatter burst replaces it.
+          const cosmetic = this.context.stores
+            .get<ActorCosmeticComponent>("cosmetic")
+            .get(this.context.refs.weaver);
+          if (cosmetic) cosmetic.hitFlashTimer = 0;
+          try {
+            this.shatter(weaverNode);
+            // Each part is now a world-space clone: hide the original body while they fly.
+            weaverNode.setEnabled(false);
+          } catch {
+            // Never let a malformed visual hierarchy break the death sequence: keep the
+            // intact body visible instead of a half-built break-up.
+            this.clearDebris();
+          }
         }
       })
     );
@@ -151,423 +210,291 @@ export class WeaverShatterSystem implements ISystem {
     );
   }
 
-  private prebuildDebrisPool(scene: BABYLON.Scene): void {
-    const radius = ARENA_CONFIG.ENTITY.WEAVER_RADIUS;
-    const proxyShell = BABYLON.MeshBuilder.CreateIcoSphere(
-      "shellProxy",
-      { radius: radius * 1.05, subdivisions: 0 },
-      scene
-    );
-
-    const positions = proxyShell.getVerticesData(BABYLON.VertexBuffer.PositionKind);
-    if (positions) {
-      const rLimit = radius * 1.05;
-      for (let i = 0; i < positions.length; i += 3) {
-        const x = positions[i];
-        const y = positions[i + 1];
-        const z = positions[i + 2];
-        if (y < 0) {
-          const r_sphere = Math.sqrt(Math.max(0, rLimit * rLimit - y * y));
-          if (r_sphere > 0.001) {
-            const r_cone = rLimit * (1.0 + y / rLimit);
-            const scaleFactor = r_cone / r_sphere;
-            positions[i] = x * scaleFactor;
-            positions[i + 2] = z * scaleFactor;
-          } else {
-            positions[i] = 0;
-            positions[i + 2] = 0;
-          }
-        }
-      }
-      proxyShell.setVerticesData(BABYLON.VertexBuffer.PositionKind, positions);
-    }
-    const shellPos = proxyShell.getVerticesData(BABYLON.VertexBuffer.PositionKind);
-    const shellInd = proxyShell.getIndices();
-
-    if (shellPos && shellInd) {
-      for (let i = 0; i < shellInd.length; i += 3) {
-        const i1 = shellInd[i],
-          i2 = shellInd[i + 1],
-          i3 = shellInd[i + 2];
-        const p1 = new BABYLON.Vector3(
-          shellPos[i1 * 3],
-          shellPos[i1 * 3 + 1],
-          shellPos[i1 * 3 + 2]
-        );
-        const p2 = new BABYLON.Vector3(
-          shellPos[i2 * 3],
-          shellPos[i2 * 3 + 1],
-          shellPos[i2 * 3 + 2]
-        );
-        const p3 = new BABYLON.Vector3(
-          shellPos[i3 * 3],
-          shellPos[i3 * 3 + 1],
-          shellPos[i3 * 3 + 2]
-        );
-        const centroid = p1
-          .add(p2)
-          .add(p3)
-          .scale(1 / 3);
-        const outward = centroid.clone().normalize();
-
-        const customMesh = new BABYLON.Mesh("shard_pooled_" + i, scene);
-        const vertexData = new BABYLON.VertexData();
-        vertexData.positions = [
-          p1.x - centroid.x,
-          p1.y - centroid.y,
-          p1.z - centroid.z,
-          p2.x - centroid.x,
-          p2.y - centroid.y,
-          p2.z - centroid.z,
-          p3.x - centroid.x,
-          p3.y - centroid.y,
-          p3.z - centroid.z
-        ];
-        vertexData.indices = [0, 1, 2];
-
-        vertexData.applyToMesh(customMesh);
-        customMesh.convertToFlatShadedMesh();
-        customMesh.setEnabled(false);
-
-        this.pooledDebris.push({
-          mesh: customMesh,
-          centroid,
-          outward,
-          initialScale: new BABYLON.Vector3(1.0, 1.0, 1.0),
-          speedMult: 1.5,
-          lifeMult: 0.8 + vrand() * 0.4
-        });
-      }
-    }
-    proxyShell.dispose();
-
-    const coreRadius = ARENA_CONFIG.ENTITY.WEAVER_RADIUS * 0.75;
-    const directions = [
-      [-1, -1, -1],
-      [1, -1, -1],
-      [-1, 1, -1],
-      [1, 1, -1],
-      [-1, -1, 1],
-      [1, -1, 1],
-      [-1, 1, 1],
-      [1, 1, 1]
-    ];
-
-    for (let b = 0; b < directions.length; b++) {
-      const dirX = directions[b][0];
-      const dirY = directions[b][1];
-      const dirZ = directions[b][2];
-
-      const v0 = new BABYLON.Vector3(0, 0, 0);
-      const v1 = new BABYLON.Vector3(dirX * coreRadius, 0, 0);
-      const v2 = new BABYLON.Vector3(0, dirY * coreRadius, 0);
-      const v3 = new BABYLON.Vector3(0, 0, dirZ * coreRadius);
-
-      const centroid = v0
-        .add(v1)
-        .add(v2)
-        .add(v3)
-        .scale(1 / 4);
-      const outward = centroid.clone().normalize();
-
-      const localV0 = v0.subtract(centroid);
-      const localV1 = v1.subtract(centroid);
-      const localV2 = v2.subtract(centroid);
-      const localV3 = v3.subtract(centroid);
-
-      const localPositions = [
-        localV0.x,
-        localV0.y,
-        localV0.z,
-        localV1.x,
-        localV1.y,
-        localV1.z,
-        localV2.x,
-        localV2.y,
-        localV2.z,
-        localV3.x,
-        localV3.y,
-        localV3.z
+  /** Small irregular chitin chips (tetrahedra), built once and reused. */
+  private buildFragments(scene: BABYLON.Scene): void {
+    for (let i = 0; i < FRAGMENT_COUNT; i++) {
+      const s = 0.32 + vrand() * 0.36;
+      const pts = [
+        new BABYLON.Vector3(0, s * (0.9 + vrand() * 0.5), 0),
+        new BABYLON.Vector3(-s * (0.6 + vrand() * 0.4), -s * 0.4, -s * 0.3),
+        new BABYLON.Vector3(s * (0.6 + vrand() * 0.4), -s * 0.45, -s * 0.25),
+        new BABYLON.Vector3(vrand() * 0.2 * s, -s * 0.2, s * (0.5 + vrand() * 0.3))
       ];
-
-      const vertices = [localV0, localV1, localV2, localV3];
-      const faces = [
-        [0, 1, 2],
-        [0, 2, 3],
-        [0, 3, 1],
-        [1, 3, 2]
-      ];
-
-      const localIndices: number[] = [];
-      const localCentroid = localV0
-        .add(localV1)
-        .add(localV2)
-        .add(localV3)
-        .scale(1 / 4);
-
-      for (let f = 0; f < faces.length; f++) {
-        const idxA = faces[f][0];
-        const idxB = faces[f][1];
-        const idxC = faces[f][2];
-        const a = vertices[idxA];
-        const b = vertices[idxB];
-        const c = vertices[idxC];
-
-        const ab = b.subtract(a);
-        const ac = c.subtract(a);
-        const faceNormal = BABYLON.Vector3.Cross(ab, ac).normalize();
-
-        const faceCenter = a
-          .add(b)
-          .add(c)
-          .scale(1 / 3);
-        const toFace = faceCenter.subtract(localCentroid);
-
-        if (BABYLON.Vector3.Dot(faceNormal, toFace) < 0) {
-          localIndices.push(idxA, idxC, idxB);
-        } else {
-          localIndices.push(idxA, idxB, idxC);
-        }
-      }
-
-      const customMesh = new BABYLON.Mesh("core_shard_pooled_" + b, scene);
-      const vertexData = new BABYLON.VertexData();
-      vertexData.positions = localPositions;
-      vertexData.indices = localIndices;
-
-      const computedNormals: number[] = [];
-      BABYLON.VertexData.ComputeNormals(localPositions, localIndices, computedNormals);
-      vertexData.normals = computedNormals;
-      vertexData.applyToMesh(customMesh);
-      customMesh.convertToFlatShadedMesh();
-      customMesh.setEnabled(false);
-
-      this.pooledDebris.push({
-        mesh: customMesh,
-        centroid,
-        outward,
-        initialScale: new BABYLON.Vector3(1.0, 1.0, 1.0),
-        speedMult: 0.8,
-        lifeMult: 0.9 + vrand() * 0.3
+      const positions: number[] = [];
+      for (let k = 0; k < pts.length; k++) positions.push(pts[k].x, pts[k].y, pts[k].z);
+      const indices = [0, 1, 2, 0, 2, 3, 0, 3, 1, 1, 3, 2];
+      const normals: number[] = [];
+      BABYLON.VertexData.ComputeNormals(positions, indices, normals);
+      const vd = new BABYLON.VertexData();
+      vd.positions = positions;
+      vd.indices = indices;
+      vd.normals = normals;
+      const mesh = new BABYLON.Mesh(`weaverChip_${i}`, scene);
+      vd.applyToMesh(mesh);
+      mesh.convertToFlatShadedMesh();
+      mesh.isPickable = false;
+      mesh.rotationQuaternion = new BABYLON.Quaternion();
+      mesh.setEnabled(false);
+      this.fragments.push({
+        mesh,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        spinX: 0,
+        spinY: 0,
+        spinZ: 0,
+        life: 1,
+        age: 0,
+        hot: i < FRAGMENT_HOT_COUNT,
+        active: false
       });
     }
   }
 
-  private spawnDeathDebris(pos: BABYLON.Vector3): void {
-    const config = VISUAL_JUICE_CONFIG.PARTICLES.DEBRIS;
-    const wallLimit = ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X;
-    // Keep the blast centre inside the shaft so the spectacle never hides in a wall.
-    const cx = Math.max(-wallLimit + 5.0, Math.min(wallLimit - 5.0, pos.x));
-    const cy = pos.y;
-    this.activeDebrisList = [];
+  // ── Break-up ──────────────────────────────────────────────────────────────
 
-    this.pooledDebris.forEach((p) => {
-      const isCore = p.mesh.name.includes("core_shard");
-      const hot = isCore;
-      p.mesh.rotationQuaternion = null;
-      p.mesh.rotation.set(
-        vrand() * Math.PI * 2,
-        vrand() * Math.PI * 2,
-        vrand() * Math.PI * 2
-      );
+  private shatter(weaverNode: BABYLON.TransformNode): void {
+    const scene = this.context.visualQuery.getScene();
+    computePlayBand(scene, this.band);
 
-      p.mesh.position.set(
-        cx + p.centroid.x * SHATTER_SPAWN_SPREAD + p.outward.x * 0.35,
-        cy + p.centroid.y * SHATTER_SPAWN_SPREAD + p.outward.y * 0.35,
-        pos.z + p.centroid.z * 0.4 - 1.2
-      );
-      p.mesh.material = hot ? this.hotShardMat : this.chitinShardMat;
-      p.mesh.scaling.copyFrom(p.initialScale);
-      p.mesh.setEnabled(true);
+    weaverNode.computeWorldMatrix(true);
+    const descendants = weaverNode.getDescendants(false);
+    for (let i = 0; i < descendants.length; i++) {
+      const d = descendants[i];
+      if (d instanceof BABYLON.TransformNode) d.computeWorldMatrix(true);
+    }
 
-      this.context.visualRegistration.registerShadowCaster(p.mesh);
+    const origin = weaverNode.getAbsolutePosition();
+    const ox = origin.x;
+    const oy = origin.y;
+    const oz = origin.z;
 
-      // Fling mostly in the gameplay plane so shards cross the shaft instead of the camera.
-      let ox = p.outward.x;
-      let oy = p.outward.y;
-      const ol = Math.sqrt(ox * ox + oy * oy);
-      if (ol < 0.2) {
-        const a = vrand() * Math.PI * 2;
-        ox = Math.cos(a);
-        oy = Math.sin(a);
-      } else {
-        ox /= ol;
-        oy /= ol;
+    // Collect the readable parts.
+    const sources: { node: BABYLON.TransformNode; kind: PartKind }[] = [];
+    const visit = (parent: BABYLON.Node, isRoot: boolean): void => {
+      const children = parent.getChildren();
+      for (let i = 0; i < children.length; i++) {
+        const c = children[i];
+        if (!(c instanceof BABYLON.TransformNode)) continue;
+        if (!c.isEnabled(false) || SKIP_PATTERN.test(c.name)) continue;
+        const isMesh = c instanceof BABYLON.AbstractMesh;
+        const detach = DETACH_PATTERN.test(c.name) || (isRoot && isMesh);
+        const visible = isMesh ? (c as BABYLON.AbstractMesh).isVisible || hasVisibleMesh(c) : hasVisibleMesh(c);
+        if (detach && visible) {
+          sources.push({ node: c, kind: classify(c.name) });
+        }
+        visit(c, isRoot && !detach && !isMesh);
       }
-      const speed =
-        (SHATTER_SPEED_MIN + vrand() * (SHATTER_SPEED_MAX - SHATTER_SPEED_MIN)) *
-        (isCore ? 0.75 : 1.0);
-      const vx = ox * speed + (vrand() - 0.5) * 6.0;
-      const vy = oy * speed + (vrand() - 0.5) * 6.0 + 6.0;
-      const vz = (vrand() - 0.5) * 1.5;
+    };
+    visit(weaverNode, true);
 
-      this.activeDebrisList.push({
-        mesh: p.mesh,
-        body: null,
-        velocity: new BABYLON.Vector3(vx, vy, vz),
-        angularVelocity: new BABYLON.Vector3(
-          (vrand() - 0.5) * config.ANGULAR_MAX,
-          (vrand() - 0.5) * config.ANGULAR_MAX,
-          (vrand() - 0.5) * config.ANGULAR_MAX
-        ),
-        lifeRemaining: config.LIFE * p.lifeMult,
-        hot
+    const wallLimit = ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X;
+    // The camera re-frames the death with the Weaver in the upper-middle of the shot and the
+    // cinematic letterbox eats into the top, so cap upward drift against that framing.
+    const topLimit = Math.max(this.band.top, oy + 14.0) - 3.5;
+    for (let i = 0; i < sources.length; i++) {
+      const src = sources[i];
+      const clone = this.cloneSubtree(src.node, null);
+      if (!clone) continue;
+      // Mesh.clone() keeps the SOURCE's parent when no new parent is given, which would leave
+      // the part inside the (about to be hidden) Weaver. Detach it into world space.
+      clone.parent = null;
+      // Exact world pose of the source.
+      src.node.getWorldMatrix().decompose(this._scale, this._rot, this._pos);
+      clone.position.copyFrom(this._pos);
+      clone.scaling.copyFrom(this._scale);
+      clone.rotationQuaternion = this._rot.clone();
+      clone.setEnabled(true);
+
+      const footprint = measureFootprint(src.node);
+      // Outward direction from the body centre through the part's centre.
+      BABYLON.Vector3.TransformCoordinatesToRef(footprint.center, src.node.getWorldMatrix(), this._v);
+      let dx = this._v.x - ox;
+      let dy = this._v.y - oy;
+      let dl = Math.sqrt(dx * dx + dy * dy);
+      if (dl < 0.6) {
+        const a = -Math.PI * 0.5 + (vrand() - 0.5) * 2.2;
+        dx = Math.cos(a);
+        dy = Math.sin(a);
+        dl = 1;
+      }
+      dx /= dl;
+      dy /= dl;
+
+      const tuning = PART_TUNING[src.kind];
+      const speed = tuning.speedMin + vrand() * (tuning.speedMax - tuning.speedMin);
+      // Immediate crack-open so the break reads from the very first frame.
+      clone.position.x += dx * tuning.pop;
+      clone.position.y += dy * tuning.pop;
+      let vx = dx * speed + (vrand() - 0.5) * 6;
+      let vy = dy * speed + (vrand() - 0.5) * 6 - 5;
+      // Keep the break-up framed: the asymptotic drift (v / drag) stays inside the walls and
+      // below the top HUD bar, so no part hides under the cabinet.
+      const roomUp = Math.max(0, topLimit - clone.position.y);
+      vy = Math.min(vy, roomUp * tuning.drag);
+      const roomX = vx > 0 ? wallLimit - 0.8 - clone.position.x : clone.position.x + wallLimit - 0.8;
+      if (Math.abs(vx) > Math.max(0, roomX) * tuning.drag) vx = Math.sign(vx) * Math.max(0, roomX) * tuning.drag;
+
+      this.parts.push({
+        node: clone,
+        kind: src.kind,
+        vx,
+        vy,
+        vz: (vrand() - 0.5) * 1.2,
+        spinX: (vrand() - 0.5) * tuning.spin * 0.5,
+        spinY: (vrand() - 0.5) * tuning.spin * 0.5,
+        spinZ: (vrand() < 0.5 ? -1 : 1) * tuning.spin * (0.55 + vrand() * 0.45),
+        drag: tuning.drag,
+        localCenter: footprint.center,
+        localAxis: footprint.axis,
+        halfWidth: footprint.halfWidth,
+        glow: tuning.glow,
+        alive: true
       });
-    });
+    }
 
-    // Flash, god-rays, shock rings and embers.
+    const cx = Math.max(-wallLimit + 4.0, Math.min(wallLimit - 4.0, ox));
+    const cy = oy;
+    this.spawnFragments(cx, cy, oz);
+    this.spawnBlast(cx, cy);
+  }
+
+  /** Clone a part and its attached children, leaving out sub-parts that break off on their own. */
+  private cloneSubtree(src: BABYLON.TransformNode, parent: BABYLON.Node | null): BABYLON.TransformNode | null {
+    const name = `weaverDebris_${this.cloneSerial++}`;
+    const clone = src.clone(name, parent, true);
+    if (!clone) return null;
+    clone.setEnabled(true);
+    if (clone instanceof BABYLON.AbstractMesh && src instanceof BABYLON.AbstractMesh) {
+      clone.isVisible = src.isVisible;
+      clone.visibility = 1;
+      clone.isPickable = false;
+      clone.receiveShadows = false;
+    }
+    const children = src.getChildren();
+    for (let i = 0; i < children.length; i++) {
+      const c = children[i];
+      if (!(c instanceof BABYLON.TransformNode)) continue;
+      if (!c.isEnabled(false) || SKIP_PATTERN.test(c.name) || DETACH_PATTERN.test(c.name)) continue;
+      this.cloneSubtree(c, clone);
+    }
+    return clone;
+  }
+
+  private spawnFragments(cx: number, cy: number, cz: number): void {
+    for (let i = 0; i < this.fragments.length; i++) {
+      const f = this.fragments[i];
+      const a = vrand() * Math.PI * 2;
+      const speed = 22 + vrand() * 30;
+      const r0 = 0.5 + vrand() * 2.2;
+      f.active = true;
+      f.age = 0;
+      f.life = 1.6 + vrand() * 1.4;
+      f.vx = Math.cos(a) * speed;
+      f.vy = Math.sin(a) * speed * 0.8 - 2;
+      f.vz = (vrand() - 0.5) * 2;
+      f.spinX = (vrand() - 0.5) * 16;
+      f.spinY = (vrand() - 0.5) * 16;
+      f.spinZ = (vrand() - 0.5) * 16;
+      f.mesh.position.set(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cz - 0.8);
+      f.mesh.scaling.setAll(1);
+      f.mesh.material = f.hot ? this.hotShardMat : this.chitinShardMat;
+      f.mesh.setEnabled(true);
+    }
+    if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 1.6;
+    if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 0.8;
+  }
+
+  private spawnBlast(cx: number, cy: number): void {
     this.blastX = cx;
     this.blastY = cy;
     this.blastAge = 0;
     for (let i = 0; i < RAY_COUNT; i++) {
-      this.rayAngles[i] = (i / RAY_COUNT) * Math.PI * 2 + (vrand() - 0.5) * 0.35;
-      this.rayLengths[i] = 9 + vrand() * 9;
+      this.rayAngles[i] = (i / RAY_COUNT) * Math.PI * 2 + (vrand() - 0.5) * 0.4;
+      this.rayLengths[i] = 8 + vrand() * 8;
     }
     for (let i = 0; i < this.embers.length; i++) {
       const e = this.embers[i];
       const a = vrand() * Math.PI * 2;
-      const speed = 5 + vrand() * 34;
-      const r0 = vrand() * 3.5;
+      const speed = 6 + vrand() * 28;
+      const r0 = 0.5 + vrand() * 3.5;
       e.active = true;
       e.x = cx + Math.cos(a) * r0;
       e.y = cy + Math.sin(a) * r0;
       e.vx = Math.cos(a) * speed;
-      e.vy = Math.sin(a) * speed + 3;
+      e.vy = Math.sin(a) * speed * 0.8;
       e.age = 0;
-      e.life = 1.6 + vrand() * 2.4;
-      e.size = 0.22 + vrand() * 0.42;
+      e.life = 1.4 + vrand() * 2.2;
+      e.size = 0.12 + vrand() * 0.22;
       e.hot = vrand();
     }
-    if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 1.5;
-    if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 2.2;
   }
+
+  // ── Simulation ────────────────────────────────────────────────────────────
 
   public update(dt: number): void {
-    this.updateBlast(dt);
-    const config = VISUAL_JUICE_CONFIG.PARTICLES.DEBRIS;
-    const wallLimit = ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X;
-    const playerNode = this.context.visualQuery.getTransformNode(this.context.refs.player);
-
-    const scene = this.context.visualQuery.getScene();
-    const defaultCameraY = POST_PROCESSING_PRESETS.CAMERA.DEFAULT_TARGET.y;
-    const cameraYOffset =
-      scene && scene.activeCamera ? scene.activeCamera.position.y - defaultCameraY : 0.0;
-    const disposeThreshold = -16.0 + cameraYOffset;
-
-    for (let i = this.activeDebrisList.length - 1; i >= 0; i--) {
-      const d = this.activeDebrisList[i];
-      d.lifeRemaining -= dt;
-
-      if (d.lifeRemaining <= 0 || d.mesh.position.y < disposeThreshold) {
-        d.mesh.setEnabled(false);
-        this.activeDebrisList.splice(i, 1);
-      } else {
-        if (d.lifeRemaining < config.SCALE_DECAY_TIME) {
-          const ratio = d.lifeRemaining / config.SCALE_DECAY_TIME;
-          d.mesh.scaling.set(ratio, ratio, ratio);
-        }
-
-        d.velocity.y += SHATTER_GRAVITY * dt;
-
-        const debrisDrag = Math.exp(-SHATTER_DRAG * dt);
-        d.velocity.x *= debrisDrag;
-        d.velocity.y *= debrisDrag;
-        d.velocity.z *= debrisDrag;
-
-        d.mesh.position.x += d.velocity.x * dt;
-        d.mesh.position.y += d.velocity.y * dt;
-        d.mesh.position.z += d.velocity.z * dt;
-
-        d.mesh.rotation.x += d.angularVelocity.x * dt;
-        d.mesh.rotation.y += d.angularVelocity.y * dt;
-        d.mesh.rotation.z += d.angularVelocity.z * dt;
-
-        if (d.mesh.position.x < -wallLimit) {
-          d.mesh.position.x = -wallLimit;
-          d.velocity.x *= -0.65;
-          d.angularVelocity.y += (vrand() - 0.5) * 6.0;
-        } else if (d.mesh.position.x > wallLimit) {
-          d.mesh.position.x = wallLimit;
-          d.velocity.x *= -0.65;
-          d.angularVelocity.y += (vrand() - 0.5) * 6.0;
-        }
-
-        if (playerNode) {
-          const dx = d.mesh.position.x - playerNode.position.x;
-          const dy = d.mesh.position.y - playerNode.position.y;
-          const distSq = dx * dx + dy * dy;
-          const pRadius = ARENA_CONFIG.ENTITY.PLAYER_RADIUS + 0.45;
-          if (distSq < pRadius * pRadius) {
-            const dist = Math.sqrt(distSq);
-            if (dist < 0.001) {
-              continue;
-            }
-            const nx = dx / dist;
-            const ny = dy / dist;
-            d.mesh.position.x = playerNode.position.x + nx * pRadius;
-            d.mesh.position.y = playerNode.position.y + ny * pRadius;
-            const dot = d.velocity.x * nx + d.velocity.y * ny;
-            if (dot < 0) {
-              d.velocity.x -= dot * nx * 1.5;
-              d.velocity.y -= dot * ny * 1.5;
-              d.velocity.x += nx * 4.0;
-              d.velocity.y += ny * 4.0;
-            }
-          }
-        }
-
-        for (let j = i - 1; j >= 0; j--) {
-          const d2 = this.activeDebrisList[j];
-          if (d2.body) continue;
-          const dx = d2.mesh.position.x - d.mesh.position.x;
-          const dy = d2.mesh.position.y - d.mesh.position.y;
-          const distSq = dx * dx + dy * dy;
-
-          const isPyramid1 = d.mesh.name.includes("core_shard");
-          const isPyramid2 = d2.mesh.name.includes("core_shard");
-          const r1 = isPyramid1 ? 0.6 : 0.16;
-          const r2 = isPyramid2 ? 0.6 : 0.16;
-          const minDist = r1 + r2;
-
-          if (distSq < minDist * minDist) {
-            const dist = Math.sqrt(distSq);
-            if (dist < 0.001) {
-              continue;
-            }
-            const nx = dx / dist;
-            const ny = dy / dist;
-
-            const overlap = minDist - dist;
-            d.mesh.position.x -= nx * overlap * 0.5;
-            d.mesh.position.y -= ny * overlap * 0.5;
-            d2.mesh.position.x += nx * overlap * 0.5;
-            d2.mesh.position.y += ny * overlap * 0.5;
-
-            const kx = d.velocity.x - d2.velocity.x;
-            const ky = d.velocity.y - d2.velocity.y;
-            const p = kx * nx + ky * ny;
-            if (p > 0) {
-              d.velocity.x -= nx * p * 0.8;
-              d.velocity.y -= ny * p * 0.8;
-              d2.velocity.x += nx * p * 0.8;
-              d2.velocity.y += ny * p * 0.8;
-
-              d.angularVelocity.z += (vrand() - 0.5) * 3.0;
-              d2.angularVelocity.z += (vrand() - 0.5) * 3.0;
-            }
-          }
-        }
-      }
-    }
+    // The death cinematic runs the sim at quarter speed; the break-up itself plays at ~half
+    // real speed so the parts visibly fly apart within the first few tenths of a second
+    // while everything else hangs in slow motion.
+    const ts = this.context.runtime.activeTimeScale;
+    const shatterDt = ts < 0.999 ? Math.max(dt, (dt / Math.max(ts, 0.05)) * SLOWMO_SHATTER_RATE) : dt;
+    this.step(shatterDt);
   }
 
-  private updateBlast(dt: number): void {
+  private step(dt: number): void {
+    if (dt <= 0) return;
     if (this.blastAge >= 0) {
       this.blastAge += dt;
-      const cool = Math.max(0, 1 - this.blastAge / SHARD_COOL_TIME);
-      if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 0.6 + 0.9 * cool;
-      if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 0.5 + 1.7 * cool;
+      const cool = Math.max(0, 1 - this.blastAge / COOL_TIME);
+      if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 0.5 + 1.1 * cool;
+      if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 0.25 + 0.55 * cool;
     }
+
+    const scene = this.context.visualQuery.getScene();
+    computePlayBand(scene, this.band);
+    const killY = this.band.bottom - 12;
+
+    for (let i = 0; i < this.parts.length; i++) {
+      const p = this.parts[i];
+      if (!p.alive) continue;
+      const damp = Math.exp(-p.drag * dt);
+      p.vy += PART_GRAVITY * dt;
+      p.vx *= damp;
+      p.vy *= damp;
+      p.vz *= damp;
+      const n = p.node;
+      n.position.x += p.vx * dt;
+      n.position.y += p.vy * dt;
+      n.position.z += p.vz * dt;
+      this.spin(n.rotationQuaternion, p.spinX * dt, p.spinY * dt, p.spinZ * dt);
+      if (n.position.y < killY) {
+        p.alive = false;
+        n.setEnabled(false);
+      }
+    }
+
+    for (let i = 0; i < this.fragments.length; i++) {
+      const f = this.fragments[i];
+      if (!f.active) continue;
+      f.age += dt;
+      if (f.age >= f.life || f.mesh.position.y < killY) {
+        f.active = false;
+        f.mesh.setEnabled(false);
+        continue;
+      }
+      const damp = Math.exp(-FRAGMENT_DRAG * dt);
+      f.vy += FRAGMENT_GRAVITY * dt;
+      f.vx *= damp;
+      f.vy *= damp;
+      f.vz *= damp;
+      f.mesh.position.x += f.vx * dt;
+      f.mesh.position.y += f.vy * dt;
+      f.mesh.position.z += f.vz * dt;
+      this.spin(f.mesh.rotationQuaternion, f.spinX * dt, f.spinY * dt, f.spinZ * dt);
+      const shrink = Math.min(1, (f.life - f.age) / 0.5);
+      f.mesh.scaling.setAll(shrink);
+    }
+
     for (let i = 0; i < this.embers.length; i++) {
       const e = this.embers[i];
       if (!e.active) continue;
@@ -576,9 +503,9 @@ export class WeaverShatterSystem implements ISystem {
         e.active = false;
         continue;
       }
-      const damp = Math.exp(-2.6 * dt);
+      const damp = Math.exp(-2.8 * dt);
       e.vx *= damp;
-      e.vy = e.vy * damp + (1.2 - e.hot * 2.0) * dt;
+      e.vy = e.vy * damp + (1.0 - e.hot * 2.0) * dt;
       // Gentle curl so the embers drift like sparks in rising air.
       e.vx += Math.sin(e.age * 3.0 + e.seed) * 2.0 * dt;
       e.x += e.vx * dt;
@@ -586,60 +513,118 @@ export class WeaverShatterSystem implements ISystem {
     }
   }
 
-  /** Additive flash, god-rays, shock rings, shard glows and embers (one draw per batch). */
+  private spin(q: BABYLON.Nullable<BABYLON.Quaternion>, ax: number, ay: number, az: number): void {
+    if (!q) return;
+    BABYLON.Quaternion.FromEulerAnglesToRef(ax, ay, az, this._q);
+    this._q.multiplyToRef(q, this._q2);
+    q.copyFrom(this._q2);
+    q.normalize();
+  }
+
+  // ── Drawing ───────────────────────────────────────────────────────────────
+
   public render(): void {
-    const dots = this.fxDots;
+    // Once the match is over the sim stops ticking; let the remains keep falling behind the
+    // end card in real time instead of hanging frozen mid-air.
+    if (this.context.runtime.gameFinished && (this.parts.length > 0 || this.blastAge >= 0)) {
+      const scene = this.context.visualQuery.getScene();
+      const ms = scene ? scene.getEngine().getDeltaTime() : 0;
+      this.step(Math.min(0.05, Math.max(0, ms / 1000)));
+    }
+
+    const back = this.fxBack;
+    const front = this.fxFront;
     const rings = this.fxRings;
-    if (!dots || !rings) return;
-    dots.begin();
+    if (!back || !front || !rings) return;
+    back.begin();
+    front.begin();
     rings.begin();
+    const scene = this.context.visualQuery.getScene();
+    const camera = scene ? scene.activeCamera : null;
+    this.camX = camera ? camera.position.x : 0;
+    this.camY = camera ? camera.position.y : 0;
+    // Backlight sprites sit behind the parts; scale them out from the view axis by the
+    // perspective ratio so each glow lines up on screen with the part it outlines.
+    this.camDist = camera ? Math.max(1, -camera.position.z) : 38;
+
+    const cool = this.blastAge >= 0 ? Math.max(0.22, 1 - this.blastAge / COOL_TIME) : 0.22;
 
     if (this.blastAge >= 0) {
       const a = this.blastAge;
-      const z = -1.5;
+      // Small, brief white-gold core.
       if (a < FLASH_LIFE) {
         const t = a / FLASH_LIFE;
         const k = (1 - t) * (1 - t);
-        // Bright but bounded: a white-gold core that never swallows the shards around it.
-        const coreSize = 9 - 5 * t;
-        dots.push(this.blastX, this.blastY, z, 0, coreSize, coreSize, 2.2 * k, 1.8 * k, 1.1 * k);
-        const bloom = 20 - 4 * t;
-        dots.push(this.blastX, this.blastY, z + 0.1, 0, bloom, bloom, 0.6 * k, 0.16 * k, 0.08 * k);
+        const size = 4.2 - 2.6 * t;
+        front.push(this.blastX, this.blastY, FRONT_Z, 0, size, size, 1.9 * k, 1.5 * k, 0.85 * k);
+      }
+      // Red-orange backlight behind the breaking body: the parts silhouette against it.
+      if (a < BACKLIGHT_LIFE) {
+        const t = a / BACKLIGHT_LIFE;
+        const k = Math.pow(1 - t, 1.6);
+        const size = 13 + 7 * t;
+        this.pushBack(this.blastX, this.blastY, BACK_Z + 0.3, 0, size, size, 0.95 * k, 0.22 * k, 0.08 * k);
+        const inner = 6 + 3 * t;
+        this.pushBack(this.blastX, this.blastY, BACK_Z + 0.2, 0, inner, inner, 1.3 * k, 0.6 * k, 0.22 * k);
+      }
+      // God-rays from behind the parts.
+      if (a < RAY_LIFE) {
+        const t = a / RAY_LIFE;
+        const k = (1 - t) * (1 - t);
         for (let i = 0; i < RAY_COUNT; i++) {
           const ang = this.rayAngles[i];
-          const len = this.rayLengths[i] * (0.55 + 0.45 * Math.min(1, t * 3));
+          const len = this.rayLengths[i] * (0.5 + 0.5 * Math.min(1, t * 4));
           const rx = this.blastX + Math.cos(ang) * len * 0.5;
           const ry = this.blastY + Math.sin(ang) * len * 0.5;
-          const rk = k * (i % 2 === 0 ? 1.4 : 0.9);
-          dots.push(rx, ry, z, ang, len, 0.55 + 0.4 * (1 - t), 1.7 * rk, 1.1 * rk, 0.5 * rk);
+          const rk = k * (i % 2 === 0 ? 1.1 : 0.7);
+          this.pushBack(rx, ry, BACK_Z, ang, len, 0.42 + 0.3 * (1 - t), 1.5 * rk, 0.6 * rk, 0.2 * rk);
         }
       }
       if (a < RING_LIFE) {
+        // One thin shock ring that expands past the parts and fades fast: it frames the
+        // break-up rather than competing with it.
         const t = a / RING_LIFE;
         const ease = 1 - (1 - t) * (1 - t) * (1 - t);
-        const fade = (1 - t) * (1 - t);
-        const r1 = 3 + 14 * ease;
-        rings.pushRing(this.blastX, this.blastY, z, r1, 0.75 * (1 - 0.5 * t), 1.7 * fade, 1.05 * fade, 0.45 * fade);
-        const r2 = 2 + 9 * ease;
-        rings.pushRing(this.blastX, this.blastY, z, r2, 0.45 * (1 - 0.5 * t), 1.5 * fade, 0.25 * fade, 0.12 * fade);
+        const fade = (1 - t) * (1 - t) * (1 - t);
+        const r1 = 4 + 9 * ease;
+        rings.pushRing(this.blastX, this.blastY, -0.5, r1, 0.2 * (1 - 0.5 * t), 1.1 * fade, 0.42 * fade, 0.14 * fade);
       }
-      if (a > FLASH_LIFE && a > RING_LIFE && a > 6) this.blastAge = -1;
+      if (a > 8 && this.parts.length === 0) this.blastAge = -1;
     }
 
-    // Glow riding each shard so it reads as burning debris, streaked by its speed.
-    const cool = this.blastAge >= 0 ? Math.max(0.25, 1 - this.blastAge / SHARD_COOL_TIME) : 0.25;
-    for (let i = 0; i < this.activeDebrisList.length; i++) {
-      const d = this.activeDebrisList[i];
-      const p = d.mesh.position;
-      const vx = d.velocity.x;
-      const vy = d.velocity.y;
-      const speed = Math.sqrt(vx * vx + vy * vy);
-      const ang = Math.atan2(vy, vx);
-      const scale = d.mesh.scaling.x;
-      const len = 1.6 + speed * 0.09;
-      const c = d.hot ? CORE_GLOW : CHITIN_GLOW;
-      const k = (d.hot ? 1.5 : 1.1) * cool * scale;
-      dots.push(p.x - Math.cos(ang) * len * 0.35, p.y - Math.sin(ang) * len * 0.35, -1.4, ang, len, 1.3, c.r * k, c.g * k, c.b * k);
+    // Burning edges: a glow behind every flying part, shaped to the part.
+    for (let i = 0; i < this.parts.length; i++) {
+      const p = this.parts[i];
+      if (!p.alive) continue;
+      const wm = p.node.computeWorldMatrix(true);
+      BABYLON.Vector3.TransformCoordinatesToRef(p.localCenter, wm, this._v);
+      BABYLON.Vector3.TransformNormalToRef(p.localAxis, wm, this._a);
+      const k = p.glow * cool;
+      if (k <= 0.01) continue;
+      const halfLen = Math.sqrt(this._a.x * this._a.x + this._a.y * this._a.y);
+      const ang = Math.atan2(this._a.y, this._a.x);
+      if (p.kind === "eye") {
+        const s = 1.1 + p.halfWidth * 3;
+        front.push(this._v.x, this._v.y, FRONT_Z, 0, s, s, 1.6 * k, 0.12 * k, 0.06 * k);
+        continue;
+      }
+      const width = p.halfWidth * 2 + (p.kind === "leg" ? 0.9 : 1.6);
+      const length = Math.max(width, halfLen * 2 + (p.kind === "leg" ? 0.9 : 1.6));
+      const c = p.kind === "mark" ? CORE_GLOW : CHITIN_GLOW;
+      const gain = p.kind === "body" ? 0.9 : 1.35;
+      this.pushBack(this._v.x, this._v.y, BACK_Z, ang, length, width, c.r * k * gain, c.g * k * gain, c.b * k * gain);
+    }
+
+    // Small chips glow while they cool.
+    for (let i = 0; i < this.fragments.length; i++) {
+      const f = this.fragments[i];
+      if (!f.active) continue;
+      const t = f.age / f.life;
+      const k = (1 - t) * (f.hot ? 1.3 : 0.9);
+      const c = f.hot ? CORE_GLOW : CHITIN_GLOW;
+      const speed = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
+      const p = f.mesh.position;
+      front.push(p.x, p.y, FRONT_Z, Math.atan2(f.vy, f.vx), 0.7 + speed * 0.04, 0.55, c.r * k, c.g * k, c.b * k);
     }
 
     for (let i = 0; i < this.embers.length; i++) {
@@ -648,26 +633,59 @@ export class WeaverShatterSystem implements ISystem {
       const t = e.age / e.life;
       const flicker = 0.75 + 0.25 * Math.sin(e.age * 23.0 + e.seed * 7.0);
       const k = (1 - t) * flicker;
-      const r = (1.6 + e.hot * 0.9) * k;
-      const g = (0.45 + e.hot * 1.2) * k;
-      const b = (0.18 + e.hot * 0.6) * k;
+      const r = (1.5 + e.hot * 0.8) * k;
+      const g = (0.4 + e.hot * 1.0) * k;
+      const b = (0.15 + e.hot * 0.45) * k;
       const speed = Math.sqrt(e.vx * e.vx + e.vy * e.vy);
-      dots.push(e.x, e.y, -1.3, Math.atan2(e.vy, e.vx), e.size + speed * 0.03, e.size, r, g, b);
+      front.push(e.x, e.y, FRONT_Z + 0.1, Math.atan2(e.vy, e.vx), e.size + speed * 0.03, e.size, r, g, b);
     }
 
-    dots.end();
+    back.end();
+    front.end();
     rings.end();
   }
 
+  /** Backlight sprite behind the parts, parallax-corrected to line up with them on screen. */
+  private pushBack(
+    x: number,
+    y: number,
+    z: number,
+    angle: number,
+    length: number,
+    width: number,
+    r: number,
+    g: number,
+    b: number
+  ): void {
+    if (!this.fxBack) return;
+    const f = (this.camDist + z) / this.camDist;
+    this.fxBack.push(
+      this.camX + (x - this.camX) * f,
+      this.camY + (y - this.camY) * f,
+      z,
+      angle,
+      length * f,
+      width * f,
+      r,
+      g,
+      b
+    );
+  }
+
   private clearDebris(): void {
-    this.pooledDebris.forEach((p) => {
-      p.mesh.setEnabled(false);
-      p.mesh.scaling.copyFrom(p.initialScale);
-    });
-    this.activeDebrisList = [];
+    for (let i = 0; i < this.parts.length; i++) {
+      // Shared geometry and materials stay with the (hidden) original Weaver.
+      this.parts[i].node.dispose(false, false);
+    }
+    this.parts = [];
+    for (let i = 0; i < this.fragments.length; i++) {
+      this.fragments[i].active = false;
+      this.fragments[i].mesh.setEnabled(false);
+    }
     for (let i = 0; i < this.embers.length; i++) this.embers[i].active = false;
     this.blastAge = -1;
-    if (this.fxDots) this.fxDots.clear();
+    if (this.fxBack) this.fxBack.clear();
+    if (this.fxFront) this.fxFront.clear();
     if (this.fxRings) this.fxRings.clear();
   }
 
@@ -675,14 +693,8 @@ export class WeaverShatterSystem implements ISystem {
     this.unsubscribes.forEach((unsub) => unsub());
     this.unsubscribes = [];
     this.clearDebris();
-    this.pooledDebris.forEach((p) => {
-      p.mesh.dispose();
-    });
-    this.pooledDebris = [];
-    if (this.debrisMat) {
-      this.debrisMat.dispose();
-      this.debrisMat = null;
-    }
+    for (let i = 0; i < this.fragments.length; i++) this.fragments[i].mesh.dispose();
+    this.fragments = [];
     if (this.hotShardMat) {
       this.hotShardMat.dispose();
       this.hotShardMat = null;
@@ -691,9 +703,13 @@ export class WeaverShatterSystem implements ISystem {
       this.chitinShardMat.dispose();
       this.chitinShardMat = null;
     }
-    if (this.fxDots) {
-      this.fxDots.dispose();
-      this.fxDots = null;
+    if (this.fxBack) {
+      this.fxBack.dispose();
+      this.fxBack = null;
+    }
+    if (this.fxFront) {
+      this.fxFront.dispose();
+      this.fxFront = null;
     }
     if (this.fxRings) {
       this.fxRings.dispose();
@@ -701,4 +717,58 @@ export class WeaverShatterSystem implements ISystem {
     }
     this.embers = [];
   }
+}
+
+/**
+ * Per-kind flight tuning. High drag makes the break "pop" open fast and then drift in the
+ * slow-motion cinematic: displacement approaches speed / drag, so a part travels ~3-5 m in
+ * the first 0.1 s of sim time and settles ~8-13 m out.
+ */
+const PART_TUNING: Record<PartKind, { speedMin: number; speedMax: number; drag: number; spin: number; pop: number; glow: number }> = {
+  leg: { speedMin: 42, speedMax: 68, drag: 5.0, spin: 9, pop: 1.5, glow: 1.0 },
+  eye: { speedMin: 34, speedMax: 56, drag: 4.6, spin: 4, pop: 1.1, glow: 1.0 },
+  mark: { speedMin: 30, speedMax: 42, drag: 4.6, spin: 6, pop: 1.3, glow: 0.9 },
+  body: { speedMin: 14, speedMax: 24, drag: 4.2, spin: 2.6, pop: 0.85, glow: 0.8 }
+};
+
+function classify(name: string): PartKind {
+  if (/eye/i.test(name)) return "eye";
+  if (/coxa|tibia|femur|fang|chelicer|mandible|pedipalp|leg/i.test(name)) return "leg";
+  if (/hourglass|plate|marking|spinneret|stinger/i.test(name)) return "mark";
+  return "body";
+}
+
+function hasVisibleMesh(node: BABYLON.Node): boolean {
+  const meshes = node.getChildMeshes(false);
+  for (let i = 0; i < meshes.length; i++) {
+    if (meshes[i].isVisible && meshes[i].isEnabled(false)) return true;
+  }
+  return false;
+}
+
+/** Local-space glow footprint of a part root: bounding centre, long half-axis and half width. */
+function measureFootprint(node: BABYLON.TransformNode): {
+  center: BABYLON.Vector3;
+  axis: BABYLON.Vector3;
+  halfWidth: number;
+} {
+  if (node instanceof BABYLON.AbstractMesh) {
+    const bb = node.getBoundingInfo().boundingBox;
+    const c = bb.center.clone();
+    const e = bb.extendSize;
+    let axis: BABYLON.Vector3;
+    let halfWidth: number;
+    if (e.y >= e.x && e.y >= e.z) {
+      axis = new BABYLON.Vector3(0, e.y, 0);
+      halfWidth = Math.max(e.x, e.z);
+    } else if (e.x >= e.z) {
+      axis = new BABYLON.Vector3(e.x, 0, 0);
+      halfWidth = Math.max(e.y, e.z);
+    } else {
+      axis = new BABYLON.Vector3(0, 0, e.z);
+      halfWidth = Math.max(e.x, e.y);
+    }
+    return { center: c, axis, halfWidth };
+  }
+  return { center: BABYLON.Vector3.Zero(), axis: new BABYLON.Vector3(0, 0.5, 0), halfWidth: 0.4 };
 }

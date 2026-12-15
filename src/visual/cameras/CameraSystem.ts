@@ -11,6 +11,7 @@ import {
 } from "../../core/ecs/Components";
 
 import * as BABYLON from "@babylonjs/core";
+import { HUD_BAR_FRACTION, visibleHalfHeight } from "../../gameplay/juice/PlayfieldBounds";
 
 /** Impact kick: a critically-damped-ish spring offset that snaps the frame on heavy hits. */
 const KICK_STIFFNESS = 260.0;
@@ -18,7 +19,14 @@ const KICK_DAMPING = 17.0;
 const KICK_MAX_OFFSET = 0.9;
 /** FOV punch (fraction of the current FOV) and its recovery rate per second. */
 const FOV_PUNCH_RECOVERY = 7.5;
-const FOV_PUNCH_MAX = 0.12;
+const FOV_PUNCH_MAX = 0.08;
+/** How far the zoom punch leans toward its focus point (1 = focus stays fixed on screen). */
+const FOV_FOCUS_LEAN = 0.85;
+/** Clearance (world units) kept between framed actors and the HUD bars. */
+const WEAVER_TOP_EXTENT = 4.8;
+const FRAME_MARGIN = 1.2;
+/** During the death cinematic the Weaver is held this far above the frame centre. */
+const DEATH_FOCUS_OFFSET = 5.0;
 
 export class CameraSystem implements ISystem {
   readonly phase = SystemPhase.RenderSync;
@@ -46,6 +54,10 @@ export class CameraSystem implements ISystem {
   private kickVY = 0.0;
   private fovPunch = 0.0;
   private appliedFovScale = 1.0;
+  /** World point the zoom punch leans toward (the hit), so the action never zooms off-frame. */
+  private focusX = 0.0;
+  private focusY = 0.0;
+  private deathFocus = false;
 
   constructor(private context: SystemContext) {}
 
@@ -94,6 +106,7 @@ export class CameraSystem implements ISystem {
         this.kickVX = 0;
         this.kickVY = 0;
         this.fovPunch = 0;
+        this.deathFocus = false;
       })
     );
 
@@ -116,8 +129,13 @@ export class CameraSystem implements ISystem {
           }
         }
         const heavy = payload.amount >= 20;
-        this.applyKick(dx, dy, heavy ? 11.0 : 6.0);
-        this.addFovPunch(heavy ? 0.075 : 0.035);
+        if (pT && wT) {
+          // Lean the punch toward the contact (between larva and carapace).
+          this.focusX = pT.x * 0.6 + wT.x * 0.4;
+          this.focusY = pT.y * 0.6 + wT.y * 0.4;
+        }
+        this.applyKick(dx, dy, heavy ? 10.0 : 6.0);
+        this.addFovPunch(heavy ? 0.05 : 0.028);
         this.shakeIntensity = Math.max(this.shakeIntensity, heavy ? 0.7 : 0.35);
         this.shakeTimer = Math.max(this.shakeTimer, heavy ? 0.28 : 0.16);
         this.shakeDuration = this.shakeTimer;
@@ -129,21 +147,44 @@ export class CameraSystem implements ISystem {
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.PLAYER_DAMAGED, (payload) => {
         if (payload.amount <= 0) return;
+        const pT = this.context.stores
+          .get<TransformComponent>("transform")
+          .get(this.context.refs.player);
+        if (pT) {
+          this.focusX = pT.x;
+          this.focusY = pT.y;
+        }
         this.applyKick(0, -1, 5.0);
-        this.addFovPunch(0.03);
+        this.addFovPunch(0.025);
       })
     );
 
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
-        this.applyKick(0, -1, 9.0);
-        this.addFovPunch(0.1);
+        const wT = this.context.stores
+          .get<TransformComponent>("transform")
+          .get(this.context.refs.weaver);
+        if (wT) {
+          this.focusX = wT.x;
+          this.focusY = wT.y;
+        }
+        // Kick the frame up so the shattering Weaver drops away from the top HUD bar.
+        this.applyKick(0, 1, 7.0);
+        this.addFovPunch(0.05);
+        this.deathFocus = true;
       })
     );
 
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.PLAYER_DIED, () => {
-        this.addFovPunch(0.06);
+        const pT = this.context.stores
+          .get<TransformComponent>("transform")
+          .get(this.context.refs.player);
+        if (pT) {
+          this.focusX = pT.x;
+          this.focusY = pT.y;
+        }
+        this.addFovPunch(0.05);
       })
     );
 
@@ -252,6 +293,9 @@ export class CameraSystem implements ISystem {
       .get<WeaverAIComponent>("weaverAI")
       .get(this.context.refs.weaver);
 
+    // Camera smoothing runs on real time so slow-motion cinematics still frame promptly.
+    const realDt = dt / Math.max(0.05, this.context.runtime.activeTimeScale);
+
     if (playerTrans && trav) {
       const baseY = POST_PROCESSING_PRESETS.CAMERA.DEFAULT_TARGET.y;
       const playerLocalY = playerTrans.y - baseY;
@@ -276,11 +320,35 @@ export class CameraSystem implements ISystem {
             targetY = Math.min(6.0, (weaverLocalY - 10.0) * 0.3);
           }
         }
+        targetY = this.frameTarget(targetY, playerTrans.y, weaverTrans ? weaverTrans.y : null, baseY);
 
-        const panRecoveryFactor = 1.0 - Math.exp(-dt * 5.0);
+        const panRecoveryFactor = 1.0 - Math.exp(-realDt * (this.deathFocus ? 7.0 : 5.0));
         this.cameraScrollY = BABYLON.Scalar.Lerp(this.cameraScrollY, targetY, panRecoveryFactor);
       }
     }
+  }
+
+  /**
+   * Keep the fight inside the play band between the HUD bars: the Weaver's top below the
+   * top bar and the larva above the bottom bar (the larva wins if both cannot fit). During the
+   * death cinematic the break-up is held in the upper-middle of the frame.
+   */
+  private frameTarget(targetY: number, playerY: number, weaverY: number | null, baseY: number): number {
+    const camera = this.cameraNode;
+    // Base FOV (without the transient punch) so the zoom never drags the framing around.
+    const half = visibleHalfHeight(camera) / Math.max(0.5, this.appliedFovScale);
+    const safeHalf = half * (1 - 2 * HUD_BAR_FRACTION);
+    let t = targetY;
+    if (weaverY !== null) {
+      if (this.deathFocus) {
+        t = weaverY - DEATH_FOCUS_OFFSET - baseY;
+      }
+      const minOffset = weaverY + WEAVER_TOP_EXTENT + FRAME_MARGIN - safeHalf - baseY;
+      t = Math.max(t, minOffset);
+    }
+    const maxOffset = playerY - FRAME_MARGIN - 0.9 + safeHalf - baseY;
+    t = Math.min(t, maxOffset);
+    return Math.max(CAMERA_TUNING.MIN_SCROLL_Y, Math.min(this.deathFocus ? 12.0 : 6.0, t));
   }
 
   public render(alpha: number): void {
@@ -310,14 +378,22 @@ export class CameraSystem implements ISystem {
       }
     }
 
+    // Zoom punch leans toward the hit so the contact stays put on screen instead of being
+    // magnified out toward (or under) the HUD bars.
+    const baseCamX = preset.DEFAULT_POS.x;
+    const baseCamY = preset.DEFAULT_POS.y + targetScrollY;
+    const lean = this.fovPunch * FOV_FOCUS_LEAN;
+    const leanX = (this.focusX - baseCamX) * lean;
+    const leanY = (this.focusY - baseCamY) * lean;
+
     camera.position.set(
-      preset.DEFAULT_POS.x + this._shakeOffsetX + this.kickX,
-      preset.DEFAULT_POS.y + targetScrollY + this._shakeOffsetY + this.kickY,
+      baseCamX + this._shakeOffsetX + this.kickX + leanX,
+      baseCamY + this._shakeOffsetY + this.kickY + leanY,
       preset.DEFAULT_POS.z + this._shakeOffsetZ
     );
     this.cameraTarget.set(
-      preset.DEFAULT_TARGET.x + this._shakeOffsetX * 0.25 + this.kickX * 0.6,
-      preset.DEFAULT_TARGET.y + targetScrollY + this._shakeOffsetY * 0.25 + this.kickY * 0.6,
+      preset.DEFAULT_TARGET.x + this._shakeOffsetX * 0.25 + this.kickX * 0.6 + leanX,
+      preset.DEFAULT_TARGET.y + targetScrollY + this._shakeOffsetY * 0.25 + this.kickY * 0.6 + leanY,
       preset.DEFAULT_TARGET.z
     );
     camera.setTarget(this.cameraTarget);
