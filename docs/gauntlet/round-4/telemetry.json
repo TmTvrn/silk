@@ -1,0 +1,3647 @@
+{
+  "generatedAt": "2026-12-15T08:07:42.553Z",
+  "url": "http://localhost:4173/",
+  "seed": 1337,
+  "wallClockMs": 1234143,
+  "bootMs": 6795,
+  "browser": {
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": [],
+    "externalOrigins": []
+  },
+  "totals": {
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "failedRequests": 0,
+    "hudOverflowShots": [],
+    "brokenImages": 0
+  },
+  "fight": [
+    {
+      "label": "first",
+      "launchesThisCycle": [
+        {
+          "t": 5.62,
+          "flingStage": 3,
+          "launchPower": 0.9
+        }
+      ],
+      "released": true,
+      "stage3": "real",
+      "tensionBeforeRelease": 0.872,
+      "tensionAtRelease": 0.872,
+      "hit": true,
+      "weaverDamageThisCycle": [
+        {
+          "t": 6,
+          "source": "PLAYER_FLING",
+          "amount": 35,
+          "hpAfter": 165
+        }
+      ],
+      "weaverHpBefore": 200,
+      "weaverHpAfter": 165,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-berserk",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.183,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 4.5,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 165,
+      "weaverHpAfter": 165,
+      "playerHpAfter": 3
+    },
+    {
+      "label": "to-berserk",
+      "released": true,
+      "stage3": "primed-fixture",
+      "tensionBeforeRelease": 0,
+      "tensionAtRelease": 0.95,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 4.5,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [
+        {
+          "t": 22.88,
+          "flingStage": 3,
+          "launchPower": 0.038
+        }
+      ],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 165,
+      "weaverHpAfter": 165,
+      "playerHpAfter": 3
+    },
+    {
+      "label": "to-berserk",
+      "released": true,
+      "stage3": "primed-fixture",
+      "tensionBeforeRelease": 0.176,
+      "tensionAtRelease": 0.95,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": -2.869,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [
+        {
+          "t": 32.22,
+          "flingStage": 3,
+          "launchPower": 0.038
+        }
+      ],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 165,
+      "weaverHpAfter": 165,
+      "playerHpAfter": 5
+    },
+    {
+      "label": "to-berserk",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.15,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "ASCENDING",
+        "vx": 0,
+        "telegraph": "NONE"
+      },
+      "hit": true,
+      "launchesThisCycle": [
+        {
+          "t": 37.75,
+          "flingStage": 3,
+          "launchPower": 0.9
+        }
+      ],
+      "weaverDamageThisCycle": [
+        {
+          "t": 38.08,
+          "source": "PLAYER_FLING",
+          "amount": 35,
+          "hpAfter": 130
+        }
+      ],
+      "weaverHpBefore": 130,
+      "weaverHpAfter": 130,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-berserk",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.15,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": -2.869,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 130,
+      "weaverHpAfter": 130,
+      "playerHpAfter": 5
+    },
+    {
+      "label": "to-berserk",
+      "released": true,
+      "stage3": "primed-fixture",
+      "tensionBeforeRelease": 0.532,
+      "tensionAtRelease": 0.95,
+      "waitedForOpening": 0.9,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 4.5,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [
+        {
+          "t": 61.22,
+          "flingStage": 3,
+          "launchPower": 0.713
+        }
+      ],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 130,
+      "weaverHpAfter": 130,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-berserk",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.445,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 6.575,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 130,
+      "weaverHpAfter": 130,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-berserk",
+      "released": true,
+      "stage3": "real",
+      "tensionBeforeRelease": 0.952,
+      "tensionAtRelease": 0.952,
+      "waitedForOpening": 0.3,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": -2.869,
+        "telegraph": "VOLLEY"
+      },
+      "hit": true,
+      "launchesThisCycle": [
+        {
+          "t": 75.38,
+          "flingStage": 3,
+          "launchPower": 0.9
+        }
+      ],
+      "weaverDamageThisCycle": [
+        {
+          "t": 75.77,
+          "source": "PLAYER_FLING",
+          "amount": 35,
+          "hpAfter": 95
+        }
+      ],
+      "weaverHpBefore": 130,
+      "weaverHpAfter": 95,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-kill",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.396,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 9,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 95,
+      "weaverHpAfter": 95,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-kill",
+      "released": true,
+      "stage3": "real",
+      "tensionBeforeRelease": 0.89,
+      "tensionAtRelease": 0.89,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 9,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [
+        {
+          "t": 91.5,
+          "flingStage": 3,
+          "launchPower": 0.262
+        }
+      ],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 95,
+      "weaverHpAfter": 95,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-kill",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 7.369,
+        "telegraph": "NONE"
+      },
+      "hit": false,
+      "launchesThisCycle": [],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 95,
+      "weaverHpAfter": 95,
+      "playerHpAfter": 2
+    },
+    {
+      "label": "to-kill",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.041,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "STRIKING",
+        "vx": 1.08,
+        "telegraph": "STRIKE"
+      },
+      "hit": true,
+      "launchesThisCycle": [
+        {
+          "t": 109.57,
+          "flingStage": 3,
+          "launchPower": 0.9
+        }
+      ],
+      "weaverDamageThisCycle": [
+        {
+          "t": 109.92,
+          "source": "PLAYER_FLING",
+          "amount": 35,
+          "hpAfter": 60
+        }
+      ],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 60,
+      "playerHpAfter": 5
+    },
+    {
+      "label": "to-kill",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.414,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": -5.737,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 60,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-kill",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": -5.737,
+        "telegraph": "NONE"
+      },
+      "hit": false,
+      "launchesThisCycle": [],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 60,
+      "playerHpAfter": 2
+    },
+    {
+      "label": "to-kill",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": -7.369,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [
+        {
+          "t": 136.17,
+          "flingStage": 2,
+          "launchPower": 0.134
+        }
+      ],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 60,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-kill",
+      "released": true,
+      "stage3": "real",
+      "tensionBeforeRelease": 0.925,
+      "tensionAtRelease": 0.925,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 0,
+        "telegraph": "NONE"
+      },
+      "hit": false,
+      "launchesThisCycle": [
+        {
+          "t": 143.9,
+          "flingStage": 3,
+          "launchPower": 0.188
+        }
+      ],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 60,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-kill",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.549,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0.15,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": -7.369,
+        "telegraph": "NONE"
+      },
+      "hit": false,
+      "launchesThisCycle": [
+        {
+          "t": 152.63,
+          "flingStage": 3,
+          "launchPower": 0.113
+        }
+      ],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 60,
+      "playerHpAfter": 3
+    },
+    {
+      "label": "to-kill",
+      "released": true,
+      "stage3": "primed-fixture",
+      "tensionBeforeRelease": 0.679,
+      "tensionAtRelease": 0.95,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 0,
+        "telegraph": "NONE"
+      },
+      "hit": false,
+      "launchesThisCycle": [
+        {
+          "t": 156.52,
+          "flingStage": 2,
+          "launchPower": 0.095
+        },
+        {
+          "t": 162.32,
+          "flingStage": 3,
+          "launchPower": 0.3
+        }
+      ],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 60,
+      "playerHpAfter": 2
+    },
+    {
+      "label": "to-kill",
+      "released": true,
+      "stage3": "real",
+      "tensionBeforeRelease": 0.988,
+      "tensionAtRelease": 0.988,
+      "waitedForOpening": 0.15,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": -7.369,
+        "telegraph": "NONE"
+      },
+      "hit": false,
+      "launchesThisCycle": [
+        {
+          "t": 165.45,
+          "flingStage": 3,
+          "launchPower": 0.9
+        },
+        {
+          "t": 170.4,
+          "flingStage": 3,
+          "launchPower": 0.713
+        }
+      ],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 60,
+      "playerHpAfter": 4
+    },
+    {
+      "label": "to-kill",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.72,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 9,
+        "telegraph": "NONE"
+      },
+      "hit": false,
+      "launchesThisCycle": [],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 60,
+      "playerHpAfter": 3
+    },
+    {
+      "label": "to-kill",
+      "released": true,
+      "stage3": "real",
+      "tensionBeforeRelease": 0.822,
+      "tensionAtRelease": 0.822,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": -7.369,
+        "telegraph": "VOLLEY"
+      },
+      "hit": true,
+      "launchesThisCycle": [
+        {
+          "t": 186.57,
+          "flingStage": 3,
+          "launchPower": 0.9
+        }
+      ],
+      "weaverDamageThisCycle": [
+        {
+          "t": 186.93,
+          "source": "PLAYER_FLING",
+          "amount": 35,
+          "hpAfter": 25
+        }
+      ],
+      "weaverHpBefore": 60,
+      "weaverHpAfter": 25,
+      "playerHpAfter": 2
+    },
+    {
+      "label": "to-kill",
+      "released": false,
+      "stage3": "not-on-wall",
+      "tensionBeforeRelease": 0.337,
+      "tensionAtRelease": null,
+      "waitedForOpening": 0,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 9,
+        "telegraph": "VOLLEY"
+      },
+      "hit": false,
+      "launchesThisCycle": [],
+      "weaverDamageThisCycle": [],
+      "weaverHpBefore": 25,
+      "weaverHpAfter": 25,
+      "playerHpAfter": 2
+    },
+    {
+      "label": "to-kill",
+      "released": true,
+      "stage3": "real",
+      "tensionBeforeRelease": 0.992,
+      "tensionAtRelease": 0.992,
+      "waitedForOpening": 0.15,
+      "weaverAtRelease": {
+        "state": "PATROLLING",
+        "vx": 9,
+        "telegraph": "NONE"
+      },
+      "hit": true,
+      "launchesThisCycle": [
+        {
+          "t": 198.77,
+          "flingStage": 3,
+          "launchPower": 0.9
+        }
+      ],
+      "weaverDamageThisCycle": [
+        {
+          "t": 199.17,
+          "source": "PLAYER_FLING",
+          "amount": 35,
+          "hpAfter": 0
+        }
+      ],
+      "weaverHpBefore": 25,
+      "weaverHpAfter": 0,
+      "playerHpAfter": 2
+    }
+  ],
+  "weaverDamageLog": [
+    {
+      "t": 6,
+      "source": "PLAYER_FLING",
+      "amount": 35,
+      "hpAfter": 165
+    },
+    {
+      "t": 38.08,
+      "source": "PLAYER_FLING",
+      "amount": 35,
+      "hpAfter": 130
+    },
+    {
+      "t": 75.77,
+      "source": "PLAYER_FLING",
+      "amount": 35,
+      "hpAfter": 95
+    },
+    {
+      "t": 109.92,
+      "source": "PLAYER_FLING",
+      "amount": 35,
+      "hpAfter": 60
+    },
+    {
+      "t": 186.93,
+      "source": "PLAYER_FLING",
+      "amount": 35,
+      "hpAfter": 25
+    },
+    {
+      "t": 199.17,
+      "source": "PLAYER_FLING",
+      "amount": 35,
+      "hpAfter": 0
+    }
+  ],
+  "shots": [
+    {
+      "id": "00",
+      "file": "00_boot_title_gate.png",
+      "description": "Boot complete; title/gesture gate awaiting player input.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 0,
+        "frozen": false,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": false,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 0,
+          "scrollSpeed": 6.75,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 0,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 5,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 0,
+          "y": 28.6,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 0,
+          "y": 34,
+          "vx": 4.5,
+          "desiredVx": 4.5,
+          "timeInState": 0,
+          "telegraphKind": "NONE",
+          "telegraphProgress": 0
+        },
+        "entities": {
+          "total": 37,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 0,
+          "pendingParticleRequests": 2,
+          "hazards": []
+        },
+        "playerDamageBySource": {},
+        "playerHitEventsBySource": {},
+        "weaverDamageLog": [],
+        "launchLog": [],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": true,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 5,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING CEILING"
+        },
+        "render": {
+          "fps": 1.6,
+          "lastStepCostMs": 0,
+          "meshes": 347,
+          "activeMeshes": 49,
+          "materials": 105,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1256
+        },
+        "eventCounts": {
+          "WEAVER_STATE_CHANGE": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "bootMs": 6795
+    },
+    {
+      "id": "01",
+      "file": "01_opening.png",
+      "description": "Match start: player hanging from the Weaver's tether; calibration prompt.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 1.417,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 9.6,
+          "scrollSpeed": 6.79,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 0,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 5,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 7.694,
+          "y": 23.677,
+          "vx": 8.431,
+          "vy": 0.971,
+          "tension": 0.15,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#dffe00",
+          "x": 6.375,
+          "y": 34,
+          "vx": 4.5,
+          "desiredVx": 4.5,
+          "timeInState": 1.417,
+          "telegraphKind": "VOLLEY",
+          "telegraphProgress": 0.863
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 1,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 1,
+          "healthBugs": 0,
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 0.08
+            }
+          ]
+        },
+        "playerDamageBySource": {},
+        "playerHitEventsBySource": {},
+        "weaverDamageLog": [],
+        "launchLog": [],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 5,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 1.8,
+          "lastStepCostMs": 4.1,
+          "meshes": 347,
+          "activeMeshes": 86,
+          "materials": 105,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 85,
+          "WEAVER_SHOOT": 1,
+          "CAMERA_SHAKE_TRIGGERED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      }
+    },
+    {
+      "id": "02",
+      "file": "02_wall_charge.png",
+      "description": "Player clinging to the wall charging the tether; live tension 0.87 = stage 3 (overload).",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 5.617,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 38.4,
+          "scrollSpeed": 6.919,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 2,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 5,
+          "maxHp": 5,
+          "state": "WALL_STICKING",
+          "x": 14.2,
+          "y": 2.012,
+          "vx": 0,
+          "vy": -6.919,
+          "tension": 0.872,
+          "tetherLength": 33.829,
+          "tetherMax": 33.829,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": 1.7
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#dffe00",
+          "x": -5.806,
+          "y": 34,
+          "vx": -2.869,
+          "desiredVx": 4.5,
+          "timeInState": 5.617,
+          "telegraphKind": "VOLLEY",
+          "telegraphProgress": 0.621
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 3,
+          "projectilesStuck": 2,
+          "wallBugs": 0,
+          "spikeBugs": 1,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 17.93
+            }
+          ]
+        },
+        "playerDamageBySource": {},
+        "playerHitEventsBySource": {},
+        "weaverDamageLog": [],
+        "launchLog": [],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 1,
+          "traversalHint": "RELEASE CLING TO LAUNCH",
+          "isPaused": false,
+          "playerHp": 5,
+          "playerState": "WALL_STICKING",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 4.1,
+          "lastStepCostMs": 5.6,
+          "meshes": 347,
+          "activeMeshes": 103,
+          "materials": 105,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 337,
+          "WEAVER_SHOOT": 5,
+          "CAMERA_SHAKE_TRIGGERED": 3,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 1,
+          "PLAYER_WALL_HIT": 1,
+          "PLAYER_STATE_CHANGE": 1,
+          "WEAVER_WALL_HIT": 1,
+          "PROJECTILE_IMPACT": 2,
+          "UI_CALIBRATION_STEP_CHANGED": 1,
+          "UI_SFX_DING": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "charge": {
+        "dir": "right",
+        "best": 0.872,
+        "reached": true,
+        "escapes": 0,
+        "flips": 0,
+        "bails": 0
+      }
+    },
+    {
+      "id": "03",
+      "file": "03_fling_impact.png",
+      "description": "First stage-3 fling impact against the Weaver, same match (2 frames after the damage event).",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 6.05,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 0.12,
+          "altitude": 41.1,
+          "scrollSpeed": 4.257,
+          "weaverDamageCount": 1,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 2,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 4,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": -7.957,
+          "y": 29.011,
+          "vx": 30.854,
+          "vy": -42.992,
+          "tension": 0,
+          "tetherLength": 0.587,
+          "tetherMax": 37.954,
+          "tetherAttached": true,
+          "isWebTrapped": true,
+          "flingStage": 3,
+          "launchPower": 0,
+          "chargeTimer": 0
+        },
+        "weaver": {
+          "hp": 165,
+          "maxHp": 200,
+          "state": "STRIKING",
+          "hue": "#dffe00",
+          "x": -7.618,
+          "y": 34,
+          "vx": -2.734,
+          "desiredVx": 0,
+          "timeInState": 0.002,
+          "telegraphKind": "STRIKE",
+          "telegraphProgress": 0.007
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 3,
+          "projectilesStuck": 2,
+          "wallBugs": 0,
+          "spikeBugs": 1,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 19.65
+            }
+          ]
+        },
+        "playerDamageBySource": {
+          "PROJECTILE": 1
+        },
+        "playerHitEventsBySource": {
+          "PROJECTILE": 1
+        },
+        "weaverDamageLog": [
+          {
+            "t": 6,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 165
+          }
+        ],
+        "launchLog": [
+          {
+            "t": 5.62,
+            "flingStage": 3,
+            "launchPower": 0.9
+          }
+        ],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 1,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 4,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": true,
+          "weaverHp": 165,
+          "weaverMaxHp": 200,
+          "weaverState": "WEAVER STRIKE"
+        },
+        "render": {
+          "fps": 3.3,
+          "lastStepCostMs": 11.4,
+          "meshes": 355,
+          "activeMeshes": 119,
+          "materials": 113,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 363,
+          "WEAVER_SHOOT": 6,
+          "CAMERA_SHAKE_TRIGGERED": 6,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
+          "PLAYER_WALL_HIT": 1,
+          "PLAYER_STATE_CHANGE": 3,
+          "WEAVER_WALL_HIT": 1,
+          "PROJECTILE_IMPACT": 4,
+          "UI_CALIBRATION_STEP_CHANGED": 1,
+          "UI_SFX_DING": 1,
+          "HEALTH_BUG_RUPTURED": 1,
+          "WEAVER_DAMAGED": 1,
+          "WEAVER_HEALTH_CHANGED": 1,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1,
+          "WEAVER_STATE_CHANGE": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "fight": [
+        {
+          "label": "first",
+          "launchesThisCycle": [
+            {
+              "t": 5.62,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.872,
+          "tensionAtRelease": 0.872,
+          "hit": true,
+          "weaverDamageThisCycle": [
+            {
+              "t": 6,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 165
+            }
+          ],
+          "weaverHpBefore": 200,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 4
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "file": "04_strike_windup.png",
+      "description": "Same match, right after the first hit: Weaver STRIKE wind-up at 60% (telegraphKind=STRIKE).",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 6.45,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 41.4,
+          "scrollSpeed": 0.086,
+          "weaverDamageCount": 1,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 2,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 4,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": -7.215,
+          "y": 27.175,
+          "vx": -1.925,
+          "vy": -2.869,
+          "tension": 0,
+          "tetherLength": 1.361,
+          "tetherMax": 2.853,
+          "tetherAttached": true,
+          "isWebTrapped": true,
+          "flingStage": 3,
+          "launchPower": 0,
+          "chargeTimer": 0
+        },
+        "weaver": {
+          "hp": 165,
+          "maxHp": 200,
+          "state": "STRIKING",
+          "hue": "#dffe00",
+          "x": -7.864,
+          "y": 34,
+          "vx": -0.038,
+          "desiredVx": 0,
+          "timeInState": 0.358,
+          "telegraphKind": "STRIKE",
+          "telegraphProgress": 0.6
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 2,
+          "projectilesStuck": 1,
+          "wallBugs": 0,
+          "spikeBugs": 2,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 21.16
+            },
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": -1.01
+            }
+          ]
+        },
+        "playerDamageBySource": {
+          "PROJECTILE": 1
+        },
+        "playerHitEventsBySource": {
+          "PROJECTILE": 1
+        },
+        "weaverDamageLog": [
+          {
+            "t": 6,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 165
+          }
+        ],
+        "launchLog": [
+          {
+            "t": 5.62,
+            "flingStage": 3,
+            "launchPower": 0.9
+          }
+        ],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 1,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 4,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": true,
+          "weaverHp": 165,
+          "weaverMaxHp": 200,
+          "weaverState": "WEAVER STRIKE"
+        },
+        "render": {
+          "fps": 3,
+          "lastStepCostMs": 46.9,
+          "meshes": 355,
+          "activeMeshes": 127,
+          "materials": 113,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 387,
+          "WEAVER_SHOOT": 6,
+          "CAMERA_SHAKE_TRIGGERED": 15,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
+          "PLAYER_WALL_HIT": 1,
+          "PLAYER_STATE_CHANGE": 3,
+          "WEAVER_WALL_HIT": 1,
+          "PROJECTILE_IMPACT": 4,
+          "UI_CALIBRATION_STEP_CHANGED": 1,
+          "UI_SFX_DING": 1,
+          "HEALTH_BUG_RUPTURED": 1,
+          "WEAVER_DAMAGED": 1,
+          "WEAVER_HEALTH_CHANGED": 1,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1,
+          "WEAVER_STATE_CHANGE": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "strikeFound": true
+    },
+    {
+      "id": "05",
+      "file": "05_berserk_escalation.png",
+      "description": "Weaver at 95/200 HP (berserk below 50%) after 3 landed fling hits in this match: berserk patrol fan-volley wind-up at 72% (state PATROLLING, telegraphKind VOLLEY).",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 80.967,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 589.9,
+          "scrollSpeed": 14.096,
+          "weaverDamageCount": 3,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 2,
+          "qaPrimedTensionFixture": 0.95
+        },
+        "player": {
+          "hp": 4,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 1.26,
+          "y": 24.106,
+          "vx": -8.508,
+          "vy": -4.595,
+          "tension": 0.15,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": 3,
+          "launchPower": 0,
+          "chargeTimer": 0
+        },
+        "weaver": {
+          "hp": 95,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#ff3b1f",
+          "x": -1.263,
+          "y": 34,
+          "vx": -5.737,
+          "desiredVx": 9,
+          "timeInState": 1.367,
+          "telegraphKind": "VOLLEY",
+          "telegraphProgress": 0.716
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 1,
+          "projectilesStuck": 0,
+          "wallBugs": 1,
+          "spikeBugs": 1,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "wallBug",
+              "x": 14.2,
+              "y": 13.14
+            },
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 30.32
+            }
+          ]
+        },
+        "playerDamageBySource": {
+          "PROJECTILE": 1,
+          "WEAVER_STRIKE": 2,
+          "SPIKE_BUG_HEAD": 1,
+          "BUG_SPIKES": 5
+        },
+        "playerHitEventsBySource": {
+          "PROJECTILE": 1,
+          "WEAVER_STRIKE": 2,
+          "SPIKE_BUG_HEAD": 1,
+          "PROJECTILE (0 dmg)": 5,
+          "BUG_SPIKES": 5
+        },
+        "weaverDamageLog": [
+          {
+            "t": 6,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 165
+          },
+          {
+            "t": 38.08,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 130
+          },
+          {
+            "t": 75.77,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 95
+          }
+        ],
+        "launchLog": [
+          {
+            "t": 5.62,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 22.88,
+            "flingStage": 3,
+            "launchPower": 0.038
+          },
+          {
+            "t": 32.22,
+            "flingStage": 3,
+            "launchPower": 0.038
+          },
+          {
+            "t": 37.75,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 61.22,
+            "flingStage": 3,
+            "launchPower": 0.713
+          },
+          {
+            "t": 75.38,
+            "flingStage": 3,
+            "launchPower": 0.9
+          }
+        ],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 1,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 4,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 95,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING CEILING (BERSERK)"
+        },
+        "render": {
+          "fps": 3,
+          "lastStepCostMs": 3.3,
+          "meshes": 347,
+          "activeMeshes": 134,
+          "materials": 106,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 4858,
+          "WEAVER_SHOOT": 63,
+          "CAMERA_SHAKE_TRIGGERED": 163,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 102,
+          "PLAYER_WALL_HIT": 10,
+          "PLAYER_STATE_CHANGE": 26,
+          "WEAVER_WALL_HIT": 17,
+          "PROJECTILE_IMPACT": 46,
+          "UI_CALIBRATION_STEP_CHANGED": 1,
+          "UI_SFX_DING": 1,
+          "HEALTH_BUG_RUPTURED": 8,
+          "WEAVER_DAMAGED": 3,
+          "WEAVER_HEALTH_CHANGED": 3,
+          "PLAYER_DAMAGED": 14,
+          "PLAYER_HEALTH_CHANGED": 22,
+          "WEAVER_STATE_CHANGE": 12,
+          "WEAVER_BOUNCED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "berserkVolleyFound": true,
+      "fellBack": false,
+      "fight": [
+        {
+          "label": "first",
+          "launchesThisCycle": [
+            {
+              "t": 5.62,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.872,
+          "tensionAtRelease": 0.872,
+          "hit": true,
+          "weaverDamageThisCycle": [
+            {
+              "t": 6,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 165
+            }
+          ],
+          "weaverHpBefore": 200,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-berserk",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.183,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 4.5,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 165,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 3
+        },
+        {
+          "label": "to-berserk",
+          "released": true,
+          "stage3": "primed-fixture",
+          "tensionBeforeRelease": 0,
+          "tensionAtRelease": 0.95,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 4.5,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 22.88,
+              "flingStage": 3,
+              "launchPower": 0.038
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 165,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 3
+        },
+        {
+          "label": "to-berserk",
+          "released": true,
+          "stage3": "primed-fixture",
+          "tensionBeforeRelease": 0.176,
+          "tensionAtRelease": 0.95,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -2.869,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 32.22,
+              "flingStage": 3,
+              "launchPower": 0.038
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 165,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 5
+        },
+        {
+          "label": "to-berserk",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.15,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "ASCENDING",
+            "vx": 0,
+            "telegraph": "NONE"
+          },
+          "hit": true,
+          "launchesThisCycle": [
+            {
+              "t": 37.75,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "weaverDamageThisCycle": [
+            {
+              "t": 38.08,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 130
+            }
+          ],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-berserk",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.15,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -2.869,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 5
+        },
+        {
+          "label": "to-berserk",
+          "released": true,
+          "stage3": "primed-fixture",
+          "tensionBeforeRelease": 0.532,
+          "tensionAtRelease": 0.95,
+          "waitedForOpening": 0.9,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 4.5,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 61.22,
+              "flingStage": 3,
+              "launchPower": 0.713
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-berserk",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.445,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 6.575,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-berserk",
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.952,
+          "tensionAtRelease": 0.952,
+          "waitedForOpening": 0.3,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -2.869,
+            "telegraph": "VOLLEY"
+          },
+          "hit": true,
+          "launchesThisCycle": [
+            {
+              "t": 75.38,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "weaverDamageThisCycle": [
+            {
+              "t": 75.77,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 95
+            }
+          ],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 95,
+          "playerHpAfter": 4
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "file": "06_climax_weaver_shatter.png",
+      "description": "Weaver death shatter 0.30s of sim after the killing blow (killing blow was a real stage-3 fling).",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 199.467,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "WEAVER_DEATH",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 0.25,
+          "altitude": 2326.3,
+          "scrollSpeed": 0,
+          "weaverDamageCount": 6,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 2,
+          "qaPrimedTensionFixture": 0.95
+        },
+        "player": {
+          "hp": 2,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": -1.358,
+          "y": 29.864,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0,
+          "tetherLength": 3.419,
+          "tetherMax": 31.697,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": 3,
+          "launchPower": 0,
+          "chargeTimer": 0
+        },
+        "weaver": {
+          "hp": 0,
+          "maxHp": 200,
+          "state": "DEFEATED",
+          "hue": "#000000",
+          "x": 1.685,
+          "y": 34,
+          "vx": 4.793,
+          "desiredVx": 0,
+          "timeInState": 0.052,
+          "telegraphKind": "NONE",
+          "telegraphProgress": 0
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 2,
+          "pendingParticleRequests": 0,
+          "hazards": []
+        },
+        "playerDamageBySource": {
+          "PROJECTILE": 2,
+          "WEAVER_STRIKE": 2,
+          "SPIKE_BUG_HEAD": 8,
+          "BUG_SPIKES": 8,
+          "HEALTH_BUG_SPIKES": 4,
+          "PROJECTILE_STACK": 1
+        },
+        "playerHitEventsBySource": {
+          "PROJECTILE": 2,
+          "WEAVER_STRIKE": 2,
+          "SPIKE_BUG_HEAD": 8,
+          "PROJECTILE (0 dmg)": 29,
+          "BUG_SPIKES": 8,
+          "PROJECTILE_STACK (0 dmg)": 9,
+          "HEALTH_BUG_SPIKES": 4,
+          "PROJECTILE_STACK": 1
+        },
+        "weaverDamageLog": [
+          {
+            "t": 6,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 165
+          },
+          {
+            "t": 38.08,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 130
+          },
+          {
+            "t": 75.77,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 95
+          },
+          {
+            "t": 109.92,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 60
+          },
+          {
+            "t": 186.93,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 25
+          },
+          {
+            "t": 199.17,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 0
+          }
+        ],
+        "launchLog": [
+          {
+            "t": 5.62,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 22.88,
+            "flingStage": 3,
+            "launchPower": 0.038
+          },
+          {
+            "t": 32.22,
+            "flingStage": 3,
+            "launchPower": 0.038
+          },
+          {
+            "t": 37.75,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 61.22,
+            "flingStage": 3,
+            "launchPower": 0.713
+          },
+          {
+            "t": 75.38,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 91.5,
+            "flingStage": 3,
+            "launchPower": 0.262
+          },
+          {
+            "t": 109.57,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 136.17,
+            "flingStage": 2,
+            "launchPower": 0.134
+          },
+          {
+            "t": 143.9,
+            "flingStage": 3,
+            "launchPower": 0.188
+          },
+          {
+            "t": 152.63,
+            "flingStage": 3,
+            "launchPower": 0.113
+          },
+          {
+            "t": 156.52,
+            "flingStage": 2,
+            "launchPower": 0.095
+          },
+          {
+            "t": 162.32,
+            "flingStage": 3,
+            "launchPower": 0.3
+          },
+          {
+            "t": 165.45,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 170.4,
+            "flingStage": 3,
+            "launchPower": 0.713
+          },
+          {
+            "t": 186.57,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 198.77,
+            "flingStage": 3,
+            "launchPower": 0.9
+          }
+        ],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 1,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 2,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 0,
+          "weaverMaxHp": 200,
+          "weaverState": "WEAVER DEFEATED"
+        },
+        "render": {
+          "fps": 3.2,
+          "lastStepCostMs": 5.4,
+          "meshes": 393,
+          "activeMeshes": 97,
+          "materials": 106,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 11951,
+          "WEAVER_SHOOT": 174,
+          "CAMERA_SHAKE_TRIGGERED": 540,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 508,
+          "PLAYER_WALL_HIT": 46,
+          "PLAYER_STATE_CHANGE": 103,
+          "WEAVER_WALL_HIT": 66,
+          "PROJECTILE_IMPACT": 222,
+          "UI_CALIBRATION_STEP_CHANGED": 1,
+          "UI_SFX_DING": 1,
+          "HEALTH_BUG_RUPTURED": 19,
+          "WEAVER_DAMAGED": 6,
+          "WEAVER_HEALTH_CHANGED": 6,
+          "PLAYER_DAMAGED": 63,
+          "PLAYER_HEALTH_CHANGED": 85,
+          "WEAVER_STATE_CHANGE": 22,
+          "WEAVER_BOUNCED": 2,
+          "PLAYER_LANDED": 6,
+          "WEAVER_DIED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "finisher": false,
+      "killedByFling": true,
+      "killingBlow": {
+        "t": 199.17,
+        "source": "PLAYER_FLING",
+        "amount": 35,
+        "hpAfter": 0
+      },
+      "fight": [
+        {
+          "label": "first",
+          "launchesThisCycle": [
+            {
+              "t": 5.62,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.872,
+          "tensionAtRelease": 0.872,
+          "hit": true,
+          "weaverDamageThisCycle": [
+            {
+              "t": 6,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 165
+            }
+          ],
+          "weaverHpBefore": 200,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-berserk",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.183,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 4.5,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 165,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 3
+        },
+        {
+          "label": "to-berserk",
+          "released": true,
+          "stage3": "primed-fixture",
+          "tensionBeforeRelease": 0,
+          "tensionAtRelease": 0.95,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 4.5,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 22.88,
+              "flingStage": 3,
+              "launchPower": 0.038
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 165,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 3
+        },
+        {
+          "label": "to-berserk",
+          "released": true,
+          "stage3": "primed-fixture",
+          "tensionBeforeRelease": 0.176,
+          "tensionAtRelease": 0.95,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -2.869,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 32.22,
+              "flingStage": 3,
+              "launchPower": 0.038
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 165,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 5
+        },
+        {
+          "label": "to-berserk",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.15,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "ASCENDING",
+            "vx": 0,
+            "telegraph": "NONE"
+          },
+          "hit": true,
+          "launchesThisCycle": [
+            {
+              "t": 37.75,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "weaverDamageThisCycle": [
+            {
+              "t": 38.08,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 130
+            }
+          ],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-berserk",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.15,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -2.869,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 5
+        },
+        {
+          "label": "to-berserk",
+          "released": true,
+          "stage3": "primed-fixture",
+          "tensionBeforeRelease": 0.532,
+          "tensionAtRelease": 0.95,
+          "waitedForOpening": 0.9,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 4.5,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 61.22,
+              "flingStage": 3,
+              "launchPower": 0.713
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-berserk",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.445,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 6.575,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-berserk",
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.952,
+          "tensionAtRelease": 0.952,
+          "waitedForOpening": 0.3,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -2.869,
+            "telegraph": "VOLLEY"
+          },
+          "hit": true,
+          "launchesThisCycle": [
+            {
+              "t": 75.38,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "weaverDamageThisCycle": [
+            {
+              "t": 75.77,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 95
+            }
+          ],
+          "weaverHpBefore": 130,
+          "weaverHpAfter": 95,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-kill",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.396,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 9,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 95,
+          "weaverHpAfter": 95,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-kill",
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.89,
+          "tensionAtRelease": 0.89,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 9,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 91.5,
+              "flingStage": 3,
+              "launchPower": 0.262
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 95,
+          "weaverHpAfter": 95,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-kill",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 7.369,
+            "telegraph": "NONE"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 95,
+          "weaverHpAfter": 95,
+          "playerHpAfter": 2
+        },
+        {
+          "label": "to-kill",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.041,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "STRIKING",
+            "vx": 1.08,
+            "telegraph": "STRIKE"
+          },
+          "hit": true,
+          "launchesThisCycle": [
+            {
+              "t": 109.57,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "weaverDamageThisCycle": [
+            {
+              "t": 109.92,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 60
+            }
+          ],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 60,
+          "playerHpAfter": 5
+        },
+        {
+          "label": "to-kill",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.414,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -5.737,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 60,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-kill",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -5.737,
+            "telegraph": "NONE"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 60,
+          "playerHpAfter": 2
+        },
+        {
+          "label": "to-kill",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -7.369,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 136.17,
+              "flingStage": 2,
+              "launchPower": 0.134
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 60,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-kill",
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.925,
+          "tensionAtRelease": 0.925,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 0,
+            "telegraph": "NONE"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 143.9,
+              "flingStage": 3,
+              "launchPower": 0.188
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 60,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-kill",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.549,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0.15,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -7.369,
+            "telegraph": "NONE"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 152.63,
+              "flingStage": 3,
+              "launchPower": 0.113
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 60,
+          "playerHpAfter": 3
+        },
+        {
+          "label": "to-kill",
+          "released": true,
+          "stage3": "primed-fixture",
+          "tensionBeforeRelease": 0.679,
+          "tensionAtRelease": 0.95,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 0,
+            "telegraph": "NONE"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 156.52,
+              "flingStage": 2,
+              "launchPower": 0.095
+            },
+            {
+              "t": 162.32,
+              "flingStage": 3,
+              "launchPower": 0.3
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 60,
+          "playerHpAfter": 2
+        },
+        {
+          "label": "to-kill",
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.988,
+          "tensionAtRelease": 0.988,
+          "waitedForOpening": 0.15,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -7.369,
+            "telegraph": "NONE"
+          },
+          "hit": false,
+          "launchesThisCycle": [
+            {
+              "t": 165.45,
+              "flingStage": 3,
+              "launchPower": 0.9
+            },
+            {
+              "t": 170.4,
+              "flingStage": 3,
+              "launchPower": 0.713
+            }
+          ],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 60,
+          "playerHpAfter": 4
+        },
+        {
+          "label": "to-kill",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.72,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 9,
+            "telegraph": "NONE"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 60,
+          "playerHpAfter": 3
+        },
+        {
+          "label": "to-kill",
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.822,
+          "tensionAtRelease": 0.822,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": -7.369,
+            "telegraph": "VOLLEY"
+          },
+          "hit": true,
+          "launchesThisCycle": [
+            {
+              "t": 186.57,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "weaverDamageThisCycle": [
+            {
+              "t": 186.93,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 25
+            }
+          ],
+          "weaverHpBefore": 60,
+          "weaverHpAfter": 25,
+          "playerHpAfter": 2
+        },
+        {
+          "label": "to-kill",
+          "released": false,
+          "stage3": "not-on-wall",
+          "tensionBeforeRelease": 0.337,
+          "tensionAtRelease": null,
+          "waitedForOpening": 0,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 9,
+            "telegraph": "VOLLEY"
+          },
+          "hit": false,
+          "launchesThisCycle": [],
+          "weaverDamageThisCycle": [],
+          "weaverHpBefore": 25,
+          "weaverHpAfter": 25,
+          "playerHpAfter": 2
+        },
+        {
+          "label": "to-kill",
+          "released": true,
+          "stage3": "real",
+          "tensionBeforeRelease": 0.992,
+          "tensionAtRelease": 0.992,
+          "waitedForOpening": 0.15,
+          "weaverAtRelease": {
+            "state": "PATROLLING",
+            "vx": 9,
+            "telegraph": "NONE"
+          },
+          "hit": true,
+          "launchesThisCycle": [
+            {
+              "t": 198.77,
+              "flingStage": 3,
+              "launchPower": 0.9
+            }
+          ],
+          "weaverDamageThisCycle": [
+            {
+              "t": 199.17,
+              "source": "PLAYER_FLING",
+              "amount": 35,
+              "hpAfter": 0
+            }
+          ],
+          "weaverHpBefore": 25,
+          "weaverHpAfter": 0,
+          "playerHpAfter": 2
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "file": "07_victory_screen.png",
+      "description": "Victory overlay after the death cinematic.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 202.717,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "VICTORY",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": true,
+          "timeScale": 1,
+          "altitude": 2326.3,
+          "scrollSpeed": 0,
+          "weaverDamageCount": 6,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 2,
+          "qaPrimedTensionFixture": 0.95
+        },
+        "player": {
+          "hp": 2,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": -1.358,
+          "y": 29.864,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0,
+          "tetherLength": 3.419,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": 3,
+          "launchPower": 0,
+          "chargeTimer": 0
+        },
+        "weaver": {
+          "hp": 0,
+          "maxHp": 200,
+          "state": "DEFEATED",
+          "hue": "#000000",
+          "x": 2.094,
+          "y": 34,
+          "vx": 0,
+          "desiredVx": 0,
+          "timeInState": 0.86,
+          "telegraphKind": "NONE",
+          "telegraphProgress": 0
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 0,
+          "pendingParticleRequests": 0,
+          "hazards": []
+        },
+        "playerDamageBySource": {
+          "PROJECTILE": 2,
+          "WEAVER_STRIKE": 2,
+          "SPIKE_BUG_HEAD": 8,
+          "BUG_SPIKES": 8,
+          "HEALTH_BUG_SPIKES": 4,
+          "PROJECTILE_STACK": 1
+        },
+        "playerHitEventsBySource": {
+          "PROJECTILE": 2,
+          "WEAVER_STRIKE": 2,
+          "SPIKE_BUG_HEAD": 8,
+          "PROJECTILE (0 dmg)": 29,
+          "BUG_SPIKES": 8,
+          "PROJECTILE_STACK (0 dmg)": 9,
+          "HEALTH_BUG_SPIKES": 4,
+          "PROJECTILE_STACK": 1
+        },
+        "weaverDamageLog": [
+          {
+            "t": 6,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 165
+          },
+          {
+            "t": 38.08,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 130
+          },
+          {
+            "t": 75.77,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 95
+          },
+          {
+            "t": 109.92,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 60
+          },
+          {
+            "t": 186.93,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 25
+          },
+          {
+            "t": 199.17,
+            "source": "PLAYER_FLING",
+            "amount": 35,
+            "hpAfter": 0
+          }
+        ],
+        "launchLog": [
+          {
+            "t": 5.62,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 22.88,
+            "flingStage": 3,
+            "launchPower": 0.038
+          },
+          {
+            "t": 32.22,
+            "flingStage": 3,
+            "launchPower": 0.038
+          },
+          {
+            "t": 37.75,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 61.22,
+            "flingStage": 3,
+            "launchPower": 0.713
+          },
+          {
+            "t": 75.38,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 91.5,
+            "flingStage": 3,
+            "launchPower": 0.262
+          },
+          {
+            "t": 109.57,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 136.17,
+            "flingStage": 2,
+            "launchPower": 0.134
+          },
+          {
+            "t": 143.9,
+            "flingStage": 3,
+            "launchPower": 0.188
+          },
+          {
+            "t": 152.63,
+            "flingStage": 3,
+            "launchPower": 0.113
+          },
+          {
+            "t": 156.52,
+            "flingStage": 2,
+            "launchPower": 0.095
+          },
+          {
+            "t": 162.32,
+            "flingStage": 3,
+            "launchPower": 0.3
+          },
+          {
+            "t": 165.45,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 170.4,
+            "flingStage": 3,
+            "launchPower": 0.713
+          },
+          {
+            "t": 186.57,
+            "flingStage": 3,
+            "launchPower": 0.9
+          },
+          {
+            "t": 198.77,
+            "flingStage": 3,
+            "launchPower": 0.9
+          }
+        ],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": true,
+          "overlayTitle": "VICTORY",
+          "overlaySubtitle": "The hourglass shatters. Climb into the light.",
+          "calibrationStep": 1,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 2,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 0,
+          "weaverMaxHp": 200,
+          "weaverState": "WEAVER DEFEATED"
+        },
+        "render": {
+          "fps": 3,
+          "lastStepCostMs": 4,
+          "meshes": 393,
+          "activeMeshes": 80,
+          "materials": 106,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 11951,
+          "WEAVER_SHOOT": 174,
+          "CAMERA_SHAKE_TRIGGERED": 540,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 508,
+          "PLAYER_WALL_HIT": 46,
+          "PLAYER_STATE_CHANGE": 103,
+          "WEAVER_WALL_HIT": 66,
+          "PROJECTILE_IMPACT": 222,
+          "UI_CALIBRATION_STEP_CHANGED": 1,
+          "UI_SFX_DING": 1,
+          "HEALTH_BUG_RUPTURED": 19,
+          "WEAVER_DAMAGED": 6,
+          "WEAVER_HEALTH_CHANGED": 6,
+          "PLAYER_DAMAGED": 63,
+          "PLAYER_HEALTH_CHANGED": 85,
+          "WEAVER_STATE_CHANGE": 22,
+          "WEAVER_BOUNCED": 2,
+          "PLAYER_LANDED": 6,
+          "WEAVER_DIED": 1,
+          "GAME_WIN": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "gameWin": {
+        "fired": true,
+        "steps": 195,
+        "simSeconds": 202.717
+      }
+    },
+    {
+      "id": "08",
+      "file": "08_low_hp_danger.png",
+      "description": "New match: player knocked to 1 HP (QA chip damage): low-HP danger state.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 204.233,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 0.625,
+          "altitude": 7.6,
+          "scrollSpeed": 6.758,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 0,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 1,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 5.723,
+          "y": 23.589,
+          "vx": 9.852,
+          "vy": -0.963,
+          "tension": 0.15,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": true,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 5.395,
+          "y": 34,
+          "vx": 4.5,
+          "desiredVx": 4.5,
+          "timeInState": 1.199,
+          "telegraphKind": "NONE",
+          "telegraphProgress": 0
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 1,
+          "healthBugs": 0,
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": -0.67
+            }
+          ]
+        },
+        "playerDamageBySource": {
+          "QA_CHIP": 4
+        },
+        "playerHitEventsBySource": {
+          "QA_CHIP": 1
+        },
+        "weaverDamageLog": [],
+        "launchLog": [],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 1,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 2.4,
+          "lastStepCostMs": 2.7,
+          "meshes": 351,
+          "activeMeshes": 77,
+          "materials": 106,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 91,
+          "PLAYER_STATE_CHANGE": 1,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      }
+    },
+    {
+      "id": "09",
+      "file": "09_player_death_moment.png",
+      "description": "Lethal hit: player death cinematic moment (0.25s sim after the hit).",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 206.083,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "PLAYER_DEATH",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 0.2,
+          "altitude": 17.1,
+          "scrollSpeed": 0,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 0,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 0,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 10.389,
+          "y": 23.985,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": false,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 7.619,
+          "y": 34,
+          "vx": 0.176,
+          "desiredVx": 4.5,
+          "timeInState": 2.638,
+          "telegraphKind": "NONE",
+          "telegraphProgress": 0
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 1,
+          "healthBugs": 1,
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 5.45
+            }
+          ]
+        },
+        "playerDamageBySource": {
+          "QA_CHIP": 4,
+          "QA_LETHAL": 5
+        },
+        "playerHitEventsBySource": {
+          "QA_CHIP": 1,
+          "QA_LETHAL": 1
+        },
+        "weaverDamageLog": [],
+        "launchLog": [],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 0,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 2.4,
+          "lastStepCostMs": 2.8,
+          "meshes": 349,
+          "activeMeshes": 80,
+          "materials": 106,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 187,
+          "PLAYER_STATE_CHANGE": 1,
+          "PLAYER_DAMAGED": 2,
+          "PLAYER_HEALTH_CHANGED": 2,
+          "WEAVER_SHOOT": 2,
+          "CAMERA_SHAKE_TRIGGERED": 2,
+          "WEAVER_WALL_HIT": 1,
+          "PLAYER_DIED": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      }
+    },
+    {
+      "id": "10",
+      "file": "10_defeat_screen.png",
+      "description": "Defeat overlay.",
+      "viewport": {
+        "width": 720,
+        "height": 1280
+      },
+      "snapshot": {
+        "simSeconds": 208.85,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "GAME_OVER",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": true,
+          "timeScale": 1,
+          "altitude": 17.1,
+          "scrollSpeed": 0,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 0,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 0,
+          "maxHp": 5,
+          "state": "AIRBORNE",
+          "x": 10.389,
+          "y": 23.985,
+          "vx": 0,
+          "vy": 0,
+          "tension": 0,
+          "tetherLength": 5.4,
+          "tetherMax": 5.4,
+          "tetherAttached": false,
+          "isWebTrapped": false,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": null
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 5.144,
+          "y": 34,
+          "vx": 0.176,
+          "desiredVx": 4.5,
+          "timeInState": 3.188,
+          "telegraphKind": "NONE",
+          "telegraphProgress": 0
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 0,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 0,
+          "healthBugs": 0,
+          "pendingParticleRequests": 0,
+          "hazards": []
+        },
+        "playerDamageBySource": {
+          "QA_CHIP": 4,
+          "QA_LETHAL": 5
+        },
+        "playerHitEventsBySource": {
+          "QA_CHIP": 1,
+          "QA_LETHAL": 1
+        },
+        "weaverDamageLog": [],
+        "launchLog": [],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": true,
+          "overlayTitle": "DEFEATED",
+          "overlaySubtitle": "The line was severed.",
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 0,
+          "playerState": "AIRBORNE",
+          "isWebTrapped": false,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 2.2,
+          "lastStepCostMs": 4.4,
+          "meshes": 347,
+          "activeMeshes": 66,
+          "materials": 106,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 696,
+          "height": 1124
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 187,
+          "PLAYER_STATE_CHANGE": 1,
+          "PLAYER_DAMAGED": 2,
+          "PLAYER_HEALTH_CHANGED": 2,
+          "WEAVER_SHOOT": 2,
+          "CAMERA_SHAKE_TRIGGERED": 2,
+          "WEAVER_WALL_HIT": 1,
+          "PLAYER_DIED": 1,
+          "GAME_OVER": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          10,
+          10,
+          710,
+          1270
+        ],
+        "viewport": [
+          720,
+          1280
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      },
+      "gameOver": {
+        "fired": true,
+        "steps": 166,
+        "simSeconds": 208.85
+      }
+    },
+    {
+      "id": "11",
+      "file": "11_desktop_landscape_gameplay.png",
+      "description": "Same build at 1280x800 desktop viewport: cabinet framing + HUD layout.",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "snapshot": {
+        "simSeconds": 210.767,
+        "frozen": true,
+        "errors": {
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "consoleWarnings": 1,
+          "consoleErrorSamples": [],
+          "pageErrorSamples": [],
+          "warningSamples": [
+            "Software rendering detected: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          ]
+        },
+        "match": {
+          "state": "PLAYING",
+          "cinematic": "NONE",
+          "gameStarted": true,
+          "gameFinished": false,
+          "timeScale": 1,
+          "altitude": 12.6,
+          "scrollSpeed": 6.411,
+          "weaverDamageCount": 0,
+          "qaHoldFireFixture": false,
+          "qaPlayerHpFloorFixture": 0,
+          "qaPrimedTensionFixture": null
+        },
+        "player": {
+          "hp": 5,
+          "maxHp": 5,
+          "state": "WALL_STICKING",
+          "x": 14.2,
+          "y": 25.938,
+          "vx": 0,
+          "vy": -6.341,
+          "tension": 0,
+          "tetherLength": 6.081,
+          "tetherMax": 11.4,
+          "tetherAttached": true,
+          "isWebTrapped": true,
+          "flingStage": null,
+          "launchPower": 0,
+          "chargeTimer": 0
+        },
+        "weaver": {
+          "hp": 200,
+          "maxHp": 200,
+          "state": "PATROLLING",
+          "hue": "#121212",
+          "x": 8.625,
+          "y": 34,
+          "vx": 4.5,
+          "desiredVx": 4.5,
+          "timeInState": 1.917,
+          "telegraphKind": "NONE",
+          "telegraphProgress": 0
+        },
+        "entities": {
+          "total": 35,
+          "projectilesActive": 1,
+          "projectilesStuck": 0,
+          "wallBugs": 0,
+          "spikeBugs": 1,
+          "healthBugs": 1,
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 3.88
+            }
+          ]
+        },
+        "playerDamageBySource": {},
+        "playerHitEventsBySource": {
+          "PROJECTILE (0 dmg)": 1
+        },
+        "weaverDamageLog": [],
+        "launchLog": [],
+        "hud": {
+          "bootStatus": "READY",
+          "awaitingGesture": false,
+          "overlayVisible": false,
+          "overlayTitle": null,
+          "overlaySubtitle": null,
+          "calibrationStep": 0,
+          "traversalHint": "",
+          "isPaused": false,
+          "playerHp": 5,
+          "playerState": "WALL_STICKING",
+          "isWebTrapped": true,
+          "weaverHp": 200,
+          "weaverMaxHp": 200,
+          "weaverState": "PATROLLING"
+        },
+        "render": {
+          "fps": 2,
+          "lastStepCostMs": 2.9,
+          "meshes": 347,
+          "activeMeshes": 94,
+          "materials": 106,
+          "textures": 66,
+          "lights": 4,
+          "environmentTexture": "proceduralStudioEnvironment",
+          "width": 413,
+          "height": 642
+        },
+        "eventCounts": {
+          "TETHER_LENGTH_CHANGE": 115,
+          "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
+          "WEAVER_SHOOT": 2,
+          "CAMERA_SHAKE_TRIGGERED": 2,
+          "PROJECTILE_IMPACT": 1,
+          "PLAYER_DAMAGED": 1,
+          "PLAYER_HEALTH_CHANGED": 1,
+          "PLAYER_WALL_HIT": 1,
+          "PLAYER_STATE_CHANGE": 1
+        }
+      },
+      "layout": {
+        "frame": [
+          432,
+          27,
+          848,
+          773
+        ],
+        "viewport": [
+          1280,
+          800
+        ],
+        "overflowCount": 0,
+        "overflow": [],
+        "truncatedCount": 0,
+        "truncated": [],
+        "brokenImages": [],
+        "iframes": 0
+      }
+    }
+  ]
+}
