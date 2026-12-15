@@ -2,7 +2,7 @@
 │                    PROJECT SILK                  │
 │               Vite + React + Babylon             │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 6/10/2026, 3:45:16 PM
+ [SYSTEM] Generated: 12/15/2026, 2:35:56 AM
  [BASELINE]: React 19, TypeScript 6, Babylon.js, Rapier 3D, Tone.js
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -42,7 +42,6 @@
 │   │   ├── web_shot.mp3
 │   │   └── web_splat.mp3
 │   ├── favicon.svg
-│   ├── HavokPhysics.wasm
 │   ├── silk_source_code.txt
 │   └── source_code_manifest.json
 ├── raw_assets/
@@ -80,6 +79,8 @@
 │       ├── silk_screenshot_v1.0_4.jpg
 │       └── silk_screenshot_v1.0_5.jpg
 ├── scripts/
+│   ├── qa/
+│   │   └── capture.cjs
 │   ├── create_source_context.command
 │   ├── create_source_context.js
 │   └── generate_manifest.js
@@ -131,14 +132,16 @@
 │   │   │   ├── GameLoop.ts
 │   │   │   ├── IScheduler.ts
 │   │   │   └── RafScheduler.ts
+│   │   ├── qa/
+│   │   │   ├── QaBridge.ts
+│   │   │   └── qaMode.ts
 │   │   ├── systems/
 │   │   │   ├── ISystemSortStrategy.ts
 │   │   │   ├── ProfilePersistenceSystem.ts
 │   │   │   └── SystemManager.ts
-│   │   ├── utils/
-│   │   │   ├── EngineUtils.ts
-│   │   │   └── EntityPool.ts
-│   │   └── sourceCodeManifest.ts
+│   │   └── utils/
+│   │       ├── EngineUtils.ts
+│   │       └── EntityPool.ts
 │   ├── gameplay/
 │   │   ├── combat/
 │   │   │   ├── CombatCommands.ts
@@ -222,7 +225,9 @@
 │   │   │   ├── PlayerSilkVisualFactory.ts
 │   │   │   └── WeaverVisualFactory.ts
 │   │   ├── scene/
+│   │   │   ├── ProceduralEnvironment.ts
 │   │   │   ├── ProceduralTextureGenerator.ts
+│   │   │   ├── ProceduralTextureWorker.ts
 │   │   │   ├── RenderSystem.ts
 │   │   │   └── VisualRegistry.ts
 │   │   └── systems/
@@ -237,14 +242,10 @@
 │   ├── main.tsx
 │   └── vite-env.d.ts
 ├── eslint.config.js
-├── Icon
 ├── index.html
 ├── package-lock.json
 ├── package.json
-├── phase2_patch.js
 ├── README.md
-├── silk-v1.0.0.zip
-├── spider-visual-check.png
 ├── tsconfig.app.json
 ├── tsconfig.json
 ├── tsconfig.node.json
@@ -466,8 +467,8 @@ https://www.stevencasteel.com/
 
 1.8  Local Testing
      All verification must be supported by running the local Vite server 
-     development commands (`npm run dev`) and verifying build stability 
-     (`npm run build`).
+     development commands (`npm run dev`) and running the static check suite 
+     (`npm run check`) to verify both type-safety and lint rules.
 
 1.9  Line Diagnostics for Debugging
      When debugging or analyzing an error/crash stack trace where the exact 
@@ -576,10 +577,10 @@ protocol based on scope:
        ENDOFSCRIPT
        node ./patch.js && rm ./patch.js
 
-3.5  Build Verification
-     Validate all TypeScript compilations and bundler configurations after any 
+3.5  Static and Type Verification
+     Validate all TypeScript compilations and linter configurations after any 
      file updates before concluding:
-       npm run build
+       npm run check
 
 
 
@@ -1972,10 +1973,8 @@ export default defineConfig([
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SILK</title>
-    <!-- Preload critical assets to improve loading performance -->
-    <link rel="preload" href="https://assets.babylonjs.com/environments/environmentSpecular.env" as="fetch" crossorigin="anonymous" />
-    <link rel="preload" href="/HavokPhysics.wasm" as="fetch" type="application/wasm" crossorigin="anonymous" />
-    <link rel="preload" href="https://cdn.babylonjs.com/havok/HavokPhysics.wasm" as="fetch" crossorigin="anonymous" />
+    <meta name="description" content="SILK — a tethered vertical boss fight. Stretch your thread to its limit and fling yourself at the Weaver." />
+    <meta name="theme-color" content="#050208" />
   </head>
   <body>
     <div id="root"></div>
@@ -1999,7 +1998,8 @@ export default defineConfig([
     "build": "eslint . && tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\""
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
+    "check": "tsc -b && eslint ."
   },
   "dependencies": {
     "@babylonjs/core": "^7.47.0",
@@ -2030,187 +2030,6 @@ export default defineConfig([
     "vite": "^8.0.12"
   }
 }
-
-
-
-● ./phase2_patch.js
-────────────────────────────────────────────────────
-import fs from 'fs';
-
-// 1. TransformComponents.ts - Add hitFlashTimer to ActorCosmeticComponent
-let transComponents = fs.readFileSync('src/core/ecs/components/TransformComponents.ts', 'utf8');
-transComponents = transComponents.replace(
-  '  gaitTuck?: number;\n}',
-  '  gaitTuck?: number;\n  hitFlashTimer?: number;\n}'
-);
-fs.writeFileSync('src/core/ecs/components/TransformComponents.ts', transComponents);
-
-// 2. HealthSystem.ts - Import ActorCosmeticComponent and set hitFlashTimer on damage
-let healthContent = fs.readFileSync('src/gameplay/combat/HealthSystem.ts', 'utf8');
-healthContent = healthContent.replace(
-  '  TransformComponent,\n  ParticleRequestComponent',
-  '  TransformComponent,\n  ParticleRequestComponent,\n  ActorCosmeticComponent'
-);
-
-const playerDmgFlashLogic = `
-      health.current = Math.max(0, health.current - cmd.amount);
-
-      // Arcade Hit-Flash
-      const cosmetics = this.context.stores.get<ActorCosmeticComponent>("cosmetic");
-      const cosmetic = cosmetics.get(cmd.targetId);
-      if (cosmetic && cmd.amount > 0) {
-        cosmetic.hitFlashTimer = 0.06;
-      }
-`;
-healthContent = healthContent.replace(
-  '      health.current = Math.max(0, health.current - cmd.amount);',
-  playerDmgFlashLogic.trim()
-);
-
-const weaverDmgFlashLogic = `
-      health.current = Math.max(0, health.current - cmd.amount);
-
-      // Arcade Hit-Flash
-      const cosmetics = this.context.stores.get<ActorCosmeticComponent>("cosmetic");
-      const cosmetic = cosmetics.get(cmd.targetId);
-      if (cosmetic && cmd.amount > 0) {
-        cosmetic.hitFlashTimer = 0.06;
-      }
-`;
-healthContent = healthContent.replace(
-  '      health.current = Math.max(0, health.current - cmd.amount);',
-  weaverDmgFlashLogic.trim()
-);
-fs.writeFileSync('src/gameplay/combat/HealthSystem.ts', healthContent);
-
-// 3. ParticleStrategies.ts - Add MuzzleFlashStrategy
-let strategiesContent = fs.readFileSync('src/gameplay/juice/ParticleStrategies', 'utf8');
-if (!strategiesContent) {
-  strategiesContent = fs.readFileSync('src/gameplay/juice/ParticleStrategies.ts', 'utf8');
-}
-
-const muzzleFlashStrategyClass = `
-export class MuzzleFlashStrategy implements IParticleEmitterStrategy {
-  constructor(private dirX: number, private dirY: number) {}
-
-  public emit(context: IParticleEmitContext, position: BABYLON.Vector3): void {
-    const color = new BABYLON.Color3(0.9, 0.95, 1.0);
-    const tempVel = new BABYLON.Vector3();
-    const count = 15;
-
-    for (let i = 0; i < count; i++) {
-      const angleOffset = (Math.random() - 0.5) * 0.6;
-      const speed = 14.0 + Math.random() * 12.0;
-      
-      const cos = Math.cos(angleOffset);
-      const sin = Math.sin(angleOffset);
-      const vx = (this.dirX * cos - this.dirY * sin) * speed;
-      const vy = (this.dirX * sin + this.dirY * cos) * speed;
-      const vz = (Math.random() - 0.5) * 4.0;
-
-      tempVel.set(vx, vy, vz);
-      const life = 0.15 + Math.random() * 0.2;
-
-      context.emitRawParticle(position, tempVel, life, color);
-    }
-  }
-}
-`;
-strategiesContent += '\n' + muzzleFlashStrategyClass.trim() + '\n';
-fs.writeFileSync('src/gameplay/juice/ParticleStrategies.ts', strategiesContent);
-
-// 4. ProjectileSystem.ts - Import and trigger MuzzleFlashStrategy and PointLight
-let projContent = fs.readFileSync('src/gameplay/combat/ProjectileSystem.ts', 'utf8');
-projContent = projContent.replace(
-  'import { WEB_SPLAT_STRATEGY } from "../juice/ParticleStrategies";',
-  'import { WEB_SPLAT_STRATEGY, MuzzleFlashStrategy } from "../juice/ParticleStrategies";'
-);
-
-const muzzleFlashReleaseLogic = `
-        pComp.isCharging = false;
-        pComp.lifeTime = 0.0;
-
-        const scene = this.context.visualQuery.getScene();
-        if (scene) {
-          const muzzleLight = new BABYLON.PointLight("muzzleFlashLight", new BABYLON.Vector3(trans.x, trans.y, 0), scene);
-          muzzleLight.intensity = 12.0;
-          muzzleLight.range = 16.0;
-          muzzleLight.diffuse = new BABYLON.Color3(0.95, 0.98, 1.0);
-          setTimeout(() => {
-            if (!scene.isDisposed()) {
-              muzzleLight.dispose();
-            }
-          }, 35);
-        }
-
-        const reqStore = this.context.stores.get<ParticleRequestComponent>("particleRequest");
-        if (reqStore) {
-          const reqId = this.context.world.create();
-          reqStore.add(reqId, {
-            strategy: new MuzzleFlashStrategy(dx / dist, dy / dist),
-            x: trans.x,
-            y: trans.y,
-            z: 0
-          });
-        }
-`;
-projContent = projContent.replace(
-  '        pComp.isCharging = false;\n        pComp.lifeTime = 0.0;',
-  muzzleFlashReleaseLogic.trim()
-);
-fs.writeFileSync('src/gameplay/combat/ProjectileSystem.ts', projContent);
-
-// 5. VisualStateDressingSystem.ts - Tick hitFlashTimer and apply emissive override
-let dressingContent = fs.readFileSync('src/visual/systems/VisualStateDressingSystem.ts', 'utf8');
-
-// Tick hitFlashTimer
-const tickFlashLogic = `
-    const playerCosmetic = cosmetics.get(this.context.refs.player);
-    if (playerCosmetic && playerCosmetic.hitFlashTimer !== undefined && playerCosmetic.hitFlashTimer > 0) {
-      playerCosmetic.hitFlashTimer = Math.max(0, playerCosmetic.hitFlashTimer - dt);
-    }
-    const weaverCosmetic = cosmetics.get(this.context.refs.weaver);
-    if (weaverCosmetic && weaverCosmetic.hitFlashTimer !== undefined && weaverCosmetic.hitFlashTimer > 0) {
-      weaverCosmetic.hitFlashTimer = Math.max(0, weaverCosmetic.hitFlashTimer - dt);
-    }
-
-    const wAI = this.context.stores
-`;
-dressingContent = dressingContent.replace(
-  '    const wAI = this.context.stores',
-  tickFlashLogic.trim()
-);
-
-// Override player emissive
-const playerEmissiveOverride = `
-          if (pCosmetic.hitFlashTimer !== undefined && pCosmetic.hitFlashTimer > 0) {
-            mat.emissiveColor.set(4.0, 4.0, 4.0);
-          } else if (flashAlpha > 0) {
-`;
-dressingContent = dressingContent.replace(
-  '          if (flashAlpha > 0) {',
-  playerEmissiveOverride.trim()
-);
-
-// Override weaver emissive
-const weaverEmissiveOverride = `
-          if (wCosmetic.hitFlashTimer !== undefined && wCosmetic.hitFlashTimer > 0) {
-            pbrMat.emissiveColor.set(4.0, 4.0, 4.0);
-          } else {
-            pbrMat.emissiveColor.set(
-              matColor.r * scale + pulse * 0.12,
-              matColor.g * scale,
-              matColor.b * scale
-            );
-          }
-`;
-dressingContent = dressingContent.replace(
-  '          pbrMat.emissiveColor.set(\n            matColor.r * scale + pulse * 0.12,\n            matColor.g * scale,\n            matColor.b * scale\n          );',
-  weaverEmissiveOverride.trim()
-);
-fs.writeFileSync('src/visual/systems/VisualStateDressingSystem.ts', dressingContent);
-
-console.log("Phase 2 patch script executed successfully.");
 
 
 
@@ -2516,14 +2335,6 @@ fs.writeFileSync(
   'utf8'
 );
 
-fs.mkdirSync(path.join(rootDir, 'src/core'), { recursive: true });
-const tsContent = `// Automatically generated by scripts/generate_manifest.js. Do not edit directly.\nexport const sourceCodeManifest: Record<string, string> = ${JSON.stringify(manifest, null, 2)};\n`;
-fs.writeFileSync(
-  path.join(rootDir, 'src/core/sourceCodeManifest.ts'),
-  tsContent,
-  'utf8'
-);
-
 console.log('Manifest and dynamic source assets compiled successfully.');
 
 
@@ -2655,7 +2466,8 @@ canvas {
 ● ./src/App.tsx
 ────────────────────────────────────────────────────
 import { useEffect, useRef } from "react";
-import { bootstrapApplication } from "./app/bootstrap";
+import { bootstrapApplication, BootstrapSupersededError } from "./app/bootstrap";
+import { isQaMode } from "./core/qa/qaMode";
 import { HudOverlay } from "./ui/hud/HudOverlay";
 import { ErrorBoundary } from "./ui/hud/ErrorBoundary";
 import { Engine } from "./core/engine/Engine";
@@ -2710,9 +2522,17 @@ export default function App() {
           }
         );
 
-        engineInstance.start();
+        if (isQaMode()) {
+          void import("./core/qa/QaBridge").then(({ installQaBridge }) => {
+            if (!cancelled && engineInstance) installQaBridge(engineInstance);
+          });
+        }
+
+        void engineInstance.start();
       })
       .catch((error) => {
+        // StrictMode double-mount: the first bootstrap is intentionally superseded.
+        if (error instanceof BootstrapSupersededError) return;
         console.error("Failed to initialize game:", error);
       });
 
@@ -2755,6 +2575,14 @@ import { useOverlayStore } from "../ui/hud/hudStore";
 import { GameEvent } from "../core/events/GameEvents";
 
 let globalActiveEngine: Engine | null = null;
+
+/** Thrown when a newer bootstrap call (e.g. React StrictMode re-mount) replaces this one. */
+export class BootstrapSupersededError extends Error {
+  constructor() {
+    super("Bootstrap superseded by another request");
+    this.name = "BootstrapSupersededError";
+  }
+}
 let currentBootstrapId = 0;
 
 export async function bootstrapApplication(canvas: HTMLCanvasElement): Promise<Engine> {
@@ -2779,7 +2607,7 @@ export async function bootstrapApplication(canvas: HTMLCanvasElement): Promise<E
     const { CompositionRoot } = await import("./compositionRoot");
 
     if (bootstrapId !== currentBootstrapId) {
-      throw new Error("Bootstrap superseded by another request");
+      throw new BootstrapSupersededError();
     }
 
     const root = new CompositionRoot();
@@ -2803,6 +2631,9 @@ export async function bootstrapApplication(canvas: HTMLCanvasElement): Promise<E
     engine._bootProgressUnsubscribe = unsubscribe;
     return engine;
   } catch (error) {
+    if (error instanceof BootstrapSupersededError) {
+      throw error;
+    }
     if (bootstrapId === currentBootstrapId) {
       console.error("Failed to initialize game:", error);
       const errMsg = "BOOT FAILED: " + (error instanceof Error ? error.message : String(error));
@@ -3046,50 +2877,51 @@ export class CompositionRoot {
     const hudSystem = new HudSyncSystem(context);
     const persistenceSystem = new ProfilePersistenceSystem(context);
 
-
-    systemManager.register(spawner);
-    systemManager.register(renderSystem);
-    systemManager.register(transformHistory);
-    systemManager.register(physicsSystem);
-    systemManager.register(kinematicIntegrationSystem);
-    systemManager.register(environmentClampingSystem);
-    systemManager.register(collisionResolutionSystem);
-    systemManager.register(inputSystem);
-    systemManager.register(weaverBrain);
-    systemManager.register(weaverActionSystem);
-    systemManager.register(playerKinematics);
-    systemManager.register(tetherReeling);
-    systemManager.register(playerAnimation);
-    systemManager.register(weaverTraversalSystem);
-    systemManager.register(environmentCollision);
-    systemManager.register(strainCollision);
-    systemManager.register(wallBugSystem);
-    systemManager.register(healthBugSystem);
-    systemManager.register(spikeBugSystem);
-    systemManager.register(tutorialSystem);
-    systemManager.register(parallaxScroll);
-    systemManager.register(interpolationSystem);
-    systemManager.register(dressingSystem);
-    systemManager.register(legAnimationSystem);
-    systemManager.register(tetherVisualizer);
-    systemManager.register(cameraSystem);
-    systemManager.register(combatSystem);
-    systemManager.register(healthSystem);
-    systemManager.register(projectileSystem);
-    systemManager.register(juiceSystem);
-    systemManager.register(shatterSystem);
-    systemManager.register(webShatterSystem);
-    systemManager.register(hapticSystem);
-    systemManager.register(audioSystem);
-    systemManager.register(gameDirector);
-    systemManager.register(lightingSystem);
-    systemManager.register(hudSystem);
-    systemManager.register(persistenceSystem);
+    systemManager.register(spawner, "EntitySpawnerSystem");
+    systemManager.register(renderSystem, "RenderSystem");
+    systemManager.register(transformHistory, "TransformHistorySystem");
+    systemManager.register(physicsSystem, "HavokPhysicsSystem");
+    systemManager.register(kinematicIntegrationSystem, "KinematicIntegrationSystem");
+    systemManager.register(environmentClampingSystem, "EnvironmentClampingSystem");
+    systemManager.register(collisionResolutionSystem, "CollisionResolutionSystem");
+    systemManager.register(inputSystem, "PlayerInputSystem");
+    systemManager.register(weaverBrain, "WeaverBrainSystem");
+    systemManager.register(weaverActionSystem, "WeaverActionSystem");
+    systemManager.register(playerKinematics, "PlayerKinematicsSystem");
+    systemManager.register(tetherReeling, "TetherReelingSystem");
+    systemManager.register(playerAnimation, "PlayerAnimationSystem");
+    systemManager.register(weaverTraversalSystem, "WeaverTraversalSystem");
+    systemManager.register(environmentCollision, "VerticalBoundarySystem");
+    systemManager.register(strainCollision, "TetherStrainSystem");
+    systemManager.register(wallBugSystem, "WallBugSystem");
+    systemManager.register(healthBugSystem, "HealthBugSystem");
+    systemManager.register(spikeBugSystem, "SpikeBugSystem");
+    systemManager.register(tutorialSystem, "TutorialSystem");
+    systemManager.register(parallaxScroll, "ParallaxScrollSystem");
+    systemManager.register(interpolationSystem, "EntityInterpolationSystem");
+    systemManager.register(dressingSystem, "VisualStateDressingSystem");
+    systemManager.register(legAnimationSystem, "LegJointAnimationSystem");
+    systemManager.register(tetherVisualizer, "TetherVisualizerSystem");
+    systemManager.register(cameraSystem, "CameraSystem");
+    systemManager.register(combatSystem, "CombatSystem");
+    systemManager.register(healthSystem, "HealthSystem");
+    systemManager.register(projectileSystem, "ProjectileSystem");
+    systemManager.register(juiceSystem, "JuiceSystem");
+    systemManager.register(shatterSystem, "WeaverShatterSystem");
+    systemManager.register(webShatterSystem, "WebShatterSystem");
+    systemManager.register(hapticSystem, "HapticFeedbackSystem");
+    systemManager.register(audioSystem, "AudioSystem");
+    systemManager.register(gameDirector, "GameDirectorSystem");
+    systemManager.register(lightingSystem, "LightingSystem");
+    systemManager.register(hudSystem, "HudSyncSystem");
+    systemManager.register(persistenceSystem, "ProfilePersistenceSystem");
 
     const clock = new PerformanceClock();
     const scheduler = new RafScheduler();
 
-    return new Engine(canvas, broker, systemManager, clock, scheduler, runtime);
+    const engine = new Engine(canvas, broker, systemManager, clock, scheduler, runtime);
+    engine.debugHandles = { context, systemManager };
+    return engine;
   }
 }
 
@@ -4416,13 +4248,9 @@ import { IClock } from "../clock/IClock";
 import { IScheduler } from "../loop/IScheduler";
 import { GameEvent } from "../events/GameEvents";
 import { RuntimeState } from "./RuntimeState";
+import { SystemContext } from "./SystemContext";
 import { PauseHandler } from "./PauseHandler";
-import { ISystem } from "../../contracts/ISystem";
 import * as BABYLON from "@babylonjs/core";
-
-interface SystemManagerPrivateAccess {
-  systems: ISystem[];
-}
 
 interface RenderSystemPrivateAccess {
   scene: BABYLON.Scene | null;
@@ -4440,6 +4268,8 @@ export class Engine {
   public gameStarted: boolean = false;
   private unsubscribes: (() => void)[] = [];
   public _bootProgressUnsubscribe?: () => void;
+  /** Internal handles for the QA bridge (only read when `?qa=1`). */
+  public debugHandles?: { context: SystemContext; systemManager: SystemManager };
 
   public get eventBroker(): IEventBroker {
     return this.broker;
@@ -4467,17 +4297,15 @@ export class Engine {
     );
   }
 
+  private getRenderSystem(): RenderSystemPrivateAccess | undefined {
+    return this.systemManager.findByLabel("RenderSystem") as unknown as
+      | RenderSystemPrivateAccess
+      | undefined;
+  }
+
   private verifySystemsReady(): boolean {
     try {
-      if (!this.systemManager) return false;
-
-      const manager = this.systemManager as unknown as SystemManagerPrivateAccess;
-      if (!manager.systems) return false;
-
-      const renderSystem = manager.systems.find(
-        (s) => s.constructor.name === "RenderSystem"
-      ) as unknown as RenderSystemPrivateAccess | undefined;
-      
+      const renderSystem = this.getRenderSystem();
       if (!renderSystem) return false;
 
       const scene = renderSystem.scene;
@@ -4533,22 +4361,12 @@ export class Engine {
         console.warn("[Engine Pre-flight] Systems ready check timed out, proceeding with fallback.");
       }
 
-      const manager = this.systemManager as unknown as SystemManagerPrivateAccess;
-      if (manager.systems) {
-        const renderSystem = manager.systems.find(
-          (s) => s.constructor.name === "RenderSystem"
-          ) as unknown as RenderSystemPrivateAccess | undefined;
-        
-        if (renderSystem) {
-          const scene = renderSystem.scene;
-          const engine = renderSystem.engine;
-          if (scene && engine) {
-            for (let i = 0; i < 3; i++) {
-              engine.beginFrame();
-              scene.render();
-              engine.endFrame();
-            }
-          }
+      const renderSystem = this.getRenderSystem();
+      if (renderSystem && renderSystem.scene && renderSystem.engine) {
+        for (let i = 0; i < 3; i++) {
+          renderSystem.engine.beginFrame();
+          renderSystem.scene.render();
+          renderSystem.engine.endFrame();
         }
       }
 
@@ -4589,6 +4407,22 @@ export class Engine {
         this.pauseHandler.resumeFromGesture();
       })
     );
+  }
+
+  /** QA/automation: halt the real-time RAF loop so the simulation only advances via stepFixed(). */
+  public freezeRealtimeLoop(): void {
+    this.loop.stop();
+  }
+
+  /** QA/automation: resume the real-time RAF loop after freezeRealtimeLoop(). */
+  public resumeRealtimeLoop(): void {
+    this.loop.start();
+  }
+
+  /** QA/automation: advance exactly one fixed simulation tick, then run render-phase systems. */
+  public stepFixed(dt: number, alpha: number = 1.0): void {
+    this.update(dt);
+    this.render(alpha);
   }
 
   private update(dt: number): void {
@@ -4689,6 +4523,8 @@ export class RuntimeState {
   public tetherDamagePauseTimer: number = 0.0;
   public weaverDamageCount: number = 0;
   public gameFinished: boolean = false;
+  /** QA fixture flag (only toggled by the `?qa=1` bridge): suppresses Weaver volleys. */
+  public qaHoldFire: boolean = false;
 
   public get activeTimeScale(): number {
     if (this.hitLagTimer > 0) {
@@ -4719,6 +4555,7 @@ export class RuntimeState {
     this.tetherDamagePauseTimer = 0.0;
     this.weaverDamageCount = 0;
     this.gameFinished = false;
+    this.qaHoldFire = false;
   }
 }
 
@@ -5050,6 +4887,457 @@ export class RafScheduler implements IScheduler {
 
 
 
+● ./src/core/qa/QaBridge.ts
+────────────────────────────────────────────────────
+/**
+ * Deterministic QA bridge (`?qa=1` only).
+ *
+ * Exposes `window.__silkQA` so a headless browser can:
+ *   - freeze the real-time loop and advance the simulation in exact fixed steps,
+ *   - drive real input (keyboard events go through PlayerInputSystem),
+ *   - jump to hard-to-reach moments through the real damage pipeline,
+ *   - restore a clean, re-seeded match state,
+ *   - read a machine-readable telemetry snapshot of what is actually live.
+ *
+ * Nothing here fakes visuals: every state is produced by the game's own systems.
+ */
+import * as BABYLON from "@babylonjs/core";
+import { Engine } from "../engine/Engine";
+import { GameEvent } from "../events/GameEvents";
+import { getQaErrorLog, reseedQaRandom } from "./qaMode";
+import {
+  HealthComponent,
+  TransformComponent,
+  KinematicVelocityComponent,
+  TetherComponent,
+  TraversalStateComponent,
+  WeaverAIComponent,
+  ProjectileComponent,
+  WallBugComponent,
+  SpikeBugComponent,
+  HealthBugComponent,
+  ParticleRequestComponent
+} from "../ecs/Components";
+import { usePlayerStore, useWeaverStore, useOverlayStore } from "../../ui/hud/hudStore";
+
+const FIXED_STEP = 1 / 60;
+
+type KeyName = "left" | "right" | "up" | "down";
+const KEY_MAP: Record<KeyName, { key: string; code: string }> = {
+  left: { key: "ArrowLeft", code: "ArrowLeft" },
+  right: { key: "ArrowRight", code: "ArrowRight" },
+  up: { key: "ArrowUp", code: "ArrowUp" },
+  down: { key: "ArrowDown", code: "ArrowDown" }
+};
+
+interface RenderSystemHandle {
+  drawEnabled: boolean;
+  scene: BABYLON.Scene | null;
+  engine: BABYLON.Engine | null;
+}
+
+interface GameDirectorHandle {
+  matchState: string;
+  cinematic: string;
+  forceReset(): Promise<void>;
+}
+
+function round(n: number | undefined, digits = 3): number | null {
+  if (n === undefined || !Number.isFinite(n)) return null;
+  const f = Math.pow(10, digits);
+  return Math.round(n * f) / f;
+}
+
+export function installQaBridge(engine: Engine): void {
+  const handles = engine.debugHandles;
+  if (!handles) return;
+  const { context, systemManager } = handles;
+  const renderSystem = systemManager.findByLabel("RenderSystem") as unknown as RenderSystemHandle;
+  const director = systemManager.findByLabel("GameDirectorSystem") as unknown as GameDirectorHandle;
+
+  let simSeconds = 0;
+  let frozen = false;
+  let lastStepCostMs = 0;
+  let primedTension: number | null = null;
+  const heldKeys = new Set<KeyName>();
+  const eventCounts: Record<string, number> = {};
+
+  for (const ev of Object.values(GameEvent)) {
+    if (ev === GameEvent.GAME_BOOT_PROGRESS || ev === GameEvent.TETHER_TENSION_CHANGE) continue;
+    context.broker.subscribe(ev, () => {
+      eventCounts[ev] = (eventCounts[ev] ?? 0) + 1;
+    });
+  }
+
+  const dispatchKey = (name: KeyName, down: boolean) => {
+    const def = KEY_MAP[name];
+    window.dispatchEvent(
+      new KeyboardEvent(down ? "keydown" : "keyup", { key: def.key, code: def.code, bubbles: true })
+    );
+  };
+
+  const setKeys = (keys: Partial<Record<KeyName, boolean>>) => {
+    (Object.keys(KEY_MAP) as KeyName[]).forEach((name) => {
+      const want = !!keys[name];
+      const has = heldKeys.has(name);
+      if (want && !has) {
+        heldKeys.add(name);
+        dispatchKey(name, true);
+      } else if (!want && has) {
+        heldKeys.delete(name);
+        dispatchKey(name, false);
+      }
+    });
+  };
+
+  const stepOnce = (draw: boolean) => {
+    renderSystem.drawEnabled = draw;
+    const t0 = performance.now();
+    engine.stepFixed(FIXED_STEP, 1.0);
+    lastStepCostMs = performance.now() - t0;
+    renderSystem.drawEnabled = true;
+    simSeconds += FIXED_STEP;
+  };
+
+  const freeze = () => {
+    if (frozen) return;
+    engine.freezeRealtimeLoop();
+    frozen = true;
+  };
+
+  const stepSim = (seconds: number) => {
+    freeze();
+    const steps = Math.max(1, Math.round(seconds / FIXED_STEP));
+    for (let i = 0; i < steps; i++) stepOnce(i === steps - 1);
+    return { steps, simSeconds: round(simSeconds) };
+  };
+
+  const stepUntil = (event: GameEvent, maxSeconds: number, extraSeconds = 0) => {
+    freeze();
+    let fired = false;
+    const unsub = context.broker.subscribe(event, () => {
+      fired = true;
+    });
+    const maxSteps = Math.round(maxSeconds / FIXED_STEP);
+    let steps = 0;
+    while (!fired && steps < maxSteps) {
+      stepOnce(false);
+      steps++;
+    }
+    unsub();
+    const extra = Math.max(1, Math.round(extraSeconds / FIXED_STEP));
+    for (let i = 0; i < extra; i++) stepOnce(i === extra - 1);
+    return { fired, steps: steps + extra, simSeconds: round(simSeconds) };
+  };
+
+  const damage = (targetId: number, amount: number, source: string) => {
+    context.commands.dispatch({ type: "DAMAGE_REQUEST", targetId, amount, source });
+    context.commands.flush();
+  };
+
+  const snapshot = () => {
+    const refs = context.refs;
+    const stores = context.stores;
+    const health = stores.get<HealthComponent>("health");
+    const transforms = stores.get<TransformComponent>("transform");
+    const velocities = stores.get<KinematicVelocityComponent>("velocity");
+    const tether = stores.get<TetherComponent>("tether").get(refs.player);
+    const trav = stores.get<TraversalStateComponent>("traversal").get(refs.player);
+    const ai = stores.get<WeaverAIComponent>("weaverAI").get(refs.weaver);
+    const pHealth = health.get(refs.player);
+    const wHealth = health.get(refs.weaver);
+    const pT = transforms.get(refs.player);
+    const wT = transforms.get(refs.weaver);
+    const pV = velocities.get(refs.player);
+
+    let projectilesActive = 0;
+    let projectilesStuck = 0;
+    for (const [, p] of stores.get<ProjectileComponent>("projectile").entries()) {
+      if (p.isActive) {
+        projectilesActive++;
+        if (p.isStuck) projectilesStuck++;
+      }
+    }
+    let wallBugs = 0;
+    for (const [, b] of stores.get<WallBugComponent>("wallBug").entries()) {
+      if (b.state !== "INACTIVE") wallBugs++;
+    }
+    let spikeBugs = 0;
+    for (const [, b] of stores.get<SpikeBugComponent>("spikeBug").entries()) {
+      void b;
+      spikeBugs++;
+    }
+    let healthBugs = 0;
+    for (const [, b] of stores.get<HealthBugComponent>("healthBug").entries()) {
+      if (b.state !== "DEAD") healthBugs++;
+    }
+    let pendingParticleRequests = 0;
+    for (const [, r] of stores.get<ParticleRequestComponent>("particleRequest").entries()) {
+      void r;
+      pendingParticleRequests++;
+    }
+
+    const scene = renderSystem.scene;
+    const bEngine = renderSystem.engine;
+    const errors = getQaErrorLog();
+    const overlay = useOverlayStore.getState();
+    const pStore = usePlayerStore.getState();
+    const wStore = useWeaverStore.getState();
+
+    return {
+      simSeconds: round(simSeconds),
+      frozen,
+      errors: {
+        consoleErrors: errors.consoleErrors.length,
+        pageErrors: errors.pageErrors.length,
+        consoleWarnings: errors.consoleWarnings.length,
+        consoleErrorSamples: errors.consoleErrors.slice(-5),
+        pageErrorSamples: errors.pageErrors.slice(-5),
+        warningSamples: Array.from(new Set(errors.consoleWarnings)).slice(-8)
+      },
+      match: {
+        state: director?.matchState ?? "UNKNOWN",
+        cinematic: director?.cinematic ?? "UNKNOWN",
+        gameStarted: context.runtime.gameStarted,
+        gameFinished: context.runtime.gameFinished,
+        timeScale: round(context.runtime.activeTimeScale),
+        altitude: round(context.runtime.altitude, 1),
+        scrollSpeed: round(context.runtime.currentScrollSpeed),
+        weaverDamageCount: context.runtime.weaverDamageCount,
+        qaHoldFireFixture: context.runtime.qaHoldFire,
+        qaPrimedTensionFixture: primedTension
+      },
+      player: {
+        hp: pHealth?.current ?? null,
+        maxHp: pHealth?.max ?? null,
+        state: trav?.state ?? null,
+        x: round(pT?.x),
+        y: round(pT?.y),
+        vx: round(pV?.x),
+        vy: round(pV?.y),
+        tension: round(tether?.tension),
+        tetherLength: round(tether?.currentLength),
+        tetherMax: round(tether?.maxLength),
+        tetherAttached: tether?.isAttached ?? null,
+        isWebTrapped: !!trav?.isWebTrapped,
+        flingStage: trav?.flingStage ?? null,
+        launchPower: round(trav?.launchPower),
+        chargeTimer: round(trav?.chargeTimer)
+      },
+      weaver: {
+        hp: wHealth?.current ?? null,
+        maxHp: wHealth?.max ?? null,
+        state: ai?.state ?? null,
+        hue: ai?.hue ?? null,
+        x: round(wT?.x),
+        y: round(wT?.y)
+      },
+      entities: {
+        total: context.world.count(),
+        projectilesActive,
+        projectilesStuck,
+        wallBugs,
+        spikeBugs,
+        healthBugs,
+        pendingParticleRequests
+      },
+      hud: {
+        bootStatus: overlay.bootStatus,
+        awaitingGesture: overlay.awaitingGesture,
+        overlayVisible: overlay.overlayVisible,
+        overlayTitle: overlay.overlayVisible ? overlay.overlayTitle : null,
+        overlaySubtitle: overlay.overlayVisible ? overlay.overlaySubtitle : null,
+        calibrationStep: overlay.calibrationStep,
+        traversalHint: overlay.traversalHint,
+        isPaused: overlay.isPaused,
+        playerHp: pStore.playerHp,
+        playerState: pStore.currentState,
+        isWebTrapped: pStore.isWebTrapped,
+        weaverHp: wStore.weaverHp,
+        weaverMaxHp: wStore.weaverMaxHp,
+        weaverState: wStore.weaverState
+      },
+      render: {
+        fps: bEngine ? round(bEngine.getFps(), 1) : null,
+        lastStepCostMs: round(lastStepCostMs, 2),
+        meshes: scene ? scene.meshes.length : null,
+        activeMeshes: scene ? scene.getActiveMeshes().length : null,
+        materials: scene ? scene.materials.length : null,
+        textures: scene ? scene.textures.length : null,
+        lights: scene ? scene.lights.length : null,
+        environmentTexture: scene?.environmentTexture?.name ?? null,
+        width: bEngine ? bEngine.getRenderWidth() : null,
+        height: bEngine ? bEngine.getRenderHeight() : null
+      },
+      eventCounts: { ...eventCounts }
+    };
+  };
+
+  const restoreState = async (seed = 1337) => {
+    freeze();
+    setKeys({});
+    reseedQaRandom(seed);
+    if (director) await director.forceReset();
+    for (const k of Object.keys(eventCounts)) delete eventCounts[k];
+    primedTension = null;
+    // Settle one tick so HUD stores and transforms reflect the respawned actors.
+    stepSim(FIXED_STEP);
+    return snapshot();
+  };
+
+  const api = {
+    version: 1,
+    isReady: () => useOverlayStore.getState().bootStatus === "READY",
+    isStarted: () => context.runtime.gameStarted,
+    freeze,
+    resume: () => {
+      if (!frozen) return;
+      engine.resumeRealtimeLoop();
+      frozen = false;
+    },
+    stepSim,
+    stepUntil: (event: string, maxSeconds: number, extraSeconds = 0) =>
+      stepUntil(event as GameEvent, maxSeconds, extraSeconds),
+    setKeys,
+    releaseKeys: () => setKeys({}),
+    damageWeaver: (amount: number, source = "QA") => damage(context.refs.weaver, amount, source),
+    damagePlayer: (amount: number, source = "QA") => damage(context.refs.player, amount, source),
+    /**
+     * Labelled test fixture: set the stored tether tension right before a release so the
+     * real fling pipeline (launch vector, flight, collision, damage) runs at a known stage.
+     */
+    primeTension: (value: number) => {
+      const t = context.stores.get<TetherComponent>("tether").get(context.refs.player);
+      if (t) t.tension = value;
+      primedTension = value;
+    },
+    /** Labelled test fixture: suppress Weaver volleys (reported in telemetry). */
+    setHoldFire: (hold: boolean) => {
+      context.runtime.qaHoldFire = hold;
+    },
+    setAltitude: (meters: number) => {
+      context.runtime.altitude = meters;
+    },
+    draw: () => {
+      if (renderSystem.scene && renderSystem.engine) {
+        renderSystem.engine.beginFrame();
+        renderSystem.scene.render();
+        renderSystem.engine.endFrame();
+      }
+    },
+    restoreState,
+    snapshot,
+    systems: () => systemManager.labels
+  };
+
+  (window as unknown as { __silkQA: typeof api }).__silkQA = api;
+}
+
+
+
+● ./src/core/qa/qaMode.ts
+────────────────────────────────────────────────────
+/**
+ * QA mode gate.
+ *
+ * Enabled with `?qa=1` in the URL. QA mode is for deterministic headless capture:
+ *   - Math.random is replaced by a seeded PRNG (`?seed=N`, default 1337)
+ *   - console errors / page errors are captured for telemetry
+ *   - blocking UX waits (e.g. the software-renderer notice) are skipped
+ *
+ * Normal players never hit any of this: without the query flag every helper is a no-op.
+ */
+
+export interface QaErrorLog {
+  consoleErrors: string[];
+  consoleWarnings: string[];
+  pageErrors: string[];
+}
+
+let qaEnabled: boolean | null = null;
+const errorLog: QaErrorLog = { consoleErrors: [], consoleWarnings: [], pageErrors: [] };
+
+export function isQaMode(): boolean {
+  if (qaEnabled !== null) return qaEnabled;
+  if (typeof window === "undefined") {
+    qaEnabled = false;
+    return qaEnabled;
+  }
+  const params = new URLSearchParams(window.location.search);
+  qaEnabled = params.get("qa") === "1";
+  return qaEnabled;
+}
+
+export function getQaErrorLog(): QaErrorLog {
+  return errorLog;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+let seededRandom: (() => number) | null = null;
+
+/** Re-seeds the deterministic PRNG (QA mode only). */
+export function reseedQaRandom(seed: number): void {
+  if (!isQaMode()) return;
+  seededRandom = mulberry32(seed);
+}
+
+function stringify(args: unknown[]): string {
+  return args
+    .map((a) => {
+      if (a instanceof Error) return `${a.name}: ${a.message}`;
+      if (typeof a === "string") return a;
+      try {
+        return JSON.stringify(a);
+      } catch {
+        return String(a);
+      }
+    })
+    .join(" ")
+    .slice(0, 500);
+}
+
+/** Must run before the app boots. Safe to call more than once. */
+export function installQaMode(): void {
+  if (!isQaMode()) return;
+  const w = window as unknown as { __silkQaInstalled?: boolean };
+  if (w.__silkQaInstalled) return;
+  w.__silkQaInstalled = true;
+
+  const params = new URLSearchParams(window.location.search);
+  const seed = Number(params.get("seed") ?? "1337");
+  seededRandom = mulberry32(Number.isFinite(seed) ? seed : 1337);
+  Math.random = () => (seededRandom ? seededRandom() : 0.5);
+
+  const originalError = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    errorLog.consoleErrors.push(stringify(args));
+    originalError(...args);
+  };
+  const originalWarn = console.warn.bind(console);
+  console.warn = (...args: unknown[]) => {
+    errorLog.consoleWarnings.push(stringify(args));
+    originalWarn(...args);
+  };
+  window.addEventListener("error", (e) => {
+    errorLog.pageErrors.push(e.message || String(e.error));
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    errorLog.pageErrors.push("unhandledrejection: " + stringify([e.reason]));
+  });
+}
+
+
+
 ● ./src/core/systems/ISystemSortStrategy.ts
 ────────────────────────────────────────────────────
 import { ISystem } from "../../contracts/ISystem";
@@ -5193,10 +5481,25 @@ export class SystemManager {
     private sortStrategy: ISystemSortStrategy = new DefaultSystemSortStrategy()
   ) {}
 
-  public register(system: ISystem): void {
+  /**
+   * Registers a system. `label` must be supplied explicitly: production builds
+   * minify class names, so `constructor.name` is not a stable identifier.
+   */
+  public register(system: ISystem, label: string): void {
     this.systems.push(system);
-    this.systemNames.set(system, system.constructor.name);
+    this.systemNames.set(system, label);
     this.systems = this.sortStrategy.sortByPhase(this.systems);
+  }
+
+  public findByLabel<T extends ISystem>(label: string): T | undefined {
+    for (const [system, name] of this.systemNames) {
+      if (name === label) return system as T;
+    }
+    return undefined;
+  }
+
+  public get labels(): string[] {
+    return this.systems.map((s) => this.systemNames.get(s) ?? "UnknownSystem");
   }
 
   public async initAll(
@@ -5210,7 +5513,7 @@ export class SystemManager {
     for (const system of sortedForInit) {
       if (isInitializable(system)) {
         const phase = system.initPhase ?? InitPhase.Gameplay;
-        const systemName = this.systemNames.get(system) || system.constructor.name;
+        const systemName = this.systemNames.get(system) ?? "UnknownSystem";
 
         if (onProgress) {
           onProgress(phase, systemName, completedSystems / totalSystems);
@@ -6309,6 +6612,7 @@ import { HitStopComponent, HealthComponent, TetherComponent, ParticleRequestComp
 import { EntitySpawnerSystem } from "../EntitySpawnerSystem";
 import { GAMEPLAY_TUNING, VISUAL_JUICE_CONFIG } from "../../core/engine/ArenaConfig";
 import { HASH_PREFIX, SubscriptionTracker } from "../../core/utils/EngineUtils";
+import { isQaMode } from "../../core/qa/qaMode";
 
 export class GameDirectorSystem implements ISystem {
   readonly phase = SystemPhase.Gameplay;
@@ -6337,17 +6641,13 @@ export class GameDirectorSystem implements ISystem {
     };
     win.silkSetWallBugsAllowed = (enabled: boolean) => {
       this.context.runtime.wallBugsSpawningAllowed = enabled;
-      console.log("[silk] Wall bugs spawning allowed: " + enabled);
     };
     win.silkSetHealthBugsAllowed = (enabled: boolean) => {
       this.context.runtime.healthBugsSpawningAllowed = enabled;
-      console.log("[silk] Health bugs spawning allowed: " + enabled);
     };
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.PLAYER_DIED, () => {
-        console.log("[GameDirectorSystem] PLAYER_DIED event received!");
         if (this.gameState === "PLAYING" && this.activeCinematic === "NONE") {
-          console.log("[GameDirectorSystem] Commencing PLAYER_DEATH cinematic...");
           this.activeCinematic = "PLAYER_DEATH";
           this.cinematicTimer = 0.0;
           this.maxCinematicSimTime = 0.6;
@@ -6370,9 +6670,7 @@ export class GameDirectorSystem implements ISystem {
 
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
-        console.log("[GameDirectorSystem] WEAVER_DIED event received!");
         if (this.gameState === "PLAYING" && this.activeCinematic === "NONE") {
-          console.log("[GameDirectorSystem] Commencing WEAVER_DEATH cinematic...");
           this.activeCinematic = "WEAVER_DEATH";
           this.cinematicTimer = 0.0;
           this.maxCinematicSimTime = 0.875;
@@ -6389,9 +6687,6 @@ export class GameDirectorSystem implements ISystem {
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.PLAYER_HEALTH_CHANGED, (payload) => {
         if (payload.hp === 1 && this.gameState === "PLAYING" && this.activeCinematic === "NONE") {
-          console.log(
-            "[GameDirectorSystem] Player dropped to 1 HP! Triggering Adrenaline Surge slomo..."
-          );
           this.adrenalineTimer = this._adrenalineSurgeDuration;
         }
       })
@@ -6462,10 +6757,11 @@ export class GameDirectorSystem implements ISystem {
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     if (e.key.toLowerCase() === "r" && this.gameState !== "PLAYING") {
-      this.resetGame();
+      void this.resetGame();
     }
 
     if (
+      (import.meta.env.DEV || isQaMode()) &&
       e.key.toLowerCase() === "k" &&
       this.gameState === "PLAYING" &&
       this.activeCinematic === "NONE"
@@ -6496,31 +6792,22 @@ export class GameDirectorSystem implements ISystem {
     }
 
     if (this.resetRequested) {
-      this.resetGame();
+      void this.resetGame();
       this.resetRequested = false;
       return;
     }
 
     if (this.activeCinematic !== "NONE") {
       this.cinematicTimer += dt;
-      console.log(
-        `[GameDirectorSystem] Cinematic progress: ${this.cinematicTimer.toFixed(3)} / ${this.maxCinematicSimTime}`
-      );
       if (this.cinematicTimer >= this.maxCinematicSimTime) {
         const finishedCinematic = this.activeCinematic;
         this.activeCinematic = "NONE";
         this.context.runtime.timeScale = 1.0;
 
         if (finishedCinematic === "PLAYER_DEATH") {
-          console.log(
-            "[GameDirectorSystem] Player death cinematic complete! Publishing GAME_OVER event..."
-          );
           this.gameState = "GAME_OVER";
           this.context.broker.publish(GameEvent.GAME_OVER, undefined);
         } else if (finishedCinematic === "WEAVER_DEATH") {
-          console.log(
-            "[GameDirectorSystem] Weaver death cinematic complete! Publishing GAME_WIN event..."
-          );
           this.gameState = "VICTORY";
           this.context.broker.publish(GameEvent.GAME_WIN, undefined);
         }
@@ -6537,7 +6824,6 @@ export class GameDirectorSystem implements ISystem {
   }
 
   private cleanupGameEnd(): void {
-    console.log("[GameDirectorSystem] Cleaning up game end state...");
 
     // Clear particle requests
     const particleRequests = this.context.stores.get<ParticleRequestComponent>("particleRequest");
@@ -6557,8 +6843,20 @@ export class GameDirectorSystem implements ISystem {
     this.context.runtime.timeScale = 1.0;
   }
 
-  private resetGame(): void {
-    console.log("[GameDirectorSystem] Resetting game state...");
+  public get matchState(): "PLAYING" | "GAME_OVER" | "VICTORY" {
+    return this.gameState;
+  }
+
+  public get cinematic(): "NONE" | "PLAYER_DEATH" | "WEAVER_DEATH" {
+    return this.activeCinematic;
+  }
+
+  /** QA/automation: full match reset, resolved once both actors have respawned. */
+  public forceReset(): Promise<void> {
+    return this.resetGame();
+  }
+
+  private resetGame(): Promise<void> {
     this.gameState = "PLAYING";
     this.activeCinematic = "NONE";
     this.cinematicTimer = 0.0;
@@ -6570,7 +6868,7 @@ export class GameDirectorSystem implements ISystem {
 
     this.cleanupGameEnd();
 
-    Promise.all([
+    return Promise.all([
       this.spawner.spawnWeaver(this.context.refs.weaver),
       this.spawner.spawnPlayer(this.context.refs.player)
     ]).then(() => {
@@ -14671,6 +14969,11 @@ export class WeaverActionSystem implements ISystem {
     vel.x += (ai.desiredVelocityX - vel.x) * lerpFactor;
     vel.y += (ai.desiredVelocityY - vel.y) * lerpFactor;
 
+    if (ai.shootRequested && this.context.runtime.qaHoldFire) {
+      // QA fixture only (never set outside `?qa=1`): swallow the volley.
+      ai.shootRequested = false;
+    }
+
     if (
       ai.shootRequested &&
       ai.shootOriginX !== undefined &&
@@ -16984,6 +17287,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
+import { installQaMode } from "./core/qa/qaMode";
+
+installQaMode();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -17064,30 +17370,14 @@ export class HavokPhysicsSystem implements ISystem {
       });
       try {
         if (!HavokPhysicsSystem.havokInstance) {
-          const HAVOK_TIMEOUT_MS = 3000;
-          let havokInstance;
-          try {
-            havokInstance = await withTimeout(
-              HavokPhysics({ locateFile: () => "HavokPhysics.wasm" }),
-              HAVOK_TIMEOUT_MS,
-              "Local HavokPhysics.wasm timed out"
-            );
-          } catch {
-            this.context.broker.publish(GameEvent.GAME_BOOT_PROGRESS, {
-              status: "Falling back to backup physics engine..."
-            });
-            try {
-              havokInstance = await withTimeout(
-                HavokPhysics({
-                  locateFile: () => "https://cdn.babylonjs.com/havok/HavokPhysics.wasm"
-                }),
-                HAVOK_TIMEOUT_MS,
-                "CDN HavokPhysics.wasm timed out"
-              );
-            } catch {
-              throw new Error("HavokPhysics failed to load from both local and CDN sources");
-            }
-          }
+          const HAVOK_TIMEOUT_MS = 8000;
+          const havokInstance = await withTimeout(
+            // The module resolves its wasm via `new URL(..., import.meta.url)`, which Vite
+            // bundles and content-hashes: no public/ copy and no CDN dependency.
+            HavokPhysics(),
+            HAVOK_TIMEOUT_MS,
+            "HavokPhysics.wasm failed to load"
+          );
           HavokPhysicsSystem.havokInstance = havokInstance;
         }
 
@@ -17143,7 +17433,6 @@ export class HavokPhysicsSystem implements ISystem {
           scene
         );
 
-        console.log("[HavokPhysicsSystem] Havok initialized successfully.");
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         console.warn("[HavokPhysicsSystem] Failed to load Havok:", msg);
@@ -22280,13 +22569,188 @@ export async function decorateWeaverVisual(
 
 
 
+● ./src/visual/scene/ProceduralEnvironment.ts
+────────────────────────────────────────────────────
+import * as BABYLON from "@babylonjs/core";
+
+/**
+ * Generates a self-contained studio-style IBL environment on the CPU.
+ *
+ * Replaces the remote `environmentSpecular.env` dependency so the game renders
+ * identically offline, inside sandboxed iframes, and in headless capture runs.
+ * Lighting layout (camera sits at -Z looking +Z):
+ *   - cool overhead softbox for crisp top-edge rim highlights
+ *   - two key softboxes behind the camera (upper-left / upper-right)
+ *   - faint violet floor bounce and a teal horizon band for silhouette separation
+ */
+
+const FACE_SIZE = 64;
+
+type Vec3 = [number, number, number];
+
+interface FaceAxes {
+  name: "right" | "left" | "up" | "down" | "front" | "back";
+  normal: Vec3;
+  fileX: Vec3;
+  fileY: Vec3;
+}
+
+// Must match CubeMapToSphericalPolynomialTools._FileFaces ordering/orientation.
+const FACES: FaceAxes[] = [
+  { name: "right", normal: [1, 0, 0], fileX: [0, 0, -1], fileY: [0, -1, 0] },
+  { name: "left", normal: [-1, 0, 0], fileX: [0, 0, 1], fileY: [0, -1, 0] },
+  { name: "up", normal: [0, 1, 0], fileX: [1, 0, 0], fileY: [0, 0, 1] },
+  { name: "down", normal: [0, -1, 0], fileX: [1, 0, 0], fileY: [0, 0, -1] },
+  { name: "front", normal: [0, 0, 1], fileX: [1, 0, 0], fileY: [0, -1, 0] },
+  { name: "back", normal: [0, 0, -1], fileX: [-1, 0, 0], fileY: [0, -1, 0] }
+];
+
+function normalize(v: Vec3): Vec3 {
+  const len = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / len, v[1] / len, v[2] / len];
+}
+
+function dot(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+const KEY_LEFT = normalize([-0.55, 0.45, -0.7]);
+const KEY_RIGHT = normalize([0.6, 0.35, -0.72]);
+const TOP = normalize([0.0, 1.0, -0.15]);
+
+/** Linear-space radiance for a world direction. Kept <= 1.0 for an LDR texture. */
+function radiance(dir: Vec3): Vec3 {
+  const y = dir[1];
+  const sky = smoothstep(-0.35, 0.75, y);
+
+  let r = 0.018 + sky * 0.075;
+  let g = 0.016 + sky * 0.078;
+  let b = 0.03 + sky * 0.11;
+
+  // Overhead softbox
+  const top = Math.pow(Math.max(0, dot(dir, TOP)), 18.0) * 0.95;
+  r += top * 0.86;
+  g += top * 0.92;
+  b += top * 1.0;
+
+  // Key softboxes behind the camera
+  const kl = Math.pow(Math.max(0, dot(dir, KEY_LEFT)), 26.0) * 0.9;
+  r += kl * 0.95;
+  g += kl * 0.97;
+  b += kl * 1.0;
+
+  const kr = Math.pow(Math.max(0, dot(dir, KEY_RIGHT)), 30.0) * 0.75;
+  r += kr * 0.82;
+  g += kr * 0.78;
+  b += kr * 1.0;
+
+  // Teal horizon band and violet floor bounce for figure/ground separation
+  const horizon = Math.exp(-y * y * 30.0) * 0.06;
+  r += horizon * 0.25;
+  g += horizon * 0.85;
+  b += horizon * 0.9;
+
+  const floor = smoothstep(0.1, -0.9, y) * 0.035;
+  r += floor * 0.7;
+  g += floor * 0.2;
+  b += floor * 1.0;
+
+  return [Math.min(1, r), Math.min(1, g), Math.min(1, b)];
+}
+
+let cachedFaces: { bytes: Uint8Array[]; floats: Record<FaceAxes["name"], Float32Array> } | null = null;
+
+function buildFaces() {
+  if (cachedFaces) return cachedFaces;
+  const bytes: Uint8Array[] = [];
+  const floats = {} as Record<FaceAxes["name"], Float32Array>;
+  const du = 2.0 / FACE_SIZE;
+  const minUV = du * 0.5 - 1.0;
+
+  for (const face of FACES) {
+    const u8 = new Uint8Array(FACE_SIZE * FACE_SIZE * 4);
+    const f32 = new Float32Array(FACE_SIZE * FACE_SIZE * 4);
+    for (let y = 0; y < FACE_SIZE; y++) {
+      const v = minUV + y * du;
+      for (let x = 0; x < FACE_SIZE; x++) {
+        const u = minUV + x * du;
+        const dir = normalize([
+          face.fileX[0] * u + face.fileY[0] * v + face.normal[0],
+          face.fileX[1] * u + face.fileY[1] * v + face.normal[1],
+          face.fileX[2] * u + face.fileY[2] * v + face.normal[2]
+        ]);
+        const c = radiance(dir);
+        const i = (y * FACE_SIZE + x) * 4;
+        f32[i] = c[0];
+        f32[i + 1] = c[1];
+        f32[i + 2] = c[2];
+        f32[i + 3] = 1;
+        u8[i] = Math.round(c[0] * 255);
+        u8[i + 1] = Math.round(c[1] * 255);
+        u8[i + 2] = Math.round(c[2] * 255);
+        u8[i + 3] = 255;
+      }
+    }
+    bytes.push(u8);
+    floats[face.name] = f32;
+  }
+  cachedFaces = { bytes, floats };
+  return cachedFaces;
+}
+
+export function createProceduralEnvironment(scene: BABYLON.Scene): BABYLON.BaseTexture {
+  const { bytes, floats } = buildFaces();
+
+  const texture = new BABYLON.RawCubeTexture(
+    scene,
+    bytes,
+    FACE_SIZE,
+    BABYLON.Constants.TEXTUREFORMAT_RGBA,
+    BABYLON.Constants.TEXTURETYPE_UNSIGNED_BYTE,
+    true,
+    false,
+    BABYLON.Constants.TEXTURE_TRILINEAR_SAMPLINGMODE
+  );
+  texture.name = "proceduralStudioEnvironment";
+  texture.gammaSpace = false;
+  texture.lodGenerationScale = 0.8;
+
+  texture.sphericalPolynomial = BABYLON.CubeMapToSphericalPolynomialTools.ConvertCubeMapToSphericalPolynomial({
+    size: FACE_SIZE,
+    right: floats.right,
+    left: floats.left,
+    up: floats.up,
+    down: floats.down,
+    front: floats.front,
+    back: floats.back,
+    format: BABYLON.Constants.TEXTUREFORMAT_RGBA,
+    type: BABYLON.Constants.TEXTURETYPE_FLOAT,
+    gammaSpace: false
+  });
+
+  return texture;
+}
+
+
+
 ● ./src/visual/scene/ProceduralTextureGenerator.ts
 ────────────────────────────────────────────────────
 import * as BABYLON from "@babylonjs/core";
 import { IProceduralTextureGenerator, ProceduralTextureConfig } from "../../core/utils/EngineUtils";
 
+interface TextureWorkerResponse {
+  name: string;
+  albedoBuffer: ArrayBuffer;
+  normalBuffer: ArrayBuffer;
+  ormBuffer: ArrayBuffer;
+}
+
 export class ProceduralTextureGenerator implements IProceduralTextureGenerator {
-  private p = new Uint8Array(256);
   private static textureCache = new Map<
     string,
     {
@@ -22304,51 +22768,6 @@ export class ProceduralTextureGenerator implements IProceduralTextureGenerator {
       orm: BABYLON.DynamicTexture;
     }>
   >();
-
-  constructor() {
-    const permutation = new Uint8Array(256);
-    for (let i = 0; i < 256; i++) {
-      permutation[i] = i;
-    }
-    for (let i = 255; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [permutation[i], permutation[j]] = [permutation[j], permutation[i]];
-    }
-    for (let i = 0; i < 256; i++) {
-      this.p[i] = permutation[i];
-    }
-  }
-
-  private noise(x: number, y: number): number {
-    const X = Math.floor(x) & 255;
-    const Y = Math.floor(y) & 255;
-
-    const xf = x - Math.floor(x);
-    const yf = y - Math.floor(y);
-
-    const u = xf * xf * (3.0 - 2.0 * xf);
-    const v = yf * yf * (3.0 - 2.0 * yf);
-
-    const aa = this.p[(this.p[X] + Y) & 255];
-    const ab = this.p[(this.p[(X + 1) & 255] + Y) & 255];
-    const ba = this.p[(this.p[X] + ((Y + 1) & 255)) & 255];
-    const bb = this.p[(this.p[(X + 1) & 255] + ((Y + 1) & 255)) & 255];
-
-    const val = (1 - v) * ((1 - u) * aa + u * ab) + v * ((1 - u) * ba + u * bb);
-    return val / 255;
-  }
-
-  public fbm(x: number, y: number, octaves: number = 4): number {
-    let value = 0;
-    let amplitude = 0.5;
-    let frequency = 1.0;
-    for (let i = 0; i < octaves; i++) {
-      value += amplitude * this.noise(x * frequency, y * frequency);
-      frequency *= 2.0;
-      amplitude *= 0.5;
-    }
-    return value;
-  }
 
   public async generatePBRTextures(
     name: string,
@@ -22375,7 +22794,7 @@ export class ProceduralTextureGenerator implements IProceduralTextureGenerator {
     return pending;
   }
 
-  private async executeGeneration(
+  private executeGeneration(
     name: string,
     scene: BABYLON.Scene,
     config: ProceduralTextureConfig,
@@ -22385,126 +22804,80 @@ export class ProceduralTextureGenerator implements IProceduralTextureGenerator {
     normal: BABYLON.DynamicTexture;
     orm: BABYLON.DynamicTexture;
   }> {
-    const res = config.resolution;
-    const albedoTex = new BABYLON.DynamicTexture(`${name}_albedo`, res, scene, true);
-    const normalTex = new BABYLON.DynamicTexture(`${name}_normal`, res, scene, true);
-    const ormTex = new BABYLON.DynamicTexture(`${name}_orm`, res, scene, true);
+    return new Promise((resolve, reject) => {
+      const res = config.resolution;
+      const albedoTex = new BABYLON.DynamicTexture(`${name}_albedo`, res, scene, true);
+      const normalTex = new BABYLON.DynamicTexture(`${name}_normal`, res, scene, true);
+      const ormTex = new BABYLON.DynamicTexture(`${name}_orm`, res, scene, true);
 
-    const albedoCtx = albedoTex.getContext() as unknown as CanvasRenderingContext2D | null;
-    const normalCtx = normalTex.getContext() as unknown as CanvasRenderingContext2D | null;
-    const ormCtx = ormTex.getContext() as unknown as CanvasRenderingContext2D | null;
+      const worker = new Worker(new URL("./ProceduralTextureWorker.ts", import.meta.url), {
+        type: "module"
+      });
 
-    if (!albedoCtx || !normalCtx || !ormCtx) {
-      console.warn(`ProceduralTextureGenerator: 2D Canvas context unavailable for ${name}. Skipping custom map rendering.`);
-      return { albedo: albedoTex, normal: normalTex, orm: ormTex };
-    }
+      worker.onmessage = (e: MessageEvent<TextureWorkerResponse>) => {
+        const data = e.data;
+        if (data.name === name) {
+          const albedoCtx = albedoTex.getContext() as unknown as CanvasRenderingContext2D | null;
+          const normalCtx = normalTex.getContext() as unknown as CanvasRenderingContext2D | null;
+          const ormCtx = ormTex.getContext() as unknown as CanvasRenderingContext2D | null;
 
-    const albedoImg = albedoCtx.createImageData(res, res);
-    const normalImg = normalCtx.createImageData(res, res);
-    const ormImg = ormCtx.createImageData(res, res);
+          if (albedoCtx && normalCtx && ormCtx) {
+            const albedoImg = albedoCtx.createImageData(res, res);
+            const normalImg = normalCtx.createImageData(res, res);
+            const ormImg = ormCtx.createImageData(res, res);
 
-    const heightMap = new Float32Array(res * res);
-    for (let y = 0; y < res; y++) {
-      if (y % 32 === 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        if (onProgress) onProgress((y / res) * 0.45);
-      }
-      for (let x = 0; x < res; x++) {
-        const nx = (x / res) * config.noiseScale;
-        const ny = (y / res) * config.noiseScale;
-        const warp = this.fbm(nx * 0.33 + 11.7, ny * 0.33 - 5.2, 3);
-        const lowNoise = this.fbm(nx, ny, 4);
-        const fineNoise = this.fbm(nx * 2.6 + 19.1, ny * 2.6 - 3.4, 3);
-        const ridgeScale = config.ridgeScale ?? 0;
+            albedoImg.data.set(new Uint8ClampedArray(data.albedoBuffer));
+            normalImg.data.set(new Uint8ClampedArray(data.normalBuffer));
+            ormImg.data.set(new Uint8ClampedArray(data.ormBuffer));
 
-        let ridge = 0.0;
-        if (ridgeScale > 0) {
-          const dirX = config.ridgeDirectionX ?? 0.25;
-          const dirY = config.ridgeDirectionY ?? 1.0;
-          const len = Math.sqrt(dirX * dirX + dirY * dirY) || 1.0;
-          const ridgeCoord = (nx * dirX + ny * dirY) / len;
-          ridge = 1.0 - Math.abs(Math.sin((ridgeCoord * ridgeScale + warp * 1.8) * Math.PI));
+            albedoCtx.putImageData(albedoImg, 0, 0);
+            normalCtx.putImageData(normalImg, 0, 0);
+            ormCtx.putImageData(ormImg, 0, 0);
+
+            albedoTex.update();
+            normalTex.update();
+            ormTex.update();
+          }
+
+          const textures = { albedo: albedoTex, normal: normalTex, orm: ormTex };
+          ProceduralTextureGenerator.textureCache.set(name, textures);
+          ProceduralTextureGenerator.promiseCache.delete(name);
+
+          if (onProgress) onProgress(1.0);
+          worker.terminate();
+          resolve(textures);
         }
+      };
 
-        const ridgeStrength = config.ridgeStrength ?? 0;
-        const height = lowNoise * 0.72 + fineNoise * 0.18 + ridge * ridgeStrength;
-        heightMap[y * res + x] = Math.min(1.0, Math.max(0.0, height));
-      }
-    }
+      worker.onerror = (err) => {
+        worker.terminate();
+        reject(err);
+      };
 
-    for (let y = 0; y < res; y++) {
-      if (y % 32 === 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        if (onProgress) onProgress(0.45 + (y / res) * 0.55);
-      }
-      for (let x = 0; x < res; x++) {
-        const idx = (y * res + x) * 4;
-        const h = heightMap[y * res + x];
+      const payload = {
+        name,
+        resolution: config.resolution,
+        noiseScale: config.noiseScale,
+        spaceScale: 1.0,
+        bumpStrength: config.bumpStrength,
+        baseColor: {
+          r: config.baseColor.r,
+          g: config.baseColor.g,
+          b: config.baseColor.b
+        },
+        roughnessMin: config.roughnessMin,
+        roughnessMax: config.roughnessMax,
+        metallic: config.metallic,
+        ridgeStrength: config.ridgeStrength,
+        ridgeScale: config.ridgeScale,
+        ridgeDirectionX: config.ridgeDirectionX,
+        ridgeDirectionY: config.ridgeDirectionY,
+        colorVariation: config.colorVariation
+      };
 
-        const xm = (x - 1 + res) % res;
-        const xp = (x + 1) % res;
-        const ym = (y - 1 + res) % res;
-        const yp = (y + 1) % res;
-
-        const hTL = heightMap[ym * res + xm];
-        const hTR = heightMap[ym * res + xp];
-        const hBL = heightMap[yp * res + xm];
-        const hBR = heightMap[yp * res + xp];
-
-        const dx = (hTR + hBR - (hTL + hBL)) * config.bumpStrength * 0.5;
-        const dy = (hBL + hBR - (hTL + hTR)) * config.bumpStrength * 0.5;
-        const dz = 1.0;
-
-        const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        const nxVal = dx / len;
-        const nyVal = dy / len;
-        const nzVal = dz / len;
-
-        normalImg.data[idx] = Math.floor((nxVal + 1.0) * 0.5 * 255);
-        normalImg.data[idx + 1] = Math.floor((nyVal + 1.0) * 0.5 * 255);
-        normalImg.data[idx + 2] = Math.floor((nzVal + 1.0) * 0.5 * 255);
-        normalImg.data[idx + 3] = 255;
-
-        const variation = config.colorVariation ?? 0.12;
-        const pore = this.fbm(
-          (x / res) * config.noiseScale * 4.5 + 3.1,
-          (y / res) * config.noiseScale * 4.5,
-          2
-        );
-        const tint = 0.86 + h * variation + (pore - 0.5) * variation * 0.35;
-        albedoImg.data[idx] = Math.min(255, Math.max(0, config.baseColor.r * 255 * tint));
-        albedoImg.data[idx + 1] = Math.min(255, Math.max(0, config.baseColor.g * 255 * tint));
-        albedoImg.data[idx + 2] = Math.min(255, Math.max(0, config.baseColor.b * 255 * tint));
-        albedoImg.data[idx + 3] = 255;
-
-        const ao = Math.floor((1.0 - (1.0 - h) * 0.3) * 255);
-        const roughness = Math.floor(
-          (config.roughnessMin + (1.0 - h) * (config.roughnessMax - config.roughnessMin)) * 255
-        );
-        const metallic = Math.floor(config.metallic * 255);
-
-        ormImg.data[idx] = ao;
-        ormImg.data[idx + 1] = roughness;
-        ormImg.data[idx + 2] = metallic;
-        ormImg.data[idx + 3] = 255;
-      }
-    }
-
-    albedoCtx.putImageData(albedoImg, 0, 0);
-    normalCtx.putImageData(normalImg, 0, 0);
-    ormCtx.putImageData(ormImg, 0, 0);
-
-    albedoTex.update();
-    normalTex.update();
-    ormTex.update();
-
-    const textures = { albedo: albedoTex, normal: normalTex, orm: ormTex };
-    
-    ProceduralTextureGenerator.textureCache.set(name, textures);
-    ProceduralTextureGenerator.promiseCache.delete(name);
-
-    if (onProgress) onProgress(1.0);
-    return textures;
+      if (onProgress) onProgress(0.1);
+      worker.postMessage(payload);
+    });
   }
 
   public static clearCache(): void {
@@ -22520,6 +22893,164 @@ export class ProceduralTextureGenerator implements IProceduralTextureGenerator {
 
 
 
+● ./src/visual/scene/ProceduralTextureWorker.ts
+────────────────────────────────────────────────────
+const ctx: Worker = self as unknown as Worker;
+
+const p = new Uint8Array(256);
+const permutation = new Uint8Array(256);
+for (let i = 0; i < 256; i++) {
+  permutation[i] = i;
+}
+for (let i = 255; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1));
+  const temp = permutation[i];
+  permutation[i] = permutation[j];
+  permutation[j] = temp;
+}
+for (let i = 0; i < 256; i++) {
+  p[i] = permutation[i];
+}
+
+function noise(x: number, y: number): number {
+  const X = Math.floor(x) & 255;
+  const Y = Math.floor(y) & 255;
+
+  const xf = x - Math.floor(x);
+  const yf = y - Math.floor(y);
+
+  const u = xf * xf * (3.0 - 2.0 * xf);
+  const v = yf * yf * (3.0 - 2.0 * yf);
+
+  const aa = p[(p[X] + Y) & 255];
+  const ab = p[(p[(X + 1) & 255] + Y) & 255];
+  const ba = p[(p[X] + ((Y + 1) & 255)) & 255];
+  const bb = p[(p[(X + 1) & 255] + ((Y + 1) & 255)) & 255];
+
+  const val = (1 - v) * ((1 - u) * aa + u * ab) + v * ((1 - u) * ba + u * bb);
+  return val / 255;
+}
+
+function fbm(x: number, y: number, octaves: number = 4): number {
+  let value = 0;
+  let amplitude = 0.5;
+  let frequency = 1.0;
+  for (let i = 0; i < octaves; i++) {
+    value += amplitude * noise(x * frequency, y * frequency);
+    frequency *= 2.0;
+    amplitude *= 0.5;
+  }
+  return value;
+}
+
+ctx.onmessage = (e: MessageEvent) => {
+  const config = e.data;
+  const res = config.resolution;
+
+  const albedoBuffer = new ArrayBuffer(res * res * 4);
+  const normalBuffer = new ArrayBuffer(res * res * 4);
+  const ormBuffer = new ArrayBuffer(res * res * 4);
+
+  const albedoData = new Uint8ClampedArray(albedoBuffer);
+  const normalData = new Uint8ClampedArray(normalBuffer);
+  const ormData = new Uint8ClampedArray(ormBuffer);
+
+  const heightMap = new Float32Array(res * res);
+
+  const ridgeScale = config.ridgeScale ?? 0;
+  const ridgeStrength = config.ridgeStrength ?? 0;
+  const noiseScale = config.noiseScale;
+  const bumpStrength = config.bumpStrength;
+  const baseColor = config.baseColor;
+  const roughnessMin = config.roughnessMin;
+  const roughnessMax = config.roughnessMax;
+  const metallic = config.metallic;
+  const colorVariation = config.colorVariation ?? 0.12;
+
+  for (let y = 0; y < res; y++) {
+    for (let x = 0; x < res; x++) {
+      const nx = (x / res) * noiseScale;
+      const ny = (y / res) * noiseScale;
+      const warp = fbm(nx * 0.33 + 11.7, ny * 0.33 - 5.2, 3);
+      const lowNoise = fbm(nx, ny, 4);
+      const fineNoise = fbm(nx * 2.6 + 19.1, ny * 2.6 - 3.4, 3);
+
+      let ridge = 0.0;
+      if (ridgeScale > 0) {
+        const dirX = config.ridgeDirectionX ?? 0.25;
+        const dirY = config.ridgeDirectionY ?? 1.0;
+        const len = Math.sqrt(dirX * dirX + dirY * dirY) || 1.0;
+        const ridgeCoord = (nx * dirX + ny * dirY) / len;
+        ridge = 1.0 - Math.abs(Math.sin((ridgeCoord * ridgeScale + warp * 1.8) * Math.PI));
+      }
+
+      const height = lowNoise * 0.72 + fineNoise * 0.18 + ridge * ridgeStrength;
+      heightMap[y * res + x] = Math.min(1.0, Math.max(0.0, height));
+    }
+  }
+
+  for (let y = 0; y < res; y++) {
+    for (let x = 0; x < res; x++) {
+      const idx = (y * res + x) * 4;
+      const h = heightMap[y * res + x];
+
+      const xm = (x - 1 + res) % res;
+      const xp = (x + 1) % res;
+      const ym = (y - 1 + res) % res;
+      const yp = (y + 1) % res;
+
+      const hTL = heightMap[ym * res + xm];
+      const hTR = heightMap[ym * res + xp];
+      const hBL = heightMap[yp * res + xm];
+      const hBR = heightMap[yp * res + xp];
+
+      const dx = (hTR + hBR - (hTL + hBL)) * bumpStrength * 0.5;
+      const dy = (hBL + hBR - (hTL + hTR)) * bumpStrength * 0.5;
+      const dz = 1.0;
+
+      const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const nxVal = dx / len;
+      const nyVal = dy / len;
+      const nzVal = dz / len;
+
+      normalData[idx] = Math.floor((nxVal + 1.0) * 0.5 * 255);
+      normalData[idx + 1] = Math.floor((nyVal + 1.0) * 0.5 * 255);
+      normalData[idx + 2] = Math.floor((nzVal + 1.0) * 0.5 * 255);
+      normalData[idx + 3] = 255;
+
+      const pore = fbm((x / res) * noiseScale * 4.5 + 3.1, (y / res) * noiseScale * 4.5, 2);
+      const tint = 0.86 + h * colorVariation + (pore - 0.5) * colorVariation * 0.35;
+      albedoData[idx] = Math.min(255, Math.max(0, baseColor.r * 255 * tint));
+      albedoData[idx + 1] = Math.min(255, Math.max(0, baseColor.g * 255 * tint));
+      albedoData[idx + 2] = Math.min(255, Math.max(0, baseColor.b * 255 * tint));
+      albedoData[idx + 3] = 255;
+
+      const ao = Math.floor((1.0 - (1.0 - h) * 0.3) * 255);
+      const roughness = Math.floor(
+        (roughnessMin + (1.0 - h) * (roughnessMax - roughnessMin)) * 255
+      );
+      const metallicVal = Math.floor(metallic * 255);
+
+      ormData[idx] = ao;
+      ormData[idx + 1] = roughness;
+      ormData[idx + 2] = metallicVal;
+      ormData[idx + 3] = 255;
+    }
+  }
+
+  ctx.postMessage(
+    {
+      name: config.name,
+      albedoBuffer,
+      normalBuffer,
+      ormBuffer
+    },
+    [albedoBuffer, normalBuffer, ormBuffer]
+  );
+};
+
+
+
 ● ./src/visual/scene/RenderSystem.ts
 ────────────────────────────────────────────────────
 import { ISystem } from "../../contracts/ISystem";
@@ -22531,6 +23062,8 @@ import { IEventBroker } from "../../contracts/ICore";
 import { GameEvent } from "../../core/events/GameEvents";
 import { SubscriptionTracker } from "../../core/utils/EngineUtils";
 import { ProceduralTextureGenerator } from "./ProceduralTextureGenerator";
+import { createProceduralEnvironment } from "./ProceduralEnvironment";
+import { isQaMode } from "../../core/qa/qaMode";
 import * as BABYLON from "@babylonjs/core";
 
 export class RenderSystem implements ISystem {
@@ -22541,6 +23074,8 @@ export class RenderSystem implements ISystem {
   private canvas: HTMLCanvasElement;
   private pipeline: BABYLON.DefaultRenderingPipeline | null = null;
   private _tracker = new SubscriptionTracker();
+  /** When false, render() skips the GPU draw (used by deterministic QA stepping). */
+  public drawEnabled = true;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -22575,7 +23110,9 @@ export class RenderSystem implements ISystem {
           this.broker.publish(GameEvent.GAME_BOOT_PROGRESS, {
             status: "PERFORMANCE ALERT: This game is running with slow CPU rendering (no GPU acceleration) and will experience severe lag. To fix this, enable 'Hardware Acceleration' in your browser settings, or try switching to another browser (like Chrome) or a different device."
           });
-          await new Promise<void>((resolve) => setTimeout(resolve, 6000));
+          if (!isQaMode()) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 6000));
+          }
         }
       }
     }
@@ -22600,11 +23137,8 @@ export class RenderSystem implements ISystem {
     );
     camera.fovMode = BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED;
 
-    const envTexture = BABYLON.CubeTexture.CreateFromPrefilteredData(
-      "https://assets.babylonjs.com/environments/environmentSpecular.env",
-      this.scene!
-    );
-    this.scene!.environmentTexture = envTexture;
+    // Procedural, self-contained IBL: no network fetch, renders identically offline.
+    this.scene!.environmentTexture = createProceduralEnvironment(this.scene!);
     this.scene!.environmentIntensity = 1.45;
 
     const ambientLight = new BABYLON.HemisphericLight(
@@ -22816,7 +23350,7 @@ export class RenderSystem implements ISystem {
   }
 
   public render(): void {
-    if (this.scene && this.engine) {
+    if (this.drawEnabled && this.scene && this.engine) {
       this.engine.beginFrame();
       this.scene.render();
       this.engine.endFrame();
@@ -23978,6 +24512,11 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
+  },
+  optimizeDeps: {
+    // Keep Havok out of the dep pre-bundler so its `new URL("HavokPhysics.wasm", import.meta.url)`
+    // keeps resolving next to the module in dev.
+    exclude: ["@babylonjs/havok"],
   },
   server: {
     port: 5114,

@@ -11,6 +11,11 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  optimizeDeps: {
+    // Keep Havok out of the dep pre-bundler so its `new URL("HavokPhysics.wasm", import.meta.url)`
+    // keeps resolving next to the module in dev.
+    exclude: ["@babylonjs/havok"],
+  },
   server: {
     port: 5114,
     strictPort: true,

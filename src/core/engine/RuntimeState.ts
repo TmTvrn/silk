@@ -19,6 +19,8 @@ export class RuntimeState {
   public tetherDamagePauseTimer: number = 0.0;
   public weaverDamageCount: number = 0;
   public gameFinished: boolean = false;
+  /** QA fixture flag (only toggled by the `?qa=1` bridge): suppresses Weaver volleys. */
+  public qaHoldFire: boolean = false;
 
   public get activeTimeScale(): number {
     if (this.hitLagTimer > 0) {
@@ -49,5 +51,6 @@ export class RuntimeState {
     this.tetherDamagePauseTimer = 0.0;
     this.weaverDamageCount = 0;
     this.gameFinished = false;
+    this.qaHoldFire = false;
   }
 }

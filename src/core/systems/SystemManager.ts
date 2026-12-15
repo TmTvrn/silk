@@ -18,10 +18,25 @@ export class SystemManager {
     private sortStrategy: ISystemSortStrategy = new DefaultSystemSortStrategy()
   ) {}
 
-  public register(system: ISystem): void {
+  /**
+   * Registers a system. `label` must be supplied explicitly: production builds
+   * minify class names, so `constructor.name` is not a stable identifier.
+   */
+  public register(system: ISystem, label: string): void {
     this.systems.push(system);
-    this.systemNames.set(system, system.constructor.name);
+    this.systemNames.set(system, label);
     this.systems = this.sortStrategy.sortByPhase(this.systems);
+  }
+
+  public findByLabel<T extends ISystem>(label: string): T | undefined {
+    for (const [system, name] of this.systemNames) {
+      if (name === label) return system as T;
+    }
+    return undefined;
+  }
+
+  public get labels(): string[] {
+    return this.systems.map((s) => this.systemNames.get(s) ?? "UnknownSystem");
   }
 
   public async initAll(
@@ -35,7 +50,7 @@ export class SystemManager {
     for (const system of sortedForInit) {
       if (isInitializable(system)) {
         const phase = system.initPhase ?? InitPhase.Gameplay;
-        const systemName = this.systemNames.get(system) || system.constructor.name;
+        const systemName = this.systemNames.get(system) ?? "UnknownSystem";
 
         if (onProgress) {
           onProgress(phase, systemName, completedSystems / totalSystems);

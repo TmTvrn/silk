@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { bootstrapApplication } from "./app/bootstrap";
+import { bootstrapApplication, BootstrapSupersededError } from "./app/bootstrap";
+import { isQaMode } from "./core/qa/qaMode";
 import { HudOverlay } from "./ui/hud/HudOverlay";
 import { ErrorBoundary } from "./ui/hud/ErrorBoundary";
 import { Engine } from "./core/engine/Engine";
@@ -54,9 +55,17 @@ export default function App() {
           }
         );
 
-        engineInstance.start();
+        if (isQaMode()) {
+          void import("./core/qa/QaBridge").then(({ installQaBridge }) => {
+            if (!cancelled && engineInstance) installQaBridge(engineInstance);
+          });
+        }
+
+        void engineInstance.start();
       })
       .catch((error) => {
+        // StrictMode double-mount: the first bootstrap is intentionally superseded.
+        if (error instanceof BootstrapSupersededError) return;
         console.error("Failed to initialize game:", error);
       });
 

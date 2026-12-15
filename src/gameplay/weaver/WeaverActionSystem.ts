@@ -32,6 +32,11 @@ export class WeaverActionSystem implements ISystem {
     vel.x += (ai.desiredVelocityX - vel.x) * lerpFactor;
     vel.y += (ai.desiredVelocityY - vel.y) * lerpFactor;
 
+    if (ai.shootRequested && this.context.runtime.qaHoldFire) {
+      // QA fixture only (never set outside `?qa=1`): swallow the volley.
+      ai.shootRequested = false;
+    }
+
     if (
       ai.shootRequested &&
       ai.shootOriginX !== undefined &&

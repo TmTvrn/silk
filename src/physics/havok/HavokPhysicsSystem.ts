@@ -45,30 +45,14 @@ export class HavokPhysicsSystem implements ISystem {
       });
       try {
         if (!HavokPhysicsSystem.havokInstance) {
-          const HAVOK_TIMEOUT_MS = 3000;
-          let havokInstance;
-          try {
-            havokInstance = await withTimeout(
-              HavokPhysics({ locateFile: () => "HavokPhysics.wasm" }),
-              HAVOK_TIMEOUT_MS,
-              "Local HavokPhysics.wasm timed out"
-            );
-          } catch {
-            this.context.broker.publish(GameEvent.GAME_BOOT_PROGRESS, {
-              status: "Falling back to backup physics engine..."
-            });
-            try {
-              havokInstance = await withTimeout(
-                HavokPhysics({
-                  locateFile: () => "https://cdn.babylonjs.com/havok/HavokPhysics.wasm"
-                }),
-                HAVOK_TIMEOUT_MS,
-                "CDN HavokPhysics.wasm timed out"
-              );
-            } catch {
-              throw new Error("HavokPhysics failed to load from both local and CDN sources");
-            }
-          }
+          const HAVOK_TIMEOUT_MS = 8000;
+          const havokInstance = await withTimeout(
+            // The module resolves its wasm via `new URL(..., import.meta.url)`, which Vite
+            // bundles and content-hashes: no public/ copy and no CDN dependency.
+            HavokPhysics(),
+            HAVOK_TIMEOUT_MS,
+            "HavokPhysics.wasm failed to load"
+          );
           HavokPhysicsSystem.havokInstance = havokInstance;
         }
 
@@ -124,7 +108,6 @@ export class HavokPhysicsSystem implements ISystem {
           scene
         );
 
-        console.log("[HavokPhysicsSystem] Havok initialized successfully.");
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         console.warn("[HavokPhysicsSystem] Failed to load Havok:", msg);

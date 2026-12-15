@@ -5,13 +5,9 @@ import { IClock } from "../clock/IClock";
 import { IScheduler } from "../loop/IScheduler";
 import { GameEvent } from "../events/GameEvents";
 import { RuntimeState } from "./RuntimeState";
+import { SystemContext } from "./SystemContext";
 import { PauseHandler } from "./PauseHandler";
-import { ISystem } from "../../contracts/ISystem";
 import * as BABYLON from "@babylonjs/core";
-
-interface SystemManagerPrivateAccess {
-  systems: ISystem[];
-}
 
 interface RenderSystemPrivateAccess {
   scene: BABYLON.Scene | null;
@@ -29,6 +25,8 @@ export class Engine {
   public gameStarted: boolean = false;
   private unsubscribes: (() => void)[] = [];
   public _bootProgressUnsubscribe?: () => void;
+  /** Internal handles for the QA bridge (only read when `?qa=1`). */
+  public debugHandles?: { context: SystemContext; systemManager: SystemManager };
 
   public get eventBroker(): IEventBroker {
     return this.broker;
@@ -56,17 +54,15 @@ export class Engine {
     );
   }
 
+  private getRenderSystem(): RenderSystemPrivateAccess | undefined {
+    return this.systemManager.findByLabel("RenderSystem") as unknown as
+      | RenderSystemPrivateAccess
+      | undefined;
+  }
+
   private verifySystemsReady(): boolean {
     try {
-      if (!this.systemManager) return false;
-
-      const manager = this.systemManager as unknown as SystemManagerPrivateAccess;
-      if (!manager.systems) return false;
-
-      const renderSystem = manager.systems.find(
-        (s) => s.constructor.name === "RenderSystem"
-      ) as unknown as RenderSystemPrivateAccess | undefined;
-      
+      const renderSystem = this.getRenderSystem();
       if (!renderSystem) return false;
 
       const scene = renderSystem.scene;
@@ -122,22 +118,12 @@ export class Engine {
         console.warn("[Engine Pre-flight] Systems ready check timed out, proceeding with fallback.");
       }
 
-      const manager = this.systemManager as unknown as SystemManagerPrivateAccess;
-      if (manager.systems) {
-        const renderSystem = manager.systems.find(
-          (s) => s.constructor.name === "RenderSystem"
-          ) as unknown as RenderSystemPrivateAccess | undefined;
-        
-        if (renderSystem) {
-          const scene = renderSystem.scene;
-          const engine = renderSystem.engine;
-          if (scene && engine) {
-            for (let i = 0; i < 3; i++) {
-              engine.beginFrame();
-              scene.render();
-              engine.endFrame();
-            }
-          }
+      const renderSystem = this.getRenderSystem();
+      if (renderSystem && renderSystem.scene && renderSystem.engine) {
+        for (let i = 0; i < 3; i++) {
+          renderSystem.engine.beginFrame();
+          renderSystem.scene.render();
+          renderSystem.engine.endFrame();
         }
       }
 
@@ -178,6 +164,22 @@ export class Engine {
         this.pauseHandler.resumeFromGesture();
       })
     );
+  }
+
+  /** QA/automation: halt the real-time RAF loop so the simulation only advances via stepFixed(). */
+  public freezeRealtimeLoop(): void {
+    this.loop.stop();
+  }
+
+  /** QA/automation: resume the real-time RAF loop after freezeRealtimeLoop(). */
+  public resumeRealtimeLoop(): void {
+    this.loop.start();
+  }
+
+  /** QA/automation: advance exactly one fixed simulation tick, then run render-phase systems. */
+  public stepFixed(dt: number, alpha: number = 1.0): void {
+    this.update(dt);
+    this.render(alpha);
   }
 
   private update(dt: number): void {

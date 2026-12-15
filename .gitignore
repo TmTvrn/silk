@@ -1,5 +1,14 @@
 node_modules/
 dist/
 .DS_Store
+**/.DS_Store
 *.tsbuildinfo
 .tmp/
+
+# Generated at build time by scripts/generate_manifest.js + create_source_context.js
+public/silk_source_code.txt
+public/source_code_manifest.json
+src/core/sourceCodeManifest.ts
+
+# Gauntlet capture output (regenerated every run; curated copies live in docs/gauntlet/)
+qa-captures/

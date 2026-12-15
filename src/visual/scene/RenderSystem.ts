@@ -7,6 +7,8 @@ import { IEventBroker } from "../../contracts/ICore";
 import { GameEvent } from "../../core/events/GameEvents";
 import { SubscriptionTracker } from "../../core/utils/EngineUtils";
 import { ProceduralTextureGenerator } from "./ProceduralTextureGenerator";
+import { createProceduralEnvironment } from "./ProceduralEnvironment";
+import { isQaMode } from "../../core/qa/qaMode";
 import * as BABYLON from "@babylonjs/core";
 
 export class RenderSystem implements ISystem {
@@ -17,6 +19,8 @@ export class RenderSystem implements ISystem {
   private canvas: HTMLCanvasElement;
   private pipeline: BABYLON.DefaultRenderingPipeline | null = null;
   private _tracker = new SubscriptionTracker();
+  /** When false, render() skips the GPU draw (used by deterministic QA stepping). */
+  public drawEnabled = true;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -51,7 +55,9 @@ export class RenderSystem implements ISystem {
           this.broker.publish(GameEvent.GAME_BOOT_PROGRESS, {
             status: "PERFORMANCE ALERT: This game is running with slow CPU rendering (no GPU acceleration) and will experience severe lag. To fix this, enable 'Hardware Acceleration' in your browser settings, or try switching to another browser (like Chrome) or a different device."
           });
-          await new Promise<void>((resolve) => setTimeout(resolve, 6000));
+          if (!isQaMode()) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 6000));
+          }
         }
       }
     }
@@ -76,11 +82,8 @@ export class RenderSystem implements ISystem {
     );
     camera.fovMode = BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED;
 
-    const envTexture = BABYLON.CubeTexture.CreateFromPrefilteredData(
-      "https://assets.babylonjs.com/environments/environmentSpecular.env",
-      this.scene!
-    );
-    this.scene!.environmentTexture = envTexture;
+    // Procedural, self-contained IBL: no network fetch, renders identically offline.
+    this.scene!.environmentTexture = createProceduralEnvironment(this.scene!);
     this.scene!.environmentIntensity = 1.45;
 
     const ambientLight = new BABYLON.HemisphericLight(
@@ -292,7 +295,7 @@ export class RenderSystem implements ISystem {
   }
 
   public render(): void {
-    if (this.scene && this.engine) {
+    if (this.drawEnabled && this.scene && this.engine) {
       this.engine.beginFrame();
       this.scene.render();
       this.engine.endFrame();

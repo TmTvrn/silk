@@ -3,6 +3,14 @@ import { useOverlayStore } from "../ui/hud/hudStore";
 import { GameEvent } from "../core/events/GameEvents";
 
 let globalActiveEngine: Engine | null = null;
+
+/** Thrown when a newer bootstrap call (e.g. React StrictMode re-mount) replaces this one. */
+export class BootstrapSupersededError extends Error {
+  constructor() {
+    super("Bootstrap superseded by another request");
+    this.name = "BootstrapSupersededError";
+  }
+}
 let currentBootstrapId = 0;
 
 export async function bootstrapApplication(canvas: HTMLCanvasElement): Promise<Engine> {
@@ -27,7 +35,7 @@ export async function bootstrapApplication(canvas: HTMLCanvasElement): Promise<E
     const { CompositionRoot } = await import("./compositionRoot");
 
     if (bootstrapId !== currentBootstrapId) {
-      throw new Error("Bootstrap superseded by another request");
+      throw new BootstrapSupersededError();
     }
 
     const root = new CompositionRoot();
@@ -51,6 +59,9 @@ export async function bootstrapApplication(canvas: HTMLCanvasElement): Promise<E
     engine._bootProgressUnsubscribe = unsubscribe;
     return engine;
   } catch (error) {
+    if (error instanceof BootstrapSupersededError) {
+      throw error;
+    }
     if (bootstrapId === currentBootstrapId) {
       console.error("Failed to initialize game:", error);
       const errMsg = "BOOT FAILED: " + (error instanceof Error ? error.message : String(error));

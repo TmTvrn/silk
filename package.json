@@ -9,9 +9,10 @@
     "prebuild": "node scripts/generate_manifest.js && node scripts/create_source_context.js",
     "build": "eslint . && tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview",
+    "preview": "vite preview --port 4173 --strictPort",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
-    "check": "tsc -b && eslint ."
+    "check": "tsc -b && eslint .",
+    "qa:capture": "node scripts/qa/capture.cjs --url http://localhost:4173/ --out qa-captures/latest"
   },
   "dependencies": {
     "@babylonjs/core": "^7.47.0",
