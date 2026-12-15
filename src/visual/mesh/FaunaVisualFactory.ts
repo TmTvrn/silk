@@ -5,10 +5,13 @@ type HealthBugVariant = "NORMAL" | "SPIKED_TOP" | "SPIKED_RIGHT" | "SPIKED_BOTTO
 
 /** Fauna colour language (visual only). GREEN = pickup, RED/ORANGE = danger. */
 export const FAUNA_VISUAL = {
-  HEALTH_GREEN_ALBEDO: new BABYLON.Color3(0.22, 0.78, 0.32),
-  HEALTH_GREEN_EMISSIVE: new BABYLON.Color3(0.16, 0.56, 0.22),
-  HEALTH_GLOW: new BABYLON.Color3(0.32, 1.0, 0.42),
-  HEALTH_GLOW_ALPHA: 0.2,
+  HEALTH_GREEN_ALBEDO: new BABYLON.Color3(0.22, 0.74, 0.32),
+  /** Softer than the hero: pickups glow, they never out-shine the larva. */
+  HEALTH_GREEN_EMISSIVE: new BABYLON.Color3(0.11, 0.4, 0.16),
+  HEALTH_GLOW: new BABYLON.Color3(0.3, 0.92, 0.4),
+  HEALTH_GLOW_ALPHA: 0.13,
+  /** Visual scale of the whole health bug (gameplay sticky surface untouched). */
+  HEALTH_BUG_SCALE: 0.7,
   HEALTH_SHELL: new BABYLON.Color3(0.05, 0.09, 0.07),
   HEALTH_SPIKE: new BABYLON.Color3(1.0, 0.16, 0.1),
   WALL_BUG_BAND: new BABYLON.Color3(0.78, 0.27, 0.04),
@@ -179,8 +182,8 @@ function mergeFaunaParts(parts: BABYLON.Mesh[], name: string): BABYLON.Mesh {
 export class FaunaVisualFactory {
   /**
    * Health bug: a small rotor-carried firefly (glowing green abdomen, dark head, eyes,
-   * tilted rotor with a blur disc). Visual span ~1.6 units, smaller than the hero larva;
-   * the gameplay sticky surface (4x4) is untouched.
+   * tilted rotor with a blur disc). Visual span ~1.1 units (HEALTH_BUG_SCALE), clearly
+   * smaller than the hero larva; the gameplay sticky surface (4x4) is untouched.
    */
   public static buildHealthBug(
     id: number,
@@ -189,13 +192,17 @@ export class FaunaVisualFactory {
   ): BABYLON.TransformNode {
     const mats = getFaunaMaterials(scene);
     const root = new BABYLON.TransformNode(`health_bug_root_${id}`, scene);
+    // Visual-only shrink: pickups read clearly smaller than the hero larva.
+    const body = new BABYLON.TransformNode(`health_bug_visual_${id}`, scene);
+    body.parent = root;
+    body.scaling.setAll(FAUNA_VISUAL.HEALTH_BUG_SCALE);
 
     const glow = BABYLON.MeshBuilder.CreatePlane(`health_bug_glow_${id}`, { size: 2.3 }, scene);
     // Mid-plane: the body occludes the centre, so only a soft fringe shows.
     glow.position.set(0, 0.05, 0.1);
     glow.material = mats.hbGlow;
     glow.isPickable = false;
-    glow.parent = root;
+    glow.parent = body;
 
     const abdomen = BABYLON.MeshBuilder.CreateSphere(
       `health_bug_core_${id}`,
@@ -203,7 +210,7 @@ export class FaunaVisualFactory {
       scene
     );
     abdomen.position.set(0, -0.14, 0);
-    abdomen.parent = root;
+    abdomen.parent = body;
 
     if (variant === "NORMAL") {
       abdomen.material = mats.hbGreen;
@@ -241,7 +248,7 @@ export class FaunaVisualFactory {
     shellParts.push(head);
     const shell = mergeFaunaParts(shellParts, `health_bug_shell_${id}`);
     shell.material = mats.hbShell;
-    shell.parent = root;
+    shell.parent = body;
 
     const eyeParts: BABYLON.Mesh[] = [];
     for (let side = -1; side <= 1; side += 2) {
@@ -255,11 +262,11 @@ export class FaunaVisualFactory {
     }
     const eyes = mergeFaunaParts(eyeParts, `health_bug_eyes_${id}`);
     eyes.material = mats.hbEye;
-    eyes.parent = root;
+    eyes.parent = body;
 
     // Rotor: tilted mount (so the blade disc reads from the side-on camera), spinning hub.
     const mount = new BABYLON.TransformNode(`health_bug_rotor_mount_${id}`, scene);
-    mount.parent = root;
+    mount.parent = body;
     mount.position.set(0, 0.76, 0);
     mount.rotation.x = -0.5;
 
@@ -300,7 +307,7 @@ export class FaunaVisualFactory {
     let spikeContainer: BABYLON.TransformNode | null = null;
     if (variant !== "NORMAL") {
       spikeContainer = new BABYLON.TransformNode(`spikes_container_${id}`, scene);
-      spikeContainer.parent = root;
+      spikeContainer.parent = body;
       spikeContainer.position.set(0, -0.1, 0);
 
       const spikeCount = 7;

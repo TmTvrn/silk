@@ -19,7 +19,13 @@ import {
   TraversalStateComponent
 } from "../../core/ecs/Components";
 import { getPlayerLarvaRig, PLAYER_LARVA_VISUAL } from "../mesh/PlayerSilkVisualFactory";
-import { getWeaverVisualRig, WEAVER_VISUAL_DRESSING } from "../mesh/WeaverVisualFactory";
+import {
+  getWeaverVisualRig,
+  WEAVER_VISUAL_DRESSING,
+  WeaverPoseState
+} from "../mesh/WeaverVisualFactory";
+import { ARENA_CONFIG } from "../../core/engine/ArenaConfig";
+import { WeaverPoseDriver } from "./WeaverPoseDriver";
 import * as BABYLON from "@babylonjs/core";
 
 interface CachedBodyParts {
@@ -43,10 +49,17 @@ const DRESSING_TUNING = {
   BERSERK_BLEND_IN: 3.2,
   BERSERK_BLEND_OUT: 6.0,
   BERSERK_PULSE_RATE: 6.2,
-  BERSERK_RING_RATE: 0.85
+  BERSERK_RING_RATE: 0.85,
+  /** Larva fling/impact visibility envelopes. */
+  LARVA_LAUNCH_BLEND: 12.0,
+  LARVA_IMPACT_DECAY: 4.2
 } as const;
 
 const TELEGRAPH_HEX = "#dffe00";
+const BERSERK_WINDUP_HEX = "#ff3b1f";
+/** Wind-up accent: acid lime normally, hot amber-white over the berserk red. */
+const WINDUP_LIME = new BABYLON.Color3(0.875, 0.996, 0.0);
+const WINDUP_BERSERK = new BABYLON.Color3(1.0, 0.72, 0.36);
 
 export class VisualStateDressingSystem implements ISystem {
   readonly phase = SystemPhase.RenderSync;
@@ -55,6 +68,7 @@ export class VisualStateDressingSystem implements ISystem {
   private readonly _targetEmissiveColor = new BABYLON.Color3();
   private readonly _scratchColor = new BABYLON.Color3();
   private readonly _scratchColorB = new BABYLON.Color3();
+  private readonly _accent = new BABYLON.Color3();
 
   private visualClock = 0.0;
 
@@ -62,6 +76,8 @@ export class VisualStateDressingSystem implements ISystem {
   private readonly _rollQuat = new BABYLON.Quaternion();
 
   private playerFlash = 0.0;
+  private larvaLaunch = 0.0;
+  private larvaImpact = 0.0;
   private weaverFlash = 0.0;
   private berserkFlag = false;
   private berserkBlend = 0.0;
@@ -70,8 +86,11 @@ export class VisualStateDressingSystem implements ISystem {
   private weaverMaterials: BABYLON.PBRMaterial[] = [];
 
   private readonly _tracker = new SubscriptionTracker();
+  private readonly poseDriver: WeaverPoseDriver;
 
-  constructor(private context: SystemContext) {}
+  constructor(private context: SystemContext) {
+    this.poseDriver = new WeaverPoseDriver(context);
+  }
 
   public init(): void {
     const threshold = WEAVER_AI_TUNING.BERSERK_HP_THRESHOLD;
@@ -90,12 +109,24 @@ export class VisualStateDressingSystem implements ISystem {
       })
     );
     this._tracker.add(
+      this.context.broker.subscribe(GameEvent.WEAVER_DAMAGED, () => {
+        // The fling landed: the larva flares so it stays readable inside the burst.
+        this.larvaImpact = 1.0;
+      })
+    );
+    this._tracker.add(
       this.context.broker.subscribe(GameEvent.GAME_RESET, () => {
         this.berserkFlag = false;
         this.berserkBlend = 0.0;
         this.weaverFlash = 0.0;
         this.playerFlash = 0.0;
+        this.larvaLaunch = 0.0;
+        this.larvaImpact = 0.0;
         this.applyWeaverBerserkVisibility(0.0);
+        const rig = getWeaverVisualRig(
+          this.context.visualQuery.getTransformNode(this.context.refs.weaver)
+        );
+        if (rig) this.poseDriver.reset(rig.pose);
       })
     );
   }
@@ -212,11 +243,12 @@ export class VisualStateDressingSystem implements ISystem {
     const travs = this.context.stores.get<TraversalStateComponent>("traversal");
     const pTrav = travs ? travs.get(pId) : undefined;
 
-    if (pNode.metadata && pNode.metadata.trailMesh) {
-      const trailMat = pNode.metadata.trailMesh.material as BABYLON.StandardMaterial;
-      const targetAlpha = pTrav && pTrav.state === "LAUNCHING" ? 0.85 : 0.0;
-      trailMat.alpha += (targetAlpha - trailMat.alpha) * (1.0 - Math.exp(-dt * 15.0));
-    }
+    // Fling + impact envelopes (the larva must never vanish inside its own hit burst).
+    const launching = !!pTrav && pTrav.state === "LAUNCHING";
+    this.larvaLaunch +=
+      ((launching ? 1.0 : 0.0) - this.larvaLaunch) * (1.0 - Math.exp(-dt * DRESSING_TUNING.LARVA_LAUNCH_BLEND));
+    this.larvaImpact *= Math.exp(-dt * DRESSING_TUNING.LARVA_IMPACT_DECAY);
+    if (this.larvaImpact < 0.003) this.larvaImpact = 0.0;
 
     // State tint (wall-stick pink, launch white, overload red...) eases in.
     const clampTint = DRESSING_TUNING.PLAYER_STATE_TINT_CLAMP;
@@ -246,30 +278,59 @@ export class VisualStateDressingSystem implements ISystem {
     const tintScale = DRESSING_TUNING.PLAYER_STATE_TINT * VISUAL_JUICE_CONFIG.EMISSIVE.PLAYER_EMISSIVE_SCALE;
     const bodyDim = trapped ? DRESSING_TUNING.PLAYER_TRAPPED_BODY_DIM : 1.0;
     const base = PLAYER_LARVA_VISUAL.BASE_EMISSIVE;
-    const er = (base.r + this.currentEmissiveColor.r * tintScale) * bodyDim;
-    const eg = (base.g + this.currentEmissiveColor.g * tintScale) * bodyDim;
-    const eb = (base.b + this.currentEmissiveColor.b * tintScale) * bodyDim;
+    const impact = this.larvaImpact;
+    const launch = this.larvaLaunch;
+    // Impact: a short self-lit flare on the pearl body (stays below a white-out).
+    const glow = 1.0 + impact * 0.3 + launch * 0.1;
+    const er = (base.r + this.currentEmissiveColor.r * tintScale) * bodyDim * glow;
+    const eg = (base.g + this.currentEmissiveColor.g * tintScale) * bodyDim * glow;
+    const eb = (base.b + this.currentEmissiveColor.b * tintScale) * bodyDim * glow;
     rig.bodyMaterial.emissiveColor.set(er, eg, eb);
     rig.headMaterial.emissiveColor.set(er, eg, eb);
 
     const rimIntensity =
-      PLAYER_LARVA_VISUAL.RIM_INTENSITY * (trapped ? DRESSING_TUNING.PLAYER_TRAPPED_RIM : 1.0);
+      PLAYER_LARVA_VISUAL.RIM_INTENSITY *
+      (trapped ? DRESSING_TUNING.PLAYER_TRAPPED_RIM : 1.0) *
+      (1.0 + launch * PLAYER_LARVA_VISUAL.LAUNCH_RIM_BOOST + impact * PLAYER_LARVA_VISUAL.IMPACT_RIM_BOOST);
+    BABYLON.Color3.LerpToRef(
+      PLAYER_LARVA_VISUAL.RIM_COLOR,
+      PLAYER_LARVA_VISUAL.IMPACT_GLOW_COLOR,
+      Math.min(1.0, impact + launch * 0.4),
+      this._scratchColor
+    );
     for (let i = 0; i < rig.rimPlugins.length; i++) {
       const plugin = rig.rimPlugins[i];
       plugin.rimIntensity = rimIntensity;
+      plugin.rimColor.copyFrom(this._scratchColor);
       plugin.flashAmount = this.playerFlash;
     }
 
-    // Halo: soft cyan-white presence, violet while cocooned, flares on hit.
+    // Halo: soft cyan-white presence, violet while cocooned, flares on hit and impact.
     const haloColor = trapped ? PLAYER_LARVA_VISUAL.COCOON_SHELL_COLOR : PLAYER_LARVA_VISUAL.HALO_COLOR;
+    BABYLON.Color3.LerpToRef(haloColor, PLAYER_LARVA_VISUAL.IMPACT_GLOW_COLOR, impact, this._scratchColorB);
     BABYLON.Color3.LerpToRef(
-      haloColor,
+      this._scratchColorB,
       PLAYER_LARVA_VISUAL.HIT_FLASH_COLOR,
       this.playerFlash * 0.8,
       rig.haloMaterial.emissiveColor
     );
     rig.haloMaterial.alpha =
-      PLAYER_LARVA_VISUAL.HALO_ALPHA * (trapped ? 1.3 : 1.0) + this.playerFlash * 0.3;
+      PLAYER_LARVA_VISUAL.HALO_ALPHA * (trapped ? 1.3 : 1.0) +
+      this.playerFlash * 0.3 +
+      launch * 0.1 +
+      impact * 0.2;
+    // The flare spreads wide (beyond the dark backing) instead of piling light on the body.
+    const haloScale = 1.0 + impact * 0.45 + launch * 0.12;
+    rig.halo.scaling.set(haloScale, haloScale, 1.0);
+
+    // Dark soft backing: separates the pearl body from white bursts and bloom.
+    const backingAlpha = Math.max(
+      launch * PLAYER_LARVA_VISUAL.BACKING_ALPHA_LAUNCH,
+      impact * PLAYER_LARVA_VISUAL.BACKING_ALPHA_IMPACT
+    );
+    rig.backingMaterial.alpha = backingAlpha;
+    const showBacking = backingAlpha > 0.01;
+    if (rig.backing.isEnabled(false) !== showBacking) rig.backing.setEnabled(showBacking);
 
     this.dressCocoon(
       dt,
@@ -374,32 +435,48 @@ export class VisualStateDressingSystem implements ISystem {
       emissive.WEAVER_EMISSIVE_PULSE_BASE +
       Math.sin(this.visualClock * 5.5) * emissive.WEAVER_EMISSIVE_PULSE_AMP;
 
-    const isYellowTelegraph = wCosmetic.emissiveHue === TELEGRAPH_HEX;
-    const cachedColor = ColorCache.getColor(wCosmetic.emissiveHue ?? "#121212");
-    const darkColor = ColorCache.getColor("#121212");
+    // Wind-up accent: ramps with the attack contract (dim early, hot at release) and
+    // flashes through the follow-through snap. Calm patrol keeps dark chitin.
+    if (rig) this.poseDriver.update(rig.pose, dt);
+    const pose = rig ? rig.pose : null;
+    const prog = pose ? pose.progress : wCosmetic.emissiveHue === TELEGRAPH_HEX ? 1.0 : 0.0;
+    const tele = prog > 0 ? 0.3 + 0.7 * prog * prog : 0.0;
+    const snap = pose ? Math.max(0, -pose.windup) : 0.0;
+    const accentAmt = Math.min(1.25, tele + snap * 0.8);
+    BABYLON.Color3.LerpToRef(WINDUP_LIME, WINDUP_BERSERK, b, this._accent);
+
+    // Only non-wind-up state hues (dash magenta, shockwave red...) tint the chitin; the
+    // lime/red wind-up hue is carried by eyes, hourglass and claws instead.
+    const hue = wCosmetic.emissiveHue ?? "#121212";
+    const isWindupHue = hue === TELEGRAPH_HEX || hue === BERSERK_WINDUP_HEX;
+    const cachedColor = ColorCache.getColor(isWindupHue ? "#121212" : hue);
     const berserkColor = WEAVER_VISUAL_DRESSING.BERSERK_COLOR;
     const berserkChitin = b * 0.035 * (0.55 + 0.45 * beat);
+    const accent = this._accent;
 
     const mats = this.weaverMaterials;
     for (let i = 0; i < mats.length; i++) {
       const pbrMat = mats[i];
-      if (rig && (pbrMat === rig.markingMaterial || pbrMat === rig.crackMaterial)) continue;
+      if (
+        rig &&
+        (pbrMat === rig.markingMaterial || pbrMat === rig.crackMaterial || pbrMat === rig.clawMaterial)
+      ) {
+        continue;
+      }
 
       if (pbrMat.name === "weaverEyeMat") {
-        this.dressWeaverEyes(pbrMat, isYellowTelegraph, b, beat);
+        this.dressWeaverEyes(pbrMat, accentAmt, b, beat);
       } else {
-        let matColor = cachedColor;
         let scale = emissive.WEAVER_EMISSIVE_SCALE * 0.42;
-        if (isYellowTelegraph && (pbrMat.name === "carapaceMat" || pbrMat.name === "legMat")) {
-          matColor = darkColor;
-        }
         if (pbrMat.name === "legMat") {
           scale *= 0.24;
         }
+        // Faint charge tint on the abdomen shell while the spinneret winds up.
+        const charge = pbrMat.name === "carapaceUpperMat" ? accentAmt * 0.06 : 0.0;
         pbrMat.emissiveColor.set(
-          matColor.r * scale + pulse * 0.12 + berserkColor.r * berserkChitin,
-          matColor.g * scale + berserkColor.g * berserkChitin,
-          matColor.b * scale + berserkColor.b * berserkChitin
+          cachedColor.r * scale + pulse * 0.12 + berserkColor.r * berserkChitin + accent.r * charge,
+          cachedColor.g * scale + berserkColor.g * berserkChitin + accent.g * charge,
+          cachedColor.b * scale + berserkColor.b * berserkChitin + accent.b * charge
         );
       }
 
@@ -421,7 +498,7 @@ export class VisualStateDressingSystem implements ISystem {
         b,
         this._scratchColor
       );
-      const rimBoost = 1.0 + b * (0.15 + 0.45 * beat);
+      const rimBoost = (1.0 + b * (0.15 + 0.45 * beat)) * (1.0 + 0.3 * Math.min(1, accentAmt));
       for (let i = 0; i < rig.rims.length; i++) {
         const binding = rig.rims[i];
         binding.plugin.rimColor.copyFrom(this._scratchColor);
@@ -429,17 +506,29 @@ export class VisualStateDressingSystem implements ISystem {
         binding.plugin.flashAmount = this.weaverFlash;
       }
 
-      // Hourglass marking: calm lavender → lime on telegraph → blazing red-orange in berserk.
+      // Hourglass: calm lavender -> accent while winding up; blazing red-orange in berserk,
+      // flaring hotter still during a berserk wind-up.
       const calm = WEAVER_VISUAL_DRESSING.MARKING_CALM;
-      if (isYellowTelegraph) {
-        const lime = ColorCache.getColor(TELEGRAPH_HEX);
-        this._scratchColorB.set(lime.r * 0.9, lime.g * 0.9, lime.b * 0.9);
-      } else {
-        this._scratchColorB.copyFrom(calm);
-      }
-      const hot = 1.5 + 1.1 * beat;
+      const tA = Math.min(1, accentAmt);
+      this._scratchColorB.set(
+        calm.r + (accent.r * 0.95 - calm.r) * tA,
+        calm.g + (accent.g * 0.95 - calm.g) * tA,
+        calm.b + (accent.b * 0.95 - calm.b) * tA
+      );
+      const hot = (1.5 + 1.1 * beat) * (1.0 + 0.5 * tA);
       this._scratchColor.set(berserkColor.r * hot, berserkColor.g * hot, berserkColor.b * hot);
-      BABYLON.Color3.LerpToRef(this._scratchColorB, this._scratchColor, b, rig.markingMaterial.emissiveColor);
+      BABYLON.Color3.LerpToRef(this._scratchColorB, this._scratchColor, b * (1.0 - 0.35 * tA), rig.markingMaterial.emissiveColor);
+
+      // Claw tips: dim cold violet at rest, accent-hot while winding up.
+      const clawCalm = WEAVER_VISUAL_DRESSING.CLAW_CALM;
+      const clawHeat = 0.9 + 0.5 * beat;
+      this._scratchColor.set(
+        clawCalm.r + (berserkColor.r * clawHeat - clawCalm.r) * b,
+        clawCalm.g + (berserkColor.g * clawHeat - clawCalm.g) * b,
+        clawCalm.b + (berserkColor.b * clawHeat - clawCalm.b) * b
+      );
+      this._scratchColorB.set(accent.r * 1.5, accent.g * 1.5, accent.b * 1.5);
+      BABYLON.Color3.LerpToRef(this._scratchColor, this._scratchColorB, tA, rig.clawMaterial.emissiveColor);
 
       const crackHeat = b * (1.25 + 1.5 * beat);
       rig.crackMaterial.emissiveColor.set(
@@ -463,6 +552,19 @@ export class VisualStateDressingSystem implements ISystem {
       }
     }
 
+    this.applyWeaverBodyPose(wNode, pose, b);
+  }
+
+  /**
+   * Body language: calm breathing on patrol, rear-up/aim/squash while winding up, a
+   * snap-through lunge when the attack fires, a hunched twitchy crouch in berserk.
+   * The abdomen pivots on its spinneret tip, so the tether anchor never drifts.
+   */
+  private applyWeaverBodyPose(
+    wNode: BABYLON.AbstractMesh,
+    pose: WeaverPoseState | null,
+    berserk: number
+  ): void {
     let parts = wNode.metadata?.cachedBodyParts as CachedBodyParts | undefined;
     if (!parts) {
       const abdomen = wNode.getChildren(
@@ -485,32 +587,109 @@ export class VisualStateDressingSystem implements ISystem {
       wNode.metadata.cachedBodyParts = parts;
     }
 
-    const bodySway = Math.sin(this.visualClock * 4.0) * 0.05 * 0.16;
-    const bodyBob = Math.cos(this.visualClock * 8.0) * 1.5 * 0.008;
+    const r = ARENA_CONFIG.ENTITY.WEAVER_RADIUS;
+    const clock = this.visualClock;
+    const swayRate = 4.0 + 3.5 * berserk;
+    const sway = Math.sin(clock * swayRate) * 0.008 * (1.0 + berserk);
+    const bob = Math.cos(clock * (8.0 + 6.0 * berserk)) * 0.012;
 
-    this.animateBodyPart(parts.abdomen, bodySway, bodyBob * 0.55, 0.55);
-    this.animateBodyPart(parts.cephalothorax, -bodySway * 0.45, bodyBob * 0.35, 0.28);
-    this.animateBodyPart(parts.head, -bodySway * 0.7, bodyBob * 0.45, 0.4);
+    const w = pose ? pose.windup : 0.0;
+    const wp = Math.max(0, w);
+    const wn = Math.max(0, -w);
+    const kind = pose ? pose.kind : "NONE";
+    let aimLX = 0.0;
+    let aimLY = -1.0;
+    if (pose) {
+      const q = wNode.rotationQuaternion;
+      const roll = q ? 2.0 * Math.atan2(q.z, q.w) : wNode.rotation.z;
+      const cr = Math.cos(roll);
+      const sr = Math.sin(roll);
+      aimLX = pose.aimX * cr + pose.aimY * sr;
+      aimLY = -pose.aimX * sr + pose.aimY * cr;
+    }
+    // Angle from straight down to the target (positive = target to the right).
+    const aimAng = Math.max(-1.1, Math.min(1.1, Math.atan2(aimLX, -aimLY)));
+
+    let abdTilt = 0.0;
+    let abdSX = 1.0;
+    let abdSY = 1.0;
+    let thX = 0.0;
+    let thY = 0.0;
+    let thSX = 1.0;
+    let thSY = 1.0;
+    let headRot = 0.0;
+    if (kind === "VOLLEY") {
+      // Spinneret draws round to aim, abdomen swells; head/thorax rear up and back.
+      abdTilt = aimAng * (0.42 * wp + 0.2 * wn);
+      abdSX = 1.0 + 0.13 * wp - 0.08 * wn;
+      abdSY = 1.0 - 0.12 * wp + 0.12 * wn;
+      thX = (-aimLX * 0.05 * wp + aimLX * 0.07 * wn) * r;
+      thY = (0.07 * wp - 0.05 * wn) * r;
+      thSX = 1.0 + 0.06 * wp - 0.04 * wn;
+      thSY = 1.0 - 0.07 * wp + 0.06 * wn;
+      headRot = -aimAng * 0.12 * wp;
+    } else if (kind === "STRIKE") {
+      // Crouch and lean away from the larva, head locked on it; lunge through on release.
+      abdTilt = aimAng * 0.24 * wp;
+      abdSX = 1.0 + 0.08 * wp;
+      abdSY = 1.0 - 0.08 * wp;
+      thX = (-aimLX * 0.09 * wp + aimLX * 0.09 * wn) * r;
+      thY = (-aimLY * 0.09 * wp + aimLY * 0.09 * wn) * r - 0.03 * r * wp;
+      thSX = 1.0 + 0.1 * wp - 0.05 * wn;
+      thSY = 1.0 - 0.12 * wp + 0.08 * wn;
+      headRot = aimAng * 0.16 * wp;
+    } else if (kind === "SHOCKWAVE") {
+      // Gathered into a tight ball, then bursts outward.
+      abdSX = 1.0 + 0.14 * wp - 0.1 * wn;
+      abdSY = 1.0 - 0.14 * wp + 0.12 * wn;
+      thSX = 1.0 + 0.1 * wp - 0.06 * wn;
+      thSY = 1.0 - 0.1 * wp + 0.08 * wn;
+      thY = -0.04 * r * wp;
+    }
+    const tremble = pose ? pose.tremble : 0.0;
+    const jitter = tremble * 0.014 * r * Math.sin(clock * 61.0);
+    const hunch = -0.035 * r * berserk;
+
+    this.poseBodyPart(parts.abdomen, sway * 0.08, 0, bob * 0.55, abdTilt + sway * 0.3, abdSX, abdSY);
+    this.poseBodyPart(
+      parts.cephalothorax,
+      thX + jitter,
+      thY + hunch * 0.5,
+      bob * 0.35,
+      -sway * 0.12,
+      thSX,
+      thSY
+    );
+    this.poseBodyPart(
+      parts.head,
+      thX * 1.3 + jitter * 1.2,
+      thY * 1.15 + hunch,
+      bob * 0.45,
+      headRot - sway * 0.28,
+      thSX,
+      thSY
+    );
   }
 
   private dressWeaverEyes(
     eyeMat: BABYLON.PBRMaterial,
-    isYellowTelegraph: boolean,
+    accentAmt: number,
     berserk: number,
     beat: number
   ): void {
     const calm = WEAVER_VISUAL_DRESSING.EYE_CALM;
-    if (isYellowTelegraph) {
-      const lime = ColorCache.getColor(TELEGRAPH_HEX);
-      this._scratchColorB.set(lime.r * 1.6, lime.g * 1.6, lime.b * 1.6);
-    } else {
-      this._scratchColorB.set(calm.r * 1.15, calm.g * 1.15, calm.b * 1.15);
-    }
+    const tA = Math.min(1, accentAmt);
+    const accent = this._accent;
+    this._scratchColorB.set(
+      calm.r * 1.15 + (accent.r * 1.7 - calm.r * 1.15) * tA,
+      calm.g * 1.15 + (accent.g * 1.7 - calm.g * 1.15) * tA,
+      calm.b * 1.15 + (accent.b * 1.7 - calm.b * 1.15) * tA
+    );
     const hot = 2.2 + 1.4 * beat;
     const berserkColor = WEAVER_VISUAL_DRESSING.BERSERK_COLOR;
     this._scratchColor.set(berserkColor.r * hot, berserkColor.g * hot, berserkColor.b * hot);
-    // Telegraph lime still wins over berserk on the eyes so the wind-up stays readable.
-    const mix = isYellowTelegraph ? berserk * 0.35 : berserk;
+    // The wind-up accent still wins over berserk on the eyes so the tell stays readable.
+    const mix = berserk * (1.0 - 0.65 * tA);
     BABYLON.Color3.LerpToRef(this._scratchColorB, this._scratchColor, mix, eyeMat.emissiveColor);
   }
 
@@ -532,11 +711,14 @@ export class VisualStateDressingSystem implements ISystem {
     }
   }
 
-  private animateBodyPart(
+  private poseBodyPart(
     node: BABYLON.Node | null | undefined,
-    sway: number,
-    bobZ: number,
-    rotationScale: number
+    dx: number,
+    dy: number,
+    dz: number,
+    rotZ: number,
+    scaleX: number,
+    scaleY: number
   ): void {
     if (!(node instanceof BABYLON.TransformNode)) return;
 
@@ -560,9 +742,8 @@ export class VisualStateDressingSystem implements ISystem {
     const baseY = meta.baseY ?? node.position.y;
     const baseZ = meta.baseZ ?? node.position.z;
 
-    node.position.x = baseX + sway * 0.08;
-    node.position.y = baseY + Math.abs(sway) * 0.035;
-    node.position.z = baseZ + bobZ;
-    node.rotation.z = sway * rotationScale;
+    node.position.set(baseX + dx, baseY + dy, baseZ + dz);
+    node.rotation.z = rotZ;
+    node.scaling.set(scaleX, scaleY, 1.0);
   }
 }

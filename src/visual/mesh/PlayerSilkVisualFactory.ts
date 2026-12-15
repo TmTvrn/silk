@@ -24,7 +24,20 @@ export const PLAYER_LARVA_VISUAL = {
   RIM_POWER: 2.1,
   HALO_COLOR: new BABYLON.Color3(0.5, 0.84, 1.0),
   HALO_ALPHA: 0.2,
-  TRAIL_COLOR: new BABYLON.Color3(0.6, 0.9, 1.0),
+  /**
+   * The larva renders in its own rendering group (depth cleared before it), so impact
+   * bursts, sparks and overlays drawn in group 0 can never swallow the hero.
+   */
+  RENDER_GROUP: 2,
+  /** Rim multipliers while flung (LAUNCHING) and in the instant after a hit lands. */
+  LAUNCH_RIM_BOOST: 0.45,
+  IMPACT_RIM_BOOST: 1.0,
+  /** Hot cyan-white impact glow (rim tint, halo flare). */
+  IMPACT_GLOW_COLOR: new BABYLON.Color3(0.78, 0.98, 1.0),
+  /** Dark soft backing behind the larva while flung/at impact: keeps the pearl body
+   * readable against white bursts and bloom (a drop-shadow, not a black outline). */
+  BACKING_ALPHA_LAUNCH: 0.5,
+  BACKING_ALPHA_IMPACT: 0.88,
   /** Damage flash: a white flash vanishes on a pearl body, so the hero flashes hot red-pink. */
   HIT_FLASH_COLOR: new BABYLON.Color3(1.0, 0.26, 0.3),
   COCOON_STRAND_COLOR: new BABYLON.Color3(0.93, 0.88, 1.0),
@@ -40,6 +53,8 @@ export interface PlayerLarvaRig {
   silkMaterial: BABYLON.StandardMaterial;
   halo: BABYLON.Mesh;
   haloMaterial: BABYLON.StandardMaterial;
+  backing: BABYLON.Mesh;
+  backingMaterial: BABYLON.StandardMaterial;
   cocoonRoot: BABYLON.TransformNode;
   cocoonLayers: BABYLON.Mesh[];
   cocoonStrandMaterial: BABYLON.StandardMaterial;
@@ -75,19 +90,8 @@ export async function createPlayerVisualMesh(
   pMesh.material = pMat;
 
   await decoratePlayerSilkVisual(scene, pMesh, height, radius);
-
-  const visualRadius = radius * PLAYER_LARVA_VISUAL.SCALE;
-  const trail = new BABYLON.TrailMesh("playerTrail", pMesh, scene, visualRadius * 1.5, 45, true);
-  const trailMat = new BABYLON.StandardMaterial("playerTrailMat", scene);
-  trailMat.emissiveColor = PLAYER_LARVA_VISUAL.TRAIL_COLOR.clone();
-  trailMat.diffuseColor.set(0, 0, 0);
-  trailMat.specularColor.set(0, 0, 0);
-  trailMat.disableLighting = true;
-  trailMat.alpha = 0.0;
-  trail.material = trailMat;
-
-  if (!pMesh.metadata) pMesh.metadata = {};
-  pMesh.metadata.trailMesh = trail;
+  // No Babylon TrailMesh: it only records on drawn frames, so the juice track draws a
+  // sim-time trail instead.
 
   return pMesh;
 }
@@ -349,7 +353,33 @@ export async function decoratePlayerSilkVisual(
   halo.position.set(0, 0, R * 0.2);
   halo.material = haloMat;
   halo.isPickable = false;
+  halo.alphaIndex = 1;
   halo.parent = pMesh;
+
+  // ── Dark soft backing (normal alpha blend, drawn before the additive halo) ──
+  const backingMat = new BABYLON.StandardMaterial("playerBackingMat", scene);
+  backingMat.disableLighting = true;
+  backingMat.diffuseColor.set(0, 0, 0);
+  backingMat.specularColor.set(0, 0, 0);
+  backingMat.emissiveColor.set(0.01, 0.0, 0.03);
+  backingMat.opacityTexture = getCharacterSoftGlowTexture(scene);
+  backingMat.alpha = 0.0;
+  backingMat.alphaMode = BABYLON.Engine.ALPHA_COMBINE;
+  backingMat.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
+  backingMat.backFaceCulling = false;
+  backingMat.disableDepthWrite = true;
+  backingMat.fogEnabled = false;
+  const backing = BABYLON.MeshBuilder.CreatePlane(
+    "player_larva_backing",
+    { width: R * 3.8, height: H * 1.32 },
+    scene
+  );
+  backing.position.set(0, 0, R * 0.45);
+  backing.material = backingMat;
+  backing.isPickable = false;
+  backing.alphaIndex = 0;
+  backing.setEnabled(false);
+  backing.parent = pMesh;
 
   // ── Web-trap cocoon (hidden until TraversalState.isWebTrapped) ────────────
   const cocoonRoot = new BABYLON.TransformNode("player_web_cocoon", scene);
@@ -438,6 +468,8 @@ export async function decoratePlayerSilkVisual(
     silkMaterial: silkMat,
     halo,
     haloMaterial: haloMat,
+    backing,
+    backingMaterial: backingMat,
     cocoonRoot,
     cocoonLayers,
     cocoonStrandMaterial: strandMat,
@@ -449,4 +481,11 @@ export async function decoratePlayerSilkVisual(
 
   body.receiveShadows = true;
   head.receiveShadows = true;
+
+  // Hero draws above every particle/burst layer (see RENDER_GROUP).
+  pMesh.renderingGroupId = PLAYER_LARVA_VISUAL.RENDER_GROUP;
+  const larvaMeshes = pMesh.getChildMeshes(false);
+  for (let i = 0; i < larvaMeshes.length; i++) {
+    larvaMeshes[i].renderingGroupId = PLAYER_LARVA_VISUAL.RENDER_GROUP;
+  }
 }

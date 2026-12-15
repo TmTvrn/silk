@@ -39,7 +39,8 @@ export class PlayerAnimationSystem implements ISystem {
     const speed = Math.sqrt(speedX * speedX + speedY * speedY);
 
     if (speed > 15.0) {
-      const stretch = Math.min(0.85, (speed - 15.0) * 0.015);
+      // Capped so a full-power fling still reads as the larva, not a hairline needle.
+      const stretch = Math.min(0.42, (speed - 15.0) * 0.012);
       cosmetic.targetScaleY = Math.max(cosmetic.targetScaleY, 1.0 + stretch);
       cosmetic.targetScaleX = Math.min(cosmetic.targetScaleX, 1.0 - stretch * 0.45);
       cosmetic.targetScaleZ = Math.min(cosmetic.targetScaleZ, 1.0 - stretch * 0.45);
@@ -58,6 +59,11 @@ export class PlayerAnimationSystem implements ISystem {
     }
 
     pTrans.prevScaleZ = pTrans.scaleZ!;
+
+    // Readability cap: the hero may stretch, but never thins out into an unreadable sliver.
+    cosmetic.targetScaleY = Math.min(cosmetic.targetScaleY, 1.48);
+    cosmetic.targetScaleX = Math.max(cosmetic.targetScaleX, 0.74);
+    cosmetic.targetScaleZ = Math.max(cosmetic.targetScaleZ, 0.74);
 
     solveScaleSpring(
       pTrans,

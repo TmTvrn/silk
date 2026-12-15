@@ -13,19 +13,86 @@ import {
 
 /** Weaver silhouette + state dressing tuning (visual only). */
 export const WEAVER_VISUAL_DRESSING = {
-  /** Cool moonlight rim so the dark chitin separates from the violet backdrop. */
-  RIM_COLOR: new BABYLON.Color3(0.42, 0.52, 1.0),
-  RIM_POWER: 2.4,
-  RIM_CARAPACE: 0.62,
-  RIM_LEGS: 0.55,
-  RIM_FEET: 0.45,
+  /** Cool moonlight rim so the dark chitin separates from the violet/teal backdrop. */
+  RIM_COLOR: new BABYLON.Color3(0.6, 0.66, 1.0),
+  RIM_POWER: 2.6,
+  RIM_CARAPACE: 0.85,
+  RIM_LEGS: 1.0,
+  RIM_FEET: 0.85,
+  /** Painted key light: tight gloss highlights sculpt the chitin (not flat-lit). */
+  KEY_COLOR: new BABYLON.Color3(0.82, 0.86, 1.0),
+  KEY_CARAPACE: 0.5,
+  KEY_LEGS: 0.32,
   /** Berserk accent (#ff3b1f). */
   BERSERK_COLOR: new BABYLON.Color3(1.0, 0.231, 0.122),
   /** Calm-phase eye glow: cold pale violet, so lime (telegraph) and red-orange (berserk) read as changes. */
   EYE_CALM: new BABYLON.Color3(0.78, 0.74, 1.0),
   /** Calm-phase dorsal hourglass marking. */
-  MARKING_CALM: new BABYLON.Color3(0.34, 0.27, 0.62)
+  MARKING_CALM: new BABYLON.Color3(0.34, 0.27, 0.62),
+  /** Calm claw-tip accent (dim cold violet); lime only while winding up an attack. */
+  CLAW_CALM: new BABYLON.Color3(0.2, 0.17, 0.4)
 } as const;
+
+/**
+ * Pose state written by the dressing system's pose driver each sim tick and read by the
+ * leg IK at render time. Visual only: the gameplay radius/hitbox never changes.
+ */
+export interface WeaverPoseState {
+  /** Spring-driven wind-up: > 0 anticipation pose, < 0 follow-through snap after release. */
+  windup: number;
+  windupVel: number;
+  /** Raw contract progress (0..1) of the current wind-up. */
+  progress: number;
+  kind: "NONE" | "VOLLEY" | "STRIKE" | "SHOCKWAVE";
+  /** Unit vector (world XY) from the Weaver toward its attack target (the larva). */
+  aimX: number;
+  aimY: number;
+  /** 0..1 imminence tremble in the last stretch of a wind-up. */
+  tremble: number;
+  /** 0..1 berserk blend (agitated body language). */
+  berserk: number;
+  /** 0..1 dash-thrust blend and its unit world direction. */
+  thrust: number;
+  thrustDirX: number;
+  thrustDirY: number;
+  /** 0..1 death curl. */
+  defeated: number;
+  clock: number;
+}
+
+export function createWeaverPoseState(): WeaverPoseState {
+  return {
+    windup: 0,
+    windupVel: 0,
+    progress: 0,
+    kind: "NONE",
+    aimX: 0,
+    aimY: -1,
+    tremble: 0,
+    berserk: 0,
+    thrust: 0,
+    thrustDirX: 0,
+    thrustDirY: -1,
+    defeated: 0,
+    clock: 0
+  };
+}
+
+/** Per-leg rest data stored on each `leg_root_*` node (read by LegJointAnimationSystem). */
+export interface WeaverLegMeta {
+  sideSign: number;
+  index: number;
+  basePositionZ: number;
+  /** Hip position in Weaver-mesh local space. */
+  hipLocal: BABYLON.Vector3;
+  /** Rest foot (claw tip) target in Weaver-mesh local space. */
+  restFootLocal: BABYLON.Vector3;
+  femurLength: number;
+  tibiaLength: number;
+  tarsusLength: number;
+  /** Rest tarsus curl (radians, unsigned; mirrored per side). */
+  curl: number;
+}
 
 export interface WeaverRimBinding {
   plugin: CharacterRimMaterialPlugin;
@@ -35,6 +102,8 @@ export interface WeaverRimBinding {
 /** Handles the dressing system drives for hit flash, dark-state rim and berserk. */
 export interface WeaverVisualRig {
   rims: WeaverRimBinding[];
+  pose: WeaverPoseState;
+  clawMaterial: BABYLON.PBRMaterial;
   eyeMaterial: BABYLON.PBRMaterial;
   eyes: BABYLON.Mesh[];
   markingMaterial: BABYLON.PBRMaterial;
@@ -55,62 +124,112 @@ interface CustomPBRMaterial extends BABYLON.PBRMaterial {
   _shearPlugin?: SilkMaterialPlugin;
 }
 
-interface LegPose {
+interface LegSpec {
   hipX: number;
   hipY: number;
-  kneeX: number;
-  kneeY: number;
   footX: number;
   footY: number;
-  coxaWidth: number;
-  tibiaWidth: number;
+  femur: number;
+  tibia: number;
+  tarsus: number;
+  /** Femur base radius (in Weaver radii). */
+  width: number;
+  curl: number;
 }
 
-function angleFromLocalY(dx: number, dy: number): number {
-  return Math.atan2(-dx, dy);
-}
-
-function createLegSegment(
+/**
+ * Tapered, slightly bulged chitin segment (surface of revolution along +Y, base at the
+ * origin) with a joint knob at its far end and a few spines on its outer edge, merged
+ * into one draw call.
+ */
+function createLegBone(
   scene: BABYLON.Scene,
   name: string,
   length: number,
-  diameterTop: number,
-  diameterBottom: number,
+  r0: number,
+  rMid: number,
+  r1: number,
+  knobRadius: number,
+  spineCount: number,
+  spineLength: number,
+  sideSign: number,
   material: BABYLON.Material
 ): BABYLON.Mesh {
-  const segment = BABYLON.MeshBuilder.CreateCylinder(
-    name,
-    {
-      height: length,
-      diameterTop,
-      diameterBottom,
-      tessellation: 7
-    },
-    scene
-  );
-  segment.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, length / 2, 0));
-  segment.material = material;
-  return segment;
+  const shape: BABYLON.Vector3[] = [new BABYLON.Vector3(0, 0, 0)];
+  const steps = 8;
+  const bulge = rMid - (r0 + r1) * 0.5;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    // Slight flare just past the base reads as a separate plate, not a pipe.
+    const flare = t < 0.15 ? (0.15 - t) * 0.6 * r0 : 0;
+    const r = r0 + (r1 - r0) * t + bulge * Math.sin(Math.PI * t) + flare;
+    shape.push(new BABYLON.Vector3(r, t * length, 0));
+  }
+  shape.push(new BABYLON.Vector3(0, length, 0));
+  const parts: BABYLON.Mesh[] = [
+    BABYLON.MeshBuilder.CreateLathe(`${name}_seg`, { shape, tessellation: 8 }, scene)
+  ];
+
+  if (knobRadius > 0) {
+    const knob = BABYLON.MeshBuilder.CreateSphere(
+      `${name}_knob`,
+      { diameterX: knobRadius * 2, diameterY: knobRadius * 1.7, diameterZ: knobRadius * 1.8, segments: 8 },
+      scene
+    );
+    knob.position.set(0, length, 0);
+    parts.push(knob);
+  }
+
+  // Spines on the outer (top) edge: local -X for right legs, +X for left legs.
+  for (let k = 0; k < spineCount; k++) {
+    const t = 0.3 + (0.55 * k) / Math.max(1, spineCount - 1);
+    const rAt = r0 + (r1 - r0) * t + bulge * Math.sin(Math.PI * t);
+    const spine = BABYLON.MeshBuilder.CreateCylinder(
+      `${name}_spine_${k}`,
+      { height: spineLength, diameterTop: 0, diameterBottom: rAt * 0.55, tessellation: 4 },
+      scene
+    );
+    spine.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, spineLength / 2, 0));
+    spine.rotation.z = sideSign * 0.95;
+    spine.position.set(-sideSign * rAt * 0.75, t * length, 0);
+    parts.push(spine);
+  }
+
+  const merged = BABYLON.Mesh.MergeMeshes(parts, true, true);
+  const bone = merged ?? parts[0];
+  bone.name = name;
+  bone.material = material;
+  return bone;
 }
 
-function createFoot(
+/** Hooked claw: a curved cone whose base sits at the origin, pointing along +Y. */
+function createClaw(
   scene: BABYLON.Scene,
   name: string,
-  radius: number,
+  length: number,
+  baseRadius: number,
+  sideSign: number,
   material: BABYLON.Material
 ): BABYLON.Mesh {
-  const foot = BABYLON.MeshBuilder.CreateSphere(
+  const path: BABYLON.Vector3[] = [];
+  const steps = 5;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    // Hook inward/down (clockwise for right legs, mirrored for left).
+    path.push(new BABYLON.Vector3(sideSign * length * 0.32 * t * t, length * t, 0));
+  }
+  const claw = BABYLON.MeshBuilder.CreateTube(
     name,
     {
-      diameterX: radius * 0.1,
-      diameterY: radius * 0.28,
-      diameterZ: radius * 0.1
+      path,
+      radiusFunction: (i: number) => baseRadius * (1 - i / steps) + 0.002,
+      tessellation: 5,
+      cap: BABYLON.Mesh.CAP_START
     },
     scene
   );
-  foot.scaling.set(1.0, 1.0, 1.0);
-  foot.material = material;
-  return foot;
+  claw.material = material;
+  return claw;
 }
 
 function createWeaverMaterial(
@@ -315,6 +434,9 @@ export async function decorateWeaverVisual(
   abdomen.position.set(0, -radius * 0.42, -radius * 0.035);
   abdomen.material = shellMat;
   abdomen.parent = wMesh;
+  // Pose tilt/squash pivots on the spinneret tip, so the tether anchor and the
+  // projectile charge point (both read from this tip) never drift during a wind-up.
+  abdomen.setPivotPoint(new BABYLON.Vector3(0, -radius * 0.775, 0));
 
   const positions = abdomen.getVerticesData(BABYLON.VertexBuffer.PositionKind);
   const halfY = radius * 0.75;
@@ -417,119 +539,117 @@ export async function decorateWeaverVisual(
     eyeMeshes.push(eye);
   });
 
-  const legPoses: LegPose[] = [
-    {
-      hipX: 0.38,
-      hipY: 0.32,
-      kneeX: 0.96,
-      kneeY: 0.74,
-      footX: 1.7,
-      footY: 1.02,
-      coxaWidth: 0.14,
-      tibiaWidth: 0.058
-    },
-    {
-      hipX: 0.5,
-      hipY: 0.1,
-      kneeX: 1.2,
-      kneeY: 0.24,
-      footX: 1.95,
-      footY: 0.26,
-      coxaWidth: 0.15,
-      tibiaWidth: 0.064
-    },
-    {
-      hipX: 0.5,
-      hipY: -0.12,
-      kneeX: 1.2,
-      kneeY: -0.32,
-      footX: 1.92,
-      footY: -0.52,
-      coxaWidth: 0.145,
-      tibiaWidth: 0.06
-    },
-    {
-      hipX: 0.36,
-      hipY: -0.34,
-      kneeX: 0.96,
-      kneeY: -0.74,
-      footX: 1.68,
-      footY: -1.08,
-      coxaWidth: 0.13,
-      tibiaWidth: 0.054
-    }
+  // Claw tips: dim cold violet at rest, driven per frame (lime wind-up, red-orange berserk).
+  const clawMat = new BABYLON.PBRMaterial("weaverClawMat", scene);
+  clawMat.albedoColor = new BABYLON.Color3(0.02, 0.015, 0.03);
+  clawMat.emissiveColor = WEAVER_VISUAL_DRESSING.CLAW_CALM.clone();
+  clawMat.metallic = 0.2;
+  clawMat.roughness = 0.35;
+
+  // Segmented spider legs: femur (purple chitin) -> tibia (black) -> metatarsus/tarsus
+  // (purple) -> hooked claw, with joint knobs and edge spines. All joints bend in the
+  // screen plane so the IK reads exactly from the side-on camera.
+  const legSpecs: LegSpec[] = [
+    { hipX: 0.36, hipY: 0.3, footX: 1.46, footY: 1.16, femur: 0.68, tibia: 0.6, tarsus: 0.46, width: 0.074, curl: 0.5 },
+    { hipX: 0.47, hipY: 0.1, footX: 1.84, footY: 0.36, femur: 0.72, tibia: 0.58, tarsus: 0.42, width: 0.072, curl: 0.45 },
+    { hipX: 0.47, hipY: -0.12, footX: 1.8, footY: -0.52, femur: 0.7, tibia: 0.56, tarsus: 0.4, width: 0.07, curl: 0.45 },
+    { hipX: 0.34, hipY: -0.32, footX: 1.42, footY: -1.14, femur: 0.66, tibia: 0.6, tarsus: 0.44, width: 0.066, curl: 0.5 }
   ];
 
   for (let side = 0; side < 2; side++) {
     const sideSign = side === 0 ? -1 : 1;
     for (let l = 0; l < 4; l++) {
-      const pose = legPoses[l];
-      const hipX = sideSign * pose.hipX * radius;
-      const hipY = pose.hipY * radius;
-      const kneeX = sideSign * pose.kneeX * radius;
-      const kneeY = pose.kneeY * radius;
-      const footX = sideSign * pose.footX * radius;
-      const footY = pose.footY * radius;
+      const spec = legSpecs[l];
+      const hipX = sideSign * spec.hipX * radius;
+      const hipY = spec.hipY * radius;
+      const w = spec.width * radius;
+      const femurLength = spec.femur * radius;
+      const tibiaLength = spec.tibia * radius;
+      const tarsusLength = spec.tarsus * radius;
 
       const legRoot = new BABYLON.TransformNode(`leg_root_${sideSign}_${l}`, scene);
       legRoot.parent = wMesh;
-      legRoot.position.set(hipX, hipY, radius * -0.15);
+      // Back pairs sit a touch deeper so overlapping legs layer instead of z-fighting.
+      legRoot.position.set(hipX, hipY, radius * (-0.17 + l * 0.025));
 
-      const coxaDx = kneeX - hipX;
-      const coxaDy = kneeY - hipY;
-      const coxaLength = Math.sqrt(coxaDx * coxaDx + coxaDy * coxaDy);
-
-      const coxa = createLegSegment(
+      const coxa = createLegBone(
         scene,
         `coxa_${sideSign}_${l}`,
-        coxaLength,
-        pose.coxaWidth * radius,
-        pose.coxaWidth * radius * 1.2,
+        femurLength,
+        w,
+        w * 1.12,
+        w * 0.72,
+        w * 0.86,
+        2,
+        radius * 0.1,
+        sideSign,
         carapaceMat
       );
-      coxa.rotation.z = angleFromLocalY(coxaDx, coxaDy);
-      coxa.rotation.x = -0.45;
       coxa.parent = legRoot;
 
-      const tibiaDx = footX - kneeX;
-      const tibiaDy = footY - kneeY;
-      const tibiaLength = Math.sqrt(tibiaDx * tibiaDx + tibiaDy * tibiaDy);
-
-      const tibia = createLegSegment(
+      const tibia = createLegBone(
         scene,
         `tibia_${sideSign}_${l}`,
         tibiaLength,
-        pose.tibiaWidth * radius,
-        pose.tibiaWidth * radius * 1.3,
+        w * 0.66,
+        w * 0.74,
+        w * 0.48,
+        w * 0.6,
+        3,
+        radius * 0.085,
+        sideSign,
         legMat
       );
-      tibia.position.set(0, coxaLength, 0);
-      tibia.rotation.z = angleFromLocalY(tibiaDx, tibiaDy) - coxa.rotation.z;
-      tibia.rotation.x = 1.1;
+      tibia.position.set(0, femurLength, 0);
       tibia.parent = coxa;
 
-      const foot = createFoot(scene, `foot_${sideSign}_${l}`, radius, footMat);
+      const foot = createLegBone(
+        scene,
+        `foot_${sideSign}_${l}`,
+        tarsusLength,
+        w * 0.44,
+        w * 0.4,
+        w * 0.24,
+        0,
+        0,
+        0,
+        sideSign,
+        footMat
+      );
       foot.position.set(0, tibiaLength, 0);
-      foot.rotation.set(0, 0, sideSign * 0.22);
+      foot.rotation.z = -sideSign * spec.curl;
       foot.parent = tibia;
 
-      legRoot.metadata = {
+      const claw = createClaw(
+        scene,
+        `foot_claw_${sideSign}_${l}`,
+        radius * 0.13,
+        w * 0.3,
+        sideSign,
+        clawMat
+      );
+      claw.position.set(0, tarsusLength * 0.97, 0);
+      claw.isPickable = false;
+      claw.parent = foot;
+
+      // Rest pose: straight IK solution is applied by LegJointAnimationSystem each frame.
+      const restFootLocal = new BABYLON.Vector3(sideSign * spec.footX * radius, spec.footY * radius, 0);
+      const legMeta: WeaverLegMeta = {
         sideSign,
         index: l,
-        baseRootZ: 0,
         basePositionZ: legRoot.position.z,
-        coxaLength,
+        hipLocal: new BABYLON.Vector3(hipX, hipY, legRoot.position.z),
+        restFootLocal,
+        femurLength,
         tibiaLength,
-        baseFootLocal: new BABYLON.Vector3(footX - hipX, footY - hipY, 0)
+        tarsusLength,
+        curl: spec.curl
       };
-      coxa.metadata = {
-        baseRotationZ: coxa.rotation.z,
-        baseRotationX: coxa.rotation.x
-      };
-      tibia.metadata = {
-        baseRotationZ: tibia.rotation.z,
-        baseRotationX: tibia.rotation.x
-      };
+      legRoot.metadata = legMeta;
+
+      // Static fallback pose until the first IK pass: femur up-out, tibia down-out.
+      coxa.rotation.z = -sideSign * 0.55;
+      tibia.rotation.z = -sideSign * 1.6;
     }
   }
 
@@ -555,23 +675,29 @@ export async function decorateWeaverVisual(
     intensity: number,
     power: number,
     flashTint: number,
-    flashBoost: number
+    flashBoost: number,
+    keyIntensity: number,
+    keyGloss: number
   ): WeaverRimBinding => ({
     plugin: new CharacterRimMaterialPlugin(mat, {
       rimColor: dressing.RIM_COLOR,
       rimIntensity: intensity,
       rimPower: power,
       flashBodyTint: flashTint,
-      flashRimBoost: flashBoost
+      flashRimBoost: flashBoost,
+      keyColor: dressing.KEY_COLOR,
+      keyIntensity,
+      keyGlossPower: keyGloss,
+      keyWrap: 0.07
     }),
     baseIntensity: intensity
   });
   // Thin legs are almost all "rim", so they get a gentler flash to keep the body readable.
   const rims: WeaverRimBinding[] = [
-    rimFor(carapaceMat, dressing.RIM_CARAPACE, dressing.RIM_POWER, 0.1, 2.0),
-    rimFor(shellMat, dressing.RIM_CARAPACE, dressing.RIM_POWER, 0.1, 2.0),
-    rimFor(legMat, dressing.RIM_LEGS, dressing.RIM_POWER + 0.6, 0.05, 0.9),
-    rimFor(footMat, dressing.RIM_FEET, dressing.RIM_POWER, 0.05, 1.0)
+    rimFor(carapaceMat, dressing.RIM_CARAPACE, dressing.RIM_POWER, 0.035, 1.3, dressing.KEY_CARAPACE, 34),
+    rimFor(shellMat, dressing.RIM_CARAPACE, dressing.RIM_POWER, 0.035, 1.3, dressing.KEY_CARAPACE, 30),
+    rimFor(legMat, dressing.RIM_LEGS, dressing.RIM_POWER - 0.4, 0.015, 0.5, dressing.KEY_LEGS, 22),
+    rimFor(footMat, dressing.RIM_FEET, dressing.RIM_POWER - 0.2, 0.015, 0.55, dressing.KEY_LEGS, 22)
   ];
 
   eyeMat.emissiveColor = dressing.EYE_CALM.clone();
@@ -792,6 +918,8 @@ export async function decorateWeaverVisual(
 
   const rig: WeaverVisualRig = {
     rims,
+    pose: createWeaverPoseState(),
+    clawMaterial: clawMat,
     eyeMaterial: eyeMat,
     eyes: eyeMeshes,
     markingMaterial: markingMat,
