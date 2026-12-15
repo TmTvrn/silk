@@ -1,4 +1,3 @@
-import { triggerMeshFadeIn } from "../../core/utils/EngineUtils";
 import * as BABYLON from "@babylonjs/core";
 import { SystemContext } from "../../core/engine/SystemContext";
 import { EntityId } from "../../core/ecs/Entity";
@@ -291,9 +290,12 @@ export class ProjectilePool {
       mesh.position.set(x, y, 0);
       mesh.scaling.set(0.001, 0.001, 0.001);
       mesh.material = isRed ? this.webMatActiveRed : this.webMatActive;
-      mesh.isVisible = true;
+      // One web-shot language: charging, in-flight and stuck webs are drawn only by
+      // ProjectileTelegraphFx (bolt + trail / matte splat). The mesh stays enabled for the
+      // physics body and is shown only as the cocoon around a trapped larva.
+      mesh.isVisible = false;
+      mesh.visibility = 1;
       mesh.setEnabled(true);
-      triggerMeshFadeIn(mesh, 0.22);
 
       vel.x = 0;
       vel.y = 0;
@@ -393,6 +395,14 @@ export class ProjectilePool {
 
   public getBody(projId: EntityId): BABYLON.PhysicsBody | null | undefined {
     return this.bodiesMap.get(projId);
+  }
+
+  /** Show the 3D mesh (the cocoon around a trapped larva is the only meshed web state). */
+  public setMeshShown(projId: EntityId, shown: boolean, visibility = 1): void {
+    const mesh = this.meshesMap.get(projId);
+    if (!mesh) return;
+    if (mesh.isVisible !== shown) mesh.isVisible = shown;
+    if (mesh.visibility !== visibility) mesh.visibility = visibility;
   }
 
   public isRed(projId: EntityId): boolean {

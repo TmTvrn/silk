@@ -13,7 +13,7 @@ import * as BABYLON from "@babylonjs/core";
  * ("under" ink, e.g. attack telegraphs placed just behind the gameplay plane) is hidden by
  * opaque actors in front of it, such as the tether strand.
  */
-export type InkShape = "bar" | "disc" | "chevron" | "notch" | "hairline" | "ring" | "web";
+export type InkShape = "bar" | "disc" | "chevron" | "notch" | "hairline" | "ring" | "web" | "dart";
 
 interface ShapeSpec {
   w: number;
@@ -28,7 +28,8 @@ const SPECS: Record<InkShape, ShapeSpec> = {
   notch: { w: 64, h: 64, mips: true },
   hairline: { w: 256, h: 256, mips: true },
   ring: { w: 128, h: 128, mips: true },
-  web: { w: 128, h: 128, mips: true }
+  web: { w: 128, h: 128, mips: true },
+  dart: { w: 64, h: 64, mips: true }
 };
 
 function smoothstep(e0: number, e1: number, x: number): number {
@@ -121,6 +122,15 @@ function sampleShape(shape: InkShape, u: number, v: number, web: Float32Array | 
     case "ring": {
       const a = 1 - smoothstep(0.022, 0.045, Math.abs(r - 0.92));
       return [a, 1];
+    }
+    case "dart": {
+      // Filled arrowhead pointing along +u: tip at u = 1, barbs at (-1, +-1), with a shallow
+      // notch in the back so it reads as an arrow, not a plain triangle.
+      const av = Math.abs(v);
+      const side = ((1 - u) * 0.5 - av) * 0.894;
+      const back = (u + 0.55 + 0.45 * av) * 0.912;
+      const d = Math.min(side, back);
+      return [smoothstep(-0.02, 0.035, d), 0.9 + 0.1 * (1 - av)];
     }
     case "web": {
       if (!web) return [0, 1];

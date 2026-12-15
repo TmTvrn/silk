@@ -50,6 +50,13 @@ const WALL_SPLAT_INSET = 0.75;
 const WALL_SPLAT_REACH = 2.0;
 const BUG_SPLAT_REACH = 1.0;
 
+/**
+ * Clean kills: once the match is decided (WEAVER_DIED / PLAYER_DIED) every live bolt, charging
+ * bolt and splat fades out over this many real seconds (slow-mo and hit-stop compensated),
+ * then is released, so nothing crowds the shatter / death frame.
+ */
+const DISSOLVE_TIME = 0.15;
+
 /** Web cocoon albedo as the larva struggles free: venom violet -> dusty mauve -> torn grey. */
 const COCOON_DECAY = {
   START: { r: 0.62, g: 0.3, b: 0.95 },
@@ -73,6 +80,10 @@ export class ProjectileSystem implements ISystem {
   /** Weaver state that started each pending charge: a state change cancels the volley. */
   private readonly chargeOwnerState = new Map<EntityId, string>();
   private fx: ProjectileTelegraphFx | null = null;
+  /** Real seconds since the match was decided (-1 = no dissolve running). */
+  private dissolveT = -1;
+  /** The dissolve also takes the cocoon (player death); a won match keeps it. */
+  private dissolveCocoon = false;
 
   constructor(private context: SystemContext) {}
 
@@ -100,20 +111,22 @@ export class ProjectileSystem implements ISystem {
         this.noiseTime = 0.0;
         this.shotCounter = 0;
         this.chargeOwnerState.clear();
+        this.stopDissolve();
         if (this.fx) this.fx.resetAll();
       })
     );
 
-    // Match decided: every telegraph (lanes, reticle, rings, charge orbs) clears at once.
+    // Match decided: every telegraph (lanes, reticle, rings) clears at once; bolts, charges and
+    // splats fade out over DISSOLVE_TIME (the cocoon too when the larva is the one that died).
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.PLAYER_DIED, () => {
-        this.clearTelegraphs();
+        this.beginDissolve(true);
       })
     );
 
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
-        this.clearTelegraphs();
+        this.beginDissolve(false);
       })
     );
 
@@ -121,7 +134,11 @@ export class ProjectileSystem implements ISystem {
       this.context.broker.subscribe(GameEvent.GAME_OVER, () => {
         this.pool.reset();
         this.chargeOwnerState.clear();
-        if (this.fx) this.fx.clearTelegraphs();
+        this.stopDissolve();
+        if (this.fx) {
+          this.fx.clearTelegraphs();
+          this.fx.clearShots();
+        }
       })
     );
 
@@ -129,9 +146,44 @@ export class ProjectileSystem implements ISystem {
       this.context.broker.subscribe(GameEvent.GAME_WIN, () => {
         this.pool.reset();
         this.chargeOwnerState.clear();
-        if (this.fx) this.fx.clearTelegraphs();
+        this.stopDissolve();
+        if (this.fx) {
+          this.fx.clearTelegraphs();
+          this.fx.clearShots();
+        }
       })
     );
+  }
+
+  private get dissolving(): boolean {
+    return this.dissolveT >= 0;
+  }
+
+  /** Start the match-decided fade (idempotent; a later player death adds the cocoon). */
+  private beginDissolve(includeCocoon: boolean): void {
+    if (this.dissolveT < 0) this.dissolveT = 0;
+    this.dissolveCocoon = this.dissolveCocoon || includeCocoon;
+    if (this.fx) this.fx.clearTelegraphs();
+  }
+
+  private stopDissolve(): void {
+    this.dissolveT = -1;
+    this.dissolveCocoon = false;
+    if (this.fx) this.fx.setShotFade(1);
+  }
+
+  /** Fade complete: release every shot, charge and splat (and the cocoon if it is going too). */
+  private finishDissolve(): void {
+    const projStore = this.context.stores.get<ProjectileComponent>("projectile");
+    for (const projId of this.pool.getEntities()) {
+      const p = projStore.get(projId);
+      if (!p || !p.isActive) continue;
+      if (p.isTrappingPlayer && !this.dissolveCocoon) continue;
+      this.pool.release(projId);
+    }
+    this.chargeOwnerState.clear();
+    if (this.fx) this.fx.clearShots();
+    this.stopDissolve();
   }
 
   /** True once either side is down: no wind-up may be drawn or started after that. */
@@ -140,19 +192,6 @@ export class ProjectileSystem implements ISystem {
     const pHealth = healths.get(this.context.refs.player);
     const wHealth = healths.get(this.context.refs.weaver);
     return (!!pHealth && pHealth.current <= 0) || (!!wHealth && wHealth.current <= 0);
-  }
-
-  /** Cancel pending charges (they are telegraphs, not hits) and drop all telegraph FX. */
-  private clearTelegraphs(): void {
-    if (this.pool) {
-      const projStore = this.context.stores.get<ProjectileComponent>("projectile");
-      for (const projId of this.pool.getEntities()) {
-        const p = projStore.get(projId);
-        if (p && p.isActive && p.isCharging) this.pool.release(projId);
-      }
-    }
-    this.chargeOwnerState.clear();
-    if (this.fx) this.fx.clearTelegraphs();
   }
 
   /**
@@ -184,6 +223,11 @@ export class ProjectileSystem implements ISystem {
 
   private handleBoundaryHit(id: EntityId, side: "LEFT" | "RIGHT", currentX: number): void {
     const pComp = this.context.stores.get<ProjectileComponent>("projectile").get(id);
+    if (pComp && this.dissolving && !pComp.isTrappingPlayer && !pComp.isStuck) {
+      // Match decided: a fading bolt that reaches a wall just goes (no new splat).
+      this.pool.release(id);
+      return;
+    }
     if (pComp && !pComp.isStuck && !pComp.isTrappingPlayer) {
       const projTrans = this.context.stores.get<TransformComponent>("transform").get(id);
       const projCol = this.context.stores.get<CollisionStateComponent>("collisionState").get(id);
@@ -254,6 +298,8 @@ export class ProjectileSystem implements ISystem {
 
     if (!pComp || !trans || !pTrans || pComp.isTrappingPlayer || (pHealth && pHealth.current <= 0))
       return;
+    // Match decided: fading shots are scenery, not hits.
+    if (this.dissolving) return;
     // Fairness: a bolt still charging at the spinneret is a telegraph, not a hit. It can only
     // land after its wind-up completes and it is released.
     if (pComp.isCharging) return;
@@ -630,6 +676,13 @@ export class ProjectileSystem implements ISystem {
     const currentScrollSpeed = this.context.runtime.currentScrollSpeed;
     if (this.fx) this.fx.tick(dt);
 
+    // Match-decided fade runs on real time: the death cinematics slow the sim to 0.2-0.25x.
+    if (this.dissolving) {
+      this.dissolveT += dt / Math.max(0.05, this.context.runtime.activeTimeScale);
+      if (this.dissolveT >= DISSOLVE_TIME) this.finishDissolve();
+    }
+    const dissolving = this.dissolving;
+
     for (const projId of this.pool.getEntities()) {
       const p = projStore.get(projId);
       if (!p || !p.isActive) continue;
@@ -660,7 +713,7 @@ export class ProjectileSystem implements ISystem {
         continue;
       }
 
-      if (!p.isStuck && !p.isTrappingPlayer && !p.isCharging) {
+      if (!dissolving && !p.isStuck && !p.isTrappingPlayer && !p.isCharging) {
         const hBugStore = this.context.stores.get<HealthBugComponent>("healthBug");
         if (hBugStore) {
           let hitRedBug = false;
@@ -858,6 +911,10 @@ export class ProjectileSystem implements ISystem {
         if (pTrav.webFlashTimer !== undefined && pTrav.webFlashTimer > 0) {
           pTrav.webFlashTimer = Math.max(0, pTrav.webFlashTimer - dt);
         }
+        // The cocoon is the one web state drawn as a mesh (it fades with a player death).
+        const cocoonFade =
+          dissolving && this.dissolveCocoon ? Math.max(0, 1 - this.dissolveT / DISSOLVE_TIME) : 1;
+        this.pool.setMeshShown(projId, cocoonFade > 0.01, cocoonFade);
 
         // Violet silk cocoon (the larva is the only white element), greying as it tears.
         const start = COCOON_DECAY.START;
@@ -1041,7 +1098,8 @@ export class ProjectileSystem implements ISystem {
         const owner = this.chargeOwnerState.get(projId) ?? "PATROLLING";
         // A charge lives exactly as long as its VOLLEY wind-up: a state change, an
         // interrupted wind-up or a held/missed release cancels it (no stale telegraph).
-        if (!wAI || wAI.state !== owner || wAI.telegraphKind !== "VOLLEY") {
+        // Once the match is decided it just fades with the other shots instead.
+        if (!dissolving && (!wAI || wAI.state !== owner || wAI.telegraphKind !== "VOLLEY")) {
           this.chargeOwnerState.delete(projId);
           this.context.broker.publish(GameEvent.PROJECTILE_IMPACT, {
             x: trans.x,
@@ -1231,6 +1289,9 @@ export class ProjectileSystem implements ISystem {
     const decided = this.isMatchDecided();
     const kind = wAI && wAI.telegraphKind ? wAI.telegraphKind : "NONE";
 
+    // Match decided: every shot, charge and splat fades out together.
+    const shotFade = this.dissolving ? Math.max(0, 1 - this.dissolveT / DISSOLVE_TIME) : 1;
+    fx.setShotFade(shotFade);
     fx.begin();
     // Telegraph ink and glow keep clear of the larva.
     if (pTrans) fx.setHeroGuard(px, py, HERO_GUARD_RADIUS);
@@ -1269,6 +1330,21 @@ export class ProjectileSystem implements ISystem {
           this.paletteFor(projId)
         );
       }
+    } else if (this.dissolving) {
+      // No telegraph once the match is decided: a pending charge just fades at the spinneret.
+      for (const projId of this.pool.getEntities()) {
+        const p = projStore.get(projId);
+        if (!p || !p.isActive || !p.isCharging) continue;
+        const t = transforms.get(projId);
+        if (!t) continue;
+        const owner = this.chargeOwnerState.get(projId) ?? "PATROLLING";
+        fx.drawChargeOnly(
+          t.prevX + (t.x - t.prevX) * alpha,
+          t.prevY + (t.y - t.prevY) * alpha,
+          this.chargeProgress(p.lifeTime, owner),
+          this.paletteFor(projId)
+        );
+      }
     }
     fx.drawTransients(!decided);
 
@@ -1287,16 +1363,26 @@ export class ProjectileSystem implements ISystem {
           const required = pTrav.escapeRequired || 5;
           const progress = Math.max(0, Math.min(1, (pTrav.escapeProgress || 0) / required));
           const flash = pTrav.webFlashTimer ? Math.min(1, pTrav.webFlashTimer / 0.35) : 0;
-          fx.drawCocoon(px, py, pTrav.webMass || 1, progress, flash);
+          const cocoonFade = this.dissolveCocoon ? shotFade : 1;
+          fx.drawCocoon(px, py, pTrav.webMass || 1, progress, flash, cocoonFade);
         }
       } else if (p.isStuck) {
         if (p.isStuckToBug) {
           // Small web tag just outside the bug's edge: the bug's body and spikes stay visible.
+          // Over another hazard it is drawn small and faint (never hidden: it still traps).
           const out = Math.sign(p.stickyOffsetX ?? 0) || (x < 0 ? 1 : -1);
           const cx = x + out * BUG_SPLAT_OFFSET;
-          if (!this.splatCoversHazard(cx, y, BUG_SPLAT_REACH, p.stickyEntityId ?? -1)) {
-            fx.drawSplat(x, y, p.lifeTime, projId, out * BUG_SPLAT_OFFSET, BUG_SPLAT_SCALE, pal);
-          }
+          const covers = this.splatCoversHazard(cx, y, BUG_SPLAT_REACH, p.stickyEntityId ?? -1);
+          fx.drawSplat(
+            x,
+            y,
+            p.lifeTime,
+            projId,
+            out * BUG_SPLAT_OFFSET,
+            covers ? BUG_SPLAT_SCALE * 0.7 : BUG_SPLAT_SCALE,
+            pal,
+            covers ? 0.45 : 1
+          );
         } else {
           const wallSide = p.isStuckOnWall ? Math.sign(x) : 0;
           const offsetX = -wallSide * WALL_SPLAT_INSET;
