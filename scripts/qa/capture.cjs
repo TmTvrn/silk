@@ -1,4 +1,3 @@
-/* eslint-disable */
 /**
  * Gauntlet capture harness.
  *
