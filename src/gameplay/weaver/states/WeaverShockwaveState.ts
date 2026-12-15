@@ -12,6 +12,14 @@ import {
 import { HASH_PREFIX, getDistance2D } from "../../../core/utils/EngineUtils";
 import { WEB_SPLAT_STRATEGY } from "../../juice/ParticleStrategies";
 import { ARENA_CONFIG } from "../../../core/engine/ArenaConfig";
+import {
+  cancelPendingWeaverTelegraph,
+  fireWeaverTelegraph,
+  getWeaverTelegraphBoard,
+  isWeaverBerserk,
+  setWeaverTelegraph,
+  windupHue
+} from "../WeaverTelegraph";
 import * as BABYLON from "@babylonjs/core";
 
 interface ShockwaveRing {
@@ -25,7 +33,7 @@ interface ShockwaveRing {
 export class WeaverShockwaveState implements IWeaverState {
   public readonly type: WeaverStateType = "SHOCKWAVE";
   public readonly name = "SHOCKWAVE COUNTER";
-  public readonly hue = HASH_PREFIX + "eab308";
+  public readonly hue = windupHue(false);
 
   private phase: "DELAY" | "TELEGRAPH" | "BLAST" | "RECOVER" = "DELAY";
   private timer = 0.0;
@@ -41,12 +49,19 @@ export class WeaverShockwaveState implements IWeaverState {
   private ringSpawnTimers: number[] = [];
 
   private _sharedRingMaterial: BABYLON.StandardMaterial | null = null;
+  private berserk = false;
+  private windupHue = windupHue(false);
 
   public enter(ctx: SystemContext): void {
     this.phase = "DELAY";
     this.timer = this.DELAY_DURATION;
     this.hasBlastTriggered = false;
     this.ringSpawnTimers = [];
+    this.berserk = isWeaverBerserk(ctx);
+    this.windupHue = windupHue(this.berserk);
+    const board = getWeaverTelegraphBoard(ctx);
+    board.berserk = this.berserk;
+    board.shockwaveRadius = this.SHOCKWAVE_RADIUS;
 
     const scene = ctx.visualQuery.getScene();
     if (scene && !this._sharedRingMaterial) {
@@ -60,12 +75,16 @@ export class WeaverShockwaveState implements IWeaverState {
     if (ai) {
       ai.desiredVelocityX = 0;
       ai.desiredVelocityY = 0;
-      ai.hue = HASH_PREFIX + "121212";
+      // The whole DELAY + TELEGRAPH window is a wind-up: flare from the first tick.
+      ai.hue = this.windupHue;
+      setWeaverTelegraph(ai, "SHOCKWAVE", 0);
     }
   }
 
-  public exit(): void {
+  public exit(ctx: SystemContext): void {
     this.clearRings();
+    const ai = ctx.stores.get<WeaverAIComponent>("weaverAI").get(ctx.refs.weaver);
+    if (ai) cancelPendingWeaverTelegraph(ai);
   }
 
   private clearRings(): void {
@@ -138,7 +157,20 @@ export class WeaverShockwaveState implements IWeaverState {
       }
     }
 
+    // Wind-up = DELAY + TELEGRAPH; the blast fires at the start of BLAST.
+    const windupTotal = this.DELAY_DURATION + this.TELEGRAPH_DURATION;
     if (this.phase === "DELAY") {
+      setWeaverTelegraph(ai, "SHOCKWAVE", (this.DELAY_DURATION - Math.max(0, this.timer)) / windupTotal);
+    } else if (this.phase === "TELEGRAPH") {
+      setWeaverTelegraph(
+        ai,
+        "SHOCKWAVE",
+        (this.DELAY_DURATION + this.TELEGRAPH_DURATION - Math.max(0, this.timer)) / windupTotal
+      );
+    }
+
+    if (this.phase === "DELAY") {
+      cosmetic.emissiveHue = ai.hue;
       cosmetic.targetScaleX = 1.08;
       cosmetic.targetScaleY = 1.08;
       cosmetic.targetScaleZ = 1.08;
@@ -149,15 +181,14 @@ export class WeaverShockwaveState implements IWeaverState {
       if (this.timer <= 0) {
         this.phase = "TELEGRAPH";
         this.timer = this.TELEGRAPH_DURATION;
-        ai.hue = HASH_PREFIX + "eab308";
-        
+        ai.hue = this.windupHue;
       }
     } else if (this.phase === "TELEGRAPH") {
       const pulse = Math.sin(this.timer * 45.0) * 0.15;
       cosmetic.targetScaleX = 1.25 + pulse;
       cosmetic.targetScaleY = 0.75 - pulse;
       cosmetic.targetScaleZ = 1.25;
-      cosmetic.emissiveHue = HASH_PREFIX + "eab308";
+      cosmetic.emissiveHue = this.windupHue;
       cosmetic.wobbleAngle = Math.sin(this.timer * 40.0) * 0.14;
       cosmetic.rotationAngle = 0.0;
       cosmetic.gaitAmplitude = 0.25;
@@ -178,6 +209,7 @@ export class WeaverShockwaveState implements IWeaverState {
     } else if (this.phase === "BLAST") {
       if (!this.hasBlastTriggered) {
         this.hasBlastTriggered = true;
+        fireWeaverTelegraph(ai, "SHOCKWAVE");
 
         this.ringSpawnTimers = [0.0, 0.08, 0.16];
 

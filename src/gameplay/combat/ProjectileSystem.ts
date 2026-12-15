@@ -2,11 +2,14 @@ import { MuzzleFlashStrategy } from "../juice/ParticleStrategies";
 import {
   ProjectileTelegraphFx,
   WebPalette,
-  PALETTE_SILK,
-  PALETTE_SILK_BERSERK,
-  PALETTE_RED
+  TelegraphPalette,
+  PALETTE_VENOM,
+  PALETTE_RED,
+  TELEGRAPH_ACID,
+  TELEGRAPH_BERSERK
 } from "../juice/ProjectileTelegraphFx";
-import { chargeTimeForWeaverState, WEAVER_TELEGRAPH } from "../weaver/WeaverTelegraphTuning";
+import { volleyChargeTime } from "../weaver/WeaverTelegraphTuning";
+import { getWeaverTelegraphBoard } from "../weaver/WeaverTelegraph";
 import { SilkMaterialPlugin } from "../../visual/lighting/SilkMaterialPlugin";
 import { ISystem } from "../../contracts/ISystem";
 import { SystemPhase } from "../../contracts/SystemPhase";
@@ -30,10 +33,20 @@ import {
   HealthComponent,
   TetherComponent
 } from "../../core/ecs/Components";
-import { ARENA_CONFIG, WEAVER_AI_TUNING, VISUAL_JUICE_CONFIG, GAMEPLAY_TUNING } from "../../core/engine/ArenaConfig";
+import { ARENA_CONFIG, WEAVER_AI_TUNING, GAMEPLAY_TUNING } from "../../core/engine/ArenaConfig";
 import { getWeaverAbdomenTip, SubscriptionTracker } from "../../core/utils/EngineUtils";
 import { ProjectilePool } from "./ProjectilePool";
 import * as BABYLON from "@babylonjs/core";
+
+/** Visual-only size boost for web bolts (collision radius is unchanged). */
+const BOLT_MESH_SCALE = 1.45;
+
+/** Web cocoon albedo as the larva struggles free: venom violet -> dusty mauve -> torn grey. */
+const COCOON_DECAY = {
+  START: { r: 0.62, g: 0.3, b: 0.95 },
+  MID: { r: 0.52, g: 0.34, b: 0.62 },
+  END: { r: 0.14, g: 0.1, b: 0.18 }
+} as const;
 
 export class ProjectileSystem implements ISystem {
   readonly phase = SystemPhase.Gameplay;
@@ -51,7 +64,6 @@ export class ProjectileSystem implements ISystem {
   /** Weaver state that started each pending charge: a state change cancels the volley. */
   private readonly chargeOwnerState = new Map<EntityId, string>();
   private fx: ProjectileTelegraphFx | null = null;
-  private isBerserk = false;
 
   constructor(private context: SystemContext) {}
 
@@ -143,13 +155,11 @@ export class ProjectileSystem implements ISystem {
           mesh.scaling.set(0.24, 1.45, 1.45);
           mesh.position.x = projTrans.x;
           mesh.rotationQuaternion = BABYLON.Quaternion.Identity();
-          const stuckMat = mesh
-            .getScene()
-            .getMaterialByName(pComp.isRed ? "webMatStuckRed" : "webMatStuck");
-          if (stuckMat) {
-            mesh.material = stuckMat;
-          }
+          mesh.material = pComp.isRed ? this.pool.webMatStuckRed : this.pool.webMatStuck;
         }
+        // Splat timing restarts on landing; the web stays (and stays visible) until it
+        // scrolls out of the shaft.
+        pComp.lifeTime = 0.0;
 
         this.context.broker.publish(GameEvent.PROJECTILE_IMPACT, {
           x: projTrans.x,
@@ -170,6 +180,9 @@ export class ProjectileSystem implements ISystem {
 
     if (!pComp || !trans || !pTrans || pComp.isTrappingPlayer || (pHealth && pHealth.current <= 0))
       return;
+    // Fairness: a bolt still charging at the spinneret is a telegraph, not a hit. It can only
+    // land after its wind-up completes and it is released.
+    if (pComp.isCharging) return;
 
     const isLaunching = pTrav && pTrav.state === "LAUNCHING";
     const launchPower = pTrav ? pTrav.launchPower || 0 : 0;
@@ -179,6 +192,7 @@ export class ProjectileSystem implements ISystem {
       const dx = trans.x - pTrans.x;
       const dy = trans.y - pTrans.y;
       const dist = Math.sqrt(dx * dx + dy * dy) || 1.0;
+      if (this.fx) this.fx.addImpactSplat(trans.x, trans.y, this.paletteFor(projId), 0.75);
 
       sysCtx.broker.publish(GameEvent.PROJECTILE_IMPACT, {
         x: trans.x,
@@ -265,6 +279,7 @@ export class ProjectileSystem implements ISystem {
         isWall: false,
         hitPlayer: true
       });
+      if (this.fx) this.fx.addImpactSplat(trans.x, trans.y, this.paletteFor(projId), 1.1);
 
       sysCtx.broker.publish(GameEvent.CAMERA_SHAKE_TRIGGERED, {
         amplitude: WEAVER_AI_TUNING.SHOOT.CAMERA_SHAKE_AMP * 1.3,
@@ -357,6 +372,7 @@ export class ProjectileSystem implements ISystem {
       isWall: false,
       hitPlayer: true
     });
+    if (this.fx) this.fx.addImpactSplat(trans.x, trans.y, this.paletteFor(projId), 1.2);
 
     sysCtx.broker.publish(GameEvent.CAMERA_SHAKE_TRIGGERED, {
       amplitude: WEAVER_AI_TUNING.SHOOT.CAMERA_SHAKE_AMP * 1.8,
@@ -378,84 +394,117 @@ export class ProjectileSystem implements ISystem {
 
     const pComp = this.context.stores.get<ProjectileComponent>("projectile").get(projId);
     const trans = this.context.stores.get<TransformComponent>("transform").get(projId);
+    if (!pComp || !trans) return;
+
+    if (isRelease && pComp.isCharging) {
+      const dx = tx - trans.x;
+      const dy = ty - trans.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const dirX = dx / dist;
+      const dirY = dy / dist;
+      const ox = trans.x;
+      const oy = trans.y;
+      this.launchBolt(projId, dirX, dirY, true);
+
+      // Berserk fan: extra trap-only silk bolts from the same spinneret, spread evenly around
+      // the aimed (centre) bolt. Per-bolt damage is unchanged.
+      const board = getWeaverTelegraphBoard(this.context);
+      const n = Math.max(1, Math.round(board.fanCount));
+      const baseAngle = Math.atan2(dirY, dirX);
+      for (let i = 0; i < n; i++) {
+        const off = i - (n - 1) * 0.5;
+        if (Math.abs(off) < 0.01) continue;
+        const a = baseAngle + off * board.fanStep;
+        const sideId = this.pool.acquire(ox, oy, false, this.shotCounter, false);
+        if (sideId === -1 || sideId === projId) continue;
+        this.launchBolt(sideId, Math.cos(a), Math.sin(a), false);
+      }
+      if (this.fx) {
+        this.fx.recordVolleyRelease(ox, oy, baseAngle, dist, n, board.fanStep, this.telegraphPalette(board.berserk));
+      }
+    } else {
+      this.shotCounter++;
+      const wAI = this.context.stores
+        .get<WeaverAIComponent>("weaverAI")
+        .get(this.context.refs.weaver);
+      this.chargeOwnerState.set(projId, wAI ? wAI.state : "PATROLLING");
+      if (this.fx) this.fx.resetTrail(projId);
+    }
+  }
+
+  /** Release a pooled bolt along (dirX, dirY) at the volley speed. */
+  private launchBolt(projId: EntityId, dirX: number, dirY: number, isPrimary: boolean): void {
+    const pComp = this.context.stores.get<ProjectileComponent>("projectile").get(projId);
+    const trans = this.context.stores.get<TransformComponent>("transform").get(projId);
     const vel = this.context.stores.get<KinematicVelocityComponent>("velocity").get(projId);
     const mesh = this.pool.getMesh(projId);
+    if (!pComp || !trans || !vel || !mesh) return;
 
-    if (pComp && trans && vel && mesh) {
-      if (isRelease && pComp.isCharging) {
-        pComp.isCharging = false;
-        pComp.lifeTime = 0.0;
+    pComp.isCharging = false;
+    pComp.lifeTime = 0.0;
 
-        const dx = tx - trans.x;
-        const dy = ty - trans.y;
-        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        const speed = WEAVER_AI_TUNING.SHOOT.SPEED;
+    const speed = WEAVER_AI_TUNING.SHOOT.SPEED;
+    vel.x = dirX * speed;
+    vel.y = dirY * speed;
 
-        vel.x = (dx / dist) * speed;
-vel.y = (dy / dist) * speed;
+    if (isPrimary) {
+      // No transient PointLight here: adding/removing scene lights forces shader
+      // recompiles (hitches). The additive muzzle flash + bloom carries the moment.
+      const muzzleReqStore = this.context.stores.get<ParticleRequestComponent>("particleRequest");
+      if (muzzleReqStore) {
+        const reqId = this.context.world.create();
+        muzzleReqStore.add(reqId, {
+          strategy: new MuzzleFlashStrategy(dirX, dirY, this.paletteFor(projId).centre),
+          x: trans.x,
+          y: trans.y,
+          z: 0
+        });
+      }
+    }
+    this.chargeOwnerState.delete(projId);
+    if (this.fx) {
+      this.fx.resetTrail(projId);
+      this.fx.sampleTrail(projId, trans.x, trans.y);
+    }
 
-        // No transient PointLight here: adding/removing scene lights forces shader
-        // recompiles (hitches). The additive muzzle flash + bloom carries the moment.
-        const muzzleReqStore = this.context.stores.get<ParticleRequestComponent>("particleRequest");
-        if (muzzleReqStore) {
-          const reqId = this.context.world.create();
-          muzzleReqStore.add(reqId, {
-            strategy: new MuzzleFlashStrategy(dx / dist, dy / dist, this.paletteFor(projId).core),
-            x: trans.x,
-            y: trans.y,
-            z: 0
-          });
-        }
-        this.chargeOwnerState.delete(projId);
-        if (this.fx) this.fx.resetTrail(projId);
+    pComp.fallbackX = vel.x;
+    pComp.fallbackY = vel.y;
 
-        pComp.fallbackX = vel.x;
-        pComp.fallbackY = vel.y;
+    const angle = Math.atan2(vel.y, vel.x) - Math.PI / 2;
+    if (!mesh.rotationQuaternion) {
+      mesh.rotationQuaternion = new BABYLON.Quaternion();
+    }
+    BABYLON.Quaternion.RotationAxisToRef(BABYLON.Axis.Z, angle, mesh.rotationQuaternion);
 
-        const angle = Math.atan2(vel.y, vel.x) - Math.PI / 2;
-        if (!mesh.rotationQuaternion) {
-          mesh.rotationQuaternion = new BABYLON.Quaternion();
-        }
-        BABYLON.Quaternion.RotationAxisToRef(BABYLON.Axis.Z, angle, mesh.rotationQuaternion);
+    trans.qx = mesh.rotationQuaternion.x;
+    trans.qy = mesh.rotationQuaternion.y;
+    trans.qz = mesh.rotationQuaternion.z;
+    trans.qw = mesh.rotationQuaternion.w;
 
-        trans.qx = mesh.rotationQuaternion.x;
-        trans.qy = mesh.rotationQuaternion.y;
-        trans.qz = mesh.rotationQuaternion.z;
-        trans.qw = mesh.rotationQuaternion.w;
+    trans.prevQx = trans.qx;
+    trans.prevQy = trans.qy;
+    trans.prevQz = trans.qz;
+    trans.prevQw = trans.qw;
 
-        trans.prevQx = trans.qx;
-        trans.prevQy = trans.qy;
-        trans.prevQz = trans.qz;
-        trans.prevQw = trans.qw;
+    trans.scaleX = 0.45 * BOLT_MESH_SCALE;
+    trans.scaleY = 2.4 * BOLT_MESH_SCALE;
+    trans.scaleZ = 0.45 * BOLT_MESH_SCALE;
+    trans.prevScaleX = trans.scaleX;
+    trans.prevScaleY = trans.scaleY;
+    trans.prevScaleZ = trans.scaleZ;
 
-        trans.scaleX = 0.45;
-        trans.scaleY = 2.4;
-        trans.scaleZ = 0.45;
-        trans.prevScaleX = trans.scaleX;
-        trans.prevScaleY = trans.scaleY;
-        trans.prevScaleZ = trans.scaleZ;
+    const body = this.pool.getBody(projId);
+    if (body) {
+      body.setTargetTransform(mesh.position, mesh.rotationQuaternion);
+    }
 
-        const body = this.pool.getBody(projId);
-        if (body) {
-          body.setTargetTransform(mesh.position, mesh.rotationQuaternion);
-        }
-
-        const wId = this.context.refs.weaver;
-        const wTrans = this.context.stores.get<TransformComponent>("transform").get(wId);
-        if (wTrans) {
-          const recoilIntensity = 8.0;
-          const rx = -(dx / dist) * recoilIntensity;
-          const ry = -(dy / dist) * recoilIntensity;
-          if (wTrans.scaleVelX !== undefined) wTrans.scaleVelX += rx;
-          if (wTrans.scaleVelY !== undefined) wTrans.scaleVelY += ry;
-        }
-      } else {
-        this.shotCounter++;
-        const wAI = this.context.stores
-          .get<WeaverAIComponent>("weaverAI")
-          .get(this.context.refs.weaver);
-        this.chargeOwnerState.set(projId, wAI ? wAI.state : "PATROLLING");
-        if (this.fx) this.fx.resetTrail(projId);
+    if (isPrimary) {
+      const wId = this.context.refs.weaver;
+      const wTrans = this.context.stores.get<TransformComponent>("transform").get(wId);
+      if (wTrans) {
+        const recoilIntensity = 8.0;
+        if (wTrans.scaleVelX !== undefined) wTrans.scaleVelX += -dirX * recoilIntensity;
+        if (wTrans.scaleVelY !== undefined) wTrans.scaleVelY += -dirY * recoilIntensity;
       }
     }
   }
@@ -504,17 +553,6 @@ vel.y = (dy / dist) * speed;
       .get(this.context.refs.weaver);
     const currentScrollSpeed = this.context.runtime.currentScrollSpeed;
     if (this.fx) this.fx.tick(dt);
-    const wHealth = this.context.stores
-      .get<HealthComponent>("health")
-      .get(this.context.refs.weaver);
-    this.isBerserk = wHealth
-      ? wHealth.current > 0 && wHealth.current < wHealth.max * WEAVER_AI_TUNING.BERSERK_HP_THRESHOLD
-      : false;
-    // Berserk silk burns white-hot orange; calm silk is white-violet. Red shots stay red.
-    if (this.pool.webMatActive) {
-      if (this.isBerserk) this.pool.webMatActive.emissiveColor.set(1.0, 0.62, 0.42);
-      else this.pool.webMatActive.emissiveColor.set(0.86, 0.8, 1.0);
-    }
 
     for (const projId of this.pool.getEntities()) {
       const p = projStore.get(projId);
@@ -567,6 +605,7 @@ vel.y = (dy / dist) * speed;
                 isWall: false
               });
 
+              if (this.fx) this.fx.addImpactSplat(trans.x, trans.y, this.paletteFor(projId), 0.8);
               if (p.isRed) {
                 hBug.state = "DEAD";
                 hitRedBug = true;
@@ -603,6 +642,7 @@ vel.y = (dy / dist) * speed;
 
               p.isStuck = true;
               p.isStuckToBug = true;
+              p.lifeTime = 0.0;
               p.stickyEntityId = sbId;
               p.stickyOffsetX = trans.x < sbTrans.x ? -halfW : halfW;
               p.stickyOffsetY = trans.y - sbTrans.y;
@@ -678,6 +718,7 @@ vel.y = (dy / dist) * speed;
 
               p.isStuck = true;
               p.isStuckToBug = true;
+              p.lifeTime = 0.0;
               p.stickyEntityId = bugId;
               p.stickyOffsetX = hitLeft ? -halfW : halfW;
               p.stickyOffsetY = trans.y - bugTrans.y;
@@ -742,9 +783,10 @@ vel.y = (dy / dist) * speed;
           pTrav.webFlashTimer = Math.max(0, pTrav.webFlashTimer - dt);
         }
 
-        const start = VISUAL_JUICE_CONFIG.COCOON_COLORS.DECAY_START;
-        const mid = VISUAL_JUICE_CONFIG.COCOON_COLORS.DECAY_MID;
-        const end = VISUAL_JUICE_CONFIG.COCOON_COLORS.DECAY_END;
+        // Violet silk cocoon (the larva is the only white element), greying as it tears.
+        const start = COCOON_DECAY.START;
+        const mid = COCOON_DECAY.MID;
+        const end = COCOON_DECAY.END;
 
         const escProgress = pTrav.escapeProgress || 0;
         const escRequired = pTrav.escapeRequired || 5;
@@ -782,7 +824,8 @@ vel.y = (dy / dist) * speed;
 
         if (this.pool.webMatTrapped) {
           this.pool.webMatTrapped.albedoColor.set(rVal, gVal, bVal);
-          const emissiveScale = 0.18 * (1.0 - flashAlpha);
+          // Self-lit enough to stay violet under the berserk red key light.
+          const emissiveScale = 0.55 * (1.0 - flashAlpha);
           this.pool.webMatTrapped.emissiveColor.set(rVal * emissiveScale, gVal * emissiveScale, bVal * emissiveScale);
         }
 
@@ -920,7 +963,9 @@ vel.y = (dy / dist) * speed;
         }
       } else if (p.isCharging) {
         const owner = this.chargeOwnerState.get(projId) ?? "PATROLLING";
-        if (!wAI || wAI.state !== owner) {
+        // A charge lives exactly as long as its VOLLEY wind-up: a state change, an
+        // interrupted wind-up or a held/missed release cancels it (no stale telegraph).
+        if (!wAI || wAI.state !== owner || wAI.telegraphKind !== "VOLLEY") {
           this.chargeOwnerState.delete(projId);
           this.context.broker.publish(GameEvent.PROJECTILE_IMPACT, {
             x: trans.x,
@@ -992,12 +1037,12 @@ vel.y = (dy / dist) * speed;
 
         // Swell quickly (readable from the first frames of the wind-up), then keep growing
         // until the actual release time of this volley.
-        const progress = Math.min(1.0, p.lifeTime / chargeTimeForWeaverState(owner));
+        const progress = this.chargeProgress(p.lifeTime, owner);
         const undulateSpeed = 30.0 + progress * 20.0;
         const undulateAmp = 0.06 + 0.06 * progress;
         const pulse = 1.0 + Math.sin(p.lifeTime * undulateSpeed) * undulateAmp;
         const swell = 1.0 - (1.0 - progress) * (1.0 - progress);
-        const currentBallScale = (0.45 + 0.6 * swell) * pulse;
+        const currentBallScale = (0.45 + 0.6 * swell) * pulse * 1.3;
 
         trans.prevScaleX = trans.scaleX;
         trans.prevScaleY = trans.scaleY;
@@ -1038,7 +1083,7 @@ vel.y = (dy / dist) * speed;
 
         if (this.fx) this.fx.sampleTrail(projId, trans.x, trans.y);
 
-        const baseScale = 0.85;
+        const baseScale = 0.85 * BOLT_MESH_SCALE;
         const stretchAmount = Math.min(1.8, speed * 0.045);
         trans.scaleX = baseScale * Math.max(0.3, 1.0 - stretchAmount * 0.35);
         trans.scaleY = baseScale * (1.0 + stretchAmount);
@@ -1067,10 +1112,26 @@ vel.y = (dy / dist) * speed;
 
   private paletteFor(projId: EntityId): WebPalette {
     if (this.pool && this.pool.isRed(projId)) return PALETTE_RED;
-    return this.isBerserk ? PALETTE_SILK_BERSERK : PALETTE_SILK;
+    return PALETTE_VENOM;
   }
 
-  /** Telegraphs, bolt glow/trails, splats and the web cocoon (visual only). */
+  private telegraphPalette(berserk: boolean): TelegraphPalette {
+    return berserk ? TELEGRAPH_BERSERK : TELEGRAPH_ACID;
+  }
+
+  /** Wind-up progress of a charging bolt: the Weaver's live VOLLEY telegraph when present. */
+  private chargeProgress(lifeTime: number, owner: string): number {
+    const wAI = this.context.stores
+      .get<WeaverAIComponent>("weaverAI")
+      .get(this.context.refs.weaver);
+    if (wAI && wAI.telegraphKind === "VOLLEY" && wAI.telegraphProgress !== undefined) {
+      return Math.max(0, Math.min(1, wAI.telegraphProgress));
+    }
+    const board = getWeaverTelegraphBoard(this.context);
+    return Math.min(1, lifeTime / volleyChargeTime(owner === "STRIKING", board.berserk));
+  }
+
+  /** Attack telegraphs, bolt glow/trails, splats and the web cocoon (visual only). */
   public render(alpha: number): void {
     const fx = this.fx;
     if (!fx || !this.pool) return;
@@ -1084,11 +1145,55 @@ vel.y = (dy / dist) * speed;
       .get(this.context.refs.player);
     const px = pTrans ? pTrans.prevX + (pTrans.x - pTrans.prevX) * alpha : 0;
     const py = pTrans ? pTrans.prevY + (pTrans.y - pTrans.prevY) * alpha : 0;
+    const wAI = this.context.stores
+      .get<WeaverAIComponent>("weaverAI")
+      .get(this.context.refs.weaver);
+    const wTrans = transforms.get(this.context.refs.weaver);
+    const board = getWeaverTelegraphBoard(this.context);
+    const tele = this.telegraphPalette(board.berserk);
 
     fx.begin();
+
+    // ── Pass 1: attack telegraphs (only while a wind-up is live) ──
+    if (wAI && wTrans && wAI.telegraphKind && wAI.telegraphKind !== "NONE") {
+      const wx = wTrans.prevX + (wTrans.x - wTrans.prevX) * alpha;
+      const wy = wTrans.prevY + (wTrans.y - wTrans.prevY) * alpha;
+      const progress = wAI.telegraphProgress ?? 0;
+      if (wAI.telegraphKind === "STRIKE" && progress < 1) {
+        fx.drawStrikeTelegraph(wx, wy, board.strikeTargetX, board.strikeTargetY, progress, tele);
+      } else if (wAI.telegraphKind === "SHOCKWAVE" && progress < 1) {
+        fx.drawShockwaveTelegraph(wx, wy, board.shockwaveRadius, progress, tele);
+      }
+    }
+    if (pTrans) {
+      for (const projId of this.pool.getEntities()) {
+        const p = projStore.get(projId);
+        if (!p || !p.isActive || !p.isCharging || p.isTrappingPlayer) continue;
+        const t = transforms.get(projId);
+        if (!t) continue;
+        const x = t.prevX + (t.x - t.prevX) * alpha;
+        const y = t.prevY + (t.y - t.prevY) * alpha;
+        const owner = this.chargeOwnerState.get(projId) ?? "PATROLLING";
+        const progress = this.chargeProgress(p.lifeTime, owner);
+        fx.drawVolleyTelegraph(
+          x,
+          y,
+          px,
+          py,
+          progress,
+          board.fanCount,
+          board.fanStep,
+          tele,
+          this.paletteFor(projId)
+        );
+      }
+    }
+    fx.drawTransients();
+
+    // ── Pass 2: bolts, splats and the cocoon ──
     for (const projId of this.pool.getEntities()) {
       const p = projStore.get(projId);
-      if (!p || !p.isActive) continue;
+      if (!p || !p.isActive || p.isCharging) continue;
       const t = transforms.get(projId);
       if (!t) continue;
       const x = t.prevX + (t.x - t.prevX) * alpha;
@@ -1102,15 +1207,9 @@ vel.y = (dy / dist) * speed;
           const flash = pTrav.webFlashTimer ? Math.min(1, pTrav.webFlashTimer / 0.35) : 0;
           fx.drawCocoon(px, py, pTrav.webMass || 1, progress, flash);
         }
-      } else if (p.isCharging) {
-        if (!pTrans) continue;
-        const owner = this.chargeOwnerState.get(projId) ?? "PATROLLING";
-        const chargeTime = chargeTimeForWeaverState(owner);
-        const progress = Math.min(1, p.lifeTime / chargeTime);
-        const remaining = Math.max(0, chargeTime - p.lifeTime);
-        fx.drawCharge(x, y, px, py, progress, remaining, WEAVER_TELEGRAPH.AIM_LOCK_WINDOW, pal);
       } else if (p.isStuck) {
-        fx.drawSplat(x, y, p.lifeTime, pal);
+        const wallSide = p.isStuckOnWall ? Math.sign(x) : 0;
+        fx.drawSplat(x, y, p.lifeTime, projId, wallSide, pal);
       } else {
         const v = velStore.get(projId);
         fx.drawBolt(projId, x, y, v ? v.x : 0, v ? v.y : 0, pal);

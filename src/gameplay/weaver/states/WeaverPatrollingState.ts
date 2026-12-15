@@ -8,47 +8,94 @@ import {
 import { SystemContext } from "../../../core/engine/SystemContext";
 import {
   TransformComponent,
-  HealthComponent,
   WeaverAIComponent,
   ActorCosmeticComponent,
   KinematicVelocityComponent
 } from "../../../core/ecs/Components";
-import { WEAVER_TELEGRAPH } from "../WeaverTelegraphTuning";
+import { WEAVER_TELEGRAPH, volleyChargeTime } from "../WeaverTelegraphTuning";
+import {
+  cancelPendingWeaverTelegraph,
+  fireWeaverTelegraph,
+  isWeaverBerserk,
+  planVolley,
+  setWeaverTelegraph,
+  windupHue
+} from "../WeaverTelegraph";
 
+/**
+ * Ceiling patrol with periodic web volleys.
+ *
+ * The Weaver stays dark and calm while it patrols. A volley is announced by a wind-up
+ * (telegraphKind "VOLLEY"): the hue flares acid lime (red-orange in berserk), the bolt charges
+ * at the spinneret and ProjectileSystem draws the aim lane(s) + reticle on the larva. Berserk
+ * volleys wind up a little faster and release a 3-5 bolt fan (side bolts are trap-only silk).
+ */
 export class WeaverPatrollingState implements IWeaverState {
   public readonly type: WeaverStateType = "PATROLLING";
   public readonly name = "PATROLLING CEILING";
   public readonly hue = HASH_PREFIX + VISUAL_JUICE_CONFIG.WEAVER_COLORS.SWEEPING;
 
+  /** Time since the last volley (or state entry). */
   private shootTimer = 0.0;
-  private hasTelegraphed = false;
-  private telegraphDelay = 1.4;
+  /** Idle gap before the next wind-up starts. */
+  private idleDelay = 1.4;
+  private windingUp = false;
+  private chargeTime: number = WEAVER_TELEGRAPH.PATROL_CHARGE_TIME;
+  private windupBerserk = false;
+
+  private rollIdleDelay(berserk: boolean): number {
+    return berserk
+      ? WEAVER_TELEGRAPH.BERSERK_IDLE_MIN + Math.random() * WEAVER_TELEGRAPH.BERSERK_IDLE_SPAN
+      : WEAVER_TELEGRAPH.PATROL_IDLE_MIN + Math.random() * WEAVER_TELEGRAPH.PATROL_IDLE_SPAN;
+  }
 
   public enter(ctx: SystemContext): void {
+    const berserk = isWeaverBerserk(ctx);
     this.shootTimer = 0.0;
-    this.hasTelegraphed = false;
-    this.telegraphDelay = Math.random() * 3.0;
+    this.windingUp = false;
+    this.idleDelay = this.rollIdleDelay(berserk);
 
     const ai = ctx.stores.get<WeaverAIComponent>("weaverAI").get(ctx.refs.weaver);
     if (ai) {
       ai.isThrusting = false;
-    }
-    if (ai) {
-      const healthStore = ctx.stores.get<HealthComponent>("health");
-      const health = healthStore.get(ctx.refs.weaver);
-      const isBerserk = health
-        ? health.current < health.max * WEAVER_AI_TUNING.BERSERK_HP_THRESHOLD
-        : false;
-      const patrolSpeed = isBerserk
+      ai.hue = this.hue;
+      const patrolSpeed = berserk
         ? WEAVER_AI_TUNING.PATROL.SPEED_BERSERK
         : WEAVER_AI_TUNING.PATROL.SPEED_NORMAL;
-
       ai.desiredVelocityX = patrolSpeed;
       ai.desiredVelocityY = 0;
     }
   }
 
-  public exit(): void {}
+  public exit(ctx: SystemContext): void {
+    const ai = ctx.stores.get<WeaverAIComponent>("weaverAI").get(ctx.refs.weaver);
+    if (ai) cancelPendingWeaverTelegraph(ai);
+    this.windingUp = false;
+  }
+
+  private requestShot(ctx: SystemContext, ai: WeaverAIComponent, isRelease: boolean): void {
+    const transforms = ctx.stores.get<TransformComponent>("transform");
+    const wTrans = transforms.get(ctx.refs.weaver);
+    const pTrans = transforms.get(ctx.refs.player);
+    if (!wTrans || (isRelease && !pTrans)) return;
+    const tipWorld = getWeaverAbdomenTip(
+      wTrans.x,
+      wTrans.y,
+      wTrans.z,
+      wTrans.qx,
+      wTrans.qy,
+      wTrans.qz,
+      wTrans.qw,
+      ARENA_CONFIG.ENTITY.WEAVER_RADIUS,
+      1.0
+    );
+    ai.shootRequested = true;
+    ai.shootOriginX = tipWorld.x;
+    ai.shootOriginY = tipWorld.y;
+    ai.shootTargetX = isRelease && pTrans ? pTrans.x : 0;
+    ai.shootTargetY = isRelease && pTrans ? pTrans.y : 0;
+    ai.shootIsRelease = isRelease;
+  }
 
   public update(ctx: SystemContext, dt: number): WeaverStateType | null {
     const aiComp = ctx.stores.get<WeaverAIComponent>("weaverAI").get(ctx.refs.weaver);
@@ -83,71 +130,48 @@ export class WeaverPatrollingState implements IWeaverState {
       cosmetic.gaitTuck = 0.0;
     }
 
-    this.shootTimer += dt;
-    const telegraphThreshold = this.telegraphDelay;
+    // QA fixture (`?qa=1` only): volleys are held, so never start (or keep) a wind-up that
+    // could not fire. The Weaver stays calm.
+    if (ctx.runtime.qaHoldFire) {
+      if (this.windingUp) {
+        this.windingUp = false;
+        cancelPendingWeaverTelegraph(aiComp);
+        aiComp.hue = this.hue;
+      }
+      this.shootTimer = 0.0;
+      return null;
+    }
 
-    if (this.shootTimer >= telegraphThreshold && !this.hasTelegraphed) {
-      this.hasTelegraphed = true;
-      aiComp.hue = HASH_PREFIX + VISUAL_JUICE_CONFIG.WEAVER_COLORS.DASH_PREP;
+    this.shootTimer += dt;
+
+    if (!this.windingUp && this.shootTimer >= this.idleDelay) {
+      // Wind-up start: flare, charge the bolt at the spinneret, lock the aim.
+      const berserk = isWeaverBerserk(ctx);
+      this.windingUp = true;
+      this.windupBerserk = berserk;
+      this.chargeTime = volleyChargeTime(false, berserk);
+      planVolley(ctx, berserk);
+      aiComp.hue = windupHue(berserk);
       aiComp.shakeRequested = true;
       aiComp.shakeAmplitude = 0.12;
       aiComp.shakeDuration = 0.15;
-
-      const transforms = ctx.stores.get<TransformComponent>("transform");
-      const wTrans = transforms.get(ctx.refs.weaver);
-      if (wTrans) {
-        const radius = ARENA_CONFIG.ENTITY.WEAVER_RADIUS;
-        const tipWorld = getWeaverAbdomenTip(
-          wTrans.x,
-          wTrans.y,
-          wTrans.z,
-          wTrans.qx,
-          wTrans.qy,
-          wTrans.qz,
-          wTrans.qw,
-          radius,
-          1.0
-        );
-
-        aiComp.shootRequested = true;
-        aiComp.shootOriginX = tipWorld.x;
-        aiComp.shootOriginY = tipWorld.y;
-        aiComp.shootTargetX = 0;
-        aiComp.shootTargetY = 0;
-        aiComp.shootIsRelease = false;
-      }
+      this.requestShot(ctx, aiComp, false);
     }
 
-    if (this.shootTimer >= this.telegraphDelay + WEAVER_TELEGRAPH.PATROL_CHARGE_TIME) {
-      this.shootTimer = 0.0;
-      this.hasTelegraphed = false;
-      this.telegraphDelay = Math.random() * 3.0;
-      aiComp.hue = this.hue;
-
-      const transforms = ctx.stores.get<TransformComponent>("transform");
-      const playerTrans = ctx.stores.get<TransformComponent>("transform").get(ctx.refs.player);
-      const wTrans = transforms.get(ctx.refs.weaver);
-
-      if (playerTrans && wTrans) {
-        const radius = ARENA_CONFIG.ENTITY.WEAVER_RADIUS;
-        const tipWorld = getWeaverAbdomenTip(
-          wTrans.x,
-          wTrans.y,
-          wTrans.z,
-          wTrans.qx,
-          wTrans.qy,
-          wTrans.qz,
-          wTrans.qw,
-          radius,
-          1.0
-        );
-
-        aiComp.shootRequested = true;
-        aiComp.shootOriginX = tipWorld.x;
-        aiComp.shootOriginY = tipWorld.y;
-        aiComp.shootTargetX = playerTrans.x;
-        aiComp.shootTargetY = playerTrans.y;
-        aiComp.shootIsRelease = true;
+    if (this.windingUp) {
+      const elapsed = this.shootTimer - this.idleDelay;
+      if (elapsed >= this.chargeTime) {
+        // Release: progress hits 1 on this tick (reset by the brain next tick).
+        this.requestShot(ctx, aiComp, true);
+        fireWeaverTelegraph(aiComp, "VOLLEY");
+        this.windingUp = false;
+        this.shootTimer = 0.0;
+        this.idleDelay = this.rollIdleDelay(this.windupBerserk);
+        aiComp.hue = this.hue;
+      } else {
+        setWeaverTelegraph(aiComp, "VOLLEY", elapsed / this.chargeTime);
+        // A wind-up flares for its whole length (the berserk palette can kick in mid-charge).
+        aiComp.hue = windupHue(this.windupBerserk);
       }
     }
     return null;

@@ -16,7 +16,11 @@ import { HASH_PREFIX } from "../../../core/utils/EngineUtils";
 export class WeaverAscendingState implements IWeaverState {
   public readonly type: WeaverStateType = "ASCENDING";
   public readonly name = "ASCENDING TO CEILING";
-  public readonly hue = HASH_PREFIX + VISUAL_JUICE_CONFIG.WEAVER_COLORS.RETURNING;
+  /**
+   * Calm, dark chitin while climbing back: the Weaver only flares (acid lime / red-orange)
+   * during an attack wind-up, so colour always means "about to attack".
+   */
+  public readonly hue = HASH_PREFIX + VISUAL_JUICE_CONFIG.WEAVER_COLORS.SWEEPING;
 
   public enter(ctx: SystemContext): void {
     void ctx;

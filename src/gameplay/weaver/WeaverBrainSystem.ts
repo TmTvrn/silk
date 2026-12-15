@@ -6,6 +6,7 @@ import { IWeaverState, WeaverStateType } from "./IWeaverState";
 import { WEAVER_AI_TUNING } from "../../core/engine/ArenaConfig";
 import { SystemContext } from "../../core/engine/SystemContext";
 import { SubscriptionTracker } from "../../core/utils/EngineUtils";
+import { clearWeaverTelegraph, cancelPendingWeaverTelegraph } from "./WeaverTelegraph";
 
 export class WeaverBrainSystem implements ISystem {
   readonly phase = SystemPhase.Intents;
@@ -70,6 +71,8 @@ export class WeaverBrainSystem implements ISystem {
       const startState = "PATROLLING" as WeaverStateType;
       const stateObj = this.states.get(startState);
       if (stateObj) {
+        if (this.activeState) this.activeState.exit(this.context);
+        clearWeaverTelegraph(aiComp);
         aiComp.state = stateObj.type;
         aiComp.hue = stateObj.hue;
         aiComp.timeInState = 0;
@@ -107,6 +110,9 @@ export class WeaverBrainSystem implements ISystem {
     const nextStateObj = this.states.get(nextStateKey);
     if (nextStateObj && nextStateKey !== this.activeState.type) {
       this.activeState.exit(this.context);
+      // An interrupted wind-up never fires; an attack fired this very tick keeps progress 1
+      // for its one tick (reset at the top of the next update).
+      cancelPendingWeaverTelegraph(aiComp);
 
       aiComp.state = nextStateObj.type;
       aiComp.hue = nextStateObj.hue;
@@ -120,12 +126,17 @@ export class WeaverBrainSystem implements ISystem {
   }
 
   public update(dt: number): void {
-    if (this.context.runtime.tetherDamagePauseTimer > 0) {
-      return;
-    }
     const aiComp = this.context.stores
       .get<WeaverAIComponent>("weaverAI")
       .get(this.context.refs.weaver);
+    // Telegraph contract: progress is exactly 1 on the tick an attack fires; reset it the
+    // tick after (before any early-out so a hit-stop never freezes a stale "fired" pose).
+    if (aiComp && (aiComp.telegraphProgress ?? 0) >= 1) {
+      clearWeaverTelegraph(aiComp);
+    }
+    if (this.context.runtime.tetherDamagePauseTimer > 0) {
+      return;
+    }
     if (!aiComp || !this.activeState) return;
 
     aiComp.timeInState += dt;
@@ -139,6 +150,7 @@ export class WeaverBrainSystem implements ISystem {
       .get<HealthComponent>("health")
       .get(this.context.refs.player);
     if (pHealth && pHealth.current <= 0) {
+      cancelPendingWeaverTelegraph(aiComp);
       this.context.commands.dispatch({
         type: "SET_KINEMATIC_VELOCITY",
         entityId: this.context.refs.weaver,

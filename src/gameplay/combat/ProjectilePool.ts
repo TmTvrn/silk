@@ -12,6 +12,12 @@ import {
   CollisionResponseComponent
 } from "../../core/ecs/Components";
 
+/**
+ * Pool floor: berserk fans (3-5 bolts) plus webs that stay stuck on the walls for several
+ * seconds need more live slots than the single-shot volleys did.
+ */
+const MIN_POOL_SIZE = 24;
+
 export interface PooledProjectile {
   id: EntityId;
   mesh: BABYLON.Mesh;
@@ -24,7 +30,7 @@ export class ProjectilePool {
   private bodiesMap = new Map<EntityId, BABYLON.PhysicsBody | null>();
   private redStatusMap = new Map<EntityId, boolean>();
 
-  private readonly POOL_SIZE = WEAVER_AI_TUNING.SHOOT.POOL_SIZE;
+  private readonly POOL_SIZE: number = Math.max(WEAVER_AI_TUNING.SHOOT.POOL_SIZE, MIN_POOL_SIZE);
   private nextPoolIndex = 0;
   private sharedShape: BABYLON.PhysicsShapeSphere | null = null;
 
@@ -40,10 +46,11 @@ export class ProjectilePool {
     private onBoundaryHitCallback: (id: number, side: "LEFT" | "RIGHT", currentX: number) => void,
     private onOverlapCallback: (otherId: number, projId: number) => void
   ) {
-    // Web bolts are light sources: bright white-violet silk (or red for damaging shots),
-    // emissive so they bloom and read against the dark shaft at any size.
+    // Web bolts glow venom violet (#b04cff), never the hero's white; damaging shots are red.
+    // Emissive so they bloom and read against the dark shaft at any size.
     this.webMatActive = this.createBaseProjectileMaterial("webMatActive");
-    this.applyGlow(this.webMatActive, 0.86, 0.8, 1.0, 1.7);
+    this.webMatActive.albedoColor = new BABYLON.Color3(0.45, 0.12, 0.85);
+    this.applyGlow(this.webMatActive, 0.69, 0.3, 1.0, 1.6);
     const noisePlugin = new SilkMaterialPlugin(this.webMatActive, { noise: true });
     (
       this.webMatActive as BABYLON.PBRMaterial & { _noisePlugin?: SilkMaterialPlugin }
@@ -58,7 +65,8 @@ export class ProjectilePool {
     )._noisePlugin = noisePluginRed;
 
     this.webMatStuck = this.createBaseProjectileMaterial("webMatStuck");
-    this.applyGlow(this.webMatStuck, 0.8, 0.74, 1.0, 0.9);
+    this.webMatStuck.albedoColor = new BABYLON.Color3(0.4, 0.12, 0.75);
+    this.applyGlow(this.webMatStuck, 0.62, 0.24, 1.0, 1.0);
     this.webMatStuckRed = this.createBaseProjectileMaterial("webMatStuckRed");
     this.webMatStuckRed.albedoColor = new BABYLON.Color3(0.95, 0.05, 0.05);
     this.applyGlow(this.webMatStuckRed, 1.0, 0.1, 0.06, 1.0);
@@ -84,8 +92,10 @@ export class ProjectilePool {
   private createBaseProjectileMaterial(name: string): BABYLON.PBRMaterial {
     const mat = new BABYLON.PBRMaterial(name, this.scene);
     mat.albedoColor = new BABYLON.Color3(0.95, 0.95, 0.98);
-    mat.metallic = VISUAL_JUICE_CONFIG.MATERIALS.PROJECTILE.METALLIC;
-    mat.roughness = VISUAL_JUICE_CONFIG.MATERIALS.PROJECTILE.ROUGHNESS;
+    // Less mirror-like than the config default so white environment highlights never turn
+    // a violet web into a white blob (the hero is the white element on screen).
+    mat.metallic = Math.min(0.35, VISUAL_JUICE_CONFIG.MATERIALS.PROJECTILE.METALLIC);
+    mat.roughness = Math.max(0.3, VISUAL_JUICE_CONFIG.MATERIALS.PROJECTILE.ROUGHNESS);
     mat.sheen.isEnabled = true;
     mat.sheen.intensity = VISUAL_JUICE_CONFIG.MATERIALS.PROJECTILE.SHEEN_INTENSITY;
     return mat;
@@ -183,7 +193,17 @@ export class ProjectilePool {
     }
   }
 
-  public acquire(x: number, y: number, isRelease: boolean, shotCounter: number): EntityId {
+  /**
+   * @param forceRed Colour override for extra bolts (berserk fan side bolts are always
+   *   trap-only silk); undefined = every third volley is a damaging red shot.
+   */
+  public acquire(
+    x: number,
+    y: number,
+    isRelease: boolean,
+    shotCounter: number,
+    forceRed?: boolean
+  ): EntityId {
     const projStore = this.context.stores.get<ProjectileComponent>("projectile");
 
     if (isRelease) {
@@ -215,11 +235,22 @@ export class ProjectilePool {
     }
 
     if (projId === -1) {
-      projId = this.projectileEntities[this.nextPoolIndex];
-      const pComp = projStore.get(projId);
-      if (pComp) {
-        this.release(projId);
+      // Pool exhausted: recycle the oldest stuck web first, then the oldest bolt in flight.
+      // Never steal a charging bolt or the cocoon trapping the larva.
+      let best = -1;
+      let bestScore = -Infinity;
+      for (let i = 0; i < this.POOL_SIZE; i++) {
+        const pid = this.projectileEntities[i];
+        const pc = projStore.get(pid);
+        if (!pc || pc.isCharging || pc.isTrappingPlayer) continue;
+        const score = (pc.isStuck ? 1000 : 0) + pc.lifeTime;
+        if (score > bestScore) {
+          bestScore = score;
+          best = pid;
+        }
       }
+      projId = best !== -1 ? best : this.projectileEntities[this.nextPoolIndex];
+      this.release(projId);
       this.nextPoolIndex = (this.nextPoolIndex + 1) % this.POOL_SIZE;
     }
 
@@ -229,7 +260,7 @@ export class ProjectilePool {
     const mesh = this.meshesMap.get(projId);
 
     if (pComp && trans && vel && mesh) {
-      const isRed = shotCounter % 3 === 2;
+      const isRed = forceRed !== undefined ? forceRed : shotCounter % 3 === 2;
       this.redStatusMap.set(projId, isRed);
 
       pComp.isActive = true;

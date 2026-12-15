@@ -17,6 +17,19 @@ import {
 } from "../../../core/ecs/Components";
 import { HASH_PREFIX, getDistance2D, getWeaverAbdomenTip } from "../../../core/utils/EngineUtils";
 import { WEAVER_TELEGRAPH } from "../WeaverTelegraphTuning";
+import {
+  CALM_WEAVER_HUE,
+  cancelPendingWeaverTelegraph,
+  fireWeaverTelegraph,
+  getWeaverTelegraphBoard,
+  isWeaverBerserk,
+  planVolley,
+  setWeaverTelegraph,
+  windupHue
+} from "../WeaverTelegraph";
+
+/** Spinneret-to-larva distance under which the strike-recoil volley is skipped (m). */
+const POINT_BLANK_RANGE = 4.5;
 
 export class WeaverStrikingState implements IWeaverState {
   public readonly type: WeaverStateType = "STRIKING";
@@ -30,6 +43,7 @@ export class WeaverStrikingState implements IWeaverState {
   private thrustVelocity = { x: 0, y: 0 };
   /** Recoil volley wind-up: charge at recover start, release after STRIKE_CHARGE_TIME. */
   private recoilShotTimer = -1;
+  private berserk = false;
 
   public enter(ctx: SystemContext): void {
     this.recoilShotTimer = -1;
@@ -38,17 +52,24 @@ export class WeaverStrikingState implements IWeaverState {
     this.startPrep(ctx);
   }
 
-  public exit(): void {}
+  public exit(ctx: SystemContext): void {
+    this.recoilShotTimer = -1;
+    const ai = ctx.stores.get<WeaverAIComponent>("weaverAI").get(ctx.refs.weaver);
+    if (ai) cancelPendingWeaverTelegraph(ai);
+  }
 
   private startPrep(ctx: SystemContext): void {
     this.currentPhase = "PREP";
     this.phaseTimer = WEAVER_AI_TUNING.DASH.PREP_TIME;
+    this.berserk = isWeaverBerserk(ctx);
 
     const ai = ctx.stores.get<WeaverAIComponent>("weaverAI").get(ctx.refs.weaver);
     if (ai) {
       ai.desiredVelocityX = 0;
       ai.desiredVelocityY = 0;
       ai.isThrusting = false;
+      ai.hue = windupHue(this.berserk);
+      setWeaverTelegraph(ai, "STRIKE", 0);
     }
 
     const transforms = ctx.stores.get<TransformComponent>("transform");
@@ -61,6 +82,10 @@ export class WeaverStrikingState implements IWeaverState {
       this.targetPos.x = 0;
       this.targetPos.y = POST_PROCESSING_PRESETS.CAMERA.DEFAULT_TARGET.y;
     }
+    const board = getWeaverTelegraphBoard(ctx);
+    board.berserk = this.berserk;
+    board.strikeTargetX = this.targetPos.x;
+    board.strikeTargetY = this.targetPos.y;
   }
 
   private startThrust(ctx: SystemContext): void {
@@ -71,6 +96,8 @@ export class WeaverStrikingState implements IWeaverState {
     if (aiComp) {
       aiComp.hue = HASH_PREFIX + VISUAL_JUICE_CONFIG.WEAVER_COLORS.DASH_THRUST;
       aiComp.isThrusting = true;
+      // The dash fires on this tick.
+      fireWeaverTelegraph(aiComp, "STRIKE");
     }
 
     const transforms = ctx.stores.get<TransformComponent>("transform");
@@ -99,7 +126,7 @@ export class WeaverStrikingState implements IWeaverState {
 
     const aiComp = ctx.stores.get<WeaverAIComponent>("weaverAI").get(ctx.refs.weaver);
     if (aiComp) {
-      aiComp.hue = HASH_PREFIX + VISUAL_JUICE_CONFIG.WEAVER_COLORS.DASH_RECOVER;
+      aiComp.hue = CALM_WEAVER_HUE;
       aiComp.desiredVelocityX = 0;
       aiComp.desiredVelocityY = 0;
       aiComp.isThrusting = false;
@@ -114,9 +141,46 @@ export class WeaverStrikingState implements IWeaverState {
       pTether.desiredLength = Math.max(minLimit, pTether.desiredLength * 0.75);
     }
 
-    // Recoil volley: wind up at the spinneret first (charge + aim line), release shortly after.
-    this.requestRecoilShot(ctx, false);
-    this.recoilShotTimer = WEAVER_TELEGRAPH.STRIKE_CHARGE_TIME;
+    // Recoil volley: wind up at the spinneret first (charge + aim lane), release shortly after.
+    // Skipped while the QA hold-fire fixture is on (it could never fire), and at point-blank
+    // range, where a released bolt would land with no time to read the telegraph.
+    if (aiComp && !ctx.runtime.qaHoldFire && !this.isLarvaPointBlank(ctx)) {
+      this.berserk = isWeaverBerserk(ctx);
+      planVolley(ctx, this.berserk);
+      aiComp.hue = windupHue(this.berserk);
+      setWeaverTelegraph(aiComp, "VOLLEY", 0);
+      this.requestRecoilShot(ctx, false);
+      this.recoilShotTimer = WEAVER_TELEGRAPH.STRIKE_CHARGE_TIME;
+    } else {
+      this.recoilShotTimer = -1;
+    }
+  }
+
+  private isLarvaPointBlank(ctx: SystemContext): boolean {
+    const transforms = ctx.stores.get<TransformComponent>("transform");
+    const wTrans = transforms.get(ctx.refs.weaver);
+    const pTrans = transforms.get(ctx.refs.player);
+    if (!wTrans || !pTrans) return false;
+    const tip = getWeaverAbdomenTip(
+      wTrans.x,
+      wTrans.y,
+      wTrans.z,
+      wTrans.qx,
+      wTrans.qy,
+      wTrans.qz,
+      wTrans.qw,
+      ARENA_CONFIG.ENTITY.WEAVER_RADIUS,
+      1.0
+    );
+    return getDistance2D(tip.x, tip.y, pTrans.x, pTrans.y) < POINT_BLANK_RANGE;
+  }
+
+  /** Release the charged recoil volley (fires this tick). */
+  private releaseRecoilShot(ctx: SystemContext, aiComp: WeaverAIComponent): void {
+    this.recoilShotTimer = -1;
+    this.requestRecoilShot(ctx, true);
+    fireWeaverTelegraph(aiComp, "VOLLEY");
+    aiComp.hue = CALM_WEAVER_HUE;
   }
 
   private requestRecoilShot(ctx: SystemContext, isRelease: boolean): void {
@@ -205,12 +269,18 @@ export class WeaverStrikingState implements IWeaverState {
         }
 
         if (this.currentPhase === "PREP") {
+          // Wind-up: STRIKE telegraph ramps over the prep crouch (dash fires at thrust start).
+          setWeaverTelegraph(
+            aiComp,
+            "STRIKE",
+            1.0 - Math.max(0, this.phaseTimer) / WEAVER_AI_TUNING.DASH.PREP_TIME
+          );
           const strobeHz = WEAVER_AI_TUNING.DASH.STROBE_FREQ;
           const step = Math.floor(this.phaseTimer * strobeHz);
           aiComp.hue =
             step % 2 === 0
               ? HASH_PREFIX + VISUAL_JUICE_CONFIG.WEAVER_COLORS.DASH_THRUST
-              : HASH_PREFIX + VISUAL_JUICE_CONFIG.WEAVER_COLORS.DASH_PREP;
+              : windupHue(this.berserk);
 
           if (Math.random() < WEAVER_AI_TUNING.DASH.CAMERA_SHAKE_PREP_FREQ) {
             aiComp.shakeRequested = true;
@@ -281,15 +351,20 @@ export class WeaverStrikingState implements IWeaverState {
           if (this.recoilShotTimer > 0) {
             this.recoilShotTimer -= dt;
             if (this.recoilShotTimer <= 0) {
-              this.recoilShotTimer = -1;
-              this.requestRecoilShot(ctx, true);
+              this.releaseRecoilShot(ctx, aiComp);
+            } else {
+              setWeaverTelegraph(
+                aiComp,
+                "VOLLEY",
+                1.0 - this.recoilShotTimer / WEAVER_TELEGRAPH.STRIKE_CHARGE_TIME
+              );
+              aiComp.hue = windupHue(this.berserk);
             }
           }
           if (this.phaseTimer <= 0) {
             if (this.recoilShotTimer > 0) {
               // Never leave a charged bolt hanging if recovery ends first.
-              this.recoilShotTimer = -1;
-              this.requestRecoilShot(ctx, true);
+              this.releaseRecoilShot(ctx, aiComp);
             }
             this.strikeCount++;
             if (this.strikeCount >= this.maxStrikes) {

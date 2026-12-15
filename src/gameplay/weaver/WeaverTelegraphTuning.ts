@@ -1,25 +1,48 @@
 /**
  * Telegraph timing shared by the Weaver attack states and the projectile/telegraph visuals.
  *
- * Every web volley is preceded by a visible wind-up: the bolt charges at the spinneret while
- * an aim line locks onto the larva, then the bolt is released toward the larva's position at
- * release time. Damage, speed and cadence are unchanged; only the strike-recoil volley gains
- * a short (0.32 s) wind-up instead of firing on the same frame the dash ends.
+ * Every Weaver attack has a readable wind-up of at least ~0.4 s sim time:
+ *  - VOLLEY (patrol web volley, strike-recoil volley): the bolt charges at the spinneret while
+ *    an aim lane + target reticle lock onto the larva, then the bolt(s) are released toward the
+ *    larva's position at release time.
+ *  - STRIKE (body dash): the dash lane and the locked target are shown during the prep crouch.
+ *  - SHOCKWAVE (counter blast): the blast radius is outlined and fills up before it detonates.
+ *
+ * Per-bolt damage, speed and collision are unchanged. Berserk adds a 3-5 bolt fan (side bolts
+ * are trap-only silk) and a slightly faster cadence (~1.3x volleys per second).
  */
 export const WEAVER_TELEGRAPH = {
   /** Patrol volley: charge start -> release (sim seconds). */
   PATROL_CHARGE_TIME: 1.0,
-  /** Strike-recoil volley: charge start -> release (sim seconds). Must be < DASH.RECOVER_TIME. */
-  STRIKE_CHARGE_TIME: 0.32,
-  /** Final window in which the aim line brightens and thickens before release. */
-  AIM_LOCK_WINDOW: 0.45,
-  /** Berserk danger accent (matches the shared art direction #ff3b1f). */
-  BERSERK_HEX: "ff3b1f"
+  /** Berserk patrol volley: faster, still well above the 0.4 s readability floor. */
+  BERSERK_CHARGE_TIME: 0.8,
+  /** Strike-recoil volley: charge start -> release. Must be < WEAVER_AI_TUNING.DASH.RECOVER_TIME. */
+  STRIKE_CHARGE_TIME: 0.42,
+  /** Idle gap between patrol volleys: min + random * span (sim seconds). */
+  PATROL_IDLE_MIN: 0.0,
+  PATROL_IDLE_SPAN: 3.0,
+  BERSERK_IDLE_MIN: 0.35,
+  BERSERK_IDLE_SPAN: 1.5,
+  /** Berserk fan: bolt count and angle between neighbouring bolts (radians). */
+  BERSERK_FAN_COUNT: 3,
+  BERSERK_FAN_STEP: 0.32,
+  /** Below this HP fraction the fan widens to five bolts. */
+  CRITICAL_HP_FRACTION: 0.25,
+  CRITICAL_FAN_COUNT: 5,
+  CRITICAL_FAN_STEP: 0.27,
+  /** Final window in which the aim lane pulses before release. */
+  AIM_LOCK_WINDOW: 0.3,
+  /** How long the fired lanes linger (fading) after a release (sim seconds). */
+  RELEASE_AFTERGLOW: 0.34,
+  /** Wind-up flare hues (no '#'): acid lime normally, hot red-orange in berserk. */
+  WINDUP_HEX: "dffe00",
+  BERSERK_HEX: "ff3b1f",
+  /** Calm, dark chitin hue used whenever the Weaver is not winding up an attack. */
+  CALM_HEX: "121212"
 } as const;
 
-/** Expected wind-up length for a charge that starts while the Weaver is in `state`. */
-export function chargeTimeForWeaverState(state: string): number {
-  return state === "STRIKING"
-    ? WEAVER_TELEGRAPH.STRIKE_CHARGE_TIME
-    : WEAVER_TELEGRAPH.PATROL_CHARGE_TIME;
+/** Volley wind-up length: strike-recoil volleys are short, berserk patrol volleys faster. */
+export function volleyChargeTime(isRecoil: boolean, isBerserk: boolean): number {
+  if (isRecoil) return WEAVER_TELEGRAPH.STRIKE_CHARGE_TIME;
+  return isBerserk ? WEAVER_TELEGRAPH.BERSERK_CHARGE_TIME : WEAVER_TELEGRAPH.PATROL_CHARGE_TIME;
 }
