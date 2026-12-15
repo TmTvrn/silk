@@ -27,6 +27,12 @@ export interface WeaverAIComponent {
   shakeAmplitude?: number;
   shakeDuration?: number;
   isThrusting?: boolean;
+  /**
+   * Attack wind-up contract (written by weaver states / telegraph FX, read by visuals):
+   * 0 = idle, rising to 1 at the instant the attack fires. Reset to 0 afterwards.
+   */
+  telegraphProgress?: number;
+  telegraphKind?: "NONE" | "VOLLEY" | "STRIKE" | "SHOCKWAVE";
 }
 
 export type TraversalState = "AIRBORNE" | "WALL_STICKING" | "LAUNCHING";
