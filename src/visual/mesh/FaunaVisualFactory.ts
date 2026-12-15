@@ -1,5 +1,9 @@
 import * as BABYLON from "@babylonjs/core";
-import { createCharacterGlowMaterial, getCharacterSoftGlowTexture } from "./CharacterGlowTextures";
+import {
+  createCharacterGlowMaterial,
+  getCharacterHaloRingTexture,
+  getCharacterSoftGlowTexture
+} from "./CharacterGlowTextures";
 import { CharacterRimMaterialPlugin } from "./CharacterRimMaterialPlugin";
 
 type HealthBugVariant = "NORMAL" | "SPIKED_TOP" | "SPIKED_RIGHT" | "SPIKED_BOTTOM" | "SPIKED_LEFT";
@@ -7,9 +11,13 @@ type HealthBugVariant = "NORMAL" | "SPIKED_TOP" | "SPIKED_RIGHT" | "SPIKED_BOTTO
 /**
  * Fauna shape + colour language (visual only; gameplay sizes live in the bug systems).
  *  - Health bug: plump nectar firefly, warm green-gold glow, a glowing PLUS glyph on its sac.
- *  - Wall bug: broad, flat, armoured isopod hugging the wall; warm umber plates with an ember
- *    rim and a saw-row of ember-orange serrations along its open edge.
- *  - Spike bug: tall, narrow, glossy-black walker with an urchin fan of hot-red needles.
+ *    Spiked variants carry a fan of long hot-red thorns and a pulsing red warning ring on
+ *    the spiked side while armed; their PLUS sits on the safe half and dims until disarmed.
+ *  - Wall bug: broad, flat, armoured isopod hugging the wall; near-black plates with a crisp
+ *    pale bone-amber rim + contour line (separates from ANY wall palette, teal or berserk
+ *    red) and a saw-row of ember serrations along its open edge.
+ *  - Spike bug: tall, narrow, glossy-black walker with an urchin fan of hot-red needles,
+ *    outlined by the same pale hazard contour.
  */
 export const FAUNA_VISUAL = {
   HEALTH_NECTAR_ALBEDO: new BABYLON.Color3(0.7, 0.86, 0.22),
@@ -19,17 +27,47 @@ export const FAUNA_VISUAL = {
   HEALTH_GLOW_ALPHA: 0.2,
   /** The PLUS glyph: the one icon no hazard shares. */
   HEALTH_PLUS: new BABYLON.Color3(1.45, 1.36, 0.72),
+  /** PLUS while the thorns are armed: a dim cue, the thorns are the read. */
+  HEALTH_PLUS_ARMED: new BABYLON.Color3(0.36, 0.34, 0.16),
   /** Visual scale of the whole health bug: about the larva's size, never bigger. */
   HEALTH_BUG_SCALE: 1.02,
   HEALTH_SHELL: new BABYLON.Color3(0.05, 0.07, 0.04),
-  HEALTH_SPIKE: new BABYLON.Color3(1.0, 0.16, 0.1),
-  WALL_BUG_PLATE: new BABYLON.Color3(0.075, 0.05, 0.042),
-  WALL_BUG_RIM: new BABYLON.Color3(1.0, 0.46, 0.12),
-  WALL_BUG_SERRATION: new BABYLON.Color3(1.35, 0.36, 0.03),
+  /**
+   * Armed thorns: hot red, bright enough to bloom (danger language). Linear values with a
+   * tiny green share, so ACES tone mapping keeps them red instead of washing them salmon.
+   */
+  HEALTH_SPIKE: new BABYLON.Color3(1.8, 0.07, 0.035),
+  /** Armed glow + pulsing warning ring (replaces the green glow while the thorns are out). */
+  HEALTH_ARMED_GLOW: new BABYLON.Color3(1.0, 0.2, 0.08),
+  HEALTH_ARMED_GLOW_ALPHA: 0.32,
+  HEALTH_WARN_RING: new BABYLON.Color3(1.0, 0.16, 0.06),
+  /** Thorn fan: count, half-angle (radians) and lengths in bug-local units. */
+  HEALTH_THORN_COUNT: 7,
+  HEALTH_THORN_SPREAD: 1.15,
+  HEALTH_THORN_LONG: 0.98,
+  HEALTH_THORN_SHORT: 0.66,
+  /** Offset of the PLUS toward the safe half on spiked variants. */
+  HEALTH_PLUS_SAFE_SHIFT: 0.17,
+  /** Wall bug: near-black neutral plates (no warm albedo for berserk red light to turn brown). */
+  WALL_BUG_PLATE: new BABYLON.Color3(0.026, 0.022, 0.026),
+  /** Pale bone-amber rim: high value, low saturation, so it reads on teal AND red walls. */
+  WALL_BUG_RIM: new BABYLON.Color3(1.0, 0.84, 0.64),
+  WALL_BUG_RIM_INTENSITY: 0.95,
+  WALL_BUG_SERRATION: new BABYLON.Color3(1.55, 0.5, 0.06),
+  /** Serrations during berserk: hot yellow-orange so they pop above red walls. */
+  WALL_BUG_SERRATION_BERSERK: new BABYLON.Color3(2.3, 0.6, 0.07),
   WALL_BUG_GRIP: new BABYLON.Color3(0.34, 0.23, 0.11),
+  /** Hazard contour (inverted hull) around wall + spike bugs. */
+  HAZARD_CONTOUR: new BABYLON.Color3(0.86, 0.68, 0.48),
+  HAZARD_CONTOUR_BERSERK: new BABYLON.Color3(1.02, 0.8, 0.56),
+  WALL_BUG_CONTOUR_WIDTH: 0.12,
+  SPIKE_BUG_CONTOUR_WIDTH: 0.085,
   SPIKE_BUG_CARAPACE: new BABYLON.Color3(0.03, 0.028, 0.04),
   SPIKE_BUG_RIM: new BABYLON.Color3(0.6, 0.58, 1.0),
+  SPIKE_BUG_RIM_INTENSITY: 0.5,
   SPIKE_BUG_SPIKE: new BABYLON.Color3(1.5, 0.07, 0.05),
+  /** Needles during berserk: hotter red-orange so they never sink into a red wall. */
+  SPIKE_BUG_SPIKE_BERSERK: new BABYLON.Color3(2.3, 0.14, 0.05),
   SPIKE_BUG_EYE: new BABYLON.Color3(1.0, 0.58, 0.05),
   /**
    * Live hazards draw in their own rendering group (depth cleared before it), so a web
@@ -38,10 +76,17 @@ export const FAUNA_VISUAL = {
   HAZARD_RENDER_GROUP: 1
 } as const;
 
-/** Rig handles for the health-bug systems (rotor spin, spike visibility). */
+/** Rig handles for the health-bug systems (rotor spin, spike visibility, armed dressing). */
 export interface HealthBugVisualRig {
   rotor: BABYLON.TransformNode;
+  /** Thorns + warning ring; HealthBugSystem disables it once the thorns are disarmed. */
   spikes: BABYLON.TransformNode | null;
+  sac: BABYLON.Mesh;
+  plus: BABYLON.Mesh;
+  glow: BABYLON.Mesh;
+  warnRing: BABYLON.Mesh | null;
+  /** Per-bug phase offset so two armed bugs never pulse in lockstep. */
+  pulsePhase: number;
 }
 
 export function getHealthBugVisualRig(
@@ -61,12 +106,26 @@ interface FaunaSharedMaterials {
   hbGlow: BABYLON.StandardMaterial;
   hbSpike: BABYLON.PBRMaterial;
   hbPlus: BABYLON.PBRMaterial;
+  hbPlusArmed: BABYLON.PBRMaterial;
+  hbGlowArmed: BABYLON.StandardMaterial;
+  hbWarnRing: BABYLON.StandardMaterial;
   wallPlate: BABYLON.PBRMaterial;
+  wallRim: CharacterRimMaterialPlugin;
   wallSerration: BABYLON.PBRMaterial;
   wallGrip: BABYLON.StandardMaterial;
+  hazardContour: BABYLON.StandardMaterial;
   spikeBugCarapace: BABYLON.PBRMaterial;
+  spikeBugRim: CharacterRimMaterialPlugin;
   spikeBugEye: BABYLON.StandardMaterial;
   spikeBugSpike: BABYLON.PBRMaterial;
+}
+
+/** Shared fauna materials the dressing system drives (berserk heat, armed health bugs). */
+export type FaunaDressingHandles = Readonly<FaunaSharedMaterials>;
+
+/** Per-scene fauna materials (created on first use, shared by every bug). */
+export function getFaunaDressingHandles(scene: BABYLON.Scene): FaunaDressingHandles {
+  return getFaunaMaterials(scene);
 }
 
 /**
@@ -152,28 +211,50 @@ function getFaunaMaterials(scene: BABYLON.Scene): FaunaSharedMaterials {
 
   const hbSpike = emissivePBR("health_bug_spike_mat", scene, FAUNA_VISUAL.HEALTH_SPIKE);
   const hbPlus = emissivePBR("health_bug_plus_mat", scene, FAUNA_VISUAL.HEALTH_PLUS);
+  const hbPlusArmed = emissivePBR("health_bug_plus_armed_mat", scene, FAUNA_VISUAL.HEALTH_PLUS_ARMED);
+  const hbGlowArmed = createCharacterGlowMaterial(
+    "health_bug_glow_armed_mat",
+    scene,
+    getCharacterSoftGlowTexture(scene),
+    FAUNA_VISUAL.HEALTH_ARMED_GLOW,
+    FAUNA_VISUAL.HEALTH_ARMED_GLOW_ALPHA
+  );
+  const hbWarnRing = createCharacterGlowMaterial(
+    "health_bug_warn_ring_mat",
+    scene,
+    getCharacterHaloRingTexture(scene),
+    FAUNA_VISUAL.HEALTH_WARN_RING,
+    0.5
+  );
 
-  // Wall bug armour: warm umber plates, glossy, with an ember fresnel rim so the plates
-  // separate from the dark wall and the whole family reads "ember".
+  // Wall bug armour: near-black neutral plates (low metallic, so berserk-red light can't
+  // turn them brown) with a crisp pale bone-amber fresnel rim on every plate edge.
   const wallPlate = new BABYLON.PBRMaterial("wall_bug_plate_mat", scene);
   wallPlate.albedoColor = FAUNA_VISUAL.WALL_BUG_PLATE.clone();
-  wallPlate.metallic = 0.7;
-  wallPlate.roughness = 0.28;
+  wallPlate.metallic = 0.25;
+  wallPlate.roughness = 0.36;
   wallPlate.clearCoat.isEnabled = true;
-  wallPlate.clearCoat.intensity = 0.6;
-  wallPlate.clearCoat.roughness = 0.14;
-  wallPlate.emissiveColor = new BABYLON.Color3(0.035, 0.014, 0.006);
-  new CharacterRimMaterialPlugin(wallPlate, {
+  wallPlate.clearCoat.intensity = 0.45;
+  wallPlate.clearCoat.roughness = 0.16;
+  wallPlate.environmentIntensity = 0.35;
+  wallPlate.emissiveColor = new BABYLON.Color3(0.012, 0.008, 0.006);
+  const wallRim = new CharacterRimMaterialPlugin(wallPlate, {
     rimColor: FAUNA_VISUAL.WALL_BUG_RIM,
-    rimIntensity: 0.75,
-    rimPower: 2.4,
-    keyColor: new BABYLON.Color3(1.0, 0.78, 0.6),
-    keyIntensity: 0.14,
-    keyGlossPower: 26.0,
-    keyWrap: 0.2
+    rimIntensity: FAUNA_VISUAL.WALL_BUG_RIM_INTENSITY,
+    rimPower: 3.2,
+    keyColor: new BABYLON.Color3(1.0, 0.9, 0.78),
+    keyIntensity: 0.16,
+    keyGlossPower: 30.0,
+    keyWrap: 0.12
   });
   const wallSerration = emissivePBR("wall_bug_serration_mat", scene, FAUNA_VISUAL.WALL_BUG_SERRATION);
   const wallGrip = unlitStandard("wall_bug_grip_mat", scene, FAUNA_VISUAL.WALL_BUG_GRIP);
+
+  // Hazard contour: unlit inverted-hull line just outside the silhouette (front faces culled).
+  const hazardContour = unlitStandard("fauna_hazard_contour_mat", scene, FAUNA_VISUAL.HAZARD_CONTOUR);
+  hazardContour.backFaceCulling = true;
+  hazardContour.cullBackFaces = false;
+  hazardContour.fogEnabled = false;
 
   // Spike bug: glossy black with a cold steel-violet rim (no warm tones on the body), so the
   // hot-red needles are the only colour on it.
@@ -181,9 +262,9 @@ function getFaunaMaterials(scene: BABYLON.Scene): FaunaSharedMaterials {
   spikeBugCarapace.metallic = 0.9;
   spikeBugCarapace.roughness = 0.16;
   spikeBugCarapace.albedoColor = FAUNA_VISUAL.SPIKE_BUG_CARAPACE.clone();
-  new CharacterRimMaterialPlugin(spikeBugCarapace, {
+  const spikeBugRim = new CharacterRimMaterialPlugin(spikeBugCarapace, {
     rimColor: FAUNA_VISUAL.SPIKE_BUG_RIM,
-    rimIntensity: 0.5,
+    rimIntensity: FAUNA_VISUAL.SPIKE_BUG_RIM_INTENSITY,
     rimPower: 2.8,
     keyColor: new BABYLON.Color3(0.82, 0.84, 1.0),
     keyIntensity: 0.22,
@@ -204,10 +285,16 @@ function getFaunaMaterials(scene: BABYLON.Scene): FaunaSharedMaterials {
     hbGlow,
     hbSpike,
     hbPlus,
+    hbPlusArmed,
+    hbGlowArmed,
+    hbWarnRing,
     wallPlate,
+    wallRim,
     wallSerration,
     wallGrip,
+    hazardContour,
     spikeBugCarapace,
+    spikeBugRim,
     spikeBugEye,
     spikeBugSpike
   };
@@ -258,6 +345,47 @@ function buildSpike(
 function setRenderGroup(root: BABYLON.TransformNode, group: number): void {
   const meshes = root.getChildMeshes(false);
   for (let i = 0; i < meshes.length; i++) meshes[i].renderingGroupId = group;
+}
+
+/**
+ * Inverted-hull contour: a copy of `source` pushed out along its normals and drawn with
+ * front faces culled, so only a crisp line beyond the silhouette shows. One draw call.
+ */
+function buildContourHull(
+  source: BABYLON.Mesh,
+  name: string,
+  width: number,
+  material: BABYLON.Material
+): BABYLON.Mesh | null {
+  const positions = source.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+  const normals = source.getVerticesData(BABYLON.VertexBuffer.NormalKind);
+  const indices = source.getIndices();
+  if (!positions || !normals || !indices) return null;
+  const pushed = new Float32Array(positions.length);
+  for (let i = 0; i < positions.length; i++) pushed[i] = positions[i] + normals[i] * width;
+  const hull = new BABYLON.Mesh(name, source.getScene());
+  const vd = new BABYLON.VertexData();
+  vd.positions = pushed;
+  vd.normals = Float32Array.from(normals);
+  vd.indices = Uint32Array.from(indices);
+  vd.applyToMesh(hull, false);
+  hull.position.copyFrom(source.position);
+  hull.rotation.copyFrom(source.rotation);
+  hull.scaling.copyFrom(source.scaling);
+  hull.material = material;
+  hull.isPickable = false;
+  hull.receiveShadows = false;
+  hull.parent = source.parent;
+  return hull;
+}
+
+/** Unit direction (bug-local XY) a spiked health-bug variant points its thorns toward. */
+function spikedDirection(variant: HealthBugVariant): { x: number; y: number } {
+  if (variant === "SPIKED_TOP") return { x: 0, y: 1 };
+  if (variant === "SPIKED_BOTTOM") return { x: 0, y: -1 };
+  if (variant === "SPIKED_LEFT") return { x: -1, y: 0 };
+  if (variant === "SPIKED_RIGHT") return { x: 1, y: 0 };
+  return { x: 0, y: 0 };
 }
 
 /** Wall bug armour plates, head (cephalon) first: the bug crawls DOWN the wall. */
@@ -322,15 +450,21 @@ export class FaunaVisualFactory {
     body.parent = root;
     body.scaling.setAll(FAUNA_VISUAL.HEALTH_BUG_SCALE);
 
+    const sacY = -0.16;
+    const sacRZ = 0.47;
+    const spiked = variant !== "NORMAL";
+    const spikeDir = spikedDirection(variant);
+    // Spiked variants keep their PLUS on the safe half of the sac.
+    const plusX = -spikeDir.x * FAUNA_VISUAL.HEALTH_PLUS_SAFE_SHIFT;
+    const plusY = sacY - 0.02 - spikeDir.y * FAUNA_VISUAL.HEALTH_PLUS_SAFE_SHIFT;
+
     const glow = BABYLON.MeshBuilder.CreatePlane(`health_bug_glow_${id}`, { size: 2.5 }, scene);
     // Mid-plane: the body occludes the centre, so only a soft warm fringe shows.
     glow.position.set(0, -0.08, 0.12);
-    glow.material = mats.hbGlow;
+    glow.material = spiked ? mats.hbGlowArmed : mats.hbGlow;
     glow.isPickable = false;
     glow.parent = body;
 
-    const sacY = -0.16;
-    const sacRZ = 0.47;
     const abdomen = BABYLON.MeshBuilder.CreateSphere(
       `health_bug_core_${id}`,
       { diameterX: 1.06, diameterY: 1.16, diameterZ: sacRZ * 2, segments: 16 },
@@ -339,9 +473,10 @@ export class FaunaVisualFactory {
     abdomen.position.set(0, sacY, 0);
     abdomen.parent = body;
 
-    if (variant === "NORMAL") {
+    if (!spiked) {
       abdomen.material = mats.hbNectar;
     } else {
+      // Split sac: the red half faces the thorns, the green half is the safe side.
       abdomen.material = mats.hbSplit;
       if (variant === "SPIKED_TOP") {
         abdomen.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Z, Math.PI);
@@ -379,33 +514,33 @@ export class FaunaVisualFactory {
       { width: 0.66, height: 0.28, depth: 0.05 },
       scene
     );
-    borderH.position.set(0, sacY - 0.02, plusZ + 0.012);
+    borderH.position.set(plusX, plusY, plusZ + 0.012);
     const borderV = BABYLON.MeshBuilder.CreateBox(
       `health_bug_plus_border_v_${id}`,
       { width: 0.28, height: 0.66, depth: 0.05 },
       scene
     );
-    borderV.position.set(0, sacY - 0.02, plusZ + 0.012);
+    borderV.position.set(plusX, plusY, plusZ + 0.012);
     shellParts.push(borderH, borderV);
     const shell = mergeFaunaParts(shellParts, `health_bug_shell_${id}`);
     shell.material = mats.hbShell;
     shell.parent = body;
 
-    // The glowing PLUS: the pickup's icon (no hazard carries it).
+    // The glowing PLUS: the pickup's icon (no hazard carries it). Dim while thorns are armed.
     const plusH = BABYLON.MeshBuilder.CreateBox(
       `health_bug_plus_h_${id}`,
       { width: 0.52, height: 0.15, depth: 0.05 },
       scene
     );
-    plusH.position.set(0, sacY - 0.02, plusZ - 0.012);
+    plusH.position.set(plusX, plusY, plusZ - 0.012);
     const plusV = BABYLON.MeshBuilder.CreateBox(
       `health_bug_plus_v_${id}`,
       { width: 0.15, height: 0.52, depth: 0.05 },
       scene
     );
-    plusV.position.set(0, sacY - 0.02, plusZ - 0.012);
+    plusV.position.set(plusX, plusY, plusZ - 0.012);
     const plus = mergeFaunaParts([plusH, plusV], `health_bug_plus_${id}`);
-    plus.material = mats.hbPlus;
+    plus.material = spiked ? mats.hbPlusArmed : mats.hbPlus;
     plus.isPickable = false;
     plus.parent = body;
 
@@ -463,42 +598,68 @@ export class FaunaVisualFactory {
     blur.isPickable = false;
     blur.parent = rotorRoot;
 
+    // ── Armed thorns: a fan of long hot-red thorns (alternating long/short ranks, the
+    // spike bug's urchin language) radiating from the spiked side, plus a pulsing red
+    // warning ring. Both live in `spikes`, which vanishes once the thorns are disarmed. ──
     let spikeContainer: BABYLON.TransformNode | null = null;
-    if (variant !== "NORMAL") {
+    let warnRing: BABYLON.Mesh | null = null;
+    if (spiked) {
       spikeContainer = new BABYLON.TransformNode(`spikes_container_${id}`, scene);
       spikeContainer.parent = body;
       spikeContainer.position.set(0, sacY, 0);
 
-      const spikeCount = 7;
-      const baseDist = 0.6;
-      for (let s = 0; s < spikeCount; s++) {
-        const theta = -Math.PI / 2 + (s / (spikeCount - 1)) * Math.PI;
-
-        const spike = BABYLON.MeshBuilder.CreateCylinder(
-          `spike_${id}_${s}`,
-          { height: 0.58, diameterTop: 0.0, diameterBottom: 0.22, tessellation: 6 },
-          scene
+      const count = FAUNA_VISUAL.HEALTH_THORN_COUNT;
+      const spread = FAUNA_VISUAL.HEALTH_THORN_SPREAD;
+      const baseAng = Math.atan2(spikeDir.y, spikeDir.x);
+      const thorns: BABYLON.Mesh[] = [];
+      for (let k = 0; k < count; k++) {
+        const t = count > 1 ? k / (count - 1) : 0.5;
+        const ang = baseAng - spread + 2 * spread * t;
+        const dx = Math.cos(ang);
+        const dy = Math.sin(ang);
+        const long = k % 2 === 0;
+        const len = long ? FAUNA_VISUAL.HEALTH_THORN_LONG : FAUNA_VISUAL.HEALTH_THORN_SHORT;
+        // Rooted just inside the sac's ellipse so every thorn grows out of the body.
+        const rootR = 0.4;
+        thorns.push(
+          buildSpike(
+            `health_bug_thorn_${id}_${k}`,
+            scene,
+            dx * rootR,
+            dy * rootR * 1.08,
+            -0.04,
+            dx,
+            dy,
+            len,
+            long ? 0.26 : 0.2,
+            6,
+            0.75
+          )
         );
-        spike.material = mats.hbSpike;
-        spike.parent = spikeContainer;
-
-        if (variant === "SPIKED_TOP") {
-          spike.position.set(Math.sin(theta) * baseDist, Math.cos(theta) * baseDist, 0);
-          spike.rotation.z = -theta;
-        } else if (variant === "SPIKED_BOTTOM") {
-          spike.position.set(Math.sin(theta) * baseDist, -Math.cos(theta) * baseDist, 0);
-          spike.rotation.z = Math.PI + theta;
-        } else if (variant === "SPIKED_LEFT") {
-          spike.position.set(-Math.cos(theta) * baseDist, Math.sin(theta) * baseDist, 0);
-          spike.rotation.z = Math.PI / 2 - theta;
-        } else if (variant === "SPIKED_RIGHT") {
-          spike.position.set(Math.cos(theta) * baseDist, Math.sin(theta) * baseDist, 0);
-          spike.rotation.z = -Math.PI / 2 + theta;
-        }
       }
+      const thornMesh = mergeFaunaParts(thorns, `health_bug_thorns_${id}`);
+      thornMesh.material = mats.hbSpike;
+      thornMesh.isPickable = false;
+      thornMesh.parent = spikeContainer;
+
+      warnRing = BABYLON.MeshBuilder.CreatePlane(`health_bug_warn_ring_${id}`, { size: 2.7 }, scene);
+      // Shifted toward the thorns and set behind the body (z > 0) so the sac occludes its
+      // inner edge: a hot red arc that frames the dangerous side.
+      warnRing.position.set(spikeDir.x * 0.3, spikeDir.y * 0.3, 0.16);
+      warnRing.material = mats.hbWarnRing;
+      warnRing.isPickable = false;
+      warnRing.parent = spikeContainer;
     }
 
-    const rig: HealthBugVisualRig = { rotor: rotorRoot, spikes: spikeContainer };
+    const rig: HealthBugVisualRig = {
+      rotor: rotorRoot,
+      spikes: spikeContainer,
+      sac: abdomen,
+      plus,
+      glow,
+      warnRing,
+      pulsePhase: (id * 2.399) % (Math.PI * 2)
+    };
     root.metadata = { healthBugRig: rig };
 
     return root;
@@ -536,6 +697,14 @@ export class FaunaVisualFactory {
     const shell = mergeFaunaParts(plateMeshes, `wall_bug_shell_${id}`);
     shell.material = shared.wallPlate;
     shell.parent = bugRoot;
+    // Pale contour line around the whole armour: the bug's outline reads on any wall
+    // palette (dark teal or berserk red) by value alone.
+    buildContourHull(
+      shell,
+      `wall_bug_contour_${id}`,
+      FAUNA_VISUAL.WALL_BUG_CONTOUR_WIDTH,
+      shared.hazardContour
+    );
 
     // ── Antennae (head, bottom) + uropod tail prongs (top) ──
     const feelers: BABYLON.Mesh[] = [];
@@ -703,7 +872,7 @@ export class FaunaVisualFactory {
     const side = spikedSide === "RIGHT" ? 1 : -1;
     const legSide = -side;
 
-    // ── Narrow segmented body + long antennae ──
+    // ── Narrow segmented body (pale hazard contour around it) + long antennae ──
     const bodyParts: BABYLON.Mesh[] = [];
     for (let i = 0; i < SPIKE_BUG_SEGMENTS.length; i++) {
       const seg = SPIKE_BUG_SEGMENTS[i];
@@ -715,8 +884,19 @@ export class FaunaVisualFactory {
       part.position.set(0, seg.y, -i * 0.015);
       bodyParts.push(part);
     }
+    const body = mergeFaunaParts(bodyParts, `spike_bug_body_${id}`);
+    body.material = shared.spikeBugCarapace;
+    body.parent = bugRoot;
+    buildContourHull(
+      body,
+      `spike_bug_contour_${id}`,
+      FAUNA_VISUAL.SPIKE_BUG_CONTOUR_WIDTH,
+      shared.hazardContour
+    );
+
+    const antennaParts: BABYLON.Mesh[] = [];
     for (let s = -1; s <= 1; s += 2) {
-      bodyParts.push(
+      antennaParts.push(
         BABYLON.MeshBuilder.CreateTube(
           `spike_bug_antenna_${id}_${s}`,
           {
@@ -734,9 +914,9 @@ export class FaunaVisualFactory {
         )
       );
     }
-    const body = mergeFaunaParts(bodyParts, `spike_bug_body_${id}`);
-    body.material = shared.spikeBugCarapace;
-    body.parent = bugRoot;
+    const antennae = mergeFaunaParts(antennaParts, `spike_bug_antennae_${id}`);
+    antennae.material = shared.spikeBugCarapace;
+    antennae.parent = bugRoot;
 
     const eyeParts: BABYLON.Mesh[] = [];
     for (let s = -1; s <= 1; s += 2) {

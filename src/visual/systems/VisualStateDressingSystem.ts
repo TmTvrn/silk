@@ -13,16 +13,25 @@ import { SystemContext } from "../../core/engine/SystemContext";
 import { GameEvent } from "../../core/events/GameEvents";
 import {
   ActorCosmeticComponent,
+  HealthBugComponent,
   HealthComponent,
   WeaverAIComponent,
   TransformComponent,
   TraversalStateComponent
 } from "../../core/ecs/Components";
+import { EntityId } from "../../core/ecs/Entity";
 import { getPlayerLarvaRig, PLAYER_LARVA_VISUAL } from "../mesh/PlayerSilkVisualFactory";
+import {
+  FAUNA_VISUAL,
+  FaunaDressingHandles,
+  getFaunaDressingHandles,
+  getHealthBugVisualRig
+} from "../mesh/FaunaVisualFactory";
 import {
   getWeaverVisualRig,
   WEAVER_VISUAL_DRESSING,
-  WeaverPoseState
+  WeaverPoseState,
+  WeaverVisualRig
 } from "../mesh/WeaverVisualFactory";
 import { ARENA_CONFIG } from "../../core/engine/ArenaConfig";
 import { WeaverPoseDriver } from "./WeaverPoseDriver";
@@ -52,7 +61,24 @@ const DRESSING_TUNING = {
   BERSERK_RING_RATE: 0.85,
   /** Larva fling/impact visibility envelopes. */
   LARVA_LAUNCH_BLEND: 12.0,
-  LARVA_IMPACT_DECAY: 4.2
+  LARVA_IMPACT_DECAY: 4.2,
+  /** Flash envelope above which the wider ink outline hull is switched on. */
+  LARVA_FLASH_OUTLINE_ON: 0.12,
+  /** Hourglass wind-up pulse rate (rad/s): slow at the start, frantic right before release. */
+  HOURGLASS_RATE_MIN: 5.0,
+  HOURGLASS_RATE_MAX: 30.0,
+  /** Hourglass emissive gain: base, ramp with progress, pulse depth, release snap. */
+  HOURGLASS_GAIN_BASE: 1.0,
+  HOURGLASS_GAIN_RAMP: 1.7,
+  HOURGLASS_PULSE_MIN: 0.25,
+  HOURGLASS_PULSE_RAMP: 1.0,
+  HOURGLASS_SNAP_GAIN: 1.4,
+  /** Additive hourglass bloom alpha (calm = hidden). */
+  HOURGLASS_GLOW_BASE: 0.1,
+  HOURGLASS_GLOW_RAMP: 0.4,
+  /** Fauna berserk heat (serrations/needles flicker) and armed health-bug warning pulse. */
+  FAUNA_BERSERK_FLICKER_RATE: 9.0,
+  HEALTH_WARN_PULSE_RATE: 13.0
 } as const;
 
 const TELEGRAPH_HEX = "#dffe00";
@@ -60,6 +86,13 @@ const BERSERK_WINDUP_HEX = "#ff3b1f";
 /** Wind-up accent: acid lime normally, hot amber-white over the berserk red. */
 const WINDUP_LIME = new BABYLON.Color3(0.875, 0.996, 0.0);
 const WINDUP_BERSERK = new BABYLON.Color3(1.0, 0.72, 0.36);
+/**
+ * Hourglass during a berserk attack wind-up: hot red-orange (danger), not lime. Linear
+ * values with a small green share so ACES keeps it red-orange at high gain (not peach).
+ */
+const HOURGLASS_BERSERK_ATTACK = new BABYLON.Color3(1.0, 0.075, 0.014);
+/** Berserk resting hourglass: a deep crimson heartbeat, darker than the attack tell. */
+const HOURGLASS_BERSERK_IDLE = new BABYLON.Color3(0.62, 0.035, 0.03);
 
 export class VisualStateDressingSystem implements ISystem {
   readonly phase = SystemPhase.RenderSync;
@@ -81,6 +114,15 @@ export class VisualStateDressingSystem implements ISystem {
   private weaverFlash = 0.0;
   private berserkFlag = false;
   private berserkBlend = 0.0;
+
+  private hourglassPhase = 0.0;
+  private readonly _hourglassAccent = new BABYLON.Color3();
+  private faunaScene: BABYLON.Scene | null = null;
+  private faunaHandles: FaunaDressingHandles | null = null;
+  /** Bound once: per-frame health-bug dressing without a closure allocation. */
+  private readonly dressHealthBug = (id: EntityId, bug: HealthBugComponent): void => {
+    this.applyHealthBugDressing(id, bug);
+  };
 
   private weaverMaterialsNode: BABYLON.AbstractMesh | null = null;
   private weaverMaterials: BABYLON.PBRMaterial[] = [];
@@ -117,6 +159,13 @@ export class VisualStateDressingSystem implements ISystem {
       })
     );
     this._tracker.add(
+      this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        // The death burst is the brightest moment of the match: the larva gets the same
+        // dark backing + thick ink outline as a landed fling, so it never melts into it.
+        this.larvaImpact = 1.0;
+      })
+    );
+    this._tracker.add(
       this.context.broker.subscribe(GameEvent.GAME_STARTED, () => this.revealTitleLarva())
     );
     this._tracker.add(
@@ -128,6 +177,7 @@ export class VisualStateDressingSystem implements ISystem {
         this.playerFlash = 0.0;
         this.larvaLaunch = 0.0;
         this.larvaImpact = 0.0;
+        this.hourglassPhase = 0.0;
         this.applyWeaverBerserkVisibility(0.0);
         const rig = getWeaverVisualRig(
           this.context.visualQuery.getTransformNode(this.context.refs.weaver)
@@ -254,6 +304,7 @@ export class VisualStateDressingSystem implements ISystem {
   private updateAestheticDressing(dt: number): void {
     this.dressPlayer(dt);
     this.dressWeaver(dt);
+    this.dressFauna();
   }
 
   // ── Hero larva ─────────────────────────────────────────────────────────────
@@ -360,6 +411,14 @@ export class VisualStateDressingSystem implements ISystem {
     rig.backingMaterial.alpha = backingAlpha;
     const backingScale = 1.0 + impact * 0.3 + launch * 0.08;
     rig.backing.scaling.set(backingScale, backingScale, 1.0);
+
+    // White flashes (fling impact, damage, the death burst): the ink outline thickens so the
+    // pearl body keeps a hard dark edge and stays the highest-contrast shape on screen.
+    const flashOutline = Math.max(impact, this.playerFlash) > DRESSING_TUNING.LARVA_FLASH_OUTLINE_ON;
+    for (let i = 0; i < rig.flashOutlines.length; i++) {
+      const hull = rig.flashOutlines[i];
+      if (hull.isEnabled(false) !== flashOutline) hull.setEnabled(flashOutline);
+    }
 
     this.dressCocoon(
       dt,
@@ -535,18 +594,8 @@ export class VisualStateDressingSystem implements ISystem {
         binding.plugin.flashAmount = this.weaverFlash;
       }
 
-      // Hourglass: calm lavender -> accent while winding up; blazing red-orange in berserk,
-      // flaring hotter still during a berserk wind-up.
-      const calm = WEAVER_VISUAL_DRESSING.MARKING_CALM;
       const tA = Math.min(1, accentAmt);
-      this._scratchColorB.set(
-        calm.r + (accent.r * 0.95 - calm.r) * tA,
-        calm.g + (accent.g * 0.95 - calm.g) * tA,
-        calm.b + (accent.b * 0.95 - calm.b) * tA
-      );
-      const hot = (1.5 + 1.1 * beat) * (1.0 + 0.5 * tA);
-      this._scratchColor.set(berserkColor.r * hot, berserkColor.g * hot, berserkColor.b * hot);
-      BABYLON.Color3.LerpToRef(this._scratchColorB, this._scratchColor, b * (1.0 - 0.35 * tA), rig.markingMaterial.emissiveColor);
+      this.dressHourglass(rig, dt, prog, snap, tA, b, beat);
 
       // Claw tips: dim cold violet at rest, accent-hot while winding up.
       const clawCalm = WEAVER_VISUAL_DRESSING.CLAW_CALM;
@@ -697,6 +746,135 @@ export class VisualStateDressingSystem implements ISystem {
       headRot - sway * 0.28,
       thSX,
       thSY
+    );
+  }
+
+  /**
+   * The hourglass is the strongest wind-up tell: calm lavender at rest (a slow deep-red
+   * heartbeat in berserk); while an attack winds up it turns acid lime (hot red-orange for
+   * berserk attacks), glowing brighter and pulsing faster as telegraphProgress nears 1,
+   * with a soft additive bloom over it, and flashes through the release snap.
+   */
+  private dressHourglass(
+    rig: WeaverVisualRig,
+    dt: number,
+    prog: number,
+    snap: number,
+    tA: number,
+    berserk: number,
+    beat: number
+  ): void {
+    const T = DRESSING_TUNING;
+    const p = Math.max(0, Math.min(1, prog));
+    const rate = T.HOURGLASS_RATE_MIN + (T.HOURGLASS_RATE_MAX - T.HOURGLASS_RATE_MIN) * p * p;
+    this.hourglassPhase = (this.hourglassPhase + dt * rate) % (Math.PI * 2);
+    const pulse = 0.5 + 0.5 * Math.sin(this.hourglassPhase);
+
+    // Rest colour: calm lavender, or a deep-red heartbeat in berserk (dimmer than the
+    // attack tell, so a berserk wind-up still reads as a change).
+    const calm = WEAVER_VISUAL_DRESSING.MARKING_CALM;
+    const idle = HOURGLASS_BERSERK_IDLE;
+    const idleHot = 0.85 + 0.55 * beat;
+    this._scratchColorB.set(
+      calm.r + (idle.r * idleHot - calm.r) * berserk,
+      calm.g + (idle.g * idleHot - calm.g) * berserk,
+      calm.b + (idle.b * idleHot - calm.b) * berserk
+    );
+
+    // Attack tell: lime -> red-orange with berserk, brighter + faster towards release.
+    BABYLON.Color3.LerpToRef(WINDUP_LIME, HOURGLASS_BERSERK_ATTACK, berserk, this._hourglassAccent);
+    const gain =
+      T.HOURGLASS_GAIN_BASE +
+      T.HOURGLASS_GAIN_RAMP * p +
+      (T.HOURGLASS_PULSE_MIN + T.HOURGLASS_PULSE_RAMP * p) * pulse * (p > 0 ? 1 : 0) +
+      T.HOURGLASS_SNAP_GAIN * Math.min(1, snap);
+    const accent = this._hourglassAccent;
+    this._scratchColor.set(accent.r * gain, accent.g * gain, accent.b * gain);
+    BABYLON.Color3.LerpToRef(this._scratchColorB, this._scratchColor, tA, rig.markingMaterial.emissiveColor);
+
+    // Additive bloom over the hourglass (hidden while calm).
+    const glowAlpha =
+      tA * (T.HOURGLASS_GLOW_BASE + T.HOURGLASS_GLOW_RAMP * p) * (0.65 + 0.35 * pulse) +
+      Math.min(1, snap) * 0.35;
+    const glowOn = glowAlpha > 0.01;
+    if (rig.hourglassGlow.isEnabled(false) !== glowOn) rig.hourglassGlow.setEnabled(glowOn);
+    if (glowOn) {
+      rig.hourglassGlowMaterial.emissiveColor.copyFrom(accent);
+      rig.hourglassGlowMaterial.alpha = Math.min(0.85, glowAlpha);
+      const s = 0.9 + 0.3 * p + 0.12 * pulse * p;
+      rig.hourglassGlow.scaling.set(s, s, 1.0);
+    }
+  }
+
+  // ── Fauna ──────────────────────────────────────────────────────────────────
+  /**
+   * Berserk heat on the shared hazard materials (wall-bug serrations, spike-bug needles,
+   * hazard contour and rims brighten so they never sink into a red wall) and the armed /
+   * disarmed state of spiked health bugs.
+   */
+  private dressFauna(): void {
+    const scene = this.context.visualQuery.getScene();
+    if (!scene) return;
+    if (this.faunaScene !== scene || !this.faunaHandles) {
+      this.faunaScene = scene;
+      this.faunaHandles = getFaunaDressingHandles(scene);
+    }
+    const h = this.faunaHandles;
+    const V = FAUNA_VISUAL;
+    const b = this.berserkBlend;
+    const flicker =
+      1.0 + b * 0.18 * Math.sin(this.visualClock * DRESSING_TUNING.FAUNA_BERSERK_FLICKER_RATE);
+
+    this.lerpScaledTo(V.WALL_BUG_SERRATION, V.WALL_BUG_SERRATION_BERSERK, b, flicker, h.wallSerration.emissiveColor);
+    this.lerpScaledTo(V.SPIKE_BUG_SPIKE, V.SPIKE_BUG_SPIKE_BERSERK, b, flicker, h.spikeBugSpike.emissiveColor);
+    this.lerpScaledTo(V.HAZARD_CONTOUR, V.HAZARD_CONTOUR_BERSERK, b, 1.0, h.hazardContour.emissiveColor);
+    h.wallRim.rimIntensity = V.WALL_BUG_RIM_INTENSITY * (1.0 + 0.45 * b);
+    h.spikeBugRim.rimIntensity = V.SPIKE_BUG_RIM_INTENSITY * (1.0 + 0.9 * b);
+
+    // Armed health bugs: thorns + warning ring pulse together (hot, fast: "don't touch").
+    const warnPulse = 0.5 + 0.5 * Math.sin(this.visualClock * DRESSING_TUNING.HEALTH_WARN_PULSE_RATE);
+    const spikeGain = 0.85 + 0.3 * warnPulse;
+    h.hbSpike.emissiveColor.set(
+      V.HEALTH_SPIKE.r * spikeGain,
+      V.HEALTH_SPIKE.g * spikeGain,
+      V.HEALTH_SPIKE.b * spikeGain
+    );
+    const bugs = this.context.stores.get<HealthBugComponent>("healthBug");
+    if (bugs) bugs.forEach(this.dressHealthBug);
+  }
+
+  private applyHealthBugDressing(id: EntityId, bug: HealthBugComponent): void {
+    const h = this.faunaHandles;
+    if (!h || bug.variant === "NORMAL") return;
+    const rig = getHealthBugVisualRig(this.context.visualQuery.getTransformNode(id));
+    if (!rig) return;
+    const armed = !bug.spikesDisarmed;
+    // Disarmed: the bug is a plain pickup again (full green sac, bright PLUS, green glow).
+    const sacMat = armed ? h.hbSplit : h.hbNectar;
+    if (rig.sac.material !== sacMat) rig.sac.material = sacMat;
+    const plusMat = armed ? h.hbPlusArmed : h.hbPlus;
+    if (rig.plus.material !== plusMat) rig.plus.material = plusMat;
+    const glowMat = armed ? h.hbGlowArmed : h.hbGlow;
+    if (rig.glow.material !== glowMat) rig.glow.material = glowMat;
+    if (armed && rig.warnRing) {
+      const u = 0.5 + 0.5 * Math.sin(this.visualClock * DRESSING_TUNING.HEALTH_WARN_PULSE_RATE + rig.pulsePhase);
+      const ringScale = 0.86 + 0.2 * u;
+      rig.warnRing.scaling.set(ringScale, ringScale, 1.0);
+      rig.warnRing.visibility = 0.4 + 0.6 * u;
+    }
+  }
+
+  private lerpScaledTo(
+    a: BABYLON.Color3,
+    b: BABYLON.Color3,
+    t: number,
+    gain: number,
+    out: BABYLON.Color3
+  ): void {
+    out.set(
+      (a.r + (b.r - a.r) * t) * gain,
+      (a.g + (b.g - a.g) * t) * gain,
+      (a.b + (b.b - a.b) * t) * gain
     );
   }
 

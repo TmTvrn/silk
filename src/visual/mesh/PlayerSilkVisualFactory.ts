@@ -13,8 +13,11 @@ import {
  * ARENA_CONFIG.ENTITY.PLAYER_RADIUS / PLAYER_HEIGHT).
  */
 export const PLAYER_LARVA_VISUAL = {
-  /** Visual enlargement over the gameplay capsule so the hero reads at 720x1280 and 1280x800. */
-  SCALE: 1.28,
+  /**
+   * Visual enlargement over the gameplay capsule so the hero reads at 720x1280 and 1280x800
+   * (the hurtbox is unchanged).
+   */
+  SCALE: 1.4,
   BODY_ALBEDO: new BABYLON.Color3(0.94, 0.91, 0.84),
   HEAD_ALBEDO: new BABYLON.Color3(0.97, 0.94, 0.88),
   /** Self-illumination floor so the pearl body never sinks into the dark shaft. */
@@ -30,8 +33,14 @@ export const PLAYER_LARVA_VISUAL = {
    * Inverted-hull ink outline (local units, pushed along the normals): a crisp near-black
    * silhouette line so the pearl body reads against white bursts, the reticle and bloom.
    */
-  OUTLINE_WIDTH: 0.1,
+  OUTLINE_WIDTH: 0.11,
   OUTLINE_COLOR: new BABYLON.Color3(0.016, 0.006, 0.04),
+  /**
+   * Flash outline: a second, wider ink hull switched on through white flashes (fling impact,
+   * damage, the Weaver's death burst) so the hero stays the highest-contrast shape on screen.
+   */
+  OUTLINE_FLASH_WIDTH: 0.2,
+  OUTLINE_FLASH_COLOR: new BABYLON.Color3(0.0, 0.0, 0.006),
   /**
    * The larva renders in its own rendering group (depth cleared before it), so impact
    * bursts, sparks and overlays drawn in group 0 can never swallow the hero.
@@ -65,11 +74,23 @@ export interface PlayerLarvaRig {
   backing: BABYLON.Mesh;
   backingMaterial: BABYLON.StandardMaterial;
   outlineMaterial: BABYLON.StandardMaterial;
+  /** Wider ink hulls, disabled until a flash envelope turns them on. */
+  flashOutlines: BABYLON.Mesh[];
   cocoonRoot: BABYLON.TransformNode;
   cocoonLayers: BABYLON.Mesh[];
   cocoonStrandMaterial: BABYLON.StandardMaterial;
   cocoonShell: BABYLON.Mesh;
   cocoonShellMaterial: BABYLON.StandardMaterial;
+}
+
+/**
+ * Larva-local Y of the head centre (where the tether strand enters the larva), derived from
+ * the same proportions decoratePlayerSilkVisual builds with.
+ */
+export function getLarvaHeadCenterY(height: number, radius: number): number {
+  const S = PLAYER_LARVA_VISUAL.SCALE;
+  const headR = radius * S * 0.84;
+  return (height * S) / 2 - headR * 0.92;
 }
 
 export function getPlayerLarvaRig(node: BABYLON.Node | null | undefined): PlayerLarvaRig | null {
@@ -327,6 +348,19 @@ export async function decoratePlayerSilkVisual(
   const headHull = buildOutlineHull(head, "player_larva_outline_head", outlineW, outlineMat, scene);
   if (headHull) headHull.parent = pMesh;
 
+  const flashOutlineMat = outlineMat.clone("playerFlashOutlineMat");
+  flashOutlineMat.emissiveColor = PLAYER_LARVA_VISUAL.OUTLINE_FLASH_COLOR.clone();
+  const flashW = PLAYER_LARVA_VISUAL.OUTLINE_FLASH_WIDTH;
+  const flashOutlines: BABYLON.Mesh[] = [];
+  const flashBody = buildOutlineHull(body, "player_larva_flash_outline_body", flashW, flashOutlineMat, scene);
+  const flashHead = buildOutlineHull(head, "player_larva_flash_outline_head", flashW, flashOutlineMat, scene);
+  if (flashBody) flashOutlines.push(flashBody);
+  if (flashHead) flashOutlines.push(flashHead);
+  for (let i = 0; i < flashOutlines.length; i++) {
+    flashOutlines[i].parent = pMesh;
+    flashOutlines[i].setEnabled(false);
+  }
+
   // Big dark Knight-style eyes facing the camera (-Z).
   for (let side = -1; side <= 1; side += 2) {
     const eye = BABYLON.MeshBuilder.CreateSphere(
@@ -528,6 +562,7 @@ export async function decoratePlayerSilkVisual(
     backing,
     backingMaterial: backingMat,
     outlineMaterial: outlineMat,
+    flashOutlines,
     cocoonRoot,
     cocoonLayers,
     cocoonStrandMaterial: strandMat,

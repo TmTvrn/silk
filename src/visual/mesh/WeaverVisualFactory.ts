@@ -107,6 +107,9 @@ export interface WeaverVisualRig {
   eyeMaterial: BABYLON.PBRMaterial;
   eyes: BABYLON.Mesh[];
   markingMaterial: BABYLON.PBRMaterial;
+  /** Additive glow over the hourglass: the wind-up tell's bloom (hidden while calm). */
+  hourglassGlow: BABYLON.Mesh;
+  hourglassGlowMaterial: BABYLON.StandardMaterial;
   crackMaterial: BABYLON.PBRMaterial;
   cracks: BABYLON.Mesh[];
   auraGlow: BABYLON.Mesh;
@@ -776,6 +779,26 @@ export async function decorateWeaverVisual(
   hourglass.isPickable = false;
   hourglass.parent = abdomen;
 
+  // Wind-up bloom: a soft additive glow just in front of the hourglass, driven by the
+  // dressing system (brighter and faster-pulsing as the attack nears release).
+  const hourglassGlowMat = createCharacterGlowMaterial(
+    "weaverHourglassGlowMat",
+    scene,
+    getCharacterSoftGlowTexture(scene),
+    new BABYLON.Color3(0.875, 0.996, 0.0),
+    0.0
+  );
+  const hourglassGlow = BABYLON.MeshBuilder.CreatePlane(
+    "weaver_hourglass_glow",
+    { width: radius * 0.8, height: radius * 1.0 },
+    scene
+  );
+  hourglassGlow.position.copyFrom(abdomenPoint(0, hgCenter, 0.1));
+  hourglassGlow.material = hourglassGlowMat;
+  hourglassGlow.isPickable = false;
+  hourglassGlow.parent = abdomen;
+  hourglassGlow.setEnabled(false);
+
   // Berserk cracks: jagged glowing veins radiating from the hourglass and across the thorax.
   const crackMat = new BABYLON.PBRMaterial("weaverCrackMat", scene);
   crackMat.unlit = true;
@@ -923,6 +946,8 @@ export async function decorateWeaverVisual(
     eyeMaterial: eyeMat,
     eyes: eyeMeshes,
     markingMaterial: markingMat,
+    hourglassGlow,
+    hourglassGlowMaterial: hourglassGlowMat,
     crackMaterial: crackMat,
     cracks,
     auraGlow,

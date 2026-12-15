@@ -12,7 +12,14 @@ import { GameEvent } from "../../core/events/GameEvents";
 import { GlowRibbon } from "./GlowRibbon";
 import { GlowSpriteBatch } from "./GlowSpriteBatch";
 import { TetherStrandRibbons } from "../../visual/mesh/TetherStrandRibbons";
+import { getLarvaHeadCenterY } from "../../visual/mesh/PlayerSilkVisualFactory";
 import * as BABYLON from "@babylonjs/core";
+
+/** Larva-local Y where the strand enters the larva (its scaled head centre). */
+const LARVA_TETHER_ATTACH_Y = getLarvaHeadCenterY(
+  ARENA_CONFIG.ENTITY.PLAYER_HEIGHT,
+  ARENA_CONFIG.ENTITY.PLAYER_RADIUS
+);
 
 /** Tension stage thresholds (mirrors the HUD tension bar stages). */
 const STAGE2_TENSION = 0.427;
@@ -410,12 +417,12 @@ export class TetherVisualizerSystem implements ISystem {
       const parent = pNode.parent;
       if (parent instanceof BABYLON.TransformNode) parent.computeWorldMatrix(true);
       const world = pNode.computeWorldMatrix(true);
-      this.localHeadTop.set(0, ARENA_CONFIG.ENTITY.PLAYER_HEIGHT * 0.42, 0);
+      this.localHeadTop.set(0, LARVA_TETHER_ATTACH_Y, 0);
       BABYLON.Vector3.TransformCoordinatesToRef(this.localHeadTop, world, this.scratchPlayer);
     } else {
       const px = pTrans.prevX + (pTrans.x - pTrans.prevX) * alpha;
       const py = pTrans.prevY + (pTrans.y - pTrans.prevY) * alpha;
-      this.scratchPlayer.set(px, py + ARENA_CONFIG.ENTITY.PLAYER_HEIGHT * 0.42, 0);
+      this.scratchPlayer.set(px, py + LARVA_TETHER_ATTACH_Y, 0);
     }
   }
 
