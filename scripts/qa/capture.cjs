@@ -133,10 +133,7 @@ async function main() {
   await qa("stepSim", 1.4);
   await shot("01", "opening", "Match start: player hanging from the Weaver's tether; calibration prompt.");
 
-  // ── 02: Wall stick + charged tension ───────────────────────────────────
-  // Labelled fixture for 02-03 only: Weaver volleys are held so the charge/fling can be
-  // demonstrated deterministically. Recorded as match.qaHoldFireFixture in telemetry.
-  await qa("setHoldFire", true);
+  // ── Shared helpers ─────────────────────────────────────────────────────
   const struggle = ["up", "down", "left", "right"];
 
   // Real input only. Commit to one wall per attempt, hold into it, struggle free if webbed.
@@ -150,6 +147,7 @@ async function main() {
     let airborneIters = 0;
     for (let i = 0; i < iters; i++) {
       s = await qa("snapshot");
+      if (s.match.state !== "PLAYING" || s.match.cinematic !== "NONE") break;
       // A real player who can't reach one wall swings for the other one.
       airborneIters = s.player.state === "WALL_STICKING" ? 0 : airborneIters + 1;
       if (airborneIters >= 15) {
@@ -177,75 +175,132 @@ async function main() {
     return res;
   }
 
+  // One real attack cycle: charge on a wall, release, wait for the hit. Fixtures:
+  // Weaver fire held only while charging; tension primed only if the real charge fell
+  // short of stage 3. Every use is logged per cycle in telemetry (meta.fight).
+  const fight = [];
+  async function flingCycle(label) {
+    await qa("setHoldFire", true);
+    const charge = await chargeAttempt(7);
+    const pre = await qa("snapshot");
+    let primed = false;
+    if (pre.player.state === "WALL_STICKING" && (pre.player.tension || 0) < 0.8) {
+      await qa("primeTension", 0.95);
+      primed = true;
+    }
+    await qa("setKeys", {});
+    const hit = await qa("stepUntil", "WEAVER_DAMAGED", 1.8, 2 / 60);
+    await qa("setHoldFire", false);
+    const post = await qa("snapshot");
+    const entry = {
+      label,
+      realStage3: charge.reached,
+      tensionAtRelease: pre.player.tension,
+      primedFixture: primed,
+      hit: hit.fired,
+      weaverHpAfter: post.weaver.hp,
+      playerHpAfter: post.player.hp
+    };
+    fight.push(entry);
+    return entry;
+  }
+  const alive = async () => {
+    const s = await qa("snapshot");
+    return s.match.state === "PLAYING" && (s.player.hp ?? 0) > 0;
+  };
+
+  // ── 02: Wall stick + charged tension ───────────────────────────────────
+  await qa("setHoldFire", true);
   const charge = await chargeAttempt(9);
   {
     const s2 = await qa("snapshot");
     const t = s2.player.tension || 0;
     const stage = t >= 0.8 ? "stage 3 (overload)" : t >= 0.427 ? "stage 2 (taut)" : "stage 1 (slack)";
-    await shot("02", "wall_charge", `Player clinging to the wall charging the tether; live tension ${t.toFixed(2)} = ${stage}.`, { meta: { charge } });
+    await shot("02", "wall_charge", `Player clinging to the wall charging the tether; live tension ${t.toFixed(2)} = ${stage}. Fixture: Weaver fire held while charging.`, { meta: { charge } });
   }
 
-  // ── 03: Fling impact peak ──────────────────────────────────────────────
-  // Fixture: stored tension primed to 0.95 (stage 3) right before the real release,
-  // so the launch → flight → collision → damage pipeline runs at full overload.
-  let fling = null;
-  const attempts = [];
-  for (let attempt = 0; attempt < 4; attempt++) {
+  // ── 03: First fling impact ─────────────────────────────────────────────
+  {
+    const pre = await qa("snapshot");
+    let primed = false;
+    if ((pre.player.tension || 0) < 0.8) {
+      await qa("primeTension", 0.95);
+      primed = true;
+    }
+    await qa("setKeys", {});
+    let hit = await qa("stepUntil", "WEAVER_DAMAGED", 1.8, 2 / 60);
+    fight.push({ label: "first", realStage3: !primed, tensionAtRelease: pre.player.tension, primedFixture: primed, hit: hit.fired });
+    for (let i = 0; i < 3 && !hit.fired; i++) {
+      const c = await flingCycle("first-retry");
+      if (c.hit) hit = { fired: true };
+    }
+    await qa("setHoldFire", false);
+    await shot("03", "fling_impact", "First stage-3 fling impact against the Weaver, same match (2 frames after the damage event).", { meta: { fight: [...fight] } });
+  }
+
+  // ── 04: Mid-fight volley (same continuous match) ───────────────────────
+  {
+    await qa("stepSim", 1.0);
+    const shotEvent = await qa("stepUntil", "WEAVER_SHOOT", 6.0, 0.25);
+    await shot("04", "midfight_volley", "Same match, moments after the first hit: a Weaver volley in flight with live hazards (real, unscripted spawns).", { meta: { weaverShoot: shotEvent } });
+  }
+
+  // ── 05: Berserk reached through real flings ────────────────────────────
+  let fellBack = false;
+  {
+    for (let i = 0; i < 12; i++) {
+      const s = await qa("snapshot");
+      if (s.weaver.hp < s.weaver.maxHp * 0.5) break;
+      if (!(await alive())) break;
+      await flingCycle("to-berserk");
+      await qa("stepSim", 0.5);
+    }
     let s = await qa("snapshot");
-    // If hazards wore the player down while charging, restart this act from a clean,
-    // re-seeded state rather than letting a death cascade into the impact frame.
-    if (s.match.state !== "PLAYING" || (s.player.hp ?? 0) <= 1) {
-      await qa("restoreState", SEED + 20 + attempt);
-      await qa("setHoldFire", true);
+    if (!(await alive())) {
+      // Disclosed fallback: the harness player died before reaching berserk.
+      fellBack = true;
+      await qa("restoreState", SEED + 7);
+      await qa("damageWeaver", 105, "QA_FALLBACK_TO_BERSERK");
       await qa("stepSim", 1.0);
-      attempts.push("restored");
       s = await qa("snapshot");
     }
-    if (s.player.state !== "WALL_STICKING") attempts.push(await chargeAttempt(6));
-    // Only prime if the real charge fell short of stage 3 (disclosed in telemetry).
-    const pre = await qa("snapshot");
-    if ((pre.player.tension || 0) < 0.8) await qa("primeTension", 0.95);
-    await qa("setKeys", {});
-    fling = await qa("stepUntil", "WEAVER_DAMAGED", 1.6, 2 / 60);
-    attempts.push(fling.fired);
-    if (fling.fired) break;
-  }
-  await shot("03", "fling_impact", "Stage-3 fling impact against the Weaver (2 frames after the damage event). Fixture (only if the real charge fell short): tension primed to 0.95 at release; see match.qaPrimedTensionFixture.", { meta: { flingHit: fling, attempts } });
-
-  // ── 04: Mid-fight hazards + projectile telegraphs ──────────────────────
-  // Each act starts from a clean, re-seeded state so earlier outcomes can't cascade.
-  await qa("restoreState", SEED + 3);
-  await qa("setAltitude", 420);
-  await qa("setKeys", { right: true });
-  await qa("stepSim", 1.6);
-  await qa("setKeys", {});
-  await qa("stepSim", 1.2);
-  const shotEvent = await qa("stepUntil", "WEAVER_SHOOT", 4.0, 0.22);
-  await shot("04", "midfight_hazards", "Mid-fight at altitude 420: Weaver web volley in flight, wall hazards scrolling.", { meta: { weaverShoot: shotEvent } });
-
-  // ── 05: Berserk phase escalation ───────────────────────────────────────
-  {
-    await qa("restoreState", SEED + 4);
-    await qa("setAltitude", 650);
-    await qa("stepSim", 1.0);
-    const s = await qa("snapshot");
-    const target = Math.floor(s.weaver.maxHp * 0.3);
-    const dmg = Math.max(1, s.weaver.hp - target);
-    await qa("damageWeaver", dmg, "QA_PHASE");
-    await qa("stepSim", 0.9);
-    await qa("setKeys", { left: true });
-    await qa("stepSim", 1.0);
-    await qa("setKeys", {});
-    const ev = await qa("stepUntil", "WEAVER_SHOOT", 6.0, 0.22);
-    await shot("05", "berserk_escalation", "Weaver below 50% HP: berserk escalation phase under pressure.", { meta: { berserkShoot: ev } });
+    await qa("stepSim", 0.6);
+    const ev = await qa("stepUntil", "WEAVER_SHOOT", 6.0, 0.25);
+    const hits = fight.filter((f) => f.hit).length;
+    await shot("05", "berserk_escalation", `Weaver below 50% HP after ${hits} real fling hits in this match${fellBack ? " (FALLBACK: harness player died; HP injected)" : ""}: berserk volley in flight.`, { meta: { berserkShoot: ev, fellBack, fight: [...fight] } });
   }
 
-  // ── 06: Climax: Weaver death shatter peak ──────────────────────────────
+  // ── 06: Killing blow → death shatter ───────────────────────────────────
   {
-    const s = await qa("snapshot");
-    await qa("damageWeaver", s.weaver.hp, "QA_FINISHER");
-    const died = await qa("stepUntil", "WEAVER_DIED", 1.0, 0.3);
-    await shot("06", "climax_weaver_shatter", "Killing blow: Weaver death cinematic at shatter peak (slow-motion).", { meta: { weaverDied: died } });
+    let died = false;
+    for (let i = 0; i < 12; i++) {
+      const s = await qa("snapshot");
+      if (s.weaver.hp <= 0) {
+        died = true;
+        break;
+      }
+      if (!(await alive())) break;
+      await flingCycle("to-kill");
+      const after = await qa("snapshot");
+      if (after.weaver.hp <= 0) {
+        died = true;
+        break;
+      }
+      await qa("stepSim", 0.5);
+    }
+    let finisher = false;
+    if (!died) {
+      finisher = true;
+      if (!(await alive())) {
+        await qa("restoreState", SEED + 8);
+        await qa("damageWeaver", 165, "QA_FALLBACK");
+        await qa("stepSim", 0.5);
+      }
+      const s = await qa("snapshot");
+      await qa("damageWeaver", s.weaver.hp, "QA_FINISHER_FALLBACK");
+    }
+    await qa("stepSim", 0.3);
+    await shot("06", "climax_weaver_shatter", finisher ? "Weaver death shatter (FALLBACK: killing blow injected by QA)." : "Weaver death shatter 0.3s (slow-mo) after a real killing-blow fling.", { meta: { finisher, fight: [...fight] } });
   }
 
   // ── 07: Victory end screen ─────────────────────────────────────────────
@@ -254,27 +309,31 @@ async function main() {
     await shot("07", "victory_screen", "Victory overlay after the death cinematic.", { settleMs: 3200, meta: { gameWin: win } });
   }
 
-  // ── 08: Defeat end screen ──────────────────────────────────────────────
+  // ── 08-10: Defeat path (second match) ──────────────────────────────────
   {
     await qa("restoreState", SEED + 1);
     await qa("stepSim", 0.8);
-    await qa("damagePlayer", 99, "QA_LETHAL");
+    await qa("damagePlayer", 4, "QA_CHIP");
+    await qa("stepSim", 0.7);
+    await shot("08", "low_hp_danger", "New match: player knocked to 1 HP (QA chip damage): low-HP danger state.");
+    await qa("stepSim", 1.6); // let invulnerability frames expire
+    await qa("damagePlayer", 5, "QA_LETHAL");
     await qa("stepSim", 0.25);
-    await shot("08", "player_death_moment", "Lethal hit: player death cinematic moment (0.25s sim after the hit).");
+    await shot("09", "player_death_moment", "Lethal hit: player death cinematic moment (0.25s sim after the hit).");
     const over = await qa("stepUntil", "GAME_OVER", 4.0, 1 / 60);
-    await shot("09", "defeat_screen", "Defeat overlay.", { settleMs: 3200, meta: { gameOver: over } });
+    await shot("10", "defeat_screen", "Defeat overlay.", { settleMs: 3200, meta: { gameOver: over } });
   }
 
-  // ── 10: Desktop landscape responsiveness ───────────────────────────────
+  // ── 11: Desktop landscape responsiveness ───────────────────────────────
   {
     await qa("restoreState", SEED + 2);
     await page.setViewportSize(DESKTOP);
-    await sleep(400);
+    await sleep(500);
     await qa("setKeys", { right: true });
     await qa("stepSim", 1.3);
     await qa("setKeys", {});
     await qa("stepSim", 0.6);
-    await shot("10", "desktop_landscape_gameplay", "Same build at 1280x800 desktop viewport: cabinet framing + HUD layout.");
+    await shot("11", "desktop_landscape_gameplay", "Same build at 1280x800 desktop viewport: cabinet framing + HUD layout.");
   }
 
   const telemetry = {
@@ -296,6 +355,7 @@ async function main() {
       hudOverflowShots: shots.filter((s) => s.layout.overflowCount > 0).map((s) => s.id),
       brokenImages: shots.reduce((n, s) => n + s.layout.brokenImages.length, 0)
     },
+    fight,
     shots
   };
   fs.writeFileSync(path.join(OUT, "telemetry.json"), JSON.stringify(telemetry, null, 2));

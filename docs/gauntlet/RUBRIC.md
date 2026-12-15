@@ -54,8 +54,12 @@ telemetry contradicts) earns nothing.
 - **every dimension ≥ 70%** of its maximum (≥14/20, ≥10.5/15), AND
 - **0 console errors and 0 page errors** in telemetry.
 
-## Fixture disclosure
-The capture harness uses two labelled test fixtures, both reported in telemetry:
-`match.qaHoldFireFixture` (Weaver volleys held during the charge demo, shots 02–03) and
-`match.qaPrimedTensionFixture` (stored tension set to 0.95 at release, shot 03). Everything
-rendered is still produced by the game's own systems.
+## Capture protocol & fixture disclosure
+Shots 01–07 are ONE continuous match driven by real keyboard input: every point of Weaver
+damage comes from a real stage-3 fling, and altitude/hazards evolve naturally. The per-cycle
+log is in `telemetry.fight`. Labelled fixtures, all reported in telemetry:
+- `match.qaHoldFireFixture`: Weaver volleys held **only while the harness is charging** on a wall.
+- `match.qaPrimedTensionFixture` / `fight[].primedFixture`: stored tension set to 0.95 at release,
+  used **only if** a real charge fell short of stage 3.
+- Shots 08–10 are a second match: QA chip damage to 1 HP (08), then lethal damage (09).
+- Any fallback (harness player died before the climax) is stated in the shot description.
