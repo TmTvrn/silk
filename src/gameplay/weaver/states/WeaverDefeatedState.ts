@@ -33,6 +33,9 @@ export class WeaverDefeatedState implements IWeaverState {
         cosmetic.gaitTuck = 0.82;
       }
     }
+    // Note: HealthSystem has already published WEAVER_DIED when HP hit 0; this second
+    // publish is kept because downstream timing (cinematic hooks, QA stepUntil) relies on it.
+    // WeaverShatterSystem guards against shattering twice.
     ctx.broker.publish(GameEvent.WEAVER_DIED, undefined);
   }
 

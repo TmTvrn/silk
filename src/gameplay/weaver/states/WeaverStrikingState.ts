@@ -16,6 +16,7 @@ import {
   TetherComponent
 } from "../../../core/ecs/Components";
 import { HASH_PREFIX, getDistance2D, getWeaverAbdomenTip } from "../../../core/utils/EngineUtils";
+import { WEAVER_TELEGRAPH } from "../WeaverTelegraphTuning";
 
 export class WeaverStrikingState implements IWeaverState {
   public readonly type: WeaverStateType = "STRIKING";
@@ -27,8 +28,11 @@ export class WeaverStrikingState implements IWeaverState {
   private phaseTimer = 0.0;
   private targetPos = { x: 0, y: 0 };
   private thrustVelocity = { x: 0, y: 0 };
+  /** Recoil volley wind-up: charge at recover start, release after STRIKE_CHARGE_TIME. */
+  private recoilShotTimer = -1;
 
   public enter(ctx: SystemContext): void {
+    this.recoilShotTimer = -1;
     this.strikeCount = 0;
     this.maxStrikes = 1;
     this.startPrep(ctx);
@@ -110,6 +114,13 @@ export class WeaverStrikingState implements IWeaverState {
       pTether.desiredLength = Math.max(minLimit, pTether.desiredLength * 0.75);
     }
 
+    // Recoil volley: wind up at the spinneret first (charge + aim line), release shortly after.
+    this.requestRecoilShot(ctx, false);
+    this.recoilShotTimer = WEAVER_TELEGRAPH.STRIKE_CHARGE_TIME;
+  }
+
+  private requestRecoilShot(ctx: SystemContext, isRelease: boolean): void {
+    const aiComp = ctx.stores.get<WeaverAIComponent>("weaverAI").get(ctx.refs.weaver);
     const playerTrans = ctx.stores.get<TransformComponent>("transform").get(ctx.refs.player);
     const wTrans = ctx.stores.get<TransformComponent>("transform").get(ctx.refs.weaver);
     if (playerTrans && wTrans && aiComp) {
@@ -129,9 +140,9 @@ export class WeaverStrikingState implements IWeaverState {
       aiComp.shootRequested = true;
       aiComp.shootOriginX = tipWorld.x;
       aiComp.shootOriginY = tipWorld.y;
-      aiComp.shootTargetX = playerTrans.x;
-      aiComp.shootTargetY = playerTrans.y;
-      aiComp.shootIsRelease = true;
+      aiComp.shootTargetX = isRelease ? playerTrans.x : 0;
+      aiComp.shootTargetY = isRelease ? playerTrans.y : 0;
+      aiComp.shootIsRelease = isRelease;
     }
   }
 
@@ -267,7 +278,19 @@ export class WeaverStrikingState implements IWeaverState {
             this.startRecover(ctx);
           }
         } else if (this.currentPhase === "RECOVER") {
+          if (this.recoilShotTimer > 0) {
+            this.recoilShotTimer -= dt;
+            if (this.recoilShotTimer <= 0) {
+              this.recoilShotTimer = -1;
+              this.requestRecoilShot(ctx, true);
+            }
+          }
           if (this.phaseTimer <= 0) {
+            if (this.recoilShotTimer > 0) {
+              // Never leave a charged bolt hanging if recovery ends first.
+              this.recoilShotTimer = -1;
+              this.requestRecoilShot(ctx, true);
+            }
             this.strikeCount++;
             if (this.strikeCount >= this.maxStrikes) {
               return "ASCENDING";

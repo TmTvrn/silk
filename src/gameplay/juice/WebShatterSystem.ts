@@ -1,9 +1,11 @@
 import { ISystem } from "../../contracts/ISystem";
 import { SystemPhase, InitPhase } from "../../contracts/SystemPhase";
 import { SystemContext } from "../../core/engine/SystemContext";
-import { TransformComponent } from "../../core/ecs/Components";
+import { TransformComponent, ParticleRequestComponent } from "../../core/ecs/Components";
+import { WEB_SPLAT_STRATEGY } from "./ParticleStrategies";
 import { ARENA_CONFIG, CANONICAL_UNITS } from "../../core/engine/ArenaConfig";
 import * as BABYLON from "@babylonjs/core";
+import { vrand } from "./VisualRandom";
 
 interface ActiveWebDebris {
   mesh: BABYLON.Mesh;
@@ -37,6 +39,9 @@ export class WebShatterSystem implements ISystem {
     this.debrisMat.roughness = 0.65;
     this.debrisMat.sheen.isEnabled = true;
     this.debrisMat.sheen.intensity = 0.85;
+    // Torn cocoon silk glows white-violet (never flat grey) as it sheds off the larva.
+    this.debrisMat.emissiveColor = new BABYLON.Color3(0.82, 0.76, 1.0);
+    this.debrisMat.emissiveIntensity = 1.6;
 
     for (let i = 0; i < this.MAX_DEBRIS; i++) {
       const name = `web_shatter_debris_${i}`;
@@ -70,42 +75,52 @@ export class WebShatterSystem implements ISystem {
 
     this.clearDebris();
 
+    const reqStore = this.context.stores.get<ParticleRequestComponent>("particleRequest");
+    if (reqStore) {
+      reqStore.add(this.context.world.create(), {
+        strategy: WEB_SPLAT_STRATEGY,
+        x: pTrans.x,
+        y: pTrans.y,
+        z: pTrans.z
+      });
+    }
+
     for (let i = 0; i < this.MAX_DEBRIS; i++) {
       const mesh = this.pooledMeshes[i];
       mesh.position.set(
-        pTrans.x + (Math.random() - 0.5) * 0.4,
-        pTrans.y + (Math.random() - 0.5) * 0.8,
-        pTrans.z + (Math.random() - 0.5) * 0.2
+        pTrans.x + (vrand() - 0.5) * 0.4,
+        pTrans.y + (vrand() - 0.5) * 0.8,
+        pTrans.z + (vrand() - 0.5) * 0.2
       );
 
-      const rScaleX = 0.75 + Math.random() * 0.6;
-      const rScaleY = 0.75 + Math.random() * 0.6;
-      const rScaleZ = 0.75 + Math.random() * 0.6;
+      const rScaleX = 0.75 + vrand() * 0.6;
+      const rScaleY = 0.75 + vrand() * 0.6;
+      const rScaleZ = 0.75 + vrand() * 0.6;
       mesh.scaling.set(rScaleX, rScaleY, rScaleZ);
       mesh.rotation.set(
-        Math.random() * Math.PI * 2,
-        Math.random() * Math.PI * 2,
-        Math.random() * Math.PI * 2
+        vrand() * Math.PI * 2,
+        vrand() * Math.PI * 2,
+        vrand() * Math.PI * 2
       );
 
       mesh.setEnabled(true);
       mesh.isVisible = true;
 
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 4.0 + Math.random() * 6.0;
+      const angle = vrand() * Math.PI * 2;
+      const speed = 4.0 + vrand() * 6.0;
       const vx = Math.cos(angle) * speed;
-      const vy = (Math.random() - 0.2) * 4.0 - 5.0; 
-      const vz = (Math.random() - 0.5) * 1.5;
+      const vy = (vrand() - 0.2) * 4.0 - 5.0; 
+      const vz = (vrand() - 0.5) * 1.5;
 
-      const rotVelX = (Math.random() - 0.5) * 12.0;
-      const rotVelY = (Math.random() - 0.5) * 12.0;
-      const rotVelZ = (Math.random() - 0.5) * 12.0;
+      const rotVelX = (vrand() - 0.5) * 12.0;
+      const rotVelY = (vrand() - 0.5) * 12.0;
+      const rotVelZ = (vrand() - 0.5) * 12.0;
 
       this.activeDebrisList.push({
         mesh,
         velocity: new BABYLON.Vector3(vx, vy, vz),
         angularVelocity: new BABYLON.Vector3(rotVelX, rotVelY, rotVelZ),
-        lifeRemaining: this.LIFESPAN * (0.8 + Math.random() * 0.4),
+        lifeRemaining: this.LIFESPAN * (0.8 + vrand() * 0.4),
         initialScale: new BABYLON.Vector3(rScaleX, rScaleY, rScaleZ)
       });
     }

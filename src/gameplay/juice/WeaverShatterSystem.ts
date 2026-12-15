@@ -4,11 +4,13 @@ import { SystemContext } from "../../core/engine/SystemContext";
 import { GameEvent } from "../../core/events/GameEvents";
 import {
   ARENA_CONFIG,
-  CANONICAL_UNITS,
   VISUAL_JUICE_CONFIG,
   POST_PROCESSING_PRESETS
 } from "../../core/engine/ArenaConfig";
 import * as BABYLON from "@babylonjs/core";
+import { GlowSpriteBatch } from "./GlowSpriteBatch";
+import { GlowRings } from "./GlowRings";
+import { vrand } from "./VisualRandom";
 
 interface ActiveDebris {
   mesh: BABYLON.Mesh;
@@ -16,7 +18,36 @@ interface ActiveDebris {
   velocity: BABYLON.Vector3;
   angularVelocity: BABYLON.Vector3;
   lifeRemaining: number;
+  hot: boolean;
 }
+
+interface Ember {
+  active: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  size: number;
+  hot: number;
+  seed: number;
+}
+
+/** Death-shatter tuning (sim seconds / metres). Bounded: 28 shards, 90 embers, 1 draw for FX. */
+const SHATTER_SPEED_MIN = 24.0;
+const SHATTER_SPEED_MAX = 54.0;
+const SHATTER_DRAG = 2.0;
+const SHATTER_GRAVITY = -26.0;
+const SHATTER_SPAWN_SPREAD = 1.25;
+const EMBER_COUNT = 90;
+const FLASH_LIFE = 0.55;
+const RAY_COUNT = 12;
+const RING_LIFE = 0.7;
+const SHARD_COOL_TIME = 2.2;
+/** Berserk danger accent #ff3b1f and white-gold core. */
+const CHITIN_GLOW = { r: 1.0, g: 0.231, b: 0.122 };
+const CORE_GLOW = { r: 1.0, g: 0.82, b: 0.5 };
 
 interface PrebuiltDebris {
   mesh: BABYLON.Mesh;
@@ -33,7 +64,19 @@ export class WeaverShatterSystem implements ISystem {
   private activeDebrisList: ActiveDebris[] = [];
   private pooledDebris: PrebuiltDebris[] = [];
   private debrisMat: BABYLON.PBRMaterial | null = null;
+  private hotShardMat: BABYLON.PBRMaterial | null = null;
+  private chitinShardMat: BABYLON.PBRMaterial | null = null;
   private unsubscribes: (() => void)[] = [];
+
+  private fxDots: GlowSpriteBatch | null = null;
+  private fxRings: GlowRings | null = null;
+  private hasShattered = false;
+  private embers: Ember[] = [];
+  private blastX = 0;
+  private blastY = 0;
+  private blastAge = -1;
+  private readonly rayAngles = new Float32Array(RAY_COUNT);
+  private readonly rayLengths = new Float32Array(RAY_COUNT);
 
   constructor(private context: SystemContext) {}
 
@@ -48,12 +91,48 @@ export class WeaverShatterSystem implements ISystem {
     this.debrisMat.metallic = 0.8;
     this.debrisMat.roughness = 0.4;
 
+    // Molten core splinters: white-gold, self-lit.
+    this.hotShardMat = new BABYLON.PBRMaterial("shatterHotShardMat", scene);
+    this.hotShardMat.albedoColor = new BABYLON.Color3(0.9, 0.75, 0.5);
+    this.hotShardMat.emissiveColor = new BABYLON.Color3(1.0, 0.68, 0.3);
+    this.hotShardMat.emissiveIntensity = 1.5;
+    this.hotShardMat.metallic = 0.2;
+    this.hotShardMat.roughness = 0.5;
+    this.hotShardMat.backFaceCulling = false;
+
+    // Carapace plates: dark lacquered chitin whose cracked faces still burn danger red-orange.
+    this.chitinShardMat = new BABYLON.PBRMaterial("shatterChitinShardMat", scene);
+    this.chitinShardMat.albedoColor = new BABYLON.Color3(0.08, 0.04, 0.1);
+    this.chitinShardMat.emissiveColor = new BABYLON.Color3(CHITIN_GLOW.r, CHITIN_GLOW.g, CHITIN_GLOW.b);
+    this.chitinShardMat.emissiveIntensity = 2.2;
+    this.chitinShardMat.metallic = 0.7;
+    this.chitinShardMat.roughness = 0.3;
+    this.chitinShardMat.backFaceCulling = false;
+
+    this.fxDots = new GlowSpriteBatch("shatterGlow", scene, 220, "dot", true);
+    this.fxRings = new GlowRings("shatterRing", scene, 2);
+    for (let i = 0; i < EMBER_COUNT; i++) {
+      this.embers.push({
+        active: false,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        age: 0,
+        life: 1,
+        size: 0.3,
+        hot: 0,
+        seed: vrand() * 10
+      });
+    }
+
     this.prebuildDebrisPool(scene);
 
     this.unsubscribes.push(
       this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
         const weaverNode = this.context.visualQuery.getTransformNode(this.context.refs.weaver);
-        if (weaverNode) {
+        if (weaverNode && !this.hasShattered) {
+          this.hasShattered = true;
           this.spawnDeathDebris(weaverNode.position);
           weaverNode.setEnabled(false);
         }
@@ -62,6 +141,7 @@ export class WeaverShatterSystem implements ISystem {
 
     this.unsubscribes.push(
       this.context.broker.subscribe(GameEvent.GAME_RESET, () => {
+        this.hasShattered = false;
         this.clearDebris();
         const weaverNode = this.context.visualQuery.getTransformNode(this.context.refs.weaver);
         if (weaverNode) {
@@ -155,7 +235,7 @@ export class WeaverShatterSystem implements ISystem {
           outward,
           initialScale: new BABYLON.Vector3(1.0, 1.0, 1.0),
           speedMult: 1.5,
-          lifeMult: 0.8 + Math.random() * 0.4
+          lifeMult: 0.8 + vrand() * 0.4
         });
       }
     }
@@ -268,55 +348,102 @@ export class WeaverShatterSystem implements ISystem {
         outward,
         initialScale: new BABYLON.Vector3(1.0, 1.0, 1.0),
         speedMult: 0.8,
-        lifeMult: 0.9 + Math.random() * 0.3
+        lifeMult: 0.9 + vrand() * 0.3
       });
     }
   }
 
   private spawnDeathDebris(pos: BABYLON.Vector3): void {
-    const weaverNode = this.context.visualQuery.getTransformNode(this.context.refs.weaver);
-    const weaverMesh = weaverNode instanceof BABYLON.Mesh ? weaverNode : null;
-    const activeMat = (weaverMesh?.material || this.debrisMat!) as BABYLON.Material;
-
     const config = VISUAL_JUICE_CONFIG.PARTICLES.DEBRIS;
+    const wallLimit = ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X;
+    // Keep the blast centre inside the shaft so the spectacle never hides in a wall.
+    const cx = Math.max(-wallLimit + 5.0, Math.min(wallLimit - 5.0, pos.x));
+    const cy = pos.y;
+    this.activeDebrisList = [];
 
     this.pooledDebris.forEach((p) => {
+      const isCore = p.mesh.name.includes("core_shard");
+      const hot = isCore;
       p.mesh.rotationQuaternion = null;
       p.mesh.rotation.set(
-        Math.random() * Math.PI * 2,
-        Math.random() * Math.PI * 2,
-        Math.random() * Math.PI * 2
+        vrand() * Math.PI * 2,
+        vrand() * Math.PI * 2,
+        vrand() * Math.PI * 2
       );
 
-      p.mesh.position = pos.add(p.centroid).add(p.outward.scale(0.35));
-      p.mesh.material = activeMat;
+      p.mesh.position.set(
+        cx + p.centroid.x * SHATTER_SPAWN_SPREAD + p.outward.x * 0.35,
+        cy + p.centroid.y * SHATTER_SPAWN_SPREAD + p.outward.y * 0.35,
+        pos.z + p.centroid.z * 0.4 - 1.2
+      );
+      p.mesh.material = hot ? this.hotShardMat : this.chitinShardMat;
       p.mesh.scaling.copyFrom(p.initialScale);
       p.mesh.setEnabled(true);
 
       this.context.visualRegistration.registerShadowCaster(p.mesh);
 
+      // Fling mostly in the gameplay plane so shards cross the shaft instead of the camera.
+      let ox = p.outward.x;
+      let oy = p.outward.y;
+      const ol = Math.sqrt(ox * ox + oy * oy);
+      if (ol < 0.2) {
+        const a = vrand() * Math.PI * 2;
+        ox = Math.cos(a);
+        oy = Math.sin(a);
+      } else {
+        ox /= ol;
+        oy /= ol;
+      }
       const speed =
-        config.VELOCITY_Y_MIN +
-        Math.random() * (config.VELOCITY_Y_MAX - config.VELOCITY_Y_MIN) * p.speedMult;
-      const vx = p.outward.x * speed + (Math.random() - 0.5) * 8.0;
-      const vy = p.outward.y * speed + (Math.random() - 0.5) * 8.0;
-      const vz = (Math.random() - 0.5) * 1.5;
-
-      const rotVelX = (Math.random() - 0.5) * config.ANGULAR_MAX;
-      const rotVelY = (Math.random() - 0.5) * config.ANGULAR_MAX;
-      const rotVelZ = (Math.random() - 0.5) * config.ANGULAR_MAX;
+        (SHATTER_SPEED_MIN + vrand() * (SHATTER_SPEED_MAX - SHATTER_SPEED_MIN)) *
+        (isCore ? 0.75 : 1.0);
+      const vx = ox * speed + (vrand() - 0.5) * 6.0;
+      const vy = oy * speed + (vrand() - 0.5) * 6.0 + 6.0;
+      const vz = (vrand() - 0.5) * 1.5;
 
       this.activeDebrisList.push({
         mesh: p.mesh,
         body: null,
         velocity: new BABYLON.Vector3(vx, vy, vz),
-        angularVelocity: new BABYLON.Vector3(rotVelX, rotVelY, rotVelZ),
-        lifeRemaining: config.LIFE * p.lifeMult
+        angularVelocity: new BABYLON.Vector3(
+          (vrand() - 0.5) * config.ANGULAR_MAX,
+          (vrand() - 0.5) * config.ANGULAR_MAX,
+          (vrand() - 0.5) * config.ANGULAR_MAX
+        ),
+        lifeRemaining: config.LIFE * p.lifeMult,
+        hot
       });
     });
+
+    // Flash, god-rays, shock rings and embers.
+    this.blastX = cx;
+    this.blastY = cy;
+    this.blastAge = 0;
+    for (let i = 0; i < RAY_COUNT; i++) {
+      this.rayAngles[i] = (i / RAY_COUNT) * Math.PI * 2 + (vrand() - 0.5) * 0.35;
+      this.rayLengths[i] = 9 + vrand() * 9;
+    }
+    for (let i = 0; i < this.embers.length; i++) {
+      const e = this.embers[i];
+      const a = vrand() * Math.PI * 2;
+      const speed = 5 + vrand() * 34;
+      const r0 = vrand() * 3.5;
+      e.active = true;
+      e.x = cx + Math.cos(a) * r0;
+      e.y = cy + Math.sin(a) * r0;
+      e.vx = Math.cos(a) * speed;
+      e.vy = Math.sin(a) * speed + 3;
+      e.age = 0;
+      e.life = 1.6 + vrand() * 2.4;
+      e.size = 0.22 + vrand() * 0.42;
+      e.hot = vrand();
+    }
+    if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 1.5;
+    if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 2.2;
   }
 
   public update(dt: number): void {
+    this.updateBlast(dt);
     const config = VISUAL_JUICE_CONFIG.PARTICLES.DEBRIS;
     const wallLimit = ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X;
     const playerNode = this.context.visualQuery.getTransformNode(this.context.refs.player);
@@ -340,10 +467,11 @@ export class WeaverShatterSystem implements ISystem {
           d.mesh.scaling.set(ratio, ratio, ratio);
         }
 
-        d.velocity.y += CANONICAL_UNITS.GRAVITY.PLAYER_KINEMATIC * dt * 1.6;
+        d.velocity.y += SHATTER_GRAVITY * dt;
 
-        const debrisDrag = Math.pow(0.95, dt * 60.0);
+        const debrisDrag = Math.exp(-SHATTER_DRAG * dt);
         d.velocity.x *= debrisDrag;
+        d.velocity.y *= debrisDrag;
         d.velocity.z *= debrisDrag;
 
         d.mesh.position.x += d.velocity.x * dt;
@@ -357,11 +485,11 @@ export class WeaverShatterSystem implements ISystem {
         if (d.mesh.position.x < -wallLimit) {
           d.mesh.position.x = -wallLimit;
           d.velocity.x *= -0.65;
-          d.angularVelocity.y += (Math.random() - 0.5) * 6.0;
+          d.angularVelocity.y += (vrand() - 0.5) * 6.0;
         } else if (d.mesh.position.x > wallLimit) {
           d.mesh.position.x = wallLimit;
           d.velocity.x *= -0.65;
-          d.angularVelocity.y += (Math.random() - 0.5) * 6.0;
+          d.angularVelocity.y += (vrand() - 0.5) * 6.0;
         }
 
         if (playerNode) {
@@ -424,13 +552,111 @@ export class WeaverShatterSystem implements ISystem {
               d2.velocity.x += nx * p * 0.8;
               d2.velocity.y += ny * p * 0.8;
 
-              d.angularVelocity.z += (Math.random() - 0.5) * 3.0;
-              d2.angularVelocity.z += (Math.random() - 0.5) * 3.0;
+              d.angularVelocity.z += (vrand() - 0.5) * 3.0;
+              d2.angularVelocity.z += (vrand() - 0.5) * 3.0;
             }
           }
         }
       }
     }
+  }
+
+  private updateBlast(dt: number): void {
+    if (this.blastAge >= 0) {
+      this.blastAge += dt;
+      const cool = Math.max(0, 1 - this.blastAge / SHARD_COOL_TIME);
+      if (this.hotShardMat) this.hotShardMat.emissiveIntensity = 0.6 + 0.9 * cool;
+      if (this.chitinShardMat) this.chitinShardMat.emissiveIntensity = 0.5 + 1.7 * cool;
+    }
+    for (let i = 0; i < this.embers.length; i++) {
+      const e = this.embers[i];
+      if (!e.active) continue;
+      e.age += dt;
+      if (e.age >= e.life) {
+        e.active = false;
+        continue;
+      }
+      const damp = Math.exp(-2.6 * dt);
+      e.vx *= damp;
+      e.vy = e.vy * damp + (1.2 - e.hot * 2.0) * dt;
+      // Gentle curl so the embers drift like sparks in rising air.
+      e.vx += Math.sin(e.age * 3.0 + e.seed) * 2.0 * dt;
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+    }
+  }
+
+  /** Additive flash, god-rays, shock rings, shard glows and embers (one draw per batch). */
+  public render(): void {
+    const dots = this.fxDots;
+    const rings = this.fxRings;
+    if (!dots || !rings) return;
+    dots.begin();
+    rings.begin();
+
+    if (this.blastAge >= 0) {
+      const a = this.blastAge;
+      const z = -1.5;
+      if (a < FLASH_LIFE) {
+        const t = a / FLASH_LIFE;
+        const k = (1 - t) * (1 - t);
+        // Bright but bounded: a white-gold core that never swallows the shards around it.
+        const coreSize = 9 - 5 * t;
+        dots.push(this.blastX, this.blastY, z, 0, coreSize, coreSize, 2.2 * k, 1.8 * k, 1.1 * k);
+        const bloom = 20 - 4 * t;
+        dots.push(this.blastX, this.blastY, z + 0.1, 0, bloom, bloom, 0.6 * k, 0.16 * k, 0.08 * k);
+        for (let i = 0; i < RAY_COUNT; i++) {
+          const ang = this.rayAngles[i];
+          const len = this.rayLengths[i] * (0.55 + 0.45 * Math.min(1, t * 3));
+          const rx = this.blastX + Math.cos(ang) * len * 0.5;
+          const ry = this.blastY + Math.sin(ang) * len * 0.5;
+          const rk = k * (i % 2 === 0 ? 1.4 : 0.9);
+          dots.push(rx, ry, z, ang, len, 0.55 + 0.4 * (1 - t), 1.7 * rk, 1.1 * rk, 0.5 * rk);
+        }
+      }
+      if (a < RING_LIFE) {
+        const t = a / RING_LIFE;
+        const ease = 1 - (1 - t) * (1 - t) * (1 - t);
+        const fade = (1 - t) * (1 - t);
+        const r1 = 3 + 14 * ease;
+        rings.pushRing(this.blastX, this.blastY, z, r1, 0.75 * (1 - 0.5 * t), 1.7 * fade, 1.05 * fade, 0.45 * fade);
+        const r2 = 2 + 9 * ease;
+        rings.pushRing(this.blastX, this.blastY, z, r2, 0.45 * (1 - 0.5 * t), 1.5 * fade, 0.25 * fade, 0.12 * fade);
+      }
+      if (a > FLASH_LIFE && a > RING_LIFE && a > 6) this.blastAge = -1;
+    }
+
+    // Glow riding each shard so it reads as burning debris, streaked by its speed.
+    const cool = this.blastAge >= 0 ? Math.max(0.25, 1 - this.blastAge / SHARD_COOL_TIME) : 0.25;
+    for (let i = 0; i < this.activeDebrisList.length; i++) {
+      const d = this.activeDebrisList[i];
+      const p = d.mesh.position;
+      const vx = d.velocity.x;
+      const vy = d.velocity.y;
+      const speed = Math.sqrt(vx * vx + vy * vy);
+      const ang = Math.atan2(vy, vx);
+      const scale = d.mesh.scaling.x;
+      const len = 1.6 + speed * 0.09;
+      const c = d.hot ? CORE_GLOW : CHITIN_GLOW;
+      const k = (d.hot ? 1.5 : 1.1) * cool * scale;
+      dots.push(p.x - Math.cos(ang) * len * 0.35, p.y - Math.sin(ang) * len * 0.35, -1.4, ang, len, 1.3, c.r * k, c.g * k, c.b * k);
+    }
+
+    for (let i = 0; i < this.embers.length; i++) {
+      const e = this.embers[i];
+      if (!e.active) continue;
+      const t = e.age / e.life;
+      const flicker = 0.75 + 0.25 * Math.sin(e.age * 23.0 + e.seed * 7.0);
+      const k = (1 - t) * flicker;
+      const r = (1.6 + e.hot * 0.9) * k;
+      const g = (0.45 + e.hot * 1.2) * k;
+      const b = (0.18 + e.hot * 0.6) * k;
+      const speed = Math.sqrt(e.vx * e.vx + e.vy * e.vy);
+      dots.push(e.x, e.y, -1.3, Math.atan2(e.vy, e.vx), e.size + speed * 0.03, e.size, r, g, b);
+    }
+
+    dots.end();
+    rings.end();
   }
 
   private clearDebris(): void {
@@ -439,6 +665,10 @@ export class WeaverShatterSystem implements ISystem {
       p.mesh.scaling.copyFrom(p.initialScale);
     });
     this.activeDebrisList = [];
+    for (let i = 0; i < this.embers.length; i++) this.embers[i].active = false;
+    this.blastAge = -1;
+    if (this.fxDots) this.fxDots.clear();
+    if (this.fxRings) this.fxRings.clear();
   }
 
   public dispose(): void {
@@ -453,5 +683,22 @@ export class WeaverShatterSystem implements ISystem {
       this.debrisMat.dispose();
       this.debrisMat = null;
     }
+    if (this.hotShardMat) {
+      this.hotShardMat.dispose();
+      this.hotShardMat = null;
+    }
+    if (this.chitinShardMat) {
+      this.chitinShardMat.dispose();
+      this.chitinShardMat = null;
+    }
+    if (this.fxDots) {
+      this.fxDots.dispose();
+      this.fxDots = null;
+    }
+    if (this.fxRings) {
+      this.fxRings.dispose();
+      this.fxRings = null;
+    }
+    this.embers = [];
   }
 }

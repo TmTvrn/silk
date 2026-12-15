@@ -18,6 +18,15 @@ import { SpatialQueryService } from "../../physics/systems/SpatialQueryService";
 import { ISpatialQueryService } from "../../contracts/ISpatialQuery";
 import * as BABYLON from "@babylonjs/core";
 
+/**
+ * Keep the Weaver's whole silhouette (body + splayed legs) inside the shaft: the centre may
+ * not come closer to a wall face than its radius plus this clearance. Previously the wall
+ * HOLD pose parked the centre 0.8 m past the ray-cast stop, sinking legs into the wall.
+ */
+const WEAVER_WALL_CLEARANCE = 0.5;
+const WEAVER_MAX_CENTER_X =
+  ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X - ARENA_CONFIG.ENTITY.WEAVER_RADIUS - WEAVER_WALL_CLEARANCE;
+
 export class WeaverTraversalSystem implements ISystem {
   readonly phase = SystemPhase.Kinematics;
   private queryService: ISpatialQueryService;
@@ -97,6 +106,18 @@ export class WeaverTraversalSystem implements ISystem {
           }
         }
 
+        // Shaft-interior clamp: reverse at the clearance line, before the legs reach the wall.
+        if (
+          hitWallNormal === 0 &&
+          Math.abs(nextX) >= WEAVER_MAX_CENTER_X &&
+          Math.sign(nextX) === Math.sign(vel.x || sState.direction)
+        ) {
+          hitWallNormal = nextX > 0 ? -1 : 1;
+        }
+        if (hitWallNormal !== 0) {
+          nextX = Math.max(-WEAVER_MAX_CENTER_X, Math.min(WEAVER_MAX_CENTER_X, nextX));
+        }
+
         if (hitWallNormal !== 0) {
           this.context.broker.publish(GameEvent.WEAVER_WALL_HIT, {
             x: nextX,
@@ -124,6 +145,19 @@ export class WeaverTraversalSystem implements ISystem {
     let isGrounded = false;
     let isWallClinging = false;
     let wallNormalX = 0;
+
+    let clampedToWall = 0;
+    if (!ai || ai.state !== "DEFEATED") {
+      if (target.x > WEAVER_MAX_CENTER_X) {
+        target.x = WEAVER_MAX_CENTER_X;
+        if (vel.x > 0) vel.x = 0;
+        clampedToWall = -1;
+      } else if (target.x < -WEAVER_MAX_CENTER_X) {
+        target.x = -WEAVER_MAX_CENTER_X;
+        if (vel.x < 0) vel.x = 0;
+        clampedToWall = 1;
+      }
+    }
 
     if (concreteEngine) {
       if (Math.abs(vel.x) > 0.01) {
@@ -193,13 +227,20 @@ export class WeaverTraversalSystem implements ISystem {
       }
     }
 
+    if (clampedToWall !== 0 && !isWallClinging) {
+      // Reaching the clearance line counts as meeting the wall (ends strike thrusts cleanly).
+      isWallClinging = true;
+      wallNormalX = clampedToWall;
+    }
+
     trav.isGrounded = isGrounded;
     trav.isWallClinging = isWallClinging;
     trav.wallNormalX = wallNormalX;
 
     if (trans) {
       if (isPatrolling && sState && sState.phase === "HOLD") {
-        target.x = sState.direction * (ARENA_CONFIG.ENTITY.WEAVER_RADIUS - 15.0);
+        // direction holds the wall normal: +1 = left wall, -1 = right wall.
+        target.x = -sState.direction * WEAVER_MAX_CENTER_X;
       }
     }
 

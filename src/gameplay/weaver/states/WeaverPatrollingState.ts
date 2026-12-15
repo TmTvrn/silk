@@ -13,6 +13,7 @@ import {
   ActorCosmeticComponent,
   KinematicVelocityComponent
 } from "../../../core/ecs/Components";
+import { WEAVER_TELEGRAPH } from "../WeaverTelegraphTuning";
 
 export class WeaverPatrollingState implements IWeaverState {
   public readonly type: WeaverStateType = "PATROLLING";
@@ -117,7 +118,7 @@ export class WeaverPatrollingState implements IWeaverState {
       }
     }
 
-    if (this.shootTimer >= this.telegraphDelay + 1.0) {
+    if (this.shootTimer >= this.telegraphDelay + WEAVER_TELEGRAPH.PATROL_CHARGE_TIME) {
       this.shootTimer = 0.0;
       this.hasTelegraphed = false;
       this.telegraphDelay = Math.random() * 3.0;

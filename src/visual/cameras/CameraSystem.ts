@@ -12,6 +12,14 @@ import {
 
 import * as BABYLON from "@babylonjs/core";
 
+/** Impact kick: a critically-damped-ish spring offset that snaps the frame on heavy hits. */
+const KICK_STIFFNESS = 260.0;
+const KICK_DAMPING = 17.0;
+const KICK_MAX_OFFSET = 0.9;
+/** FOV punch (fraction of the current FOV) and its recovery rate per second. */
+const FOV_PUNCH_RECOVERY = 7.5;
+const FOV_PUNCH_MAX = 0.12;
+
 export class CameraSystem implements ISystem {
   readonly phase = SystemPhase.RenderSync;
   readonly initPhase = InitPhase.World;
@@ -31,6 +39,13 @@ export class CameraSystem implements ISystem {
   private _shakeOffsetX = 0.0;
   private _shakeOffsetY = 0.0;
   private _shakeOffsetZ = 0.0;
+
+  private kickX = 0.0;
+  private kickY = 0.0;
+  private kickVX = 0.0;
+  private kickVY = 0.0;
+  private fovPunch = 0.0;
+  private appliedFovScale = 1.0;
 
   constructor(private context: SystemContext) {}
 
@@ -74,6 +89,61 @@ export class CameraSystem implements ISystem {
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.GAME_RESET, () => {
         this.cameraScrollY = 0.0;
+        this.kickX = 0;
+        this.kickY = 0;
+        this.kickVX = 0;
+        this.kickVY = 0;
+        this.fovPunch = 0;
+      })
+    );
+
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.WEAVER_DAMAGED, (payload) => {
+        if (payload.amount <= 0) return;
+        // Kick the frame along the blow (larva -> Weaver), plus a short zoom punch.
+        const transforms = this.context.stores.get<TransformComponent>("transform");
+        const pT = transforms.get(this.context.refs.player);
+        const wT = transforms.get(this.context.refs.weaver);
+        let dx = 0;
+        let dy = 1;
+        if (pT && wT) {
+          const ddx = wT.x - pT.x;
+          const ddy = wT.y - pT.y;
+          const len = Math.sqrt(ddx * ddx + ddy * ddy);
+          if (len > 0.001) {
+            dx = ddx / len;
+            dy = ddy / len;
+          }
+        }
+        const heavy = payload.amount >= 20;
+        this.applyKick(dx, dy, heavy ? 11.0 : 6.0);
+        this.addFovPunch(heavy ? 0.075 : 0.035);
+        this.shakeIntensity = Math.max(this.shakeIntensity, heavy ? 0.7 : 0.35);
+        this.shakeTimer = Math.max(this.shakeTimer, heavy ? 0.28 : 0.16);
+        this.shakeDuration = this.shakeTimer;
+        this.shakeDirX = dx;
+        this.shakeDirY = dy;
+      })
+    );
+
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.PLAYER_DAMAGED, (payload) => {
+        if (payload.amount <= 0) return;
+        this.applyKick(0, -1, 5.0);
+        this.addFovPunch(0.03);
+      })
+    );
+
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        this.applyKick(0, -1, 9.0);
+        this.addFovPunch(0.1);
+      })
+    );
+
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.PLAYER_DIED, () => {
+        this.addFovPunch(0.06);
       })
     );
 
@@ -89,6 +159,15 @@ export class CameraSystem implements ISystem {
     );
   }
 
+  private applyKick(dirX: number, dirY: number, impulse: number): void {
+    this.kickVX += dirX * impulse;
+    this.kickVY += dirY * impulse;
+  }
+
+  private addFovPunch(amount: number): void {
+    this.fovPunch = Math.min(FOV_PUNCH_MAX, Math.max(this.fovPunch, 0) + amount);
+  }
+
   private noise(t: number): number {
     return Math.sin(t * 17.1) * 0.43 + Math.sin(t * 31.7) * 0.27 + Math.sin(t * 7.3) * 0.3;
   }
@@ -97,6 +176,20 @@ export class CameraSystem implements ISystem {
     if (!this.tryAcquireCamera()) return;
 
     this.noiseTime += dt * 45.0;
+
+    // Integrate the impact kick spring (semi-implicit Euler, sub-stepped for stability).
+    const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      this.kickVX += (-KICK_STIFFNESS * this.kickX - KICK_DAMPING * this.kickVX) * h;
+      this.kickVY += (-KICK_STIFFNESS * this.kickY - KICK_DAMPING * this.kickVY) * h;
+      this.kickX += this.kickVX * h;
+      this.kickY += this.kickVY * h;
+    }
+    this.kickX = Math.max(-KICK_MAX_OFFSET, Math.min(KICK_MAX_OFFSET, this.kickX));
+    this.kickY = Math.max(-KICK_MAX_OFFSET, Math.min(KICK_MAX_OFFSET, this.kickY));
+    this.fovPunch *= Math.exp(-FOV_PUNCH_RECOVERY * dt);
+    if (this.fovPunch < 0.0005) this.fovPunch = 0;
 
     let strainOffsetX = 0.0;
     let strainOffsetY = 0.0;
@@ -218,16 +311,24 @@ export class CameraSystem implements ISystem {
     }
 
     camera.position.set(
-      preset.DEFAULT_POS.x + this._shakeOffsetX,
-      preset.DEFAULT_POS.y + targetScrollY + this._shakeOffsetY,
+      preset.DEFAULT_POS.x + this._shakeOffsetX + this.kickX,
+      preset.DEFAULT_POS.y + targetScrollY + this._shakeOffsetY + this.kickY,
       preset.DEFAULT_POS.z + this._shakeOffsetZ
     );
     this.cameraTarget.set(
-      preset.DEFAULT_TARGET.x + this._shakeOffsetX * 0.25,
-      preset.DEFAULT_TARGET.y + targetScrollY + this._shakeOffsetY * 0.25,
+      preset.DEFAULT_TARGET.x + this._shakeOffsetX * 0.25 + this.kickX * 0.6,
+      preset.DEFAULT_TARGET.y + targetScrollY + this._shakeOffsetY * 0.25 + this.kickY * 0.6,
       preset.DEFAULT_TARGET.z
     );
     camera.setTarget(this.cameraTarget);
+
+    // Zoom punch relative to whatever FOV the renderer configured (preserves external changes).
+    const desiredScale = 1.0 - this.fovPunch;
+    if (Math.abs(desiredScale - this.appliedFovScale) > 1e-5) {
+      const baseFov = camera.fov / this.appliedFovScale;
+      camera.fov = baseFov * desiredScale;
+      this.appliedFovScale = desiredScale;
+    }
   }
 
   public dispose(): void {

@@ -114,10 +114,15 @@ export function installQaBridge(engine: Engine): void {
     frozen = true;
   };
 
+  // Draw the final few ticks, not just the last one: Babylon refreshes world matrices,
+  // trail meshes and other render-time state only when the scene is drawn, so a single
+  // draw after many undrawn ticks would capture stale render-side state.
+  const DRAW_TAIL = 4;
+
   const stepSim = (seconds: number) => {
     freeze();
     const steps = Math.max(1, Math.round(seconds / FIXED_STEP));
-    for (let i = 0; i < steps; i++) stepOnce(i === steps - 1);
+    for (let i = 0; i < steps; i++) stepOnce(i >= steps - DRAW_TAIL);
     return { steps, simSeconds: round(simSeconds) };
   };
 
@@ -135,7 +140,7 @@ export function installQaBridge(engine: Engine): void {
     }
     unsub();
     const extra = Math.max(1, Math.round(extraSeconds / FIXED_STEP));
-    for (let i = 0; i < extra; i++) stepOnce(i === extra - 1);
+    for (let i = 0; i < extra; i++) stepOnce(i >= extra - DRAW_TAIL);
     return { fired, steps: steps + extra, simSeconds: round(simSeconds) };
   };
 

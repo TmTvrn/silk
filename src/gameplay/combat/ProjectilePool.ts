@@ -40,7 +40,10 @@ export class ProjectilePool {
     private onBoundaryHitCallback: (id: number, side: "LEFT" | "RIGHT", currentX: number) => void,
     private onOverlapCallback: (otherId: number, projId: number) => void
   ) {
+    // Web bolts are light sources: bright white-violet silk (or red for damaging shots),
+    // emissive so they bloom and read against the dark shaft at any size.
     this.webMatActive = this.createBaseProjectileMaterial("webMatActive");
+    this.applyGlow(this.webMatActive, 0.86, 0.8, 1.0, 1.7);
     const noisePlugin = new SilkMaterialPlugin(this.webMatActive, { noise: true });
     (
       this.webMatActive as BABYLON.PBRMaterial & { _noisePlugin?: SilkMaterialPlugin }
@@ -48,14 +51,17 @@ export class ProjectilePool {
 
     this.webMatActiveRed = this.createBaseProjectileMaterial("webMatActiveRed");
     this.webMatActiveRed.albedoColor = new BABYLON.Color3(0.95, 0.05, 0.05);
+    this.applyGlow(this.webMatActiveRed, 1.0, 0.12, 0.08, 1.9);
     const noisePluginRed = new SilkMaterialPlugin(this.webMatActiveRed, { noise: true });
     (
       this.webMatActiveRed as BABYLON.PBRMaterial & { _noisePlugin?: SilkMaterialPlugin }
     )._noisePlugin = noisePluginRed;
 
     this.webMatStuck = this.createBaseProjectileMaterial("webMatStuck");
+    this.applyGlow(this.webMatStuck, 0.8, 0.74, 1.0, 0.9);
     this.webMatStuckRed = this.createBaseProjectileMaterial("webMatStuckRed");
     this.webMatStuckRed.albedoColor = new BABYLON.Color3(0.95, 0.05, 0.05);
+    this.applyGlow(this.webMatStuckRed, 1.0, 0.1, 0.06, 1.0);
 
     this.webMatTrapped = this.createBaseProjectileMaterial("webMatTrapped");
     const trappedNoise = new SilkMaterialPlugin(this.webMatTrapped, { noise: true });
@@ -83,6 +89,11 @@ export class ProjectilePool {
     mat.sheen.isEnabled = true;
     mat.sheen.intensity = VISUAL_JUICE_CONFIG.MATERIALS.PROJECTILE.SHEEN_INTENSITY;
     return mat;
+  }
+
+  private applyGlow(mat: BABYLON.PBRMaterial, r: number, g: number, b: number, intensity: number): void {
+    mat.emissiveColor = new BABYLON.Color3(r, g, b);
+    mat.emissiveIntensity = intensity;
   }
 
   private initializePool(): void {

@@ -38,6 +38,19 @@ export class HapticFeedbackSystem implements ISystem {
       })
     );
 
+    // Landing a fling is the core payoff: a short, heavy thump (camera kick has no event).
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.WEAVER_DAMAGED, (payload) => {
+        if (payload.amount > 0) this.triggerRumble(140, 0.9, 0.6);
+      })
+    );
+
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        this.triggerRumble(600, 1.0, 0.8);
+      })
+    );
+
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.UI_SFX_CONFIRM, () => {
         this.triggerRumble(40, 0.0, 0.3);
