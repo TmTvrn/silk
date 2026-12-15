@@ -24,15 +24,22 @@ export class HealthSystem implements ISystem {
     });
   }
 
-  private handleDamageRequest(cmd: DamageRequestCommand): void {
+  private handleDamageRequest(request: DamageRequestCommand): void {
+    let cmd = request;
     const healthStore = this.context.stores.get<HealthComponent>("health");
     const health = healthStore.get(cmd.targetId);
     if (!health || health.current <= 0) return;
 
     const isPlayer = cmd.targetId === this.context.refs.player;
     // QA capture fixture only (never set outside `?qa=1`): the scripted harness player
-    // can't dodge, so it may be made immune while demonstrating the real fight arc.
-    if (isPlayer && cmd.amount > 0 && this.context.runtime.qaPlayerImmune) return;
+    // can't dodge, so its HP may be floored while demonstrating the real fight arc.
+    // Damage still lands (pips drop, hit flashes play); it just can't kill.
+    const hpFloor = isPlayer ? this.context.runtime.qaPlayerHpFloor : 0;
+    if (hpFloor > 0 && cmd.amount > 0 && health.current - cmd.amount < hpFloor) {
+      const allowed = Math.max(0, health.current - hpFloor);
+      if (allowed <= 0) return;
+      cmd = { ...cmd, amount: allowed };
+    }
 
     const transforms = this.context.stores.get<TransformComponent>("transform");
     const targetTrans = transforms.get(cmd.targetId);

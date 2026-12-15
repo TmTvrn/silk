@@ -61,7 +61,11 @@ log is in `telemetry.fight`. Labelled fixtures, all reported in telemetry:
 - `match.qaHoldFireFixture`: available but **no longer used** by the capture (always false).
 - `match.qaPrimedTensionFixture` / `fight[].primedFixture`: stored tension set to 0.95 at release,
   used **only if** a real charge fell short of stage 3.
-- `match.qaPlayerImmuneFixture`: during the continuous fight (02–07) the scripted player, which
-  cannot dodge, ignores incoming damage. Hazards and volleys are fully live; Weaver damage is real.
+- `match.qaPlayerHpFloorFixture`: during the continuous fight (02–07) the scripted player, which
+  cannot dodge, has its HP floored at 2. Damage still lands (pips drop, hit flashes play) but
+  can't kill it. Hazards and volleys are fully live; Weaver damage is real.
+- `telemetry.fight[]`: one entry per release, with `stage3` = "real" | "primed-fixture" | "none" |
+  "not-on-wall", the tension before and at release, and every Weaver damage event (with its source)
+  that happened during the cycle. `snapshot.weaverDamageLog` lists every Weaver damage event in the match.
 - Shots 08–10 are a second match (no immunity): QA chip damage to 1 HP (08), then lethal damage (09).
 - Any fallback (harness player died before the climax) is stated in the shot description.

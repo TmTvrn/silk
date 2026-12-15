@@ -71,8 +71,18 @@ export function installQaBridge(engine: Engine): void {
   const heldKeys = new Set<KeyName>();
   const eventCounts: Record<string, number> = {};
   const damageSources: Record<string, number> = {};
+  const playerHitEvents: Record<string, number> = {};
+  const weaverDamageLog: { t: number | null; source: string; amount: number; hpAfter: number | null }[] = [];
   context.broker.subscribe(GameEvent.PLAYER_DAMAGED, (p) => {
-    if (p && p.amount > 0) damageSources[p.source] = (damageSources[p.source] ?? 0) + p.amount;
+    if (!p) return;
+    const key = p.amount > 0 ? p.source : `${p.source} (0 dmg)`;
+    playerHitEvents[key] = (playerHitEvents[key] ?? 0) + 1;
+    if (p.amount > 0) damageSources[p.source] = (damageSources[p.source] ?? 0) + p.amount;
+  });
+  context.broker.subscribe(GameEvent.WEAVER_DAMAGED, (p) => {
+    if (!p) return;
+    const w = context.stores.get<HealthComponent>("health").get(context.refs.weaver);
+    weaverDamageLog.push({ t: round(simSeconds, 2), source: p.source, amount: p.amount, hpAfter: w ? w.current : null });
   });
 
   for (const ev of Object.values(GameEvent)) {
@@ -229,7 +239,7 @@ export function installQaBridge(engine: Engine): void {
         scrollSpeed: round(context.runtime.currentScrollSpeed),
         weaverDamageCount: context.runtime.weaverDamageCount,
         qaHoldFireFixture: context.runtime.qaHoldFire,
-        qaPlayerImmuneFixture: context.runtime.qaPlayerImmune,
+        qaPlayerHpFloorFixture: context.runtime.qaPlayerHpFloor,
         qaPrimedTensionFixture: primedTension
       },
       player: {
@@ -273,6 +283,8 @@ export function installQaBridge(engine: Engine): void {
         hazards
       },
       playerDamageBySource: { ...damageSources },
+      playerHitEventsBySource: { ...playerHitEvents },
+      weaverDamageLog: weaverDamageLog.slice(),
       hud: {
         bootStatus: overlay.bootStatus,
         awaitingGesture: overlay.awaitingGesture,
@@ -312,6 +324,8 @@ export function installQaBridge(engine: Engine): void {
     if (director) await director.forceReset();
     for (const k of Object.keys(eventCounts)) delete eventCounts[k];
     for (const k of Object.keys(damageSources)) delete damageSources[k];
+    for (const k of Object.keys(playerHitEvents)) delete playerHitEvents[k];
+    weaverDamageLog.length = 0;
     primedTension = null;
     // Settle one tick so HUD stores and transforms reflect the respawned actors.
     stepSim(FIXED_STEP);
@@ -344,9 +358,9 @@ export function installQaBridge(engine: Engine): void {
       if (t) t.tension = value;
       primedTension = value;
     },
-    /** Labelled test fixture: the non-dodging harness player ignores damage (reported in telemetry). */
-    setPlayerImmune: (immune: boolean) => {
-      context.runtime.qaPlayerImmune = immune;
+    /** Labelled test fixture: the non-dodging harness player's HP can't drop below `floor` (0 = off). */
+    setPlayerHpFloor: (floor: number) => {
+      context.runtime.qaPlayerHpFloor = floor;
     },
     /** Labelled test fixture: suppress Weaver volleys (reported in telemetry). */
     setHoldFire: (hold: boolean) => {

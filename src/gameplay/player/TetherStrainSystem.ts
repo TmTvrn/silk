@@ -70,7 +70,7 @@ export class TetherStrainSystem implements ISystem {
           new CustomEvent("silk-tether-damaged", { detail: { count: tStrain.damageCount } })
         );
 
-        if (tStrain.damageCount >= 3 && !this.context.runtime.qaPlayerImmune) {
+        if (tStrain.damageCount >= 3 && this.context.runtime.qaPlayerHpFloor <= 0) {
           this.snapTether(tether, health);
         } else {
           // REFINED FATIGUE PHYSICS: Violent Snap-Back

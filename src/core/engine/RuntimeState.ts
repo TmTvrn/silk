@@ -21,8 +21,8 @@ export class RuntimeState {
   public gameFinished: boolean = false;
   /** QA fixture flag (only toggled by the `?qa=1` bridge): suppresses Weaver volleys. */
   public qaHoldFire: boolean = false;
-  /** QA fixture flag (only toggled by the `?qa=1` bridge): player ignores incoming damage. */
-  public qaPlayerImmune: boolean = false;
+  /** QA fixture (only set by the `?qa=1` bridge): player HP can't drop below this (0 = off). */
+  public qaPlayerHpFloor: number = 0;
 
   public get activeTimeScale(): number {
     if (this.hitLagTimer > 0) {
@@ -54,6 +54,6 @@ export class RuntimeState {
     this.weaverDamageCount = 0;
     this.gameFinished = false;
     this.qaHoldFire = false;
-    this.qaPlayerImmune = false;
+    this.qaPlayerHpFloor = 0;
   }
 }

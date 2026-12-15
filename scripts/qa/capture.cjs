@@ -212,25 +212,32 @@ async function main() {
       await qa("stepSim", 0.15);
     }
     const pre = await qa("snapshot");
+    const onWall = pre.player.state === "WALL_STICKING" && !pre.player.isWebTrapped;
+    const tensionBeforeRelease = pre.player.tension || 0;
     let primed = false;
-    if (pre.player.state === "WALL_STICKING" && (pre.player.tension || 0) < 0.8) {
+    if (onWall && tensionBeforeRelease < 0.8) {
       await qa("primeTension", 0.95);
       primed = true;
     }
+    const logBefore = (pre.weaverDamageLog || []).length;
     await qa("setKeys", {});
-    const hit = await qa("stepUntil", "WEAVER_DAMAGED", 1.8, 2 / 60);
+    await qa("stepUntil", "WEAVER_DAMAGED", 1.8, 2 / 60);
     const post = await qa("snapshot");
+    const newDamage = (post.weaverDamageLog || []).slice(logBefore);
+    const flingHits = newDamage.filter((d) => d.source === "PLAYER_FLING");
     const entry = {
       label,
-      realStage3: charge.reached,
-      tensionAtRelease: pre.player.tension,
-      primedFixture: primed,
+      released: onWall,
+      stage3: onWall ? (primed ? "primed-fixture" : tensionBeforeRelease >= 0.8 ? "real" : "none") : "not-on-wall",
+      tensionBeforeRelease: +tensionBeforeRelease.toFixed(3),
+      tensionAtRelease: onWall ? (primed ? 0.95 : +tensionBeforeRelease.toFixed(3)) : null,
       waitedForOpening: +(waited * 0.15).toFixed(2),
       weaverAtRelease: { state: pre.weaver.state, vx: pre.weaver.vx, telegraph: pre.weaver.telegraphKind },
-      hit: hit.fired,
+      hit: flingHits.length > 0,
+      weaverDamageThisCycle: newDamage,
+      weaverHpBefore: pre.weaver.hp,
       weaverHpAfter: post.weaver.hp,
-      playerHpAfter: post.player.hp,
-      playerDamageBySource: post.playerDamageBySource
+      playerHpAfter: post.player.hp
     };
     fight.push(entry);
     return entry;
@@ -241,10 +248,11 @@ async function main() {
   };
 
   // ── 02: Wall stick + charged tension ───────────────────────────────────
-  // Fixture for the continuous fight (02-07): the scripted player can't dodge, so it
-  // ignores damage. Hazards, volleys and all Weaver damage remain real. Reported as
-  // match.qaPlayerImmuneFixture; the defeat path (08-10) runs without it.
-  await qa("setPlayerImmune", true);
+  // Fixture for the continuous fight (02-07): the scripted player can't dodge, so its HP
+  // is floored at 2 (damage still lands and pips drop; it just can't die). Hazards,
+  // volleys and all Weaver damage remain real. Reported as match.qaPlayerHpFloorFixture;
+  // the defeat path (08-10) runs without it.
+  await qa("setPlayerHpFloor", 2);
   const charge = await chargeAttempt(9);
   {
     const s2 = await qa("snapshot");
@@ -256,14 +264,23 @@ async function main() {
   // ── 03: First fling impact ─────────────────────────────────────────────
   {
     const pre = await qa("snapshot");
-    let primed = false;
-    if ((pre.player.tension || 0) < 0.8) {
-      await qa("primeTension", 0.95);
-      primed = true;
-    }
+    const real = pre.player.state === "WALL_STICKING" && (pre.player.tension || 0) >= 0.8;
+    if (!real) await qa("primeTension", 0.95);
     await qa("setKeys", {});
     let hit = await qa("stepUntil", "WEAVER_DAMAGED", 1.8, 2 / 60);
-    fight.push({ label: "first", realStage3: !primed, tensionAtRelease: pre.player.tension, primedFixture: primed, hit: hit.fired });
+    const post = await qa("snapshot");
+    fight.push({
+      label: "first",
+      released: pre.player.state === "WALL_STICKING",
+      stage3: real ? "real" : "primed-fixture",
+      tensionBeforeRelease: +(pre.player.tension || 0).toFixed(3),
+      tensionAtRelease: real ? +(pre.player.tension || 0).toFixed(3) : 0.95,
+      hit: (post.weaverDamageLog || []).some((d) => d.source === "PLAYER_FLING"),
+      weaverDamageThisCycle: post.weaverDamageLog || [],
+      weaverHpBefore: pre.weaver.hp,
+      weaverHpAfter: post.weaver.hp,
+      playerHpAfter: post.player.hp
+    });
     for (let i = 0; i < 3 && !hit.fired; i++) {
       const c = await flingCycle("first-retry");
       if (c.hit) hit = { fired: true };
@@ -271,11 +288,23 @@ async function main() {
     await shot("03", "fling_impact", "First stage-3 fling impact against the Weaver, same match (2 frames after the damage event).", { meta: { fight: [...fight] } });
   }
 
-  // ── 04: Mid-fight volley (same continuous match) ───────────────────────
+  // ── 04: Strike wind-up (same continuous match) ─────────────────────────
+  // After being hit the Weaver winds up a STRIKE; capture it mid-wind-up.
+  async function stepUntilTelegraph(kind, minProgress, maxSeconds) {
+    for (let t = 0; t < maxSeconds; t += 0.05) {
+      const s = await qa("snapshot");
+      if (s.weaver.telegraphKind === kind && (s.weaver.telegraphProgress || 0) >= minProgress) return s;
+      await qa("stepSim", 0.05);
+    }
+    return null;
+  }
   {
-    await qa("stepSim", 1.0);
-    const shotEvent = await qa("stepUntil", "WEAVER_SHOOT", 6.0, 0.25);
-    await shot("04", "midfight_volley", "Same match, moments after the first hit: a Weaver volley in flight with live hazards (real, unscripted spawns).", { meta: { weaverShoot: shotEvent } });
+    const strike = await stepUntilTelegraph("STRIKE", 0.6, 4.0);
+    const s = strike || (await qa("snapshot"));
+    const desc = strike
+      ? `Same match, right after the first hit: Weaver STRIKE wind-up at ${(s.weaver.telegraphProgress * 100).toFixed(0)}% (telegraphKind=STRIKE).`
+      : `Same match after the first hit: no STRIKE wind-up occurred within 4s; Weaver state ${s.weaver.state}, telegraph ${s.weaver.telegraphKind}.`;
+    await shot("04", "strike_windup", desc, { meta: { strikeFound: !!strike } });
   }
 
   // ── 05: Berserk reached through real flings ────────────────────────────
@@ -298,9 +327,13 @@ async function main() {
       s = await qa("snapshot");
     }
     await qa("stepSim", 0.6);
-    const ev = await qa("stepUntil", "WEAVER_SHOOT", 6.0, 0.25);
+    const vol = await stepUntilTelegraph("VOLLEY", 0.7, 8.0);
+    const s5 = vol || (await qa("snapshot"));
     const hits = fight.filter((f) => f.hit).length;
-    await shot("05", "berserk_escalation", `Weaver below 50% HP after ${hits} real fling hits in this match${fellBack ? " (FALLBACK: harness player died; HP injected)" : ""}: berserk volley in flight.`, { meta: { berserkShoot: ev, fellBack, fight: [...fight] } });
+    const what = vol
+      ? `berserk fan-volley wind-up at ${(s5.weaver.telegraphProgress * 100).toFixed(0)}%`
+      : `no volley wind-up within 8s (Weaver ${s5.weaver.state})`;
+    await shot("05", "berserk_escalation", `Weaver at ${s5.weaver.hp}/${s5.weaver.maxHp} HP (berserk below 50%) after ${hits} landed fling hits in this match${fellBack ? " (FALLBACK: harness player died; HP injected)" : ""}: ${what}.`, { meta: { berserkVolleyFound: !!vol, fellBack, fight: [...fight] } });
   }
 
   // ── 06: Killing blow → death shatter ───────────────────────────────────
@@ -333,14 +366,15 @@ async function main() {
       await qa("damageWeaver", s.weaver.hp, "QA_FINISHER_FALLBACK");
     }
     await qa("stepSim", 0.3);
-    const lastFling = fight[fight.length - 1];
-    const killedByFling = !!(lastFling && lastFling.hit && lastFling.weaverHpAfter === 0);
+    const dlog = (await qa("snapshot")).weaverDamageLog || [];
+    const killing = dlog.filter((d) => d.hpAfter === 0)[0] || dlog[dlog.length - 1];
+    const killedByFling = !!(killing && killing.source === "PLAYER_FLING");
     const how = finisher
       ? "FALLBACK: killing blow injected by QA"
       : killedByFling
         ? "killing blow was a real stage-3 fling"
-        : "killing blow was real in-match damage other than a fling (see fight log)";
-    await shot("06", "climax_weaver_shatter", `Weaver death shatter 0.3s into the slow-mo (${how}).`, { meta: { finisher, killedByFling, fight: [...fight] } });
+        : `killing blow was real in-match damage from ${killing ? killing.source : "unknown"} (see weaverDamageLog)`;
+    await shot("06", "climax_weaver_shatter", `Weaver death shatter 0.3s into the slow-mo (${how}).`, { meta: { finisher, killedByFling, killingBlow: killing || null, fight: [...fight] } });
   }
 
   // ── 07: Victory end screen ─────────────────────────────────────────────
