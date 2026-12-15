@@ -333,7 +333,14 @@ async function main() {
       await qa("damageWeaver", s.weaver.hp, "QA_FINISHER_FALLBACK");
     }
     await qa("stepSim", 0.3);
-    await shot("06", "climax_weaver_shatter", finisher ? "Weaver death shatter (FALLBACK: killing blow injected by QA)." : "Weaver death shatter 0.3s (slow-mo) after a real killing-blow fling.", { meta: { finisher, fight: [...fight] } });
+    const lastFling = fight[fight.length - 1];
+    const killedByFling = !!(lastFling && lastFling.hit && lastFling.weaverHpAfter === 0);
+    const how = finisher
+      ? "FALLBACK: killing blow injected by QA"
+      : killedByFling
+        ? "killing blow was a real stage-3 fling"
+        : "killing blow was real in-match damage other than a fling (see fight log)";
+    await shot("06", "climax_weaver_shatter", `Weaver death shatter 0.3s into the slow-mo (${how}).`, { meta: { finisher, killedByFling, fight: [...fight] } });
   }
 
   // ── 07: Victory end screen ─────────────────────────────────────────────
