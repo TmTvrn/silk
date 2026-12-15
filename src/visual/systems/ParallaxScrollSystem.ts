@@ -25,11 +25,27 @@ export class ParallaxScrollSystem implements ISystem {
 
   private cachedScrollables: BABYLON.AbstractMesh[] | null = null;
   private hitStopTimer = 0.0;
+  /**
+   * Set on PLAYER_DIED / WEAVER_DIED: the shaft stops dead (scroll, altitude
+   * and the shared scroll speed every hazard rides on) so nothing keeps
+   * moving under the death cinematic or behind the end cards. GAME_RESET
+   * releases it.
+   */
+  private worldFrozen = false;
   private _tracker = new SubscriptionTracker();
 
   constructor(private context: SystemContext) {}
 
+  private freezeWorld(): void {
+    this.worldFrozen = true;
+    this.scrollSpeed = 0.0;
+    this.prevScrollOffset = this.currentScrollOffset;
+    this.context.runtime.currentScrollSpeed = 0.0;
+  }
+
   public init(): void {
+    this._tracker.add(this.context.broker.subscribe(GameEvent.PLAYER_DIED, () => this.freezeWorld()));
+    this._tracker.add(this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => this.freezeWorld()));
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.PLAYER_DAMAGED, () => {
         this.hitStopTimer = 0.08;
@@ -43,6 +59,7 @@ export class ParallaxScrollSystem implements ISystem {
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.GAME_RESET, () => {
         this.hitStopTimer = 0.0;
+        this.worldFrozen = false;
         this.currentScrollOffset = 0.0;
         this.prevScrollOffset = 0.0;
         this.scrollSpeed = ARENA_CONFIG.SCROLL_SPEED.BASE;
@@ -53,6 +70,13 @@ export class ParallaxScrollSystem implements ISystem {
   }
 
   public update(dt: number): void {
+    if (this.worldFrozen) {
+      this.scrollSpeed = 0.0;
+      this.prevScrollOffset = this.currentScrollOffset;
+      this.context.runtime.currentScrollSpeed = 0.0;
+      return;
+    }
+
     if (this.hitStopTimer > 0) {
       this.hitStopTimer -= dt;
     }
