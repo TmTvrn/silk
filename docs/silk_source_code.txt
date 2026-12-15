@@ -2,7 +2,7 @@
 │                    PROJECT SILK                  │
 │               Vite + React + Babylon             │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/15/2026, 4:16:26 AM
+ [SYSTEM] Generated: 12/15/2026, 4:28:49 AM
  [BASELINE]: React 19, TypeScript 6, Babylon.js, Rapier 3D, Tone.js
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -2185,7 +2185,9 @@ log is in `telemetry.fight`. Labelled fixtures, all reported in telemetry:
 - `match.qaHoldFireFixture`: Weaver volleys held **only while the harness is charging** on a wall.
 - `match.qaPrimedTensionFixture` / `fight[].primedFixture`: stored tension set to 0.95 at release,
   used **only if** a real charge fell short of stage 3.
-- Shots 08–10 are a second match: QA chip damage to 1 HP (08), then lethal damage (09).
+- `match.qaPlayerImmuneFixture`: during the continuous fight (02–07) the scripted player, which
+  cannot dodge, ignores incoming damage. Hazards and volleys are fully live; Weaver damage is real.
+- Shots 08–10 are a second match (no immunity): QA chip damage to 1 HP (08), then lethal damage (09).
 - Any fallback (harness player died before the climax) is stated in the shot description.
 
 
@@ -8172,11 +8174,11 @@ export default defineConfig([
 ● ./qa-captures/round-2/telemetry.json
 ────────────────────────────────────────────────────
 {
-  "generatedAt": "2026-12-15T04:15:16.358Z",
+  "generatedAt": "2026-12-15T04:28:08.991Z",
   "url": "http://localhost:4173/",
   "seed": 1337,
-  "wallClockMs": 348324,
-  "bootMs": 6472,
+  "wallClockMs": 694902,
+  "bootMs": 5795,
   "browser": {
     "consoleErrors": [],
     "pageErrors": [],
@@ -8205,43 +8207,190 @@ export default defineConfig([
       "primedFixture": false,
       "hit": false,
       "weaverHpAfter": 165,
-      "playerHpAfter": 4
+      "playerHpAfter": 4,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1
+      }
+    },
+    {
+      "label": "to-berserk",
+      "realStage3": false,
+      "tensionAtRelease": 0.15,
+      "primedFixture": true,
+      "hit": false,
+      "weaverHpAfter": 165,
+      "playerHpAfter": 4,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1
+      }
+    },
+    {
+      "label": "to-berserk",
+      "realStage3": false,
+      "tensionAtRelease": 0.134,
+      "primedFixture": false,
+      "hit": false,
+      "weaverHpAfter": 165,
+      "playerHpAfter": 4,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1
+      }
+    },
+    {
+      "label": "to-berserk",
+      "realStage3": false,
+      "tensionAtRelease": 0.07,
+      "primedFixture": false,
+      "hit": false,
+      "weaverHpAfter": 165,
+      "playerHpAfter": 4,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1
+      }
+    },
+    {
+      "label": "to-berserk",
+      "realStage3": false,
+      "tensionAtRelease": 0.15,
+      "primedFixture": false,
+      "hit": false,
+      "weaverHpAfter": 165,
+      "playerHpAfter": 2,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1,
+        "SPIKE_BUG_HEAD": 2
+      }
     },
     {
       "label": "to-berserk",
       "realStage3": true,
-      "tensionAtRelease": 0.857,
+      "tensionAtRelease": 0.874,
       "primedFixture": false,
       "hit": true,
       "weaverHpAfter": 130,
-      "playerHpAfter": 4
+      "playerHpAfter": 2,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1,
+        "SPIKE_BUG_HEAD": 2
+      }
     },
     {
       "label": "to-berserk",
       "realStage3": false,
-      "tensionAtRelease": 0.299,
-      "primedFixture": true,
+      "tensionAtRelease": 0,
+      "primedFixture": false,
       "hit": false,
       "weaverHpAfter": 130,
-      "playerHpAfter": 4
+      "playerHpAfter": 5,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1,
+        "SPIKE_BUG_HEAD": 2
+      }
     },
     {
       "label": "to-berserk",
       "realStage3": false,
-      "tensionAtRelease": 0.457,
+      "tensionAtRelease": 0.286,
+      "primedFixture": false,
+      "hit": false,
+      "weaverHpAfter": 130,
+      "playerHpAfter": 3,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1,
+        "SPIKE_BUG_HEAD": 3,
+        "BUG_SPIKES": 1
+      }
+    },
+    {
+      "label": "to-berserk",
+      "realStage3": false,
+      "tensionAtRelease": 0.266,
       "primedFixture": true,
       "hit": false,
       "weaverHpAfter": 130,
-      "playerHpAfter": 0
+      "playerHpAfter": 1,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1,
+        "SPIKE_BUG_HEAD": 3,
+        "BUG_SPIKES": 2,
+        "HEALTH_BUG_SPIKES": 1
+      }
+    },
+    {
+      "label": "to-berserk",
+      "realStage3": false,
+      "tensionAtRelease": 0,
+      "primedFixture": false,
+      "hit": false,
+      "weaverHpAfter": 130,
+      "playerHpAfter": 0,
+      "playerDamageBySource": {
+        "PLAYER_FLING": 1,
+        "SPIKE_BUG_HEAD": 4,
+        "BUG_SPIKES": 2,
+        "HEALTH_BUG_SPIKES": 1
+      }
     },
     {
       "label": "to-kill",
       "realStage3": false,
-      "tensionAtRelease": 0.609,
-      "primedFixture": true,
+      "tensionAtRelease": 0.133,
+      "primedFixture": false,
+      "hit": false,
+      "weaverHpAfter": 95,
+      "playerHpAfter": 4,
+      "playerDamageBySource": {
+        "BUG_SPIKES": 1
+      }
+    },
+    {
+      "label": "to-kill",
+      "realStage3": false,
+      "tensionAtRelease": 0.15,
+      "primedFixture": false,
+      "hit": false,
+      "weaverHpAfter": 95,
+      "playerHpAfter": 4,
+      "playerDamageBySource": {
+        "BUG_SPIKES": 1
+      }
+    },
+    {
+      "label": "to-kill",
+      "realStage3": false,
+      "tensionAtRelease": 0.246,
+      "primedFixture": false,
+      "hit": false,
+      "weaverHpAfter": 95,
+      "playerHpAfter": 4,
+      "playerDamageBySource": {
+        "BUG_SPIKES": 1
+      }
+    },
+    {
+      "label": "to-kill",
+      "realStage3": false,
+      "tensionAtRelease": 0.23,
+      "primedFixture": false,
+      "hit": false,
+      "weaverHpAfter": 95,
+      "playerHpAfter": 3,
+      "playerDamageBySource": {
+        "BUG_SPIKES": 2
+      }
+    },
+    {
+      "label": "to-kill",
+      "realStage3": true,
+      "tensionAtRelease": 0.884,
+      "primedFixture": false,
       "hit": true,
       "weaverHpAfter": 60,
-      "playerHpAfter": 5
+      "playerHpAfter": 2,
+      "playerDamageBySource": {
+        "BUG_SPIKES": 2,
+        "SPIKE_BUG_HEAD": 1
+      }
     },
     {
       "label": "to-kill",
@@ -8250,25 +8399,39 @@ export default defineConfig([
       "primedFixture": false,
       "hit": false,
       "weaverHpAfter": 60,
-      "playerHpAfter": 4
+      "playerHpAfter": 2,
+      "playerDamageBySource": {
+        "BUG_SPIKES": 2,
+        "SPIKE_BUG_HEAD": 1
+      }
     },
     {
       "label": "to-kill",
       "realStage3": false,
-      "tensionAtRelease": 0.128,
+      "tensionAtRelease": 0.15,
       "primedFixture": false,
       "hit": false,
       "weaverHpAfter": 60,
-      "playerHpAfter": 1
+      "playerHpAfter": 1,
+      "playerDamageBySource": {
+        "BUG_SPIKES": 2,
+        "SPIKE_BUG_HEAD": 1,
+        "HEALTH_BUG_SPIKES": 1
+      }
     },
     {
       "label": "to-kill",
       "realStage3": false,
-      "tensionAtRelease": 0.562,
-      "primedFixture": true,
+      "tensionAtRelease": 0,
+      "primedFixture": false,
       "hit": false,
       "weaverHpAfter": 60,
-      "playerHpAfter": 0
+      "playerHpAfter": 0,
+      "playerDamageBySource": {
+        "BUG_SPIKES": 2,
+        "SPIKE_BUG_HEAD": 2,
+        "HEALTH_BUG_SPIKES": 1
+      }
     }
   ],
   "shots": [
@@ -8337,8 +8500,10 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 0,
           "healthBugs": 0,
-          "pendingParticleRequests": 2
+          "pendingParticleRequests": 2,
+          "hazards": []
         },
+        "playerDamageBySource": {},
         "hud": {
           "bootStatus": "READY",
           "awaitingGesture": true,
@@ -8356,7 +8521,7 @@ export default defineConfig([
           "weaverState": "PATROLLING CEILING"
         },
         "render": {
-          "fps": 1.8,
+          "fps": 1.7,
           "lastStepCostMs": 0,
           "meshes": 483,
           "activeMeshes": 59,
@@ -8389,7 +8554,7 @@ export default defineConfig([
         "brokenImages": [],
         "iframes": 0
       },
-      "bootMs": 6472
+      "bootMs": 5795
     },
     {
       "id": "01",
@@ -8456,8 +8621,16 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 1,
           "healthBugs": 0,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 0.08
+            }
+          ]
         },
+        "playerDamageBySource": {},
         "hud": {
           "bootStatus": "READY",
           "awaitingGesture": false,
@@ -8475,8 +8648,8 @@ export default defineConfig([
           "weaverState": "PATROLLING"
         },
         "render": {
-          "fps": 1.9,
-          "lastStepCostMs": 5.7,
+          "fps": 2,
+          "lastStepCostMs": 4.1,
           "meshes": 483,
           "activeMeshes": 99,
           "materials": 81,
@@ -8488,7 +8661,6 @@ export default defineConfig([
         },
         "eventCounts": {
           "TETHER_LENGTH_CHANGE": 85,
-          "PLAYER_STATE_CHANGE": 1,
           "WEAVER_SHOOT": 1,
           "CAMERA_SHAKE_TRIGGERED": 1
         }
@@ -8577,8 +8749,16 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 1,
           "healthBugs": 2,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 17.93
+            }
+          ]
         },
+        "playerDamageBySource": {},
         "hud": {
           "bootStatus": "READY",
           "awaitingGesture": false,
@@ -8596,8 +8776,8 @@ export default defineConfig([
           "weaverState": "PATROLLING"
         },
         "render": {
-          "fps": 4.5,
-          "lastStepCostMs": 2,
+          "fps": 3.9,
+          "lastStepCostMs": 2.1,
           "meshes": 483,
           "activeMeshes": 100,
           "materials": 81,
@@ -8609,12 +8789,12 @@ export default defineConfig([
         },
         "eventCounts": {
           "TETHER_LENGTH_CHANGE": 337,
-          "PLAYER_STATE_CHANGE": 2,
           "WEAVER_SHOOT": 1,
           "CAMERA_SHAKE_TRIGGERED": 1,
           "PLAYER_INPUT_KEY_STATE_CHANGED": 1,
           "PROJECTILE_IMPACT": 1,
           "PLAYER_WALL_HIT": 1,
+          "PLAYER_STATE_CHANGE": 1,
           "WEAVER_WALL_HIT": 1,
           "UI_CALIBRATION_STEP_CHANGED": 1,
           "UI_SFX_DING": 1
@@ -8643,7 +8823,8 @@ export default defineConfig([
         "best": 0.867,
         "reached": true,
         "escapes": 0,
-        "flips": 0
+        "flips": 0,
+        "bails": 0
       }
     },
     {
@@ -8711,8 +8892,16 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 1,
           "healthBugs": 2,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 19.77
+            }
+          ]
         },
+        "playerDamageBySource": {},
         "hud": {
           "bootStatus": "READY",
           "awaitingGesture": false,
@@ -8730,8 +8919,8 @@ export default defineConfig([
           "weaverState": "WEAVER STRIKE"
         },
         "render": {
-          "fps": 3.5,
-          "lastStepCostMs": 3.7,
+          "fps": 3.2,
+          "lastStepCostMs": 3.8,
           "meshes": 491,
           "activeMeshes": 115,
           "materials": 89,
@@ -8743,12 +8932,12 @@ export default defineConfig([
         },
         "eventCounts": {
           "TETHER_LENGTH_CHANGE": 363,
-          "PLAYER_STATE_CHANGE": 4,
           "WEAVER_SHOOT": 1,
-          "CAMERA_SHAKE_TRIGGERED": 3,
+          "CAMERA_SHAKE_TRIGGERED": 4,
           "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
           "PROJECTILE_IMPACT": 2,
           "PLAYER_WALL_HIT": 1,
+          "PLAYER_STATE_CHANGE": 3,
           "WEAVER_WALL_HIT": 1,
           "UI_CALIBRATION_STEP_CHANGED": 1,
           "UI_SFX_DING": 1,
@@ -8795,7 +8984,7 @@ export default defineConfig([
         "height": 1280
       },
       "snapshot": {
-        "simSeconds": 10.117,
+        "simSeconds": 11.083,
         "frozen": true,
         "errors": {
           "consoleErrors": 0,
@@ -8813,8 +9002,8 @@ export default defineConfig([
           "gameStarted": true,
           "gameFinished": false,
           "timeScale": 1,
-          "altitude": 56.4,
-          "scrollSpeed": 7,
+          "altitude": 63.1,
+          "scrollSpeed": 7.031,
           "weaverDamageCount": 1,
           "qaHoldFireFixture": false,
           "qaPrimedTensionFixture": null
@@ -8823,12 +9012,12 @@ export default defineConfig([
           "hp": 4,
           "maxHp": 5,
           "state": "AIRBORNE",
-          "x": -8.718,
-          "y": 23.617,
-          "vx": 0.824,
-          "vy": -4.791,
-          "tension": 0.001,
-          "tetherLength": 4.593,
+          "x": -6.022,
+          "y": 24.224,
+          "vx": 1.063,
+          "vy": -0.56,
+          "tension": 0.15,
+          "tetherLength": 5.4,
           "tetherMax": 5.4,
           "tetherAttached": true,
           "isWebTrapped": false,
@@ -8841,7 +9030,7 @@ export default defineConfig([
           "maxHp": 200,
           "state": "PATROLLING",
           "hue": "#dffe00",
-          "x": -8.696,
+          "x": -4.287,
           "y": 34
         },
         "entities": {
@@ -8849,9 +9038,24 @@ export default defineConfig([
           "projectilesActive": 1,
           "projectilesStuck": 0,
           "wallBugs": 1,
-          "spikeBugs": 2,
+          "spikeBugs": 1,
           "healthBugs": 2,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "wallBug",
+              "x": 14.2,
+              "y": 14.8
+            },
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 19.16
+            }
+          ]
+        },
+        "playerDamageBySource": {
+          "PLAYER_FLING": 1
         },
         "hud": {
           "bootStatus": "READY",
@@ -8870,10 +9074,10 @@ export default defineConfig([
           "weaverState": "PATROLLING CEILING"
         },
         "render": {
-          "fps": 3.3,
-          "lastStepCostMs": 2.8,
+          "fps": 3.1,
+          "lastStepCostMs": 3.8,
           "meshes": 483,
-          "activeMeshes": 180,
+          "activeMeshes": 160,
           "materials": 81,
           "textures": 52,
           "lights": 4,
@@ -8882,13 +9086,13 @@ export default defineConfig([
           "height": 1124
         },
         "eventCounts": {
-          "TETHER_LENGTH_CHANGE": 607,
-          "PLAYER_STATE_CHANGE": 4,
+          "TETHER_LENGTH_CHANGE": 665,
           "WEAVER_SHOOT": 2,
           "CAMERA_SHAKE_TRIGGERED": 22,
           "PLAYER_INPUT_KEY_STATE_CHANGED": 2,
           "PROJECTILE_IMPACT": 2,
           "PLAYER_WALL_HIT": 1,
+          "PLAYER_STATE_CHANGE": 3,
           "WEAVER_WALL_HIT": 2,
           "UI_CALIBRATION_STEP_CHANGED": 1,
           "UI_SFX_DING": 1,
@@ -8920,8 +9124,8 @@ export default defineConfig([
       },
       "weaverShoot": {
         "fired": true,
-        "steps": 184,
-        "simSeconds": 10.117
+        "steps": 242,
+        "simSeconds": 11.083
       }
     },
     {
@@ -8933,7 +9137,7 @@ export default defineConfig([
         "height": 1280
       },
       "snapshot": {
-        "simSeconds": 51.467,
+        "simSeconds": 100.45,
         "frozen": true,
         "errors": {
           "consoleErrors": 0,
@@ -8989,8 +9193,31 @@ export default defineConfig([
           "wallBugs": 2,
           "spikeBugs": 2,
           "healthBugs": 2,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "wallBug",
+              "x": 14.2,
+              "y": 6.38
+            },
+            {
+              "kind": "wallBug",
+              "x": 14.2,
+              "y": 29.26
+            },
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 22.57
+            },
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 2.51
+            }
+          ]
         },
+        "playerDamageBySource": {},
         "hud": {
           "bootStatus": "READY",
           "awaitingGesture": false,
@@ -9008,11 +9235,11 @@ export default defineConfig([
           "weaverState": "PATROLLING CEILING (BERSERK)"
         },
         "render": {
-          "fps": 4.5,
-          "lastStepCostMs": 2.9,
+          "fps": 3.6,
+          "lastStepCostMs": 5.8,
           "meshes": 483,
           "activeMeshes": 238,
-          "materials": 81,
+          "materials": 82,
           "textures": 52,
           "lights": 4,
           "environmentTexture": "proceduralStudioEnvironment",
@@ -9050,7 +9277,7 @@ export default defineConfig([
       "berserkShoot": {
         "fired": true,
         "steps": 253,
-        "simSeconds": 51.467
+        "simSeconds": 100.45
       },
       "fellBack": true,
       "fight": [
@@ -9068,34 +9295,129 @@ export default defineConfig([
           "primedFixture": false,
           "hit": false,
           "weaverHpAfter": 165,
-          "playerHpAfter": 4
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.15,
+          "primedFixture": true,
+          "hit": false,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.134,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.07,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.15,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 2,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 2
+          }
         },
         {
           "label": "to-berserk",
           "realStage3": true,
-          "tensionAtRelease": 0.857,
+          "tensionAtRelease": 0.874,
           "primedFixture": false,
           "hit": true,
           "weaverHpAfter": 130,
-          "playerHpAfter": 4
+          "playerHpAfter": 2,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 2
+          }
         },
         {
           "label": "to-berserk",
           "realStage3": false,
-          "tensionAtRelease": 0.299,
-          "primedFixture": true,
+          "tensionAtRelease": 0,
+          "primedFixture": false,
           "hit": false,
           "weaverHpAfter": 130,
-          "playerHpAfter": 4
+          "playerHpAfter": 5,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 2
+          }
         },
         {
           "label": "to-berserk",
           "realStage3": false,
-          "tensionAtRelease": 0.457,
+          "tensionAtRelease": 0.286,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 3,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 3,
+            "BUG_SPIKES": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.266,
           "primedFixture": true,
           "hit": false,
           "weaverHpAfter": 130,
-          "playerHpAfter": 0
+          "playerHpAfter": 1,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 3,
+            "BUG_SPIKES": 2,
+            "HEALTH_BUG_SPIKES": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 0,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 4,
+            "BUG_SPIKES": 2,
+            "HEALTH_BUG_SPIKES": 1
+          }
         }
       ]
     },
@@ -9108,7 +9430,7 @@ export default defineConfig([
         "height": 1280
       },
       "snapshot": {
-        "simSeconds": 88.15,
+        "simSeconds": 168.633,
         "frozen": true,
         "errors": {
           "consoleErrors": 0,
@@ -9164,8 +9486,16 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 1,
           "healthBugs": 0,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 0.55
+            }
+          ]
         },
+        "playerDamageBySource": {},
         "hud": {
           "bootStatus": "READY",
           "awaitingGesture": false,
@@ -9183,10 +9513,10 @@ export default defineConfig([
           "weaverState": "WEAVER DEFEATED"
         },
         "render": {
-          "fps": 4.3,
-          "lastStepCostMs": 3.7,
-          "meshes": 539,
-          "activeMeshes": 94,
+          "fps": 4.2,
+          "lastStepCostMs": 5.1,
+          "meshes": 532,
+          "activeMeshes": 97,
           "materials": 82,
           "textures": 52,
           "lights": 4,
@@ -9237,43 +9567,190 @@ export default defineConfig([
           "primedFixture": false,
           "hit": false,
           "weaverHpAfter": 165,
-          "playerHpAfter": 4
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.15,
+          "primedFixture": true,
+          "hit": false,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.134,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.07,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.15,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 165,
+          "playerHpAfter": 2,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 2
+          }
         },
         {
           "label": "to-berserk",
           "realStage3": true,
-          "tensionAtRelease": 0.857,
+          "tensionAtRelease": 0.874,
           "primedFixture": false,
           "hit": true,
           "weaverHpAfter": 130,
-          "playerHpAfter": 4
+          "playerHpAfter": 2,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 2
+          }
         },
         {
           "label": "to-berserk",
           "realStage3": false,
-          "tensionAtRelease": 0.299,
-          "primedFixture": true,
+          "tensionAtRelease": 0,
+          "primedFixture": false,
           "hit": false,
           "weaverHpAfter": 130,
-          "playerHpAfter": 4
+          "playerHpAfter": 5,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 2
+          }
         },
         {
           "label": "to-berserk",
           "realStage3": false,
-          "tensionAtRelease": 0.457,
+          "tensionAtRelease": 0.286,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 3,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 3,
+            "BUG_SPIKES": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0.266,
           "primedFixture": true,
           "hit": false,
           "weaverHpAfter": 130,
-          "playerHpAfter": 0
+          "playerHpAfter": 1,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 3,
+            "BUG_SPIKES": 2,
+            "HEALTH_BUG_SPIKES": 1
+          }
+        },
+        {
+          "label": "to-berserk",
+          "realStage3": false,
+          "tensionAtRelease": 0,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 130,
+          "playerHpAfter": 0,
+          "playerDamageBySource": {
+            "PLAYER_FLING": 1,
+            "SPIKE_BUG_HEAD": 4,
+            "BUG_SPIKES": 2,
+            "HEALTH_BUG_SPIKES": 1
+          }
         },
         {
           "label": "to-kill",
           "realStage3": false,
-          "tensionAtRelease": 0.609,
-          "primedFixture": true,
+          "tensionAtRelease": 0.133,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 95,
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "BUG_SPIKES": 1
+          }
+        },
+        {
+          "label": "to-kill",
+          "realStage3": false,
+          "tensionAtRelease": 0.15,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 95,
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "BUG_SPIKES": 1
+          }
+        },
+        {
+          "label": "to-kill",
+          "realStage3": false,
+          "tensionAtRelease": 0.246,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 95,
+          "playerHpAfter": 4,
+          "playerDamageBySource": {
+            "BUG_SPIKES": 1
+          }
+        },
+        {
+          "label": "to-kill",
+          "realStage3": false,
+          "tensionAtRelease": 0.23,
+          "primedFixture": false,
+          "hit": false,
+          "weaverHpAfter": 95,
+          "playerHpAfter": 3,
+          "playerDamageBySource": {
+            "BUG_SPIKES": 2
+          }
+        },
+        {
+          "label": "to-kill",
+          "realStage3": true,
+          "tensionAtRelease": 0.884,
+          "primedFixture": false,
           "hit": true,
           "weaverHpAfter": 60,
-          "playerHpAfter": 5
+          "playerHpAfter": 2,
+          "playerDamageBySource": {
+            "BUG_SPIKES": 2,
+            "SPIKE_BUG_HEAD": 1
+          }
         },
         {
           "label": "to-kill",
@@ -9282,25 +9759,39 @@ export default defineConfig([
           "primedFixture": false,
           "hit": false,
           "weaverHpAfter": 60,
-          "playerHpAfter": 4
+          "playerHpAfter": 2,
+          "playerDamageBySource": {
+            "BUG_SPIKES": 2,
+            "SPIKE_BUG_HEAD": 1
+          }
         },
         {
           "label": "to-kill",
           "realStage3": false,
-          "tensionAtRelease": 0.128,
+          "tensionAtRelease": 0.15,
           "primedFixture": false,
           "hit": false,
           "weaverHpAfter": 60,
-          "playerHpAfter": 1
+          "playerHpAfter": 1,
+          "playerDamageBySource": {
+            "BUG_SPIKES": 2,
+            "SPIKE_BUG_HEAD": 1,
+            "HEALTH_BUG_SPIKES": 1
+          }
         },
         {
           "label": "to-kill",
           "realStage3": false,
-          "tensionAtRelease": 0.562,
-          "primedFixture": true,
+          "tensionAtRelease": 0,
+          "primedFixture": false,
           "hit": false,
           "weaverHpAfter": 60,
-          "playerHpAfter": 0
+          "playerHpAfter": 0,
+          "playerDamageBySource": {
+            "BUG_SPIKES": 2,
+            "SPIKE_BUG_HEAD": 2,
+            "HEALTH_BUG_SPIKES": 1
+          }
         }
       ]
     },
@@ -9313,7 +9804,7 @@ export default defineConfig([
         "height": 1280
       },
       "snapshot": {
-        "simSeconds": 91.383,
+        "simSeconds": 171.867,
         "frozen": true,
         "errors": {
           "consoleErrors": 0,
@@ -9369,8 +9860,10 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 0,
           "healthBugs": 0,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": []
         },
+        "playerDamageBySource": {},
         "hud": {
           "bootStatus": "READY",
           "awaitingGesture": false,
@@ -9389,8 +9882,8 @@ export default defineConfig([
         },
         "render": {
           "fps": 3.6,
-          "lastStepCostMs": 9.3,
-          "meshes": 539,
+          "lastStepCostMs": 3.5,
+          "meshes": 532,
           "activeMeshes": 70,
           "materials": 82,
           "textures": 52,
@@ -9430,7 +9923,7 @@ export default defineConfig([
       "gameWin": {
         "fired": true,
         "steps": 194,
-        "simSeconds": 91.383
+        "simSeconds": 171.867
       }
     },
     {
@@ -9442,7 +9935,7 @@ export default defineConfig([
         "height": 1280
       },
       "snapshot": {
-        "simSeconds": 92.9,
+        "simSeconds": 173.383,
         "frozen": true,
         "errors": {
           "consoleErrors": 0,
@@ -9498,7 +9991,17 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 1,
           "healthBugs": 0,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": -0.67
+            }
+          ]
+        },
+        "playerDamageBySource": {
+          "QA_CHIP": 4
         },
         "hud": {
           "bootStatus": "READY",
@@ -9518,8 +10021,8 @@ export default defineConfig([
         },
         "render": {
           "fps": 2.7,
-          "lastStepCostMs": 2.3,
-          "meshes": 497,
+          "lastStepCostMs": 2.4,
+          "meshes": 490,
           "activeMeshes": 88,
           "materials": 82,
           "textures": 52,
@@ -9562,7 +10065,7 @@ export default defineConfig([
         "height": 1280
       },
       "snapshot": {
-        "simSeconds": 94.75,
+        "simSeconds": 175.233,
         "frozen": true,
         "errors": {
           "consoleErrors": 0,
@@ -9609,7 +10112,7 @@ export default defineConfig([
           "state": "PATROLLING",
           "hue": "#121212",
           "x": 7.619,
-          "y": 33.927
+          "y": 33.926
         },
         "entities": {
           "total": 35,
@@ -9618,7 +10121,18 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 1,
           "healthBugs": 1,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 5.45
+            }
+          ]
+        },
+        "playerDamageBySource": {
+          "QA_CHIP": 4,
+          "QA_LETHAL": 5
         },
         "hud": {
           "bootStatus": "READY",
@@ -9637,10 +10151,10 @@ export default defineConfig([
           "weaverState": "PATROLLING"
         },
         "render": {
-          "fps": 2.9,
-          "lastStepCostMs": 4.6,
-          "meshes": 490,
-          "activeMeshes": 95,
+          "fps": 2.8,
+          "lastStepCostMs": 4.5,
+          "meshes": 483,
+          "activeMeshes": 93,
           "materials": 82,
           "textures": 52,
           "lights": 4,
@@ -9686,7 +10200,7 @@ export default defineConfig([
         "height": 1280
       },
       "snapshot": {
-        "simSeconds": 97.517,
+        "simSeconds": 178,
         "frozen": true,
         "errors": {
           "consoleErrors": 0,
@@ -9742,7 +10256,12 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 0,
           "healthBugs": 0,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": []
+        },
+        "playerDamageBySource": {
+          "QA_CHIP": 4,
+          "QA_LETHAL": 5
         },
         "hud": {
           "bootStatus": "READY",
@@ -9761,8 +10280,8 @@ export default defineConfig([
           "weaverState": "PATROLLING"
         },
         "render": {
-          "fps": 2.6,
-          "lastStepCostMs": 3.4,
+          "fps": 2.5,
+          "lastStepCostMs": 2.7,
           "meshes": 483,
           "activeMeshes": 60,
           "materials": 82,
@@ -9804,7 +10323,7 @@ export default defineConfig([
       "gameOver": {
         "fired": true,
         "steps": 166,
-        "simSeconds": 97.517
+        "simSeconds": 178
       }
     },
     {
@@ -9816,7 +10335,7 @@ export default defineConfig([
         "height": 800
       },
       "snapshot": {
-        "simSeconds": 99.433,
+        "simSeconds": 179.917,
         "frozen": true,
         "errors": {
           "consoleErrors": 0,
@@ -9872,8 +10391,16 @@ export default defineConfig([
           "wallBugs": 0,
           "spikeBugs": 1,
           "healthBugs": 1,
-          "pendingParticleRequests": 0
+          "pendingParticleRequests": 0,
+          "hazards": [
+            {
+              "kind": "spikeBug",
+              "x": -14.2,
+              "y": 3.88
+            }
+          ]
         },
+        "playerDamageBySource": {},
         "hud": {
           "bootStatus": "READY",
           "awaitingGesture": false,
@@ -9892,7 +10419,7 @@ export default defineConfig([
         },
         "render": {
           "fps": 2.2,
-          "lastStepCostMs": 3,
+          "lastStepCostMs": 3.1,
           "meshes": 483,
           "activeMeshes": 103,
           "materials": 82,
@@ -19857,6 +20384,8 @@ export class RuntimeState {
   public gameFinished: boolean = false;
   /** QA fixture flag (only toggled by the `?qa=1` bridge): suppresses Weaver volleys. */
   public qaHoldFire: boolean = false;
+  /** QA fixture flag (only toggled by the `?qa=1` bridge): player ignores incoming damage. */
+  public qaPlayerImmune: boolean = false;
 
   public get activeTimeScale(): number {
     if (this.hitLagTimer > 0) {
@@ -19888,6 +20417,7 @@ export class RuntimeState {
     this.weaverDamageCount = 0;
     this.gameFinished = false;
     this.qaHoldFire = false;
+    this.qaPlayerImmune = false;
   }
 }
 
@@ -20452,6 +20982,7 @@ export function installQaBridge(engine: Engine): void {
         scrollSpeed: round(context.runtime.currentScrollSpeed),
         weaverDamageCount: context.runtime.weaverDamageCount,
         qaHoldFireFixture: context.runtime.qaHoldFire,
+        qaPlayerImmuneFixture: context.runtime.qaPlayerImmune,
         qaPrimedTensionFixture: primedTension
       },
       player: {
@@ -20560,6 +21091,10 @@ export function installQaBridge(engine: Engine): void {
       const t = context.stores.get<TetherComponent>("tether").get(context.refs.player);
       if (t) t.tension = value;
       primedTension = value;
+    },
+    /** Labelled test fixture: the non-dodging harness player ignores damage (reported in telemetry). */
+    setPlayerImmune: (immune: boolean) => {
+      context.runtime.qaPlayerImmune = immune;
     },
     /** Labelled test fixture: suppress Weaver volleys (reported in telemetry). */
     setHoldFire: (hold: boolean) => {
@@ -22285,6 +22820,9 @@ export class HealthSystem implements ISystem {
     if (!health || health.current <= 0) return;
 
     const isPlayer = cmd.targetId === this.context.refs.player;
+    // QA capture fixture only (never set outside `?qa=1`): the scripted harness player
+    // can't dodge, so it may be made immune while demonstrating the real fight arc.
+    if (isPlayer && cmd.amount > 0 && this.context.runtime.qaPlayerImmune) return;
 
     const transforms = this.context.stores.get<TransformComponent>("transform");
     const targetTrans = transforms.get(cmd.targetId);
