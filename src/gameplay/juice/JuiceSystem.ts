@@ -5,6 +5,7 @@ import { SystemContext } from "../../core/engine/SystemContext";
 import { GameEvent } from "../../core/events/GameEvents";
 import { SubscriptionTracker } from "../../core/utils/EngineUtils";
 import {
+  HealthComponent,
   ParticleRequestComponent,
   TransformComponent,
   TraversalStateComponent,
@@ -15,6 +16,7 @@ import {
   IParticleEmitContext,
   GlowParticleSpec,
   FlingImpactStrategy,
+  FlingLaunchBurstStrategy,
   HealthBugWeaverHitStrategy,
   WebSplatStrategy
 } from "./ParticleStrategies";
@@ -34,8 +36,8 @@ const TRAIL_CAPACITY = 36;
 const TRAIL_LIFE = 0.42;
 const TRAIL_MIN_SPEED = 13.0;
 /** Bold comet trail: soft sheath + bright core, thickest just behind the larva. */
-const TRAIL_GLOW_HALF_WIDTH = 2.0;
-const TRAIL_CORE_HALF_WIDTH = 0.78;
+const TRAIL_GLOW_HALF_WIDTH = 1.6;
+const TRAIL_CORE_HALF_WIDTH = 0.7;
 /** Drawn just behind the larva's centre plane so the hero's own body always occludes it. */
 const TRAIL_Z = 0.45;
 /** Burst origin on the visible carapace (the collision radius sits outside the body shell). */
@@ -46,6 +48,12 @@ const IMPACT_CARAPACE_FRACTION = 0.78;
  */
 const TRAIL_HEAD_GAP = 0.55;
 const TRAIL_HEAD_FADE = 1.6;
+/**
+ * On a landed fling the comet is cut at the contact: no new samples while the larva rebounds
+ * (so the trail never folds back over the hit), and the existing arc burns out faster.
+ */
+const TRAIL_CUT_TIME = 0.24;
+const TRAIL_CUT_AGE_RATE = 2.2;
 
 interface GlowParticle extends GlowParticleSpec {
   active: boolean;
@@ -94,8 +102,11 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
   private trail: TrailSample[] = [];
   private trailHead = 0;
   private trailCount = 0;
+  /** Sim seconds left in the post-hit trail cut (see TRAIL_CUT_TIME). */
+  private trailCut = 0;
 
   private readonly impactStrategy = new FlingImpactStrategy();
+  private readonly launchStrategy = new FlingLaunchBurstStrategy();
   private readonly bugHitStrategy = new HealthBugWeaverHitStrategy();
   private readonly splatStrategy = new WebSplatStrategy();
   private readonly playerDeath = new PlayerDeathShatter();
@@ -196,6 +207,11 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
       })
     );
     this._tracker.add(
+      this.context.broker.subscribe(GameEvent.PLAYER_STATE_CHANGE, (payload) => {
+        if (payload.state === "LAUNCHING" && (payload.flingStage ?? 0) >= 3) this.spawnLaunchBurst();
+      })
+    );
+    this._tracker.add(
       this.context.broker.subscribe(GameEvent.PROJECTILE_IMPACT, (payload) => {
         this._origin.set(payload.x, payload.y, 0);
         this.splatStrategy.emit(this, this._origin);
@@ -209,6 +225,7 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.GAME_RESET, () => {
         this.clearAll();
+        this.trailCut = 0;
         this.playerDeath.reset();
         clearWeaverHit();
       })
@@ -382,8 +399,41 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     this.impactStrategy.larvaDistance = larvaDistance;
     this.impactStrategy.power = amount >= 20 ? 1.0 : 0.65;
     this._origin.set(cx, cy, 0);
-    this.impactStrategy.emit(this, this._origin);
+    // The killing blow belongs to the death shatter (which erupts from this marked point):
+    // a second, slow-motion impact burst on top of it would only bury the break-up.
+    const wHealth = this.context.stores.get<HealthComponent>("health").get(this.context.refs.weaver);
+    if (!wHealth || wHealth.current > 0) this.impactStrategy.emit(this, this._origin);
     markWeaverHit(cx, cy, nx, ny, source);
+    if (source === "PLAYER_FLING") this.trailCut = TRAIL_CUT_TIME;
+  }
+
+  /** Stage-3 release: recoil threads snap back into the wall, sparks and dust kick off it. */
+  private spawnLaunchBurst(): void {
+    const pId = this.context.refs.player;
+    const pT = this.context.stores.get<TransformComponent>("transform").get(pId);
+    const pV = this.context.stores.get<KinematicVelocityComponent>("velocity").get(pId);
+    if (!pT) return;
+    const side = pT.x >= 0 ? 1 : -1;
+    // Only a release from the wall gets the wall burst.
+    if (Math.abs(pT.x) < ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X - 2.5) return;
+    let dx = -side;
+    let dy = 0.6;
+    if (pV) {
+      const l = Math.sqrt(pV.x * pV.x + pV.y * pV.y);
+      if (l > 0.5) {
+        dx = pV.x / l;
+        dy = pV.y / l;
+      }
+    }
+    const l2 = Math.sqrt(dx * dx + dy * dy) || 1;
+    this.launchStrategy.wallNormalX = -side;
+    this.launchStrategy.dirX = dx / l2;
+    this.launchStrategy.dirY = dy / l2;
+    // At the wall face the larva just pushed off from (its skin touched the stone there).
+    const wallX = side * (ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X + ARENA_CONFIG.ENTITY.PLAYER_RADIUS * 0.5);
+    const y = pV ? pT.y - pV.y * (1 / 60) : pT.y;
+    this._origin.set(wallX, y, 0);
+    this.launchStrategy.emit(this, this._origin);
   }
 
   /** Green-gold burst where a health bug struck the carapace (marked by HealthBugSystem). */
@@ -508,9 +558,12 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
   }
 
   private updateTrail(dt: number): void {
+    const cutting = this.trailCut > 0;
+    if (cutting) this.trailCut = Math.max(0, this.trailCut - dt);
+    const ageStep = cutting ? dt * TRAIL_CUT_AGE_RATE : dt;
     for (let i = 0; i < this.trailCount; i++) {
       const idx = (this.trailHead - 1 - i + TRAIL_CAPACITY) % TRAIL_CAPACITY;
-      this.trail[idx].age += dt;
+      this.trail[idx].age += ageStep;
     }
     // Drop expired samples from the tail.
     while (this.trailCount > 0) {
@@ -527,7 +580,7 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
 
     const speed = Math.sqrt(pV.x * pV.x + pV.y * pV.y);
     const flinging = trav.state === "LAUNCHING" || speed > TRAIL_MIN_SPEED;
-    if (!flinging || dt <= 0) return;
+    if (!flinging || dt <= 0 || cutting) return;
 
     const s = this.trail[this.trailHead];
     s.x = pT.x;
@@ -631,8 +684,10 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
     // Head = larva as rendered this frame (interpolated), then samples newest → oldest.
     const pNode = this.context.visualQuery.getTransformNode(this.context.refs.player);
     const newest = this.trail[(this.trailHead - 1 + TRAIL_CAPACITY) % TRAIL_CAPACITY];
-    const headX = pNode ? pNode.position.x : newest.x;
-    const headY = pNode ? pNode.position.y : newest.y;
+    // During the post-hit cut the comet ends at the contact instead of following the rebound.
+    const head = this.trailCut <= 0 ? pNode : null;
+    const headX = head ? head.position.x : newest.x;
+    const headY = head ? head.position.y : newest.y;
     const hot = newest.hot;
 
     glow.begin();
@@ -673,15 +728,16 @@ export class JuiceSystem implements ISystem, IParticleEmitContext {
       const taper = Math.max(0, 1 - Math.pow(along, 1.3)) * swell * (1 - lifeT * 0.7);
       const fade = Math.max(0, (1 - Math.pow(lifeT, 1.3)) * (1 - Math.pow(along, 1.5)));
       const k = fade * (0.45 + 0.55 * fade) * gap;
-      // Stage-3: white-gold head cooling through amber to hot magenta-red.
+      // Stage-3: amber-rose head cooling to hot magenta-red.
       // Lower stages: pearl-white head cooling to silk violet.
       let r: number;
       let g: number;
       let b: number;
       if (sampleHot) {
-        r = 2.6 - along * 0.6;
-        g = 2.1 - along * 1.9;
-        b = 1.1 + along * 0.35;
+        // Amber-rose head (never hero-white) cooling to the overload magenta-red.
+        r = 2.5 - along * 0.6;
+        g = 1.45 - along * 1.3;
+        b = 0.95 + along * 0.4;
       } else {
         r = 2.0 - along * 0.9;
         g = 2.0 - along * 1.4;

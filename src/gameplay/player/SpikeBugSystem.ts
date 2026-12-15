@@ -13,7 +13,7 @@ import {
   HealthComponent,
   ParticleRequestComponent
 } from "../../core/ecs/Components";
-import { MaterializeImplosionStrategy } from "../juice/ParticleStrategies";
+import { HAZARD_DISPERSE_STRATEGY, MaterializeImplosionStrategy } from "../juice/ParticleStrategies";
 import { ARENA_CONFIG } from "../../core/engine/ArenaConfig";
 import { computeHazardPressure, computePlayBand, createPlayBand } from "../juice/PlayfieldBounds";
 import { GameEvent } from "../../core/events/GameEvents";
@@ -96,6 +96,12 @@ export class SpikeBugSystem implements ISystem {
         this.clearAllBugs();
         this.spawnTimer = this.getSpawnInterval(0) - 1.0;
         this.spawnLeft = true;
+      })
+    );
+
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        this.disperseAll();
       })
     );
 
@@ -370,6 +376,30 @@ export class SpikeBugSystem implements ISystem {
           });
         }
         return true;
+      }
+
+      /**
+       * Killing blow: every live bug pops (a brief ember puff) and is gone at once, so the death
+       * shatter plays in a clear shaft instead of among leftover hazards.
+       */
+      private disperseAll(): void {
+        const bugStore = this.context.stores.get<SpikeBugComponent>("spikeBug");
+        const reqStore = this.context.stores.get<ParticleRequestComponent>("particleRequest");
+        for (let i = 0; i < this.bugPool.length; i++) {
+          const pBug = this.bugPool[i];
+          if (!pBug.active) continue;
+          const bug = bugStore.get(pBug.entityId);
+          if (!bug) continue;
+          if (reqStore) {
+            reqStore.add(this.context.world.create(), {
+              strategy: HAZARD_DISPERSE_STRATEGY,
+              x: bug.x,
+              y: bug.y,
+              z: 0
+            });
+          }
+          this.recycleBug(pBug);
+        }
       }
 
       private recycleBug(pBug: PooledSpikeBug): void {

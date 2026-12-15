@@ -2,12 +2,13 @@ import { ISystem } from "../../contracts/ISystem";
 import { SubscriptionTracker } from "../../core/utils/EngineUtils";
 import { SystemPhase, InitPhase } from "../../contracts/SystemPhase";
 import { GameEvent } from "../../core/events/GameEvents";
-import { POST_PROCESSING_PRESETS, CAMERA_TUNING } from "../../core/engine/ArenaConfig";
+import { POST_PROCESSING_PRESETS, CAMERA_TUNING, ARENA_CONFIG } from "../../core/engine/ArenaConfig";
 import { SystemContext } from "../../core/engine/SystemContext";
 import {
   TransformComponent,
   TraversalStateComponent,
-  WeaverAIComponent
+  WeaverAIComponent,
+  KinematicVelocityComponent
 } from "../../core/ecs/Components";
 
 import * as BABYLON from "@babylonjs/core";
@@ -37,6 +38,18 @@ const PLAYER_DEATH_ZOOM_IN = 9.0;
 const PLAYER_DEATH_HOLD = 0.9;
 const PLAYER_DEATH_RELEASE = 1.6;
 const ZOOM_TOTAL_MAX = 0.17;
+/**
+ * Framing guard: the whole shaft (both wall lines plus the larva's radius, and a small margin
+ * for the cabinet bezel and a web-trap cocoon) stays inside the visible frustum at any
+ * playfield aspect. Zoom punches, kicks and leans are limited (the FOV widens if it must).
+ */
+const SHAFT_FRAME_HALF_WIDTH =
+  ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X + ARENA_CONFIG.ENTITY.PLAYER_RADIUS + 0.45;
+/** During the larva's death push-in only the broken larva itself must stay framed. */
+const LARVA_FRAME_MARGIN = 1.8;
+const FOV_FIT_MAX = 1.35;
+/** Stage-3 release: a short recoil jolt along the launch. */
+const LAUNCH_KICK = 2.8;
 
 export class CameraSystem implements ISystem {
   readonly phase = SystemPhase.RenderSync;
@@ -207,6 +220,22 @@ export class CameraSystem implements ISystem {
         }
         this.addFovPunch(0.05);
         this.playerDeathTimer = 0;
+      })
+    );
+
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.PLAYER_STATE_CHANGE, (payload) => {
+        if (payload.state !== "LAUNCHING" || (payload.flingStage ?? 0) < 3) return;
+        const v = this.context.stores
+          .get<KinematicVelocityComponent>("velocity")
+          .get(this.context.refs.player);
+        if (!v) return;
+        const len = Math.sqrt(v.x * v.x + v.y * v.y);
+        if (len < 0.5) return;
+        this.applyKick(v.x / len, v.y / len, LAUNCH_KICK);
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.16);
+        this.shakeTimer = Math.max(this.shakeTimer, 0.12);
+        this.shakeDuration = this.shakeTimer;
       })
     );
 
@@ -435,10 +464,25 @@ export class CameraSystem implements ISystem {
     );
     camera.setTarget(this.cameraTarget);
 
-    // Zoom punch relative to whatever FOV the renderer configured (preserves external changes).
-    const desiredScale = 1.0 - zoom;
+    // Zoom punch relative to whatever FOV the renderer configured (preserves external changes),
+    // limited so the shaft (or, during the larva's death push-in, the larva) stays in frame.
+    const baseFov = camera.fov / this.appliedFovScale;
+    let desiredScale = 1.0 - zoom;
+    const viewX = this.cameraTarget.x;
+    const need =
+      this.playerDeathTimer >= 0
+        ? Math.abs(this.focusX - viewX) + LARVA_FRAME_MARGIN
+        : SHAFT_FRAME_HALF_WIDTH + Math.abs(viewX);
+    const dist = Math.max(1, -camera.position.z);
+    const widthFactor =
+      camera.fovMode === BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED
+        ? 1
+        : Math.max(0.05, camera.getEngine().getAspectRatio(camera));
+    if (baseFov > 0.01) {
+      const fitScale = (2 * Math.atan(need / (dist * widthFactor))) / baseFov;
+      desiredScale = Math.min(FOV_FIT_MAX, Math.max(desiredScale, fitScale));
+    }
     if (Math.abs(desiredScale - this.appliedFovScale) > 1e-5) {
-      const baseFov = camera.fov / this.appliedFovScale;
       camera.fov = baseFov * desiredScale;
       this.appliedFovScale = desiredScale;
     }

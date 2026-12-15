@@ -425,11 +425,14 @@ export class MaterializeImplosionStrategy implements IParticleEmitterStrategy {
 }
 
 /**
- * Stage-3 fling impact on the Weaver: a small, brief white-gold contact flash; amber and
- * magenta sparks sprayed in a V around the reflection direction (leaving a clear channel
- * where the larva rebounds, so the hero stays readable at the contact point); a short
- * impact star; torn silk shards and carapace chips; a backlit rim glow behind the carapace;
- * and two thin shock rings that start outside the larva and frame the hit.
+ * Stage-3 fling impact on the Weaver, built to read in the frozen hit-stop frame:
+ *  - a SMALL, brief white-gold contact point set INTO the carapace (never on the larva), with
+ *    a tight magenta glow under it and a backlit rim glow behind the body's edge;
+ *  - a crisp impact star and a radial spray of spark streaks that are born already spread out
+ *    (so the burst reads even while time stands still) and fly AWAY from the larva: along the
+ *    carapace and back over the dark chitin, never into the cone where the larva rebounds;
+ *  - torn silk shards and hot carapace chips in the same fan;
+ *  - two thin shock rings that start outside the larva and frame the hit.
  */
 export class FlingImpactStrategy implements IParticleEmitterStrategy {
   /** Outward carapace normal at the contact (Weaver -> larva). */
@@ -439,169 +442,299 @@ export class FlingImpactStrategy implements IParticleEmitterStrategy {
   public dirX = 0;
   public dirY = 1;
   public power = 1;
-  /** Distance from the burst origin to the larva (the clear channel runs along the normal). */
+  /** Distance from the burst origin to the larva's centre, along the normal. */
   public larvaDistance = 2.2;
 
   public emit(context: IParticleEmitContext, position: BABYLON.Vector3): void {
     const p = Math.max(0.4, Math.min(1.4, this.power));
     const nx = this.normalX;
     const ny = this.normalY;
-    // Reflect the incoming direction about the carapace normal: the spray follows the bounce.
-    let ix = this.dirX;
-    let iy = this.dirY;
-    let dot = ix * nx + iy * ny;
-    if (dot > -0.05) {
-      ix = -nx;
-      iy = -ny;
-      dot = -1;
-    }
-    let rx = ix - 2 * dot * nx;
-    let ry = iy - 2 * dot * ny;
-    const rl = Math.sqrt(rx * rx + ry * ry) || 1;
-    rx /= rl;
-    ry /= rl;
     const baseN = Math.atan2(ny, nx);
-    const baseR = Math.atan2(ry, rx);
-    // Tangential travel along the carapace (grinder sparks follow the incoming slide).
+    const d = Math.max(0.8, this.larvaDistance);
+    // The larva (half-length ~0.9) sits along the normal at distance d: keep a clear cone.
+    const cone = Math.max(1.0, Math.min(1.4, Math.atan2(IMPACT_LARVA_CLEAR, d) + 0.5));
+    const lx = position.x + nx * d;
+    const ly = position.y + ny * d;
+    // Grinder sparks skid along the carapace in the direction the larva was travelling.
     const tx = -ny;
     const ty = nx;
-    const tSign = ix * tx + iy * ty >= 0 ? 1 : -1;
-    const baseT = Math.atan2(ty * tSign, tx * tSign);
-    const channel = Math.min(0.62, Math.max(0.36, 1.05 / Math.max(1.0, this.larvaDistance)));
+    const slide = this.dirX * tx + this.dirY * ty >= 0 ? 1 : -1;
 
-    // 1. Contact flash: small, brief, gold (not white) and set into the carapace, away from
-    //    the larva, so the hero's pearl silhouette keeps its contrast at the contact point.
+    // 1. Contact point: small, brief, set into the carapace surface away from the larva.
+    const under = resetSpec(position);
+    under.z -= 0.25;
+    under.x -= nx * 0.95;
+    under.y -= ny * 0.95;
+    under.life = 0.11;
+    under.size0 = 2.5 * p;
+    under.size1 = 1.2;
+    under.drag = 0;
+    setColors(under, 1.15, 0.2, 0.75, 0.3, 0.02, 0.2);
+    context.emitGlow(under);
+
     const core = resetSpec(position);
     core.z -= 0.3;
-    core.x -= nx * 0.7;
-    core.y -= ny * 0.7;
-    core.life = 0.085;
-    core.size0 = 1.6 * p;
-    core.size1 = 0.6;
+    core.x -= nx * 0.45;
+    core.y -= ny * 0.45;
+    core.life = 0.07;
+    core.size0 = 1.25 * p;
+    core.size1 = 0.3;
     core.drag = 0;
-    setColors(core, 2.4, 1.55, 0.55, 1.3, 0.25, 0.45);
+    setColors(core, 2.6, 2.0, 1.15, 1.4, 0.3, 0.5);
     context.emitGlow(core);
 
-    // 2. Backlit rim glow: depth-tested behind the carapace, so it outlines the silhouette.
+    // 2. Backlit rim glow: depth-tested behind the carapace and pulled into the body, so it
+    //    outlines the Weaver's edge without lighting up the space around the larva.
     const rim = resetSpec(position);
+    rim.x -= nx * 1.4;
+    rim.y -= ny * 1.4;
     rim.z = position.z + 1.9;
-    rim.life = 0.3;
-    rim.size0 = 7.5 * p;
-    rim.size1 = 9.0 * p;
+    rim.life = 0.26;
+    rim.size0 = 5.5 * p;
+    rim.size1 = 6.5 * p;
     rim.drag = 0;
     rim.depthTested = true;
-    setColors(rim, 1.0, 0.28, 0.62, 0.35, 0.05, 0.25);
+    setColors(rim, 0.95, 0.25, 0.6, 0.3, 0.04, 0.22);
     context.emitGlow(rim);
 
-    // 3. Impact star: a few bright fixed lines radiating from the contact (never along the
-    //    larva's rebound channel).
-    const starCount = 6;
-    for (let i = 0; i < starCount; i++) {
-      let a: number;
-      if (i < 2) a = baseT + (i === 0 ? 0 : Math.PI) + (vrand() - 0.5) * 0.25;
-      else a = baseR + (i % 2 === 0 ? 1 : -1) * rand(channel + 0.15, 1.35);
-      a = clearChannel(a, baseN, channel);
-      const len = rand(2.2, 4.2) * p;
+    // 3. Impact star: crisp lines from the contact, along the carapace and back over it.
+    for (let i = 0; i < 5; i++) {
+      let rel: number;
+      if (i < 2) rel = (i === 0 ? 1 : -1) * rand(1.45, 1.75);
+      else rel = (i % 2 === 0 ? 1 : -1) * rand(2.0, 2.85);
+      const a = baseN + rel;
+      const len = rand(2.0, 3.6) * p;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
       const s = resetSpec(position);
       s.z -= 0.2;
-      s.x += ca * len * 0.42;
-      s.y += sa * len * 0.42;
+      s.x += ca * len * 0.5;
+      s.y += sa * len * 0.5;
       s.vx = ca * 0.6;
       s.vy = sa * 0.6;
       s.drag = 0;
-      s.life = rand(0.1, 0.15);
-      s.size0 = 0.3;
-      s.size1 = 0.12;
+      s.life = rand(0.1, 0.14);
+      s.size0 = 0.24;
+      s.size1 = 0.1;
       s.length = len;
-      if (i % 2 === 0) setColors(s, 2.8, 1.6, 0.35, 1.4, 0.3, 0.02);
-      else setColors(s, 2.5, 0.55, 1.9, 1.1, 0.06, 0.6);
+      if (i % 2 === 0) setColors(s, 2.7, 1.5, 0.3, 1.3, 0.25, 0.02);
+      else setColors(s, 2.4, 0.5, 1.8, 1.0, 0.05, 0.55);
       context.emitGlow(s);
     }
 
-    // 4. Directional spark spray: V around the reflection, amber / magenta / white-gold heads.
-    const sprayCount = Math.round(42 * p);
+    // 4. Spark spray, pre-spread along each spark's heading so the frozen frame already shows
+    //    a radial burst of streaks. Headings stay outside the larva's cone.
+    const sprayCount = Math.round(28 * p);
     for (let i = 0; i < sprayCount; i++) {
-      const s = resetSpec(position);
-      let a: number;
-      if (i % 5 === 4) {
-        // Grinder sparks skidding along the carapace in the direction of travel.
-        a = baseT + (vrand() - 0.5) * 0.5;
-      } else {
-        a = baseR + (vrand() < 0.5 ? -1 : 1) * rand(0.18, 1.2);
-      }
-      a = clearChannel(a, baseN, channel);
-      const speed = rand(24, 58) * (0.8 + 0.2 * p);
+      const side = vrand() < 0.65 ? slide : -slide;
+      // Weighted toward the tangent (sparks skidding off the surface), some back over the body.
+      const u = vrand();
+      const rel = side * (cone + (Math.PI - 0.25 - cone) * u * u);
+      const a = baseN + rel;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      s.vx = ca * speed;
-      s.vy = sa * speed;
-      const off = rand(0.3, 1.3);
+      let off = rand(0.3, 2.6);
+      // Never born on top of the larva.
+      for (let k = 0; k < 3; k++) {
+        const ddx = position.x + ca * off - lx;
+        const ddy = position.y + sa * off - ly;
+        if (ddx * ddx + ddy * ddy >= IMPACT_LARVA_CLEAR * IMPACT_LARVA_CLEAR) break;
+        off *= 0.5;
+      }
+      const s = resetSpec(position);
       s.x += ca * off;
       s.y += sa * off;
-      s.life = rand(0.26, 0.55);
-      s.size0 = rand(0.42, 0.6);
-      s.size1 = 0.08;
-      s.stretch = 0.1;
+      const speed = rand(22, 46) * (0.8 + 0.2 * p);
+      s.vx = ca * speed;
+      s.vy = sa * speed;
+      s.life = rand(0.24, 0.5);
+      s.size0 = rand(0.22, 0.32);
+      s.size1 = 0.06;
+      s.length = rand(0.9, 2.0);
+      s.stretch = 0.03;
       s.drag = 4.0;
       s.gravity = -15;
-      const k = i % 4;
-      if (k === 0) setColors(s, 3.0, 2.5, 1.5, 1.3, 0.32, 0.06);
-      else if (k === 1) setColors(s, 2.9, 1.55, 0.25, 1.2, 0.2, 0.0);
-      else if (k === 2) setColors(s, 2.6, 0.5, 1.9, 0.85, 0.0, 0.45);
-      else setColors(s, 2.8, 1.1, 0.5, 1.0, 0.08, 0.3);
+      const k = i % 5;
+      if (k === 0) setColors(s, 2.7, 2.1, 1.1, 1.2, 0.3, 0.05);
+      else if (k === 1 || k === 3) setColors(s, 2.7, 1.45, 0.25, 1.1, 0.18, 0.0);
+      else setColors(s, 2.4, 0.45, 1.75, 0.8, 0.0, 0.42);
       context.emitGlow(s);
     }
 
-    // 5. Torn silk shards from the cocoon, tumbling out with the spray.
-    const shardCount = Math.round(12 * p);
-    for (let i = 0; i < shardCount; i++) {
+    // 5. Torn silk shards from the cocoon and 6. hot carapace chips, in the same fan.
+    const shardCount = Math.round(7 * p);
+    const chipCount = Math.round(6 * p);
+    for (let i = 0; i < shardCount + chipCount; i++) {
+      const chip = i >= shardCount;
+      const side = vrand() < 0.6 ? slide : -slide;
+      const a = baseN + side * rand(cone + 0.1, chip ? 2.6 : 2.2);
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const off = rand(0.7, 1.9);
       const s = resetSpec(position);
-      const a = clearChannel(baseR + (vrand() < 0.5 ? -1 : 1) * rand(0.25, 1.5), baseN, channel);
-      const speed = rand(10, 24);
-      const off = rand(0.6, 1.5);
-      s.x += Math.cos(a) * off;
-      s.y += Math.sin(a) * off;
-      s.vx = Math.cos(a) * speed;
-      s.vy = Math.sin(a) * speed + 3;
-      s.life = rand(0.55, 0.95);
-      s.size0 = rand(0.4, 0.66);
-      s.size1 = 0.16;
-      s.drag = 2.6;
-      s.gravity = -22;
-      s.shard = true;
-      s.spin = (vrand() - 0.5) * 20;
-      s.aspect = 2.6;
-      // Silk-violet, not hero-white: torn strands must not read as a second larva.
-      setColors(s, 1.25, 0.95, 2.0, 0.45, 0.1, 0.75);
-      context.emitGlow(s);
-    }
-
-    // 6. Carapace chips knocked off the Weaver: hot red-orange slivers.
-    const chipCount = Math.round(7 * p);
-    for (let i = 0; i < chipCount; i++) {
-      const s = resetSpec(position);
-      const a = clearChannel(baseR + (vrand() - 0.5) * 2.4, baseN, channel);
-      const speed = rand(12, 26);
-      s.vx = Math.cos(a) * speed;
-      s.vy = Math.sin(a) * speed + 2;
-      s.life = rand(0.45, 0.8);
-      s.size0 = rand(0.42, 0.62);
+      s.x += ca * off;
+      s.y += sa * off;
+      const speed = chip ? rand(12, 24) : rand(10, 22);
+      s.vx = ca * speed;
+      s.vy = sa * speed + 2.5;
+      s.life = chip ? rand(0.45, 0.8) : rand(0.55, 0.9);
+      s.size0 = chip ? rand(0.4, 0.58) : rand(0.38, 0.6);
       s.size1 = 0.14;
-      s.drag = 2.2;
-      s.gravity = -24;
+      s.drag = chip ? 2.2 : 2.6;
+      s.gravity = chip ? -24 : -22;
       s.shard = true;
-      s.spin = (vrand() - 0.5) * 24;
-      s.aspect = 1.7;
-      setColors(s, 2.4, 0.75, 0.2, 0.7, 0.06, 0.02);
+      s.spin = (vrand() - 0.5) * (chip ? 24 : 20);
+      s.aspect = chip ? 1.7 : 2.6;
+      // Silk-violet, not hero-white: torn strands must not read as a second larva.
+      if (chip) setColors(s, 2.4, 0.75, 0.2, 0.7, 0.06, 0.02);
+      else setColors(s, 1.25, 0.95, 2.0, 0.45, 0.1, 0.75);
       context.emitGlow(s);
     }
 
     // 7. Thin shock rings that start outside the larva and frame the contact.
-    const clearR = this.larvaDistance + 1.35;
+    const clearR = d + 1.35;
     context.emitRing(position.x, position.y, position.z - 0.7, clearR, clearR + 6.5 * p, 0.3, 1.7, 0.4, 1.25);
     context.emitRing(position.x, position.y, position.z - 0.75, clearR - 0.3, clearR + 3.2 * p, 0.2, 1.9, 1.15, 0.3);
+  }
+}
+
+/** Radius around the larva's centre that impact particles are never born inside. */
+const IMPACT_LARVA_CLEAR = 1.25;
+
+/**
+ * Stage-3 release at the wall: the overloaded silk that held the larva snaps back into the
+ * stone (bright recoil threads retracting to their anchors), a hot magenta-amber spark kick, a
+ * drifting dust puff off the wall and a flat shock ring. Sprays along and off the wall, never
+ * down the launch line, so the larva leaves the burst cleanly.
+ */
+export class FlingLaunchBurstStrategy implements IParticleEmitterStrategy {
+  /** Wall normal (into the shaft): -1 on the right wall, +1 on the left. */
+  public wallNormalX = 1;
+  /** Launch direction (unit). */
+  public dirX = 0;
+  public dirY = 1;
+
+  public emit(context: IParticleEmitContext, position: BABYLON.Vector3): void {
+    const wn = this.wallNormalX >= 0 ? 1 : -1;
+    const launchA = Math.atan2(this.dirY, this.dirX);
+    const normalA = wn > 0 ? 0 : Math.PI;
+
+    // Kick flash on the wall where the larva tore free (small, brief).
+    const f = resetSpec(position);
+    f.z -= 0.2;
+    f.x -= wn * 0.2;
+    f.life = 0.09;
+    f.size0 = 2.0;
+    f.size1 = 0.5;
+    f.drag = 0;
+    setColors(f, 2.4, 1.1, 1.5, 0.9, 0.1, 0.5);
+    context.emitGlow(f);
+
+    // Recoil threads: silk strands anchored on the wall, snapping back into it. Each streak's
+    // inner end stays on its anchor while the outer end races back (length -> 0, centre -> anchor).
+    const threads = 8;
+    for (let i = 0; i < threads; i++) {
+      // Fan from straight up the wall, through the shaft, to straight down it.
+      const spread = ((i + 0.5) / threads - 0.5) * 2.8 + (vrand() - 0.5) * 0.25;
+      let a = normalA + spread;
+      a = avoidAngle(a, launchA, 0.32);
+      const len = rand(4.8, 7.6);
+      const life = rand(0.26, 0.38);
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const ax = position.x + (vrand() - 0.5) * 0.15;
+      const ay = position.y + (vrand() - 0.5) * 0.8;
+      const s = resetSpec(position);
+      s.x = ax + ca * len * 0.5;
+      s.y = ay + sa * len * 0.5;
+      s.z = position.z - 0.5;
+      s.vx = -ca * (len * 0.5) / life;
+      s.vy = -sa * (len * 0.5) / life;
+      s.drag = 0;
+      s.life = life;
+      s.size0 = 0.24;
+      s.size1 = 0.1;
+      s.length = len;
+      setColors(s, 2.3, 2.1, 3.0, 2.0, 0.35, 1.3);
+      context.emitGlow(s);
+    }
+
+    // Spark kick off the wall (amber / overload magenta), along and away from the stone.
+    for (let i = 0; i < 20; i++) {
+      let a = normalA + (vrand() - 0.5) * 2.8;
+      a = avoidAngle(a, launchA, 0.35);
+      const speed = rand(14, 32);
+      const s = resetSpec(position);
+      s.x += Math.cos(a) * rand(0.1, 0.6);
+      s.y += Math.sin(a) * rand(0.1, 0.6);
+      s.vx = Math.cos(a) * speed;
+      s.vy = Math.sin(a) * speed;
+      s.life = rand(0.26, 0.46);
+      s.size0 = rand(0.22, 0.3);
+      s.size1 = 0.05;
+      s.length = rand(0.6, 1.3);
+      s.stretch = 0.04;
+      s.drag = 5;
+      s.gravity = -16;
+      if (i % 2 === 0) setColors(s, 2.6, 1.3, 0.35, 1.0, 0.15, 0.02);
+      else setColors(s, 2.4, 0.5, 1.5, 0.8, 0.02, 0.4);
+      context.emitGlow(s);
+    }
+
+    // Dust puff: soft, dim motes rolling off the wall that linger after the larva is gone.
+    for (let i = 0; i < 9; i++) {
+      const a = normalA + (vrand() - 0.5) * 2.2;
+      const speed = rand(2.5, 7);
+      const s = resetSpec(position);
+      s.x += wn * rand(0.1, 0.5);
+      s.y += (vrand() - 0.5) * 1.2;
+      s.z = position.z - 0.4;
+      s.vx = Math.cos(a) * speed;
+      s.vy = Math.sin(a) * speed - 0.5;
+      s.life = rand(0.55, 0.9);
+      s.size0 = rand(0.7, 1.0);
+      s.size1 = rand(1.8, 2.6);
+      s.drag = 3.2;
+      s.gravity = -1.5;
+      setColors(s, 0.6, 0.5, 0.75, 0.08, 0.06, 0.12);
+      context.emitGlow(s);
+    }
+
+    context.emitRing(position.x, position.y, position.z - 0.6, 0.3, 3.4, 0.26, 2.0, 0.8, 1.7);
+    context.emitRing(position.x, position.y, position.z - 0.65, 0.2, 1.9, 0.18, 2.2, 1.4, 0.4);
+  }
+}
+
+/** Push an angle at least `halfWidth` away from `center` (keeps sprays off the launch line). */
+function avoidAngle(angle: number, center: number, halfWidth: number): number {
+  let d = angle - center;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  if (Math.abs(d) >= halfWidth) return angle;
+  return center + (d >= 0 ? halfWidth : -halfWidth);
+}
+
+/**
+ * A hazard dispersing when the Weaver dies: a tiny ember pop where it stood, over before the
+ * shatter's slow motion could let it linger.
+ */
+export class HazardDisperseStrategy implements IParticleEmitterStrategy {
+  public emit(context: IParticleEmitContext, position: BABYLON.Vector3): void {
+    for (let i = 0; i < 8; i++) {
+      const a = vrand() * Math.PI * 2;
+      const speed = rand(6, 14);
+      const s = resetSpec(position);
+      s.vx = Math.cos(a) * speed;
+      s.vy = Math.sin(a) * speed;
+      // Gone before the death cinematic's slow motion could make it linger as clutter.
+      s.life = rand(0.035, 0.06);
+      s.size0 = rand(0.22, 0.32);
+      s.size1 = 0.05;
+      s.stretch = 0.04;
+      s.drag = 5;
+      setColors(s, 1.6, 0.5, 0.15, 0.4, 0.04, 0.02);
+      context.emitGlow(s);
+    }
   }
 }
 
@@ -692,11 +825,4 @@ export class HealthBugWeaverHitStrategy implements IParticleEmitterStrategy {
   }
 }
 
-/** Push an angle out of the +-half-width channel around `center` (the larva's rebound line). */
-function clearChannel(angle: number, center: number, halfWidth: number): number {
-  let d = angle - center;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  if (Math.abs(d) >= halfWidth) return angle;
-  return center + (d >= 0 ? halfWidth : -halfWidth);
-}
+export const HAZARD_DISPERSE_STRATEGY = new HazardDisperseStrategy();
