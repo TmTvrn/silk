@@ -320,7 +320,7 @@ async function main() {
   // ── 05: Berserk reached through real flings ────────────────────────────
   let fellBack = false;
   {
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 20; i++) {
       const s = await qa("snapshot");
       if (s.weaver.hp < s.weaver.maxHp * 0.5) break;
       if (!(await alive())) break;
@@ -354,7 +354,7 @@ async function main() {
   // ── 06: Killing blow → death shatter ───────────────────────────────────
   {
     let died = false;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 20; i++) {
       const s = await qa("snapshot");
       if (s.weaver.hp <= 0) {
         died = true;
