@@ -199,6 +199,17 @@ async function main() {
   const fight = [];
   async function flingCycle(label) {
     const charge = await chargeAttempt(7);
+    // Skilled timing: keep holding the charge and release while the Weaver is planted
+    // (winding up an attack or momentarily still), the window its telegraphs advertise.
+    const holdKey = charge.dir;
+    let waited = 0;
+    for (; waited < 20; waited++) {
+      const w = await qa("snapshot");
+      if (w.player.state !== "WALL_STICKING" || w.player.isWebTrapped) break;
+      if (w.weaver.telegraphKind !== "NONE" || Math.abs(w.weaver.vx || 0) < 1.5) break;
+      await qa("setKeys", { [holdKey]: true });
+      await qa("stepSim", 0.15);
+    }
     const pre = await qa("snapshot");
     let primed = false;
     if (pre.player.state === "WALL_STICKING" && (pre.player.tension || 0) < 0.8) {
@@ -213,6 +224,8 @@ async function main() {
       realStage3: charge.reached,
       tensionAtRelease: pre.player.tension,
       primedFixture: primed,
+      waitedForOpening: +(waited * 0.15).toFixed(2),
+      weaverAtRelease: { state: pre.weaver.state, vx: pre.weaver.vx, telegraph: pre.weaver.telegraphKind },
       hit: hit.fired,
       weaverHpAfter: post.weaver.hp,
       playerHpAfter: post.player.hp,
