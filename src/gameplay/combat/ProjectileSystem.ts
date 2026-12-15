@@ -6,7 +6,8 @@ import {
   PALETTE_VENOM,
   PALETTE_RED,
   TELEGRAPH_ACID,
-  TELEGRAPH_BERSERK
+  TELEGRAPH_BERSERK,
+  HERO_GUARD_RADIUS
 } from "../juice/ProjectileTelegraphFx";
 import { volleyChargeTime } from "../weaver/WeaverTelegraphTuning";
 import { getWeaverTelegraphBoard } from "../weaver/WeaverTelegraph";
@@ -40,6 +41,14 @@ import * as BABYLON from "@babylonjs/core";
 
 /** Visual-only size boost for web bolts (collision radius is unchanged). */
 const BOLT_MESH_SCALE = 1.45;
+
+/** Web stuck to a bug: a small splat just outside the bug's edge, never over its body. */
+const BUG_SPLAT_SCALE = 0.45;
+const BUG_SPLAT_OFFSET = 1.15;
+/** Wall web splat: pulled into the shaft; its reach when testing for hazards underneath. */
+const WALL_SPLAT_INSET = 0.75;
+const WALL_SPLAT_REACH = 2.0;
+const BUG_SPLAT_REACH = 1.0;
 
 /** Web cocoon albedo as the larva struggles free: venom violet -> dusty mauve -> torn grey. */
 const COCOON_DECAY = {
@@ -95,17 +104,82 @@ export class ProjectileSystem implements ISystem {
       })
     );
 
+    // Match decided: every telegraph (lanes, reticle, rings, charge orbs) clears at once.
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.PLAYER_DIED, () => {
+        this.clearTelegraphs();
+      })
+    );
+
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        this.clearTelegraphs();
+      })
+    );
+
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.GAME_OVER, () => {
         this.pool.reset();
+        this.chargeOwnerState.clear();
+        if (this.fx) this.fx.clearTelegraphs();
       })
     );
 
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.GAME_WIN, () => {
         this.pool.reset();
+        this.chargeOwnerState.clear();
+        if (this.fx) this.fx.clearTelegraphs();
       })
     );
+  }
+
+  /** True once either side is down: no wind-up may be drawn or started after that. */
+  private isMatchDecided(): boolean {
+    const healths = this.context.stores.get<HealthComponent>("health");
+    const pHealth = healths.get(this.context.refs.player);
+    const wHealth = healths.get(this.context.refs.weaver);
+    return (!!pHealth && pHealth.current <= 0) || (!!wHealth && wHealth.current <= 0);
+  }
+
+  /** Cancel pending charges (they are telegraphs, not hits) and drop all telegraph FX. */
+  private clearTelegraphs(): void {
+    if (this.pool) {
+      const projStore = this.context.stores.get<ProjectileComponent>("projectile");
+      for (const projId of this.pool.getEntities()) {
+        const p = projStore.get(projId);
+        if (p && p.isActive && p.isCharging) this.pool.release(projId);
+      }
+    }
+    this.chargeOwnerState.clear();
+    if (this.fx) this.fx.clearTelegraphs();
+  }
+
+  /**
+   * Would a web splat of the given reach centred at (x, y) cover a live wall or spike bug?
+   * Splats never hide a hazard: covered ones are skipped (the stuck web mesh stays).
+   */
+  private splatCoversHazard(x: number, y: number, reach: number, ignoreId: EntityId): boolean {
+    const transforms = this.context.stores.get<TransformComponent>("transform");
+    const wallBugs = this.context.stores.get<WallBugComponent>("wallBug");
+    if (wallBugs) {
+      for (const [id, bug] of wallBugs.entries()) {
+        if (id === ignoreId || bug.state === "INACTIVE") continue;
+        const t = transforms.get(id);
+        if (!t) continue;
+        if (Math.abs(x - t.x) < bug.width * 0.5 + reach && Math.abs(y - t.y) < bug.height * 0.5 + reach) return true;
+      }
+    }
+    const spikeBugs = this.context.stores.get<SpikeBugComponent>("spikeBug");
+    if (spikeBugs) {
+      for (const [id, bug] of spikeBugs.entries()) {
+        if (id === ignoreId) continue;
+        const t = transforms.get(id);
+        if (!t) continue;
+        if (Math.abs(x - t.x) < bug.width * 0.5 + reach && Math.abs(y - t.y) < bug.height * 0.5 + reach) return true;
+      }
+    }
+    return false;
   }
 
   private handleBoundaryHit(id: EntityId, side: "LEFT" | "RIGHT", currentX: number): void {
@@ -389,6 +463,8 @@ export class ProjectileSystem implements ISystem {
     ty: number,
     isRelease: boolean = false
   ): void {
+    // Once the match is decided no new wind-up may start (and no stale charge may fire).
+    if (this.isMatchDecided()) return;
     const projId = this.pool.acquire(x, y, isRelease, this.shotCounter);
     if (projId === -1) return;
 
@@ -1151,21 +1227,27 @@ export class ProjectileSystem implements ISystem {
     const wTrans = transforms.get(this.context.refs.weaver);
     const board = getWeaverTelegraphBoard(this.context);
     const tele = this.telegraphPalette(board.berserk);
+    // No telegraph survives the match being decided (death frames show no wind-up).
+    const decided = this.isMatchDecided();
+    const kind = wAI && wAI.telegraphKind ? wAI.telegraphKind : "NONE";
 
     fx.begin();
+    // Telegraph ink and glow keep clear of the larva.
+    if (pTrans) fx.setHeroGuard(px, py, HERO_GUARD_RADIUS);
+    else fx.setHeroGuard(0, 0, 0);
 
     // ── Pass 1: attack telegraphs (only while a wind-up is live) ──
-    if (wAI && wTrans && wAI.telegraphKind && wAI.telegraphKind !== "NONE") {
+    if (!decided && wAI && wTrans && kind !== "NONE") {
       const wx = wTrans.prevX + (wTrans.x - wTrans.prevX) * alpha;
       const wy = wTrans.prevY + (wTrans.y - wTrans.prevY) * alpha;
       const progress = wAI.telegraphProgress ?? 0;
-      if (wAI.telegraphKind === "STRIKE" && progress < 1) {
-        fx.drawStrikeTelegraph(wx, wy, board.strikeTargetX, board.strikeTargetY, progress, tele);
-      } else if (wAI.telegraphKind === "SHOCKWAVE" && progress < 1) {
-        fx.drawShockwaveTelegraph(wx, wy, board.shockwaveRadius, progress, tele);
+      if (kind === "STRIKE" && progress < 1) {
+        fx.drawStrikeTelegraph(wx, wy, board.strikeTargetX, board.strikeTargetY, progress);
+      } else if (kind === "SHOCKWAVE" && progress < 1) {
+        fx.drawShockwaveTelegraph(wx, wy, board.shockwaveRadius, progress);
       }
     }
-    if (pTrans) {
+    if (!decided && pTrans && kind === "VOLLEY") {
       for (const projId of this.pool.getEntities()) {
         const p = projStore.get(projId);
         if (!p || !p.isActive || !p.isCharging || p.isTrappingPlayer) continue;
@@ -1188,7 +1270,7 @@ export class ProjectileSystem implements ISystem {
         );
       }
     }
-    fx.drawTransients();
+    fx.drawTransients(!decided);
 
     // ── Pass 2: bolts, splats and the cocoon ──
     for (const projId of this.pool.getEntities()) {
@@ -1208,8 +1290,20 @@ export class ProjectileSystem implements ISystem {
           fx.drawCocoon(px, py, pTrav.webMass || 1, progress, flash);
         }
       } else if (p.isStuck) {
-        const wallSide = p.isStuckOnWall ? Math.sign(x) : 0;
-        fx.drawSplat(x, y, p.lifeTime, projId, wallSide, pal);
+        if (p.isStuckToBug) {
+          // Small web tag just outside the bug's edge: the bug's body and spikes stay visible.
+          const out = Math.sign(p.stickyOffsetX ?? 0) || (x < 0 ? 1 : -1);
+          const cx = x + out * BUG_SPLAT_OFFSET;
+          if (!this.splatCoversHazard(cx, y, BUG_SPLAT_REACH, p.stickyEntityId ?? -1)) {
+            fx.drawSplat(x, y, p.lifeTime, projId, out * BUG_SPLAT_OFFSET, BUG_SPLAT_SCALE, pal);
+          }
+        } else {
+          const wallSide = p.isStuckOnWall ? Math.sign(x) : 0;
+          const offsetX = -wallSide * WALL_SPLAT_INSET;
+          if (!this.splatCoversHazard(x + offsetX, y, WALL_SPLAT_REACH, -1)) {
+            fx.drawSplat(x, y, p.lifeTime, projId, offsetX, 1, pal);
+          }
+        }
       } else {
         const v = velStore.get(projId);
         fx.drawBolt(projId, x, y, v ? v.x : 0, v ? v.y : 0, pal);

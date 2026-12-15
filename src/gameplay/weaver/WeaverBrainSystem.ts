@@ -51,6 +51,18 @@ export class WeaverBrainSystem implements ISystem {
       })
     );
 
+    // Match decided: any wind-up in progress is void (its telegraph must not outlive the death).
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.PLAYER_DIED, () => {
+        this.clearTelegraphNow();
+      })
+    );
+    this._tracker.add(
+      this.context.broker.subscribe(GameEvent.WEAVER_DIED, () => {
+        this.clearTelegraphNow();
+      })
+    );
+
     this._tracker.add(
       this.context.broker.subscribe(GameEvent.WEAVER_BOUNCED, () => {
         const aiComp = this.context.stores
@@ -61,6 +73,21 @@ export class WeaverBrainSystem implements ISystem {
         }
       })
     );
+  }
+
+  private clearTelegraphNow(): void {
+    const aiComp = this.context.stores
+      .get<WeaverAIComponent>("weaverAI")
+      .get(this.context.refs.weaver);
+    if (aiComp) clearWeaverTelegraph(aiComp);
+  }
+
+  /** Either side is down: no wind-up may be started or kept alive. */
+  private isMatchDecided(): boolean {
+    const healths = this.context.stores.get<HealthComponent>("health");
+    const pHealth = healths.get(this.context.refs.player);
+    const wHealth = healths.get(this.context.refs.weaver);
+    return (!!pHealth && pHealth.current <= 0) || (!!wHealth && wHealth.current <= 0);
   }
 
   private resetBrain(): void {
@@ -132,6 +159,10 @@ export class WeaverBrainSystem implements ISystem {
     // Telegraph contract: progress is exactly 1 on the tick an attack fires; reset it the
     // tick after (before any early-out so a hit-stop never freezes a stale "fired" pose).
     if (aiComp && (aiComp.telegraphProgress ?? 0) >= 1) {
+      clearWeaverTelegraph(aiComp);
+    }
+    // After a death nothing winds up, even while a hit-pause freezes the brain below.
+    if (aiComp && this.isMatchDecided() && aiComp.telegraphKind !== "NONE") {
       clearWeaverTelegraph(aiComp);
     }
     if (this.context.runtime.tetherDamagePauseTimer > 0) {

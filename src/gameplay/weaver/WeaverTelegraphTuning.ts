@@ -3,10 +3,15 @@
  *
  * Every Weaver attack has a readable wind-up of at least ~0.4 s sim time:
  *  - VOLLEY (patrol web volley, strike-recoil volley): the bolt charges at the spinneret while
- *    an aim lane + target reticle lock onto the larva, then the bolt(s) are released toward the
- *    larva's position at release time.
- *  - STRIKE (body dash): the dash lane and the locked target are shown during the prep crouch.
- *  - SHOCKWAVE (counter blast): the blast radius is outlined and fills up before it detonates.
+ *    incoming aim lanes (spinneret -> arrowhead at the target ring) and a thin target ring
+ *    around the larva lock on, then the bolt(s) are released toward the larva's position.
+ *  - STRIKE (body dash): a red-orange dash corridor along the dash path, brackets on the locked
+ *    target and claw glints on the Weaver ramp up over the prep crouch (DASH.PREP_TIME).
+ *  - SHOCKWAVE (counter blast): the blast radius is outlined and an outlined danger ring
+ *    expands out to it before it detonates.
+ *
+ * Every telegraph clears at once when the match is decided (PLAYER_DIED / WEAVER_DIED) or
+ * reset (GAME_RESET).
  *
  * Per-bolt damage, speed and collision are unchanged. Berserk adds a 3-5 bolt fan (side bolts
  * are trap-only silk) and a slightly faster cadence (~1.3x volleys per second).

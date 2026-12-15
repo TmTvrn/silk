@@ -9,9 +9,11 @@ import * as BABYLON from "@babylonjs/core";
  * One batch = one shape = one draw call. Shapes are tiny procedural textures (no assets).
  * Sprites lie in the XY gameplay plane; `angle` rotates the sprite's length axis (local X)
  * about +Z. Colours are linear RGB (may exceed 1.0 to feed bloom) plus a per-sprite alpha.
- * Every sprite ignores the depth buffer (drawn over actors).
+ * By default every sprite ignores the depth buffer (drawn over actors). A depth-tested batch
+ * ("under" ink, e.g. attack telegraphs placed just behind the gameplay plane) is hidden by
+ * opaque actors in front of it, such as the tether strand.
  */
-export type InkShape = "bar" | "disc" | "chevron" | "reticle" | "ring" | "web";
+export type InkShape = "bar" | "disc" | "chevron" | "notch" | "hairline" | "ring" | "web";
 
 interface ShapeSpec {
   w: number;
@@ -23,7 +25,8 @@ const SPECS: Record<InkShape, ShapeSpec> = {
   bar: { w: 8, h: 64, mips: false },
   disc: { w: 64, h: 64, mips: true },
   chevron: { w: 64, h: 64, mips: true },
-  reticle: { w: 128, h: 128, mips: true },
+  notch: { w: 64, h: 64, mips: true },
+  hairline: { w: 256, h: 256, mips: true },
   ring: { w: 128, h: 128, mips: true },
   web: { w: 128, h: 128, mips: true }
 };
@@ -104,21 +107,16 @@ function sampleShape(shape: InkShape, u: number, v: number, web: Float32Array | 
       const d = Math.min(segDist(u, v, -0.55, 0.78, 0.5, 0), segDist(u, v, 0.5, 0, -0.55, -0.78));
       return [1 - smoothstep(0.13, 0.22, d), 1];
     }
-    case "reticle": {
-      // Ring broken at the diagonals + four inward ticks on the axes.
-      // diag = angular distance from the nearest axis (0 on axes, PI/4 on diagonals).
-      const q = Math.PI / 2;
-      const m = ((Math.atan2(v, u) % q) + q) % q;
-      const diag = Math.min(m, q - m);
-      const gap = smoothstep(Math.PI / 4 - 0.2, Math.PI / 4 - 0.12, diag);
-      const ring = (1 - smoothstep(0.055, 0.085, Math.abs(r - 0.79))) * (1 - gap);
-      const au = Math.abs(u);
-      const av = Math.abs(v);
-      const tickH = au < 0.05 ? 1 - smoothstep(0.03, 0.05, au) : 0;
-      const tickV = av < 0.05 ? 1 - smoothstep(0.03, 0.05, av) : 0;
-      const tickA = av > 0.56 && av < 0.99 ? tickH * smoothstep(0.56, 0.6, av) * (1 - smoothstep(0.95, 0.99, av)) : 0;
-      const tickB = au > 0.56 && au < 0.99 ? tickV * smoothstep(0.56, 0.6, au) * (1 - smoothstep(0.95, 0.99, au)) : 0;
-      return [Math.min(1, ring + tickA + tickB), 1];
+    case "notch": {
+      // ">" with its tip cut away: two converging arms that leave the centre line (the
+      // tether) visible through every chevron of an aim lane.
+      const d = Math.min(segDist(u, v, -0.55, 0.78, 0.5, 0), segDist(u, v, 0.5, 0, -0.55, -0.78));
+      const arms = 1 - smoothstep(0.13, 0.22, d);
+      return [arms * smoothstep(0.15, 0.24, Math.abs(v)), 1];
+    }
+    case "hairline": {
+      // Thin ring at r = 0.94 (target ring drawn around the larva, never over it).
+      return [1 - smoothstep(0.014, 0.026, Math.abs(r - 0.94)), 1];
     }
     case "ring": {
       const a = 1 - smoothstep(0.022, 0.045, Math.abs(r - 0.92));
@@ -172,8 +170,17 @@ export class TelegraphInkBatch {
    * @param layer Draw-order layer among transparent meshes: higher layers draw later (on top).
    *   Implemented as a tiny camera-ward offset of the batch (sorting distance); sprites keep
    *   their own z. Negative layers draw before the additive glow batches.
+   * @param depthTest When true the sprites are depth-tested against opaque geometry (no depth
+   *   write), so actors in front of them (the tether strand) stay on top.
    */
-  constructor(name: string, scene: BABYLON.Scene, capacity: number, shape: InkShape, layer = 0) {
+  constructor(
+    name: string,
+    scene: BABYLON.Scene,
+    capacity: number,
+    shape: InkShape,
+    layer = 0,
+    depthTest = false
+  ) {
     this.capacity = Math.max(1, capacity);
     const spec = SPECS[shape];
 
@@ -203,7 +210,7 @@ export class TelegraphInkBatch {
     this.material.fogEnabled = false;
     this.material.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
     this.material.alphaMode = BABYLON.Constants.ALPHA_COMBINE;
-    this.material.depthFunction = BABYLON.Constants.ALWAYS;
+    this.material.depthFunction = depthTest ? BABYLON.Constants.LEQUAL : BABYLON.Constants.ALWAYS;
 
     this.mesh = BABYLON.MeshBuilder.CreatePlane(name, { size: 1 }, scene);
     this.mesh.material = this.material;
