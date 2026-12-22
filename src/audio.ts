@@ -36,7 +36,8 @@ const RIFF: readonly (readonly (number | null)[])[] = [
   // the frenzy
   [0, 12, 1, 12, 3, 12, 1, 12, 0, 13, 1, 13, 6, 12, 3, 12]
 ];
-const BASS: readonly (readonly number[])[] = [[], [-24, -24, -28, -26], [-24, -21, -26, -29], [-24, -24, -23, -23]];
+/** Kept above 60 Hz: anything lower is lost on a laptop or a phone. */
+const BASS: readonly (readonly number[])[] = [[], [-12, -12, -16, -14], [-12, -9, -14, -16], [-12, -12, -11, -11]];
 const BPM = [44, 84, 104, 132] as const;
 const DAWN: readonly number[] = [0, 4, 7, 12, 14, 16, 19, 24];
 
@@ -90,7 +91,20 @@ export class Audio {
     limiter.release.value = 0.18;
     this.out = c.createGain();
     this.out.gain.value = this.muted ? 0 : 0.9;
-    limiter.connect(this.out).connect(c.destination);
+    // Trim the inaudible bottom, then round off whatever the limiter lets through.
+    const cut = c.createBiquadFilter();
+    cut.type = "highpass";
+    cut.frequency.value = 42;
+    const soft = c.createWaveShaper();
+    const curve = new Float32Array(1025);
+    for (let i = 0; i < curve.length; i++) {
+      const v = (i / 512 - 1) * 1.6;
+      curve[i] = Math.tanh(v) * 0.92;
+    }
+    soft.curve = curve;
+    const trim = c.createGain();
+    trim.gain.value = 0.625;
+    limiter.connect(cut).connect(trim).connect(soft).connect(this.out).connect(c.destination);
     this.music = c.createGain();
     this.music.gain.value = 0.62;
     this.music.connect(limiter);
@@ -123,7 +137,7 @@ export class Audio {
 
     this.string = this.pluckString(c);
 
-    for (const [semi, pan, type] of [[-24, 0, "sine"], [-23.93, -0.5, "sawtooth"], [-17, 0.5, "sawtooth"]] as const) {
+    for (const [semi, pan, type] of [[-12, 0, "triangle"], [-11.94, -0.5, "sawtooth"], [-5, 0.5, "sawtooth"]] as const) {
       const o = c.createOscillator();
       o.type = type;
       o.frequency.value = hz(semi);
@@ -434,7 +448,7 @@ export class Audio {
     for (const osc of [a, b]) osc.frequency.setTargetAtTime(freq, now, 0.02);
     o.frequency.setTargetAtTime(freq * 2, now, 0.02);
     f.frequency.setTargetAtTime(freq * (1.4 + k * 2.6), now, 0.03);
-    g.gain.setTargetAtTime(k > 0.05 ? 0.028 + 0.075 * k * k : 0, now, held ? 0.05 : 0.025);
+    g.gain.setTargetAtTime(k > 0.05 ? 0.04 + 0.1 * k * k : 0, now, held ? 0.05 : 0.025);
     og.gain.setTargetAtTime(k >= LINE.FULL ? 0.05 + strain * 0.03 : 0, now, 0.03);
 
     const part =
@@ -445,10 +459,10 @@ export class Audio {
       this.part = part;
       this.step = 0;
       this.next = now + 0.05;
-      const level = part === 0 ? 0.13 : part > 0 ? 0.17 + part * 0.03 : part === -2 ? 0.26 : sim.scene === "finale" ? 0.045 : 0.03;
+      const level = part === 0 ? 0.055 : part > 0 ? 0.06 + part * 0.014 : part === -2 ? 0.12 : 0.022;
       this.drone.forEach((d, i) => {
-        d.g.gain.setTargetAtTime(level * (i ? 0.5 : 1), now, part < 0 ? 0.35 : 1);
-        d.f.frequency.setTargetAtTime(90 + Math.max(0, part) * 110, now, 1);
+        d.g.gain.setTargetAtTime(level * (i ? 0.62 : 1), now, part < 0 ? 0.35 : 1);
+        d.f.frequency.setTargetAtTime(210 + Math.max(0, part) * 150, now, 1);
       });
     }
     if (part >= 0) {
@@ -459,12 +473,12 @@ export class Audio {
         const i = this.step % 16;
         const n = riff[i];
         if (n !== null && n !== undefined) {
-          const quiet = part === 0 ? (title ? 0.22 : 0.16) : i % 4 === 0 ? 0.26 : 0.17;
+          const quiet = part === 0 ? (title ? 0.34 : 0.24) : i % 4 === 0 ? 0.42 : 0.28;
           this.pluck(n, quiet, t, part === 0 ? 1900 : 900 + part * 500 + (i % 4 === 0 ? 700 : 0), "music", part === 0 ? 1.1 : 0.4);
         }
         if (part > 0 && i % 4 === 0) {
           const root = (BASS[part] as readonly number[])[Math.floor(this.step / 16) % 4] as number;
-          this.bass(root, t, i % 8 === 0 ? 0.42 : 0.24, beat * 3.4);
+          this.bass(root, t, i % 8 === 0 ? 0.3 : 0.18, beat * 3.4);
           if (i % 8 === 0) this.thump(t, 0.42);
         }
         if (part === 3 && i % 2 === 1) this.tick(t, 0.05);

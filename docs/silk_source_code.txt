@@ -2,7 +2,7 @@
 │                    PROJECT SILK                  │
 │              TypeScript + WebGL 2                │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/22/2026, 5:27:47 AM
+ [SYSTEM] Generated: 12/22/2026, 5:34:23 AM
  [BASELINE]: TypeScript 6, WebGL 2, Web Audio, Vite 8. No runtime dependencies.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -1255,7 +1255,8 @@ const RIFF: readonly (readonly (number | null)[])[] = [
   // the frenzy
   [0, 12, 1, 12, 3, 12, 1, 12, 0, 13, 1, 13, 6, 12, 3, 12]
 ];
-const BASS: readonly (readonly number[])[] = [[], [-24, -24, -28, -26], [-24, -21, -26, -29], [-24, -24, -23, -23]];
+/** Kept above 60 Hz: anything lower is lost on a laptop or a phone. */
+const BASS: readonly (readonly number[])[] = [[], [-12, -12, -16, -14], [-12, -9, -14, -16], [-12, -12, -11, -11]];
 const BPM = [44, 84, 104, 132] as const;
 const DAWN: readonly number[] = [0, 4, 7, 12, 14, 16, 19, 24];
 
@@ -1309,7 +1310,20 @@ export class Audio {
     limiter.release.value = 0.18;
     this.out = c.createGain();
     this.out.gain.value = this.muted ? 0 : 0.9;
-    limiter.connect(this.out).connect(c.destination);
+    // Trim the inaudible bottom, then round off whatever the limiter lets through.
+    const cut = c.createBiquadFilter();
+    cut.type = "highpass";
+    cut.frequency.value = 42;
+    const soft = c.createWaveShaper();
+    const curve = new Float32Array(1025);
+    for (let i = 0; i < curve.length; i++) {
+      const v = (i / 512 - 1) * 1.6;
+      curve[i] = Math.tanh(v) * 0.92;
+    }
+    soft.curve = curve;
+    const trim = c.createGain();
+    trim.gain.value = 0.625;
+    limiter.connect(cut).connect(trim).connect(soft).connect(this.out).connect(c.destination);
     this.music = c.createGain();
     this.music.gain.value = 0.62;
     this.music.connect(limiter);
@@ -1342,7 +1356,7 @@ export class Audio {
 
     this.string = this.pluckString(c);
 
-    for (const [semi, pan, type] of [[-24, 0, "sine"], [-23.93, -0.5, "sawtooth"], [-17, 0.5, "sawtooth"]] as const) {
+    for (const [semi, pan, type] of [[-12, 0, "triangle"], [-11.94, -0.5, "sawtooth"], [-5, 0.5, "sawtooth"]] as const) {
       const o = c.createOscillator();
       o.type = type;
       o.frequency.value = hz(semi);
@@ -1653,7 +1667,7 @@ export class Audio {
     for (const osc of [a, b]) osc.frequency.setTargetAtTime(freq, now, 0.02);
     o.frequency.setTargetAtTime(freq * 2, now, 0.02);
     f.frequency.setTargetAtTime(freq * (1.4 + k * 2.6), now, 0.03);
-    g.gain.setTargetAtTime(k > 0.05 ? 0.028 + 0.075 * k * k : 0, now, held ? 0.05 : 0.025);
+    g.gain.setTargetAtTime(k > 0.05 ? 0.04 + 0.1 * k * k : 0, now, held ? 0.05 : 0.025);
     og.gain.setTargetAtTime(k >= LINE.FULL ? 0.05 + strain * 0.03 : 0, now, 0.03);
 
     const part =
@@ -1664,10 +1678,10 @@ export class Audio {
       this.part = part;
       this.step = 0;
       this.next = now + 0.05;
-      const level = part === 0 ? 0.13 : part > 0 ? 0.17 + part * 0.03 : part === -2 ? 0.26 : sim.scene === "finale" ? 0.045 : 0.03;
+      const level = part === 0 ? 0.055 : part > 0 ? 0.06 + part * 0.014 : part === -2 ? 0.12 : 0.022;
       this.drone.forEach((d, i) => {
-        d.g.gain.setTargetAtTime(level * (i ? 0.5 : 1), now, part < 0 ? 0.35 : 1);
-        d.f.frequency.setTargetAtTime(90 + Math.max(0, part) * 110, now, 1);
+        d.g.gain.setTargetAtTime(level * (i ? 0.62 : 1), now, part < 0 ? 0.35 : 1);
+        d.f.frequency.setTargetAtTime(210 + Math.max(0, part) * 150, now, 1);
       });
     }
     if (part >= 0) {
@@ -1678,12 +1692,12 @@ export class Audio {
         const i = this.step % 16;
         const n = riff[i];
         if (n !== null && n !== undefined) {
-          const quiet = part === 0 ? (title ? 0.22 : 0.16) : i % 4 === 0 ? 0.26 : 0.17;
+          const quiet = part === 0 ? (title ? 0.34 : 0.24) : i % 4 === 0 ? 0.42 : 0.28;
           this.pluck(n, quiet, t, part === 0 ? 1900 : 900 + part * 500 + (i % 4 === 0 ? 700 : 0), "music", part === 0 ? 1.1 : 0.4);
         }
         if (part > 0 && i % 4 === 0) {
           const root = (BASS[part] as readonly number[])[Math.floor(this.step / 16) % 4] as number;
-          this.bass(root, t, i % 8 === 0 ? 0.42 : 0.24, beat * 3.4);
+          this.bass(root, t, i % 8 === 0 ? 0.3 : 0.18, beat * 3.4);
           if (i % 8 === 0) this.thump(t, 0.42);
         }
         if (part === 3 && i % 2 === 1) this.tick(t, 0.05);
@@ -1910,8 +1924,10 @@ function start(): void {
   ui.title(true);
 
   const fit = (): void => {
-    const w = Math.max(1, Math.round(innerWidth * scale));
-    const h = Math.max(1, Math.round(innerHeight * scale));
+    // More than this many pixels is spent on nothing the eye can find in fog.
+    const k = Math.min(scale, Math.sqrt(3.4e6 / Math.max(1, innerWidth * innerHeight)));
+    const w = Math.max(1, Math.round(innerWidth * k));
+    const h = Math.max(1, Math.round(innerHeight * k));
     if (canvas.width === w && canvas.height === h) return;
     canvas.width = w;
     canvas.height = h;
@@ -1926,7 +1942,8 @@ function start(): void {
     title = toTitle;
     if (!toTitle) scene.unravel = 1;
     over = -1;
-    input.clear();
+    // The key that retries is also your first swing; the title waits for a fresh one.
+    if (toTitle) input.clear();
     ui.begin();
     ui.title(toTitle);
     snap();
@@ -1937,10 +1954,7 @@ function start(): void {
     paused = on;
     ui.paused(on, input.touch);
     if (on) audio.suspend();
-    else {
-      input.clear();
-      audio.resume();
-    }
+    else audio.resume();
   };
   input.onPress = () => {
     audio.unlock();
@@ -1949,6 +1963,10 @@ function start(): void {
   };
   input.onPause = () => setPaused(!paused);
   input.onMute = () => setMuted(!audio.muted);
+  // On touch screens sound may only start as a finger lifts.
+  addEventListener("pointerup", () => {
+    if (!paused) audio.unlock();
+  });
   addEventListener("blur", () => setPaused(true));
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
@@ -2011,7 +2029,7 @@ function start(): void {
       if (sim.scene === "won" && was < 4.6 && over >= 4.6) {
         const best = Number(store.get("best")) || 0;
         const time = sim.stats.time;
-        ui.won(time, best || time, best === 0, input.touch);
+        ui.won(time, best || time, best === 0, sim.stats.hurts === 0, input.touch);
         if (best === 0 || time < best) store.set("best", String(time));
       }
     }
@@ -2019,10 +2037,11 @@ function start(): void {
       scene.setScroll(sim.scroll);
       scene.update(sim, dt, simDt);
       if (draw) scene.render(sim);
-      // Under you; in the finale, beside the thread rather than across it.
-      const end = sim.scene === "finale";
-      const at = scene.project(sim.larva.x + (end ? 5 : 0), sim.larva.y - (end ? 2.6 : 3.1));
-      ui.frame(sim, dt, { x: at.x * innerWidth, y: at.y * innerHeight }, input.touch);
+      // Words hang below you in the air, and beside you on a wall, where there is always room.
+      const l = sim.larva;
+      const lean: Dir = sim.scene === "finale" ? 1 : l.state === "cling" ? (-l.side as Dir) : 0;
+      const at = scene.project(l.x + lean * 1.5, l.y - (lean ? 1.1 : 3.1));
+      ui.frame(sim, dt, { x: at.x * innerWidth, y: at.y * innerHeight, lean }, input.touch);
     });
     audio.frame(sim, title);
   };
@@ -2048,20 +2067,38 @@ function start(): void {
 
   let last = performance.now();
   let acc = 0;
-  let slow = 0;
+  // If the machine cannot keep up, trade sharpness for smoothness, but only while that
+  // helps: a phone capped at 30 frames a second is not slow, and should stay sharp.
+  let count = -60; // the first second is loading, not playing
+  let spent = 0;
+  let before = 0;
+  let settled = false;
+  const governor = (real: number): void => {
+    if (settled || real > 0.25) return;
+    if (count++ < 0) return;
+    spent += real;
+    if (count < 60) return;
+    const mean = spent / count;
+    count = spent = 0;
+    if (before && mean > before * 0.88) {
+      scale /= 0.78;
+      settled = true;
+    } else if (mean > 0.0215 && scale > 0.6) {
+      before = mean;
+      scale *= 0.78;
+    } else {
+      before = 0;
+      return;
+    }
+    fit();
+  };
   const loop = (now: number): void => {
     requestAnimationFrame(loop);
     const real = (now - last) / 1000;
     last = now;
     if (paused) return;
     const dt = Math.min(0.05, real);
-    // If the machine cannot keep up, trade sharpness for smoothness.
-    slow = real > 0.024 && real < 0.25 ? slow + 1 : Math.max(0, slow - 0.5);
-    if (slow > 45 && scale > 0.6) {
-      scale = Math.max(0.6, scale * 0.8);
-      slow = 0;
-      fit();
-    }
+    governor(real);
     input.poll();
     acc += dt;
     while (acc >= DT) {
@@ -3184,7 +3221,7 @@ export class Scene {
   private punch = 0;
   private punchX = 0;
   private punchY = 0;
-  private camY = 0.5;
+  private camY = 0;
   private white = 0;
   private drain = 0;
   private flash: Light = { x: 0, y: 0, r: 5, k: 0, c: [1, 1, 1] };
@@ -3247,7 +3284,8 @@ export class Scene {
     this.punchY = y;
   }
   private light(x: number, y: number, r: number, k: number, c: Rgb): void {
-    this.flash = { x, y, r, k, c };
+    // Full-screen flashes are the first thing to go for anyone who asked for less motion.
+    this.flash = { x, y, r, k: this.reduced ? k * 0.35 : k, c };
   }
 
   on(e: SimEvent, sim: Sim): void {
@@ -3459,7 +3497,7 @@ export class Scene {
     const wide = this.w / this.h;
     const portrait = wide < 0.8;
     const half = Math.max(15.6, 11.4 / wide);
-    const look = finale ? 16 - half - (portrait ? 1.2 : 0) : 0.5 + Math.max(-1, Math.min(1, (l.y + w.y) * 0.05)) * 0.7;
+    const look = finale ? 16 - half - (portrait ? 1.2 : 0) : Math.max(-1, Math.min(1, (l.y + w.y) * 0.05)) * 0.7;
     this.camY += (look + (portrait ? 1.2 : 0) - this.camY) * damp(finale ? 1.3 : 2.4, dt);
     this.stepRope(sim, simDt);
   }
@@ -3559,6 +3597,16 @@ export class Scene {
       st.draw(this.wall, this.view, mood, {
         left: mirror ? -ARENA.W + 0.7 : ARENA.W - 0.7, mirror, scroll: sc + (mirror ? 29 : 0), bump: 3.4, fog: 0.05, light: 0.85, lamps: 0.42
       }, lights, danger, this.t);
+    }
+
+    // Very wide windows see into the next rooms along.
+    const reach = ARENA.W - 0.7 + 22;
+    if (hh * aspect + 1 > reach) {
+      for (const mirror of [false, true]) {
+        st.draw(this.wall, this.view, mood, {
+          left: mirror ? reach + 22 : -reach - 22, mirror, scroll: sc + (mirror ? 0 : 29), bump: 3.4, fog: 0.05, light: 0.7, lamps: 0.42
+        }, lights, danger, this.t);
+      }
     }
 
     const s = this.shapes;
@@ -3714,7 +3762,7 @@ export class Scene {
 
   private drawTells(s: Shapes, sim: Sim): void {
     const w = sim.weaver;
-    if (sim.winding === "spit") {
+    if (sim.winding === "spit" && sim.larva.state !== "fling") {
       // Where it will land: arcs that close as she commits.
       const k = w.t / w.dur;
       const r = 2.5 - 1.55 * k * k;
@@ -6495,7 +6543,7 @@ body {
 ────────────────────────────────────────────────────
 /** The few words the game needs, set in the world rather than on a dashboard. */
 import type { Sim } from "./sim/sim.ts";
-import type { Attack, Hurt } from "./sim/types.ts";
+import type { Attack, Dir, Hurt } from "./sim/types.ts";
 import { LARVA, LINE } from "./sim/tuning.ts";
 
 const el = <T extends HTMLElement>(id: string): T => {
@@ -6505,7 +6553,10 @@ const el = <T extends HTMLElement>(id: string): T => {
 };
 export const clock = (s: number): string => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
-const ANSWER: Record<Attack, string> = { spit: "let go", drop: "get clear", yank: "hold on" };
+/** What to do about each attack: [on a wall, in the air]. */
+const ANSWER: Record<Attack, readonly [string, string]> = {
+  spit: ["let go", "keep moving"], drop: ["get clear", "get clear"], yank: ["hold on", "grab a wall"]
+};
 const LESSON: Record<Hurt, string> = {
   spit: "When she takes aim, let go first.",
   drop: "When the stone turns red, get out from under her.",
@@ -6556,8 +6607,9 @@ export class Ui {
     this.show("", LESSON[by], `${left} ${left === 1 ? "leg" : "legs"} left`, touch ? "tap to try again" : "any key to try again");
     this.card.classList.remove("end");
   }
-  won(time: number, best: number, first: boolean, touch: boolean): void {
-    this.show(clock(time), "", first ? "your first climb" : time <= best ? "your fastest yet" : `best ${clock(best)}`, touch ? "tap to climb again" : "any key to climb again");
+  won(time: number, best: number, first: boolean, clean: boolean, touch: boolean): void {
+    const note = first ? "your first climb" : time <= best ? "your fastest yet" : `best ${clock(best)}`;
+    this.show(clock(time), "", clean ? `${note}, and not a strand lost` : note, touch ? "tap to climb again" : "any key to climb again");
     this.card.classList.add("end");
   }
   paused(on: boolean, touch: boolean): void {
@@ -6590,7 +6642,7 @@ export class Ui {
     }
     if (sim.scene === "fight" && l.state !== "dead") {
       const w = sim.winding;
-      if (w && this.lessons[w] > 0) return ANSWER[w];
+      if (w && this.lessons[w] > 0 && l.state !== "fling") return ANSWER[w][l.state === "cling" ? 0 : 1];
       return "";
     }
     if (sim.scene === "finale" && sim.weaver.mode === "hang" && sim.weaver.t > 1.4) return touch ? "tap to let go" : "let go";
@@ -6601,7 +6653,7 @@ export class Ui {
     this.lessons[a] = Math.max(0, this.lessons[a] - 1);
   }
 
-  frame(sim: Sim, dt: number, at: { x: number; y: number }, touch: boolean): void {
+  frame(sim: Sim, dt: number, at: { x: number; y: number; lean: Dir }, touch: boolean): void {
     const want = this.want(sim, touch);
     this.wordT += dt;
     if (want !== this.word && (this.wordT > 0.25 || want !== "")) {
@@ -6609,13 +6661,12 @@ export class Ui {
       this.wordT = 0;
       if (want) this.say.textContent = want;
       this.say.classList.toggle("on", want !== "");
-      this.say.classList.toggle("hot", want === "let go" || want === "get clear" || want === "hold on");
+      this.say.classList.toggle("hot", want === "let go" || (sim.winding !== null && want !== ""));
     }
-    // Keep the words on screen and off the walls.
-    const half = this.say.offsetWidth / 2 + 14;
-    const x = Math.max(half, Math.min(innerWidth - half, at.x));
-    const y = Math.min(innerHeight - 64, at.y);
-    this.say.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0)`;
+    const half = this.say.offsetWidth / 2;
+    const x = Math.max(half + 14, Math.min(innerWidth - half - 14, at.x + at.lean * half));
+    const y = Math.min(innerHeight - 44, at.y);
+    this.say.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
 
     const live = sim.scene === "fight" ? sim.larva.hp : -1;
     if (live !== this.hp) {

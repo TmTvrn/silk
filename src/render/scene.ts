@@ -58,7 +58,7 @@ export class Scene {
   private punch = 0;
   private punchX = 0;
   private punchY = 0;
-  private camY = 0.5;
+  private camY = 0;
   private white = 0;
   private drain = 0;
   private flash: Light = { x: 0, y: 0, r: 5, k: 0, c: [1, 1, 1] };
@@ -121,7 +121,8 @@ export class Scene {
     this.punchY = y;
   }
   private light(x: number, y: number, r: number, k: number, c: Rgb): void {
-    this.flash = { x, y, r, k, c };
+    // Full-screen flashes are the first thing to go for anyone who asked for less motion.
+    this.flash = { x, y, r, k: this.reduced ? k * 0.35 : k, c };
   }
 
   on(e: SimEvent, sim: Sim): void {
@@ -333,7 +334,7 @@ export class Scene {
     const wide = this.w / this.h;
     const portrait = wide < 0.8;
     const half = Math.max(15.6, 11.4 / wide);
-    const look = finale ? 16 - half - (portrait ? 1.2 : 0) : 0.5 + Math.max(-1, Math.min(1, (l.y + w.y) * 0.05)) * 0.7;
+    const look = finale ? 16 - half - (portrait ? 1.2 : 0) : Math.max(-1, Math.min(1, (l.y + w.y) * 0.05)) * 0.7;
     this.camY += (look + (portrait ? 1.2 : 0) - this.camY) * damp(finale ? 1.3 : 2.4, dt);
     this.stepRope(sim, simDt);
   }
@@ -433,6 +434,16 @@ export class Scene {
       st.draw(this.wall, this.view, mood, {
         left: mirror ? -ARENA.W + 0.7 : ARENA.W - 0.7, mirror, scroll: sc + (mirror ? 29 : 0), bump: 3.4, fog: 0.05, light: 0.85, lamps: 0.42
       }, lights, danger, this.t);
+    }
+
+    // Very wide windows see into the next rooms along.
+    const reach = ARENA.W - 0.7 + 22;
+    if (hh * aspect + 1 > reach) {
+      for (const mirror of [false, true]) {
+        st.draw(this.wall, this.view, mood, {
+          left: mirror ? reach + 22 : -reach - 22, mirror, scroll: sc + (mirror ? 0 : 29), bump: 3.4, fog: 0.05, light: 0.7, lamps: 0.42
+        }, lights, danger, this.t);
+      }
     }
 
     const s = this.shapes;
@@ -588,7 +599,7 @@ export class Scene {
 
   private drawTells(s: Shapes, sim: Sim): void {
     const w = sim.weaver;
-    if (sim.winding === "spit") {
+    if (sim.winding === "spit" && sim.larva.state !== "fling") {
       // Where it will land: arcs that close as she commits.
       const k = w.t / w.dur;
       const r = 2.5 - 1.55 * k * k;

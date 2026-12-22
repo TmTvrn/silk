@@ -63,8 +63,10 @@ function start(): void {
   ui.title(true);
 
   const fit = (): void => {
-    const w = Math.max(1, Math.round(innerWidth * scale));
-    const h = Math.max(1, Math.round(innerHeight * scale));
+    // More than this many pixels is spent on nothing the eye can find in fog.
+    const k = Math.min(scale, Math.sqrt(3.4e6 / Math.max(1, innerWidth * innerHeight)));
+    const w = Math.max(1, Math.round(innerWidth * k));
+    const h = Math.max(1, Math.round(innerHeight * k));
     if (canvas.width === w && canvas.height === h) return;
     canvas.width = w;
     canvas.height = h;
@@ -79,7 +81,8 @@ function start(): void {
     title = toTitle;
     if (!toTitle) scene.unravel = 1;
     over = -1;
-    input.clear();
+    // The key that retries is also your first swing; the title waits for a fresh one.
+    if (toTitle) input.clear();
     ui.begin();
     ui.title(toTitle);
     snap();
@@ -90,10 +93,7 @@ function start(): void {
     paused = on;
     ui.paused(on, input.touch);
     if (on) audio.suspend();
-    else {
-      input.clear();
-      audio.resume();
-    }
+    else audio.resume();
   };
   input.onPress = () => {
     audio.unlock();
@@ -102,6 +102,10 @@ function start(): void {
   };
   input.onPause = () => setPaused(!paused);
   input.onMute = () => setMuted(!audio.muted);
+  // On touch screens sound may only start as a finger lifts.
+  addEventListener("pointerup", () => {
+    if (!paused) audio.unlock();
+  });
   addEventListener("blur", () => setPaused(true));
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
@@ -164,7 +168,7 @@ function start(): void {
       if (sim.scene === "won" && was < 4.6 && over >= 4.6) {
         const best = Number(store.get("best")) || 0;
         const time = sim.stats.time;
-        ui.won(time, best || time, best === 0, input.touch);
+        ui.won(time, best || time, best === 0, sim.stats.hurts === 0, input.touch);
         if (best === 0 || time < best) store.set("best", String(time));
       }
     }
@@ -172,10 +176,11 @@ function start(): void {
       scene.setScroll(sim.scroll);
       scene.update(sim, dt, simDt);
       if (draw) scene.render(sim);
-      // Under you; in the finale, beside the thread rather than across it.
-      const end = sim.scene === "finale";
-      const at = scene.project(sim.larva.x + (end ? 5 : 0), sim.larva.y - (end ? 2.6 : 3.1));
-      ui.frame(sim, dt, { x: at.x * innerWidth, y: at.y * innerHeight }, input.touch);
+      // Words hang below you in the air, and beside you on a wall, where there is always room.
+      const l = sim.larva;
+      const lean: Dir = sim.scene === "finale" ? 1 : l.state === "cling" ? (-l.side as Dir) : 0;
+      const at = scene.project(l.x + lean * 1.5, l.y - (lean ? 1.1 : 3.1));
+      ui.frame(sim, dt, { x: at.x * innerWidth, y: at.y * innerHeight, lean }, input.touch);
     });
     audio.frame(sim, title);
   };
@@ -201,20 +206,38 @@ function start(): void {
 
   let last = performance.now();
   let acc = 0;
-  let slow = 0;
+  // If the machine cannot keep up, trade sharpness for smoothness, but only while that
+  // helps: a phone capped at 30 frames a second is not slow, and should stay sharp.
+  let count = -60; // the first second is loading, not playing
+  let spent = 0;
+  let before = 0;
+  let settled = false;
+  const governor = (real: number): void => {
+    if (settled || real > 0.25) return;
+    if (count++ < 0) return;
+    spent += real;
+    if (count < 60) return;
+    const mean = spent / count;
+    count = spent = 0;
+    if (before && mean > before * 0.88) {
+      scale /= 0.78;
+      settled = true;
+    } else if (mean > 0.0215 && scale > 0.6) {
+      before = mean;
+      scale *= 0.78;
+    } else {
+      before = 0;
+      return;
+    }
+    fit();
+  };
   const loop = (now: number): void => {
     requestAnimationFrame(loop);
     const real = (now - last) / 1000;
     last = now;
     if (paused) return;
     const dt = Math.min(0.05, real);
-    // If the machine cannot keep up, trade sharpness for smoothness.
-    slow = real > 0.024 && real < 0.25 ? slow + 1 : Math.max(0, slow - 0.5);
-    if (slow > 45 && scale > 0.6) {
-      scale = Math.max(0.6, scale * 0.8);
-      slow = 0;
-      fit();
-    }
+    governor(real);
     input.poll();
     acc += dt;
     while (acc >= DT) {
