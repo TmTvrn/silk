@@ -86,8 +86,8 @@ void main(){
 }`;
 const GRADE = `
 in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform sampler2D uBloom;
-uniform vec4 uPost; // bloom, exposure, drain, white
-uniform float uTime; uniform vec2 uRes; uniform vec3 uWash;
+uniform vec3 uPost; // bloom, exposure, drain
+uniform float uTime; uniform vec2 uRes;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main(){
   vec3 c = texture(uTex, uv).rgb + texture(uBloom, uv).rgb * uPost.x;
@@ -98,7 +98,6 @@ void main(){
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
   float l = dot(c, vec3(0.3, 0.6, 0.1));
   c = mix(c, vec3(l) * vec3(0.86, 0.94, 1.08), uPost.z);
-  c = mix(c, uWash, uPost.w);
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
   c += (hash(uv * uRes + fract(uTime) * 91.7) - 0.5) * 0.022;
   o = vec4(c, 1.0);
@@ -243,7 +242,7 @@ export class Stage {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  finish(w: number, h: number, m: Mood, drain: number, white: number, wash: Rgb, time: number): void {
+  finish(w: number, h: number, m: Mood, drain: number, time: number): void {
     const gl = this.gl;
     const scene = this.scene as Target;
     gl.disable(gl.BLEND);
@@ -264,10 +263,9 @@ export class Stage {
     gl.bindTexture(gl.TEXTURE_2D, (this.chain[0] as Target).tex);
     this.pass(this.grade, scene, null, w, h, (u) => {
       gl.uniform1i(u.uBloom as WebGLUniformLocation, 1);
-      gl.uniform4f(u.uPost as WebGLUniformLocation, 0.34, m.exposure, drain, white);
+      gl.uniform3f(u.uPost as WebGLUniformLocation, 0.34, m.exposure, drain);
       gl.uniform1f(u.uTime as WebGLUniformLocation, time % 10);
       gl.uniform2f(u.uRes as WebGLUniformLocation, w, h);
-      gl.uniform3f(u.uWash as WebGLUniformLocation, ...wash);
     });
   }
 }

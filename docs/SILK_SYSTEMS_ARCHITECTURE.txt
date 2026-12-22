@@ -96,6 +96,9 @@ Edit src/sim/tuning.ts, then:
   npm test               the rules still hold
   npm run balance        win rate and length for each skill level
 
+After touching a shader, also run npm run qa:capture: the type checker and the
+linter cannot see inside one, and a broken shader stops the game from starting.
+
 Healthy numbers: a masher wins under a quarter of fights, a novice around two
 thirds, a practised player nearly all, in roughly fifty to eighty seconds.
 

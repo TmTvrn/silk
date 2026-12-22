@@ -2,7 +2,7 @@
 │                    PROJECT SILK                  │
 │              TypeScript + WebGL 2                │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/22/2026, 5:34:23 AM
+ [SYSTEM] Generated: 12/22/2026, 5:42:33 AM
  [BASELINE]: TypeScript 6, WebGL 2, Web Audio, Vite 8. No runtime dependencies.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -49,6 +49,8 @@
 │   │   │   └── telemetry.json
 │   │   ├── README.md
 │   │   └── RUBRIC.md
+│   ├── screens/
+│   │   └── fight.jpg
 │   ├── AI_INSTRUCTIONS.txt
 │   ├── silk_source_code.txt
 │   └── SILK_SYSTEMS_ARCHITECTURE.txt
@@ -456,6 +458,8 @@ https://itch.io/jam/token-jam-1/rate/4632624
 
 She holds your thread and climbs.
 
+![Twelve moments from the fight, from title to dawn](docs/screens/fight.jpg)
+
 You are a silkworm on the end of a giant spider's line, being hauled up an abandoned lift shaft.
 Hold on to a wall and her own climb stretches the thread. Let go, and it takes you to her.
 
@@ -820,6 +824,9 @@ Edit src/sim/tuning.ts, then:
 
   npm test               the rules still hold
   npm run balance        win rate and length for each skill level
+
+After touching a shader, also run npm run qa:capture: the type checker and the
+linter cannot see inside one, and a broken shader stops the game from starting.
 
 Healthy numbers: a masher wins under a quarter of fights, a novice around two
 thirds, a practised player nearly all, in roughly fifty to eighty seconds.
@@ -3222,7 +3229,6 @@ export class Scene {
   private punchX = 0;
   private punchY = 0;
   private camY = 0;
-  private white = 0;
   private drain = 0;
   private flash: Light = { x: 0, y: 0, r: 5, k: 0, c: [1, 1, 1] };
   private splats: Splat[] = [];
@@ -3269,7 +3275,7 @@ export class Scene {
     this.rope = [];
     this.unravel = 0;
     this.pulled = false;
-    this.trauma = this.punch = this.white = this.danger = this.snapped = this.skylight = this.moth = this.sky = 0;
+    this.trauma = this.punch = this.danger = this.snapped = this.skylight = this.moth = this.sky = 0;
     this.drain = 0;
     this.star = null;
     this.flash.k = 0;
@@ -3408,7 +3414,9 @@ export class Scene {
         this.shake(0.8);
         break;
       case "slipping":
-        this.white = 0.12;
+        this.light(sim.weaver.x, sim.weaver.y, 22, 2.4, PALE);
+        this.kick(sim.weaver.x, sim.weaver.y, 1);
+        this.shake(0.8);
         this.trail = [];
         break;
       case "hanging":
@@ -3461,7 +3469,6 @@ export class Scene {
     if (this.pulled && this.unravel < 1) this.unravel = Math.min(1, this.unravel + dt / 0.75);
     this.trauma = Math.max(0, this.trauma - dt * 1.5);
     this.punch *= Math.exp(-7 * dt);
-    this.white *= Math.exp(-3.5 * dt);
     const low = l.hp === 1 && sim.scene === "fight" ? 0.42 : sim.scene === "lost" || l.state === "dead" ? 0.75 : 0;
     this.drain += (low - this.drain) * damp(this.drain > low ? 2.6 : 3, dt);
     this.flash.k *= Math.exp(-(sim.freeze > 0 ? 2 : 7) * dt);
@@ -3629,7 +3636,7 @@ export class Scene {
     s.flush(this.view, px, mood.moon, mood.amb, lights, this.t);
 
     st.draw(this.near, this.view, mood, { left: -13, scroll: sc * 1.5, bump: 1, fog: 0.05, light: 0.3, lamps: 0, alpha: 0.5 }, [], danger, this.t);
-    st.finish(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, mood, this.drain * 0.85, this.white, [1, 0.96, 0.9], this.t);
+    st.finish(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, mood, this.drain * 0.85, this.t);
   }
 
   private drawLine(s: Shapes, sim: Sim): void {
@@ -4317,8 +4324,8 @@ void main(){
 }`;
 const GRADE = `
 in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform sampler2D uBloom;
-uniform vec4 uPost; // bloom, exposure, drain, white
-uniform float uTime; uniform vec2 uRes; uniform vec3 uWash;
+uniform vec3 uPost; // bloom, exposure, drain
+uniform float uTime; uniform vec2 uRes;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main(){
   vec3 c = texture(uTex, uv).rgb + texture(uBloom, uv).rgb * uPost.x;
@@ -4329,7 +4336,6 @@ void main(){
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
   float l = dot(c, vec3(0.3, 0.6, 0.1));
   c = mix(c, vec3(l) * vec3(0.86, 0.94, 1.08), uPost.z);
-  c = mix(c, uWash, uPost.w);
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
   c += (hash(uv * uRes + fract(uTime) * 91.7) - 0.5) * 0.022;
   o = vec4(c, 1.0);
@@ -4474,7 +4480,7 @@ export class Stage {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  finish(w: number, h: number, m: Mood, drain: number, white: number, wash: Rgb, time: number): void {
+  finish(w: number, h: number, m: Mood, drain: number, time: number): void {
     const gl = this.gl;
     const scene = this.scene as Target;
     gl.disable(gl.BLEND);
@@ -4495,10 +4501,9 @@ export class Stage {
     gl.bindTexture(gl.TEXTURE_2D, (this.chain[0] as Target).tex);
     this.pass(this.grade, scene, null, w, h, (u) => {
       gl.uniform1i(u.uBloom as WebGLUniformLocation, 1);
-      gl.uniform4f(u.uPost as WebGLUniformLocation, 0.34, m.exposure, drain, white);
+      gl.uniform3f(u.uPost as WebGLUniformLocation, 0.34, m.exposure, drain);
       gl.uniform1f(u.uTime as WebGLUniformLocation, time % 10);
       gl.uniform2f(u.uRes as WebGLUniformLocation, w, h);
-      gl.uniform3f(u.uWash as WebGLUniformLocation, ...wash);
     });
   }
 }

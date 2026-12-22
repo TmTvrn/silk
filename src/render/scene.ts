@@ -59,7 +59,6 @@ export class Scene {
   private punchX = 0;
   private punchY = 0;
   private camY = 0;
-  private white = 0;
   private drain = 0;
   private flash: Light = { x: 0, y: 0, r: 5, k: 0, c: [1, 1, 1] };
   private splats: Splat[] = [];
@@ -106,7 +105,7 @@ export class Scene {
     this.rope = [];
     this.unravel = 0;
     this.pulled = false;
-    this.trauma = this.punch = this.white = this.danger = this.snapped = this.skylight = this.moth = this.sky = 0;
+    this.trauma = this.punch = this.danger = this.snapped = this.skylight = this.moth = this.sky = 0;
     this.drain = 0;
     this.star = null;
     this.flash.k = 0;
@@ -245,7 +244,9 @@ export class Scene {
         this.shake(0.8);
         break;
       case "slipping":
-        this.white = 0.12;
+        this.light(sim.weaver.x, sim.weaver.y, 22, 2.4, PALE);
+        this.kick(sim.weaver.x, sim.weaver.y, 1);
+        this.shake(0.8);
         this.trail = [];
         break;
       case "hanging":
@@ -298,7 +299,6 @@ export class Scene {
     if (this.pulled && this.unravel < 1) this.unravel = Math.min(1, this.unravel + dt / 0.75);
     this.trauma = Math.max(0, this.trauma - dt * 1.5);
     this.punch *= Math.exp(-7 * dt);
-    this.white *= Math.exp(-3.5 * dt);
     const low = l.hp === 1 && sim.scene === "fight" ? 0.42 : sim.scene === "lost" || l.state === "dead" ? 0.75 : 0;
     this.drain += (low - this.drain) * damp(this.drain > low ? 2.6 : 3, dt);
     this.flash.k *= Math.exp(-(sim.freeze > 0 ? 2 : 7) * dt);
@@ -466,7 +466,7 @@ export class Scene {
     s.flush(this.view, px, mood.moon, mood.amb, lights, this.t);
 
     st.draw(this.near, this.view, mood, { left: -13, scroll: sc * 1.5, bump: 1, fog: 0.05, light: 0.3, lamps: 0, alpha: 0.5 }, [], danger, this.t);
-    st.finish(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, mood, this.drain * 0.85, this.white, [1, 0.96, 0.9], this.t);
+    st.finish(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, mood, this.drain * 0.85, this.t);
   }
 
   private drawLine(s: Shapes, sim: Sim): void {
