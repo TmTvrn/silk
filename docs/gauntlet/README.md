@@ -1,5 +1,8 @@
 # SILK Gauntlet Loop — run log
 
+> History. This log is about version 1 (Babylon.js + React), which version 2 replaced from the ground up.
+> The file names, scores and screenshots below refer to that version; it is in git history before 2.0.0.
+
 An adversarial multi-agent quality loop: parallel specialist builders with strictly disjoint
 file ownership → one unified gate (`npm run check` + `npm run build`) → deterministic capture
 (`scripts/qa/capture.cjs` via the `?qa=1` bridge) → a fresh, zero-context **blind critic** that

@@ -5,51 +5,59 @@ https://itch.io/jam/token-jam-1/rate/4632624
 
 ---
 
-Suspended in a narrowing vertical elevator shaft, you are tethered to
+She holds your thread and climbs.
 
-the Weaver—an aggressive boss with a mind of its own. Your thread is your
-
-lifeline, your anchor, and, when stretched to its limit, your only weapon.
-
-Swing, slide, and sling to charge elastic tension, flinging yourself at the boss
-
-while dodging web-traps and wall hazards.
+You are a silkworm on the end of a giant spider's line, being hauled up an abandoned lift shaft.
+Hold on to a wall and her own climb stretches the thread. Let go, and it takes you to her.
 
 ---
 
 Controls:
 
-Unreel tether by pressing against the wall until tightening enough tension to fling toward and damage Weaver.
+◀ ▶ - or A / D, or either half of the screen, or a gamepad
 
-◀ - Steer Left
+  - Hold a direction to swing out and cling to that wall. The thread tightens as she climbs.
+  - Let go to fling yourself at her. The tighter the thread, the harder you hit.
+  - Press away from the wall to leap across.
 
-▶ - Steer Right
+P - Pause, M - Sound
 
-▲ - Reel In Tether
+---
+
+How the fight works:
+
+One line, one verb: *let go*. Each of her attacks asks whether this is the moment.
+
+  - She takes aim: let go first. Hit her mid-aim and she staggers.
+  - The stone turns red: get out from under her, then punish her at the bottom.
+  - Red runs down your thread: hold on. Her own pull unbalances her.
+
+A tight thread also cuts anything that crosses it. There is no health bar: she has eight legs,
+braced against the shaft, and you can see how many are left.
 
 ---
 
 My Stack:
-  - Framework: React
-  - Language: TypeScript
-  - State Management: Zustand
-  - UI Animations: Framer Motion
-  - Styling & Layout: Tailwind
-  - Icons: Lucide
-  - 3D Render & Physics Engine: Babylon.js & Havok
-  - Audio Engine: Tone.js
-  - Special Effects: procedural Babylon.js FX + CSS (silk-fall, embers)
+  - Language: TypeScript, with no runtime dependencies
+  - Rendering: hand-written WebGL 2 (signed-distance creatures over relief-lit painted walls)
+  - Audio: Web Audio (synthesised score and strings) with recorded effects
+  - Simulation: deterministic, 120 steps a second, playable without a browser
   - Dev Server & Bundler: Vite
   - Code Quality & Formatting: ESLint & Prettier
   - Runtime Environment: Node.js
+  - Typeface: Josefin Sans, by Santiago Orozco (SIL Open Font License)
 
 ---
 
 Custom Tooling:
 
+  - `npm test` checks the rules of the fight (Node 22.18 or newer).
+
+  - `npm run balance` has bots of five skill levels play hundreds of fights and reports how they went.
+
+  - `npm run qa:capture` photographs the running game at set moments.
+
   - create_source_context.js script to programmatically bundle code into a single .txt file for LLM chat interfaces.
- 
-  - ProceduralTextureGenerator.ts to  programmatically generate PBR texture maps.
 
 ---
 

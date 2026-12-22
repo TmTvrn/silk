@@ -3,13 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SILK</title>
-    <meta name="description" content="SILK — a tethered vertical boss fight. Stretch your thread to its limit and fling yourself at the Weaver." />
-    <meta name="theme-color" content="#050208" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>silk</title>
+    <meta name="description" content="She holds your thread and climbs. Stretch it, then let go. A two-button boss fight up an abandoned lift shaft." />
+    <meta name="theme-color" content="#06070a" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <canvas id="shaft" role="img" aria-label="A silkworm hanging by a thread from a giant spider in a lift shaft"></canvas>
+    <p id="say" role="status"></p>
+    <div id="strands" role="img"></div>
+    <section id="card" aria-live="polite">
+      <p class="big"></p>
+      <p class="line"></p>
+      <p class="small"></p>
+      <p class="act"></p>
+    </section>
+    <footer id="foot">
+      <button id="mute" type="button">sound on</button>
+      <a href="https://github.com/stevencasteel/silk" target="_blank" rel="noreferrer">github</a>
+      <a href="./silk_source_code.txt" download="silk_source_code.txt">source text</a>
+    </footer>
+    <p id="sorry">This game draws with WebGL 2, which this browser has switched off or does not support.</p>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
