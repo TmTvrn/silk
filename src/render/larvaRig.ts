@@ -2,6 +2,7 @@
 import type { Sim } from "../sim/sim.ts";
 import { ARENA } from "../sim/tuning.ts";
 import { BONE, GOLD, PALE, mix3 } from "./palette.ts";
+import { WET } from "./fauna.ts";
 import type { Rgb, Shapes } from "./shapes.ts";
 
 const N = 7;
@@ -22,6 +23,7 @@ export class LarvaRig {
   private squash = 0;
   private hurtT = 0;
   private stretch = 1;
+  private side = 1;
 
   constructor(x: number, y: number) {
     this.place(x, y);
@@ -34,6 +36,12 @@ export class LarvaRig {
   }
   hurt(): void {
     this.hurtT = 1;
+  }
+  /** One heave against the slime. */
+  heave(): void {
+    this.side = -this.side;
+    this.squash = Math.max(this.squash, 0.55);
+    for (let i = 1; i < N; i++) (this.seg[i] as P).px -= this.side * 0.13 * Math.sin((i / (N - 1)) * Math.PI * 1.5);
   }
 
   update(sim: Sim, dt: number): void {
@@ -71,8 +79,10 @@ export class LarvaRig {
       s.y += vy - 42 * dt * dt;
       if (cling) {
         // Flat to the wall, inching.
-        const wall = l.side * (ARENA.W - 0.4 + Math.max(0, Math.sin(this.t * 7 - i * 0.9)) * -0.06);
-        s.x += (wall - s.x) * 0.22;
+        const inch = Math.max(0, Math.sin(this.t * 7 - i * 0.9)) * -0.06;
+        // On a lantern the body follows its round belly.
+        const wall = l.on ? l.x + l.side * (0.02 + 0.035 * i * i * 0.5 + inch) : l.side * (ARENA.W - 0.4 + inch);
+        s.x += (wall - s.x) * (l.gum > 0 ? 0.1 : 0.22);
         s.y += (l.y - i * gap - s.y) * 0.1;
       } else if (!fling) {
         s.x += Math.sin(this.t * 4.2 - i * 0.8) * 0.0016 * i;
@@ -149,6 +159,7 @@ export class LarvaRig {
       const r = (RADII[i] as number) * 0.66;
       s.line(mx - (dy / d) * r, my + (dx / d) * r, mx + (dy / d) * r, my - (dx / d) * r, 0.022, 0.022, [0.3, 0.22, 0.18], 0.5);
     }
+    if (l.gum > 0) this.drawWrap(s, sim, time);
     // Face: looks along the line, at her.
     const m = sim.mouth;
     const h = this.seg[0] as P;
@@ -161,7 +172,8 @@ export class LarvaRig {
     const fd = Math.hypot(fx, fy) || 1;
     fx /= fd;
     fy /= fd;
-    const blink = Math.sin(time * 0.9) > 0.985 || l.state === "tumble" || l.state === "dead";
+    const strain = l.gum > 0 && this.squash > 0.2;
+    const blink = Math.sin(time * 0.9) > 0.985 || strain || l.state === "tumble" || l.state === "dead";
     for (const o of [-1, 1]) {
       const ex = h.x + fx * 0.14 - fy * o * 0.19;
       const ey = h.y + fy * 0.14 + fx * o * 0.19;
@@ -170,5 +182,53 @@ export class LarvaRig {
         s.ball(ex, ey, 0.085, [0.012, 0.01, 0.016], 0.2, 0.9);
       }
     }
+  }
+
+  /** The slime you are in, with one band of silk round you for every wriggle still to go. */
+  private drawWrap(s: Shapes, sim: Sim, time: number): void {
+    const l = sim.larva;
+    const wet = WET;
+    if (l.state === "cling") {
+      // Strings of it hold you to the wall, thinner as they stretch.
+      for (let i = 0; i < 6; i++) {
+        const a = this.seg[Math.min(N - 1, i)] as P;
+        const y = a.y + Math.sin(i * 2.4) * 0.7 + 0.2;
+        const wall = l.side * ARENA.W;
+        const mx = (a.x + wall) / 2;
+        s.limb(a.x, a.y, mx, (a.y + y) / 2 - 0.05, 0.14, 0.055, wet, 0.5, 1.1, 0.06, 0.9);
+        s.limb(mx, (a.y + y) / 2 - 0.05, wall, y, 0.055, 0.2, wet, 0.5, 1.1, 0.06, 0.9);
+      }
+    }
+    for (let i = N - 1; i >= 0; i--) {
+      const a = this.seg[i] as P;
+      const wob = 1 + 0.07 * Math.sin(time * 6 + i * 1.3) + this.squash * 0.25;
+      s.ball(a.x, a.y, ((RADII[i] as number) + 0.2) * wob, wet, 0.8, 1.5, 0, i ? 0.24 : 0.14);
+    }
+    for (let j = 0; j < l.gum; j++) {
+      const i = 1 + Math.min(N - 3, Math.round((j * (N - 2)) / Math.max(4, l.gum)));
+      const a = this.seg[i] as P;
+      const b = this.seg[i - 1] as P;
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const tilt = j % 2 ? 0.55 : -0.55;
+      const nx = -dy / d + (dx / d) * tilt;
+      const ny = dx / d + (dy / d) * tilt;
+      const r = (RADII[i] as number) + 0.13;
+      s.limb(a.x - nx * r, a.y - ny * r, a.x + nx * r, a.y + ny * r, 0.07, 0.07, mix3(wet, BONE, 0.5), 0.6, 1.2, 0.12);
+      // Its loose end hangs in a curl.
+      const o = j % 2 ? 1 : -1;
+      let ex = a.x + nx * r * o;
+      let ey = a.y + ny * r * o;
+      for (let k = 1; k <= 4; k++) {
+        const an = -1.57 + Math.sin(k * 1.1 + time * 3 + j) * 0.7;
+        const qx = ex + Math.cos(an) * 0.12;
+        const qy = ey + Math.sin(an) * 0.12;
+        s.line(ex, ey, qx, qy, 0.032, 0.03, wet, 0.8);
+        ex = qx;
+        ey = qy;
+      }
+    }
+    s.glow((this.seg[2] as P).x, (this.seg[2] as P).y, 1.5, [0.7, 0.8, 0.8], 0.07);
   }
 }

@@ -5,8 +5,8 @@ import type { Mood } from "./stage.ts";
  * Four colours, one meaning each.
  *   ink  - the shaft and her
  *   bone - silk: you, your line, what she is wound with
- *   gold - an opening: a full line, a cracked leg, a mended strand
- *   red  - her intent, and nothing else
+ *   gold - an opening: a full line, a cracked leg, a lantern worth holding
+ *   red  - what will hurt you: her intent, and the tips of quills
  */
 export const INK: Rgb = [0.022, 0.02, 0.03];
 export const BONE: Rgb = [0.84, 0.77, 0.66];

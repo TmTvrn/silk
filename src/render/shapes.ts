@@ -65,6 +65,32 @@ vec3 lit(vec3 alb, vec3 n, vec2 p, float rim, float gloss){
   return c;
 }
 
+float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+// A splat: a heavy middle, arms thrown out all round it, and runs that lengthen as it ages.
+// +x is into the shaft.
+float arm(vec2 p, vec2 a, vec2 b, float r0, float r1){
+  vec2 d = b - a;
+  float h = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+  return length(p - a - d * h) - mix(r0, r1, sqrt(h));
+}
+float goo(vec2 p, float seed, float age, float grow){
+  p.x += 0.22;
+  float d = length(p * vec2(1.12, 0.82)) - 0.6 * grow;
+  for (int i = 0; i < 9; i++) {
+    float f = float(i), u = hash(vec2(seed, f)), v = hash(vec2(seed, f + 40.0));
+    float an = (f + 0.7 * u) * 0.698;
+    vec2 e = vec2(cos(an) * 0.85, sin(an) * 1.25) * mix(0.62, 1.3, v) * grow;
+    d = smin(d, arm(p, e * 0.25, e, 0.3, 0.05), 0.3);
+    d = smin(d, length(p - e) - mix(0.05, 0.15, u) * grow, 0.12);
+    if (e.y < 0.25 && v > 0.3) { // it runs
+      float len = (0.25 + 1.1 * u) * min(1.0, age * 0.4 + 0.1) * grow;
+      d = smin(d, arm(p, e, e - vec2(0.0, len), 0.07, 0.03), 0.1);
+      d = smin(d, length(p - e + vec2(0.0, len)) - 0.075 * grow, 0.08);
+    }
+  }
+  return d;
+}
+
 void main(){
   vec2 a = vSeg.xy, b = vSeg.zw, p = vP;
   vec2 ba = b - a; float bb = max(dot(ba, ba), 1e-6);
@@ -104,6 +130,20 @@ void main(){
     float x = d / max(r, 1e-4);
     float al = clamp(exp(-x * x * 2.4) * vTint.a, 0.0, 1.0);
     o = vec4(vTint.rgb * al, al);
+  } else if (type == 6) { // slime
+    vec2 g = vec2((p.x - a.x) * vPar.x, p.y - a.y);
+    float dd = goo(g, vPar.y, vPar.z, vPar.w);
+    float cov = clamp(-dd / uPx + 0.5, 0.0, 1.0);
+    if (cov <= 0.0) discard;
+    vec2 e = vec2(0.03, 0.0);
+    vec2 gr = vec2(goo(g + e, vPar.y, vPar.z, vPar.w) - dd, goo(g + e.yx, vPar.y, vPar.z, vPar.w) - dd) / e.x;
+    gr /= max(1.0, length(gr));
+    float deep = smoothstep(0.0, 1.0, clamp(-dd / 0.26, 0.0, 1.0));
+    float t = 1.0 - deep;
+    vec3 n = normalize(vec3(gr.x * vPar.x * t, gr.y * t, sqrt(max(0.04, 1.0 - t * t))));
+    vec3 c = lit(vTint.rgb * mix(0.6, 0.34, deep), n, p, 0.8, 1.7);
+    float al = cov * mix(0.8, 0.9, deep);
+    o = vec4(c * al, al);
   } else { // the spool: a wound spindle of silk
     float len = sqrt(bb);
     vec2 ax = ba / len, no = vec2(-ax.y, ax.x);
@@ -227,6 +267,10 @@ export class Shapes {
   }
   shade(x: number, y: number, r: number, a: number, c: Rgb = [0, 0, 0]): void {
     this.put(x, y, x, y, r, r, 4, c, a, 0, 0, 0, 0);
+  }
+  /** A patch of slime on a wall; `into` is the direction of the shaft from it. */
+  slime(x: number, y: number, into: number, seed: number, age: number, grow: number, c: Rgb): void {
+    this.put(x, y, x, y, 2.9, 0, 6, c, 1, into, seed, age, grow);
   }
   spool(ax: number, ay: number, bx: number, by: number, r: number, c: Rgb, spin: number, gold: number, wear: number, tension: number): void {
     this.put(ax, ay, bx, by, r, r, 5, c, 1, spin, gold, wear, tension);

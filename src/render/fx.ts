@@ -2,7 +2,7 @@
 import type { Rgb, Shapes } from "./shapes.ts";
 import { ARENA } from "../sim/tuning.ts";
 
-type Kind = "spark" | "mote" | "shard" | "dust" | "silk";
+type Kind = "spark" | "mote" | "shard" | "dust" | "silk" | "goo";
 interface Bit {
   k: Kind;
   x: number;
@@ -63,7 +63,11 @@ export class Fx {
         s.line(b.x, b.y, b.x - b.vx * k, b.y - b.vy * k, b.r * u, b.r * 0.2 * u, b.c, 1.5 * u * Math.min(1, Math.hypot(b.vx, b.vy) / 5), 0.9, 0.1);
       } else if (b.k === "mote") s.glow(b.x, b.y, b.r * (0.6 + u), b.c, u * 0.8);
       else if (b.k === "dust") s.glow(b.x, b.y, b.r * (1.9 - u), b.c, u * u * 0.045);
-      else if (b.k === "shard") {
+      else if (b.k === "goo") {
+        // Heavy drops that string out as they fly.
+        const r = b.r * Math.min(1, u * 2.2);
+        s.limb(b.x, b.y, b.x - b.vx * 0.022, b.y - b.vy * 0.022, r, r * 0.35, b.c, 0.5, 1.2, 0.12, 0.92);
+      } else if (b.k === "shard") {
         const cx = Math.cos(b.a) * b.r;
         const cy = Math.sin(b.a) * b.r;
         s.limb(b.x - cx, b.y - cy, b.x + cx, b.y + cy, b.r * 0.62 * Math.min(1, u * 3), b.r * 0.2 * Math.min(1, u * 3), b.c, 1.1, 0.6);

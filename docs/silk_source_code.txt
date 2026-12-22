@@ -2,7 +2,7 @@
 │                    PROJECT SILK                  │
 │              TypeScript + WebGL 2                │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/22/2026, 5:42:33 AM
+ [SYSTEM] Generated: 12/22/2026, 6:16:41 AM
  [BASELINE]: TypeScript 6, WebGL 2, Web Audio, Vite 8. No runtime dependencies.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -15,13 +15,10 @@
 │       ├── boss_boing.mp3
 │       ├── crowd_defeat.mp3
 │       ├── crowd_victory.mp3
-│       ├── health_bug_fly_1.mp3
 │       ├── health_bug_fly_2.mp3
 │       ├── health_bug_fly_3.mp3
 │       ├── player_death_rumble.mp3
-│       ├── stage1-3_tether_stretch.mp3
-│       ├── stage3_tether_stretch.mp3
-│       └── tether_ratchet.mp3
+│       └── stage1-3_tether_stretch.mp3
 ├── dist/ (contents skipped)
 ├── docs/
 │   ├── gauntlet/
@@ -61,10 +58,13 @@
 │   │   ├── boss_death.mp3
 │   │   ├── boss_hit_spider_sounds.mp3
 │   │   ├── boss_hit.mp3
+│   │   ├── health_bug_fly_1.mp3
 │   │   ├── health_bug_rupture.mp3
 │   │   ├── player_death_slowmo.mp3
 │   │   ├── player_fling.mp3
+│   │   ├── stage3_tether_stretch.mp3
 │   │   ├── stuck-in-web-shot_stick-to-surface.mp3
+│   │   ├── tether_ratchet.mp3
 │   │   ├── touched_spike.mp3
 │   │   ├── web_break.mp3
 │   │   ├── web_hit_player.mp3
@@ -350,6 +350,7 @@
 │   └── create_source_context.js
 ├── src/
 │   ├── render/
+│   │   ├── fauna.ts
 │   │   ├── fx.ts
 │   │   ├── gl.ts
 │   │   ├── larvaRig.ts
@@ -485,7 +486,17 @@ One line, one verb: *let go*. Each of her attacks asks whether this is the momen
   - The stone turns red: get out from under her, then punish her at the bottom.
   - Red runs down your thread: hold on. Her own pull unbalances her.
 
-A tight thread also cuts anything that crosses it. There is no health bar: she has eight legs,
+What lives in the shaft:
+
+  - Brood hang on threads. A tight line cuts them down.
+  - Thorns crawl down the walls. Red quills mean leave: leap across, or let go.
+  - Lanterns are something to hold in mid-air. They sink under you, so the thread fills fast. Kick off hard and one
+    bursts and mends a strand. Mind the armoured side.
+  - Slime holds you. If a shot wraps you, wriggle left and right before she reels you in. If a wall has you, the thread
+    stretches further than your grip ever could, so tearing loose hits hardest of all. Spikes will take the slime
+    instead of you.
+
+There is no health bar: she has eight legs,
 braced against the shaft, and you can see how many are left.
 
 ---
@@ -728,7 +739,7 @@ protocol based on scope:
 ● ./docs/SILK_SYSTEMS_ARCHITECTURE.txt
 ────────────────────────────────────────────────────
 ===========================================================================
-  SILK // SYSTEMS ARCHITECTURE                                 Version 2.0
+  SILK // SYSTEMS ARCHITECTURE                                 Version 2.1
 ===========================================================================
 
 1. THE IDEA
@@ -738,15 +749,26 @@ stretches it; letting go flings you along it. Every system hangs off that:
 
   - The thread is the charge meter (slack, taut, full) in colour and in pitch.
   - Her three attacks are three answers to "do I let go now?"
-        spit   yes, first      (a taut hit while she aims staggers her)
+        spit   yes, first      (a taut hit while she aims staggers her;
+                                too late and you are wrapped and reeled in)
         drop   not here        (leap clear, then punish her at the bottom)
         yank   no              (hold on, and her own pull staggers her)
-  - A taut thread cuts her brood; a gold one mends a strand of yours.
+  - What lives in the shaft asks the same question in smaller ways:
+        brood    hangs on threads. A taut line cuts it.
+        thorn    crawls down a wall and owns that stretch of it. Leap, or let go.
+        lantern  a hold in mid-air. It sinks under you, so the line fills about
+                 twice as fast; kick off a taut line and it bursts and mends a
+                 strand. From act two it is armoured down one side.
+        slime    does not hurt, it holds. A shot that hits you wraps you, and
+                 she reels you in until you wriggle free. A patch on a wall
+                 glues you there: letting go does nothing, your grip cannot
+                 slip, and the line stretches past full for the hardest hit in
+                 the game. Spikes and brood take the slime instead of a strand.
   - Her eight legs are her health. When none are left she hangs from you,
     and the last input of the game is to let go.
 
 Colour carries meaning and nothing else gets to use it (render/palette.ts):
-ink is her and the shaft, bone is silk, gold is an opening, red is her intent.
+ink is her and the shaft, bone is silk, gold is an opening, red will hurt you.
 
 
 2. LAYOUT
@@ -763,7 +785,8 @@ ink is her and the shaft, bone is silk, gold is an opening, red is her intent.
     painter.ts     paints the shaft into height / albedo / light maps at load
     shapes.ts      instanced signed-distance capsules: everything alive
     weaverRig.ts   planted feet, two-bone legs, spool, face, severed legs
-    larvaRig.ts    the silkworm, a seven-segment rope
+    larvaRig.ts    the silkworm, a seven-segment rope, and the slime around it
+    fauna.ts       brood, thorns, lanterns, slime on the walls
     fx.ts          sparks, chitin, silk, dust
     wordmark.ts    the title, written as one continuous thread
     scene.ts       composition, camera, the line, reactions to events
@@ -810,6 +833,15 @@ falls. Her abdomen is a spool that turns as line pays out and shows more bare
 core as she loses legs.
 
 
+FAIRNESS IN THE SHAFT
+  - Nothing but her appears until she has lost a leg.
+  - Thorns on opposite walls are kept apart, so one wall is always open.
+  - She never starts a yank ("hold on") with a thorn about to reach you.
+  - Her landing shakes every thorn off the walls; her scream between acts
+    clears the shaft.
+  - Lanterns come more often when you are down to two strands.
+
+
 6. SOUND
 --------
 The score is in D minor. The line is bowed from D3 upward and reaches the
@@ -820,7 +852,7 @@ finale is almost silent; the last note resolves to major.
 
 7. CHANGING THE BALANCE
 -----------------------
-Edit src/sim/tuning.ts, then:
+Edit src/sim/tuning.ts (the pace of each act, creatures included, is in ACTS), then:
 
   npm test               the rules still hold
   npm run balance        win rate and length for each skill level
@@ -901,7 +933,7 @@ export default defineConfig([
 {
   "name": "silk",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "predev": "node scripts/create_source_context.js",
@@ -955,6 +987,8 @@ for (const [name, skill] of Object.entries(SKILLS)) {
   let flings = 0;
   let hits = 0;
   let counters = 0;
+  let gums = 0;
+  let bursts = 0;
   for (let seed = 1; seed <= FIGHTS; seed++) {
     const sim = new Sim(seed);
     const bot = new Bot(skill, seed * 77 + 5);
@@ -971,13 +1005,15 @@ for (const [name, skill] of Object.entries(SKILLS)) {
     flings += sim.stats.flings;
     hits += sim.stats.hits;
     counters += sim.stats.counters;
+    gums += sim.stats.gums;
+    bursts += sim.stats.bursts;
     for (const [k, n] of Object.entries(sim.stats.hurtBy)) hurtBy.set(k, (hurtBy.get(k) ?? 0) + n);
   }
   const hurts = [...hurtBy].map(([k, n]) => `${k} ${(n / FIGHTS).toFixed(1)}`).join("  ");
   console.log(
     `${name.padEnd(9)} wins ${((100 * wins.length) / FIGHTS).toFixed(0).padStart(3)}%  ` +
     `in ${at(wins, 0.1)}/${at(wins, 0.5)}/${at(wins, 0.9)}s  loses at ${at(losses, 0.5)}s with ${at(legs, 0.5)} legs taken  ` +
-    `hits ${((100 * hits) / flings).toFixed(0)}% of flings  counters ${(counters / FIGHTS).toFixed(1)}  hurt by: ${hurts}` +
+    `hits ${((100 * hits) / flings).toFixed(0)}% of flings  counters ${(counters / FIGHTS).toFixed(1)}  slimed ${(gums / FIGHTS).toFixed(1)}  lanterns ${(bursts / FIGHTS).toFixed(1)}  hurt by: ${hurts}` +
     (stuck ? `  STUCK ${stuck}` : "")
   );
 }
@@ -1231,7 +1267,7 @@ main();
  */
 import type { Sim } from "./sim/sim.ts";
 import type { Attack, SimEvent } from "./sim/types.ts";
-import { LINE } from "./sim/tuning.ts";
+import { LINE, SLIME } from "./sim/tuning.ts";
 
 const CLIPS = {
   fling: "player_fling",
@@ -1246,8 +1282,13 @@ const CLIPS = {
   death: "boss_death",
   pop: "health_bug_rupture",
   bite: "touched_spike",
-  slow: "player_death_slowmo"
+  slow: "player_death_slowmo",
+  wings: "health_bug_fly_1",
+  strain: "stage3_tether_stretch",
+  ratchet: "tether_ratchet"
 } as const;
+/** Recordings that run underneath and are faded up while something lasts. */
+const BEDS = ["wings", "strain", "ratchet"] as const;
 type Clip = keyof typeof CLIPS;
 
 const hz = (semi: number): number => 146.832 * Math.pow(2, semi / 12);
@@ -1275,6 +1316,7 @@ export class Audio {
   private sfx!: GainNode;
   private room!: GainNode;
   private clips = new Map<Clip, AudioBuffer>();
+  private beds = new Map<Clip, { g: GainNode; s: AudioBufferSourceNode }>();
   private string!: AudioBuffer;
   private noise!: AudioBuffer;
   private drone: { g: GainNode; f: BiquadFilterNode }[] = [];
@@ -1421,9 +1463,29 @@ export class Audio {
       void fetch(`${import.meta.env.BASE_URL}sfx/${file}.mp3`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((buf) => c.decodeAudioData(buf))
-        .then((buf) => this.clips.set(name, buf))
+        .then((buf) => {
+          this.clips.set(name, buf);
+          if ((BEDS as readonly Clip[]).includes(name)) this.bed(c, name, buf);
+        })
         .catch(() => undefined);
     }
+  }
+
+  private bed(c: AudioContext, name: Clip, buf: AudioBuffer): void {
+    const s = c.createBufferSource();
+    s.buffer = buf;
+    s.loop = true;
+    const g = c.createGain();
+    g.gain.value = 0;
+    s.connect(g).connect(this.sfx);
+    s.start(0, Math.random() * buf.duration);
+    this.beds.set(name, { g, s });
+  }
+  private setBed(name: (typeof BEDS)[number], gain: number, rate: number, now: number): void {
+    const b = this.beds.get(name);
+    if (!b) return;
+    b.g.gain.setTargetAtTime(gain, now, gain > 0 ? 0.08 : 0.05);
+    b.s.playbackRate.setTargetAtTime(rate, now, 0.05);
   }
 
   /** One plucked gut string (Karplus-Strong), rendered once and re-pitched. */
@@ -1616,7 +1678,7 @@ export class Audio {
         this.clip("bite", 0.5, 0.9);
         break;
       case "hurt":
-        this.clip("struck", 0.6);
+        this.clip(e.by === "thorn" ? "bite" : "struck", 0.6);
         this.tone("sine", 220, 48, 0.4, 0.6, 0, 0.4);
         this.pluck(-1, 0.6, c.currentTime + 0.02, 1500, "sfx", 0.7);
         break;
@@ -1626,8 +1688,34 @@ export class Audio {
         this.pluck(-13, 0.9, c.currentTime + 0.05, 1200, "sfx", 0.9);
         break;
       case "cut":
-        this.pluck(e.gold ? 19 : 15 + ((sim.stats.cuts * 2) % 5), 0.4, c.currentTime, 7000, "sfx", 0.5);
+        this.pluck(15 + ((sim.stats.cuts * 2) % 5), 0.4, c.currentTime, 7000, "sfx", 0.5);
         this.clip("pop", 0.24, 1.35);
+        break;
+      case "latch":
+        this.clip("stick", 0.6, 1.25);
+        this.pluck(7, 0.4, c.currentTime, 3200, "sfx", 0.5);
+        break;
+      case "burst":
+        this.clip("pop", e.fed ? 0.75 : 0.35, e.fed ? 0.9 : 1.1, 0.3);
+        this.hush("lowpass", 2600, 300, 0.8, 0.14, e.fed ? 0.4 : 0.2, 0.001, 0, 0.3);
+        break;
+      case "shed":
+        for (let i = 0; i < 4; i++) this.hush("bandpass", 2600 - i * 300, 1500, 8, 0.03, 0.34, 0.002, i * 0.055, 0.3);
+        break;
+      case "gummed":
+        this.clip("splat", 0.8, 0.72, 0.2);
+        this.clip("stick", 0.7, 0.75);
+        break;
+      case "wriggle": {
+        // Four rising steps to the way out.
+        const step = [12, 7, 5, 3, 0, -2, -5][Math.min(6, e.left)] as number;
+        this.pluck(step, 0.42, c.currentTime, 2600, "sfx", 0.3);
+        this.clip("stick", 0.45, 1.35);
+        break;
+      }
+      case "tore":
+        this.clip("snap", 0.7, 1.12, 0.25);
+        this.clip("splat", 0.4, 1.3);
         break;
       case "mend":
         [12, 16, 19, 24].forEach((s, i) => this.pluck(s, 0.34, c.currentTime + i * 0.07, 6000, "sfx", 0.8));
@@ -1667,7 +1755,8 @@ export class Audio {
     const held = l.state === "cling" && sim.scene !== "lost";
     const k = held ? l.tension : 0;
     // Rises through the octave and settles on it exactly when the line is full.
-    const semi = Math.min(12, (k / LINE.FULL) * 12);
+    // Glued, it climbs on past the octave to a place no grip could take it.
+    const semi = Math.min(12, (k / LINE.FULL) * 12) + (held ? (l.extra / SLIME.EXTRA) * 7 : 0);
     const strain = Math.max(0, l.over / LINE.HOLD);
     const wob = strain * 0.5 * Math.sin(now * 38);
     const freq = hz(semi + wob);
@@ -1676,6 +1765,12 @@ export class Audio {
     f.frequency.setTargetAtTime(freq * (1.4 + k * 2.6), now, 0.03);
     g.gain.setTargetAtTime(k > 0.05 ? 0.04 + 0.1 * k * k : 0, now, held ? 0.05 : 0.025);
     og.gain.setTargetAtTime(k >= LINE.FULL ? 0.05 + strain * 0.03 : 0, now, 0.03);
+
+    const lamp = sim.scene === "fight" ? sim.lanterns[0] : undefined;
+    const carried = lamp !== undefined && l.on === lamp.id;
+    this.setBed("wings", lamp ? (carried ? 0.95 : 0.4) : 0, carried ? 1.15 + 0.35 * l.tension : 1, now);
+    this.setBed("strain", held && l.gum > 0 && l.tension > 0.9 ? 0.5 + l.extra : 0, 0.8 + l.extra * 1.4, now);
+    this.setBed("ratchet", w.mode === "reel" && l.gum > 0 ? 0.9 : 0, 1.25, now);
 
     const part =
       sim.scene === "sleep" ? 0
@@ -1917,7 +2012,7 @@ function start(): void {
   let title = true;
   /** Seconds since the fight ended; cards wait for the moment to land. */
   let over = -1;
-  let killer: Hurt = "spit";
+  let killer: Hurt = "drop";
 
   const ui = new Ui(() => setMuted(!audio.muted));
   const setMuted = (m: boolean): void => {
@@ -1987,6 +2082,7 @@ function start(): void {
     audio.on(e, sim);
     if (e.k === "splat" || (e.k === "hit" && e.counter)) ui.spent("spit");
     else if (e.k === "land") ui.spent("drop");
+    else if (e.k === "tore" || e.k === "burst" || e.k === "leap") ui.met(e, sim);
     else if (e.k === "yank") ui.spent("yank" satisfies Attack);
     else if (e.k === "dead") {
       killer = e.by;
@@ -2184,13 +2280,194 @@ export function attach(rig: Rig): void {
 
 
 
+● ./src/render/fauna.ts
+────────────────────────────────────────────────────
+/**
+ * What lives in the shaft with you. They share one vocabulary: ink bodies, and
+ * long quills with red tips on every surface that must not be touched.
+ */
+import type { Brood, Dir, Lantern, Patch, Thorn } from "../sim/types.ts";
+import { ARENA, LANTERN } from "../sim/tuning.ts";
+import { BONE, GOLD, INK, PALE, RED, mix3 } from "./palette.ts";
+import type { Rgb, Shapes } from "./shapes.ts";
+
+/** A steady pseudo-random number in 0..1 for a creature's id. */
+const vary = (id: number, i: number): number => {
+  const v = Math.sin(id * 127.1 + i * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** One curved spine: dark at the root, hot at the point. */
+function quill(s: Shapes, x: number, y: number, a: number, len: number, bend: number, hot: number): void {
+  const mx = x + Math.cos(a) * len * 0.55;
+  const my = y + Math.sin(a) * len * 0.55;
+  const tx = mx + Math.cos(a + bend) * len * 0.45;
+  const ty = my + Math.sin(a + bend) * len * 0.45;
+  s.tube(x, y, mx, my, 0.115, 0.07, INK, 1.5, 0.5);
+  s.limb(mx, my, tx, ty, 0.07, 0.012, mix3(INK, RED, 0.25 + 0.5 * hot), 1.3, 0.4, 0.5 * hot);
+  const ux = mx + (tx - mx) * 0.4;
+  const uy = my + (ty - my) * 0.4;
+  s.line(ux, uy, tx, ty, 0.03, 0.012, RED, 0.55 + 0.45 * hot, 0.7);
+  s.glow(tx, ty, 0.2 + 0.16 * hot, RED, 0.28 + 0.5 * hot);
+}
+
+/**
+ * A spiked crawler. (nx, ny) points off whatever it is standing on; `near` is
+ * 0..1 as you come within reach, and raises its quills.
+ */
+export function drawThorn(s: Shapes, x: number, y: number, nx: number, ny: number, side: Dir, id: number, t: number, near: number): void {
+  const fx = -ny * side;
+  const fy = nx * side;
+  const px = (u: number, v: number): number => x + fx * u + nx * v;
+  const py = (u: number, v: number): number => y + fy * u + ny * v;
+  const face = Math.atan2(ny, nx);
+  const turn = Math.sign(nx * fy - ny * fx) || 1;
+  const breath = Math.sin(t * 2.6 + id) * 0.5 + 0.5;
+  const raise = 0.86 + 0.06 * breath + 0.16 * near;
+
+  s.shade(px(0, 0.6), py(0, 0.6), 1.9, 0.5);
+  for (let i = 0; i < 6; i++) {
+    const u = -0.8 + (i % 3) * 0.72;
+    const step = Math.sin(t * 11 + i * 2.1 + (i > 2 ? Math.PI : 0));
+    const o = i > 2 ? 0.34 : -0.26;
+    s.limb(px(u, 0.34), py(u, 0.34), px(u + o * 1.3, 0.62), py(u + o * 1.3, 0.62), 0.085, 0.07, INK, 1.2, 0.3);
+    s.limb(px(u + o * 1.3, 0.62), py(u + o * 1.3, 0.62), px(u + o * 2.1 + step * 0.13, 0.02), py(u + o * 2.1 + step * 0.13, 0.02), 0.07, 0.025, INK, 1.2, 0.3);
+  }
+  // Quills behind the shell, then the shell, then the ones that lean at you.
+  const fan = (i: number, n: number, back: boolean): void => {
+    const u = (i / (n - 1)) * 2 - 1;
+    const len = ((back ? 1.18 : 0.86) - u * u * 0.26 + (vary(id, i) - 0.5) * 0.2) * raise;
+    const a = face + turn * (u * (back ? 1.02 : 0.72) + (vary(id, i + 9) - 0.5) * 0.12);
+    quill(s, px(u * 0.74, 0.52 - u * u * 0.12), py(u * 0.74, 0.52 - u * u * 0.12), a, len, -turn * u * 0.24, 0.3 + 0.7 * near);
+  };
+  for (let i = 0; i < 7; i++) fan(i, 7, true);
+  const plate: readonly (readonly [number, number, number])[] = [[-0.98, 0.26, 0.26], [-0.62, 0.34, 0.4], [-0.16, 0.38, 0.48], [0.34, 0.37, 0.45], [0.76, 0.32, 0.36]];
+  for (const [u, v, r] of plate) {
+    s.ball(px(u, v), py(u, v), r, INK, 1.35, 0.55);
+    s.line(px(u + r * 0.55, v - r * 0.5), py(u + r * 0.55, v - r * 0.5), px(u + r * 0.5, v + r * 0.74), py(u + r * 0.5, v + r * 0.74), 0.018, 0.018, [0.2, 0.2, 0.24], 0.55);
+  }
+  s.ball(px(1.12, 0.3), py(1.12, 0.3), 0.25, INK, 1.3, 0.6);
+  for (const v of [0.24, 0.42]) s.ball(px(1.27, v), py(1.27, v), 0.05, RED, 0, 0, 1.5);
+  for (let i = 0; i < 4; i++) fan(i, 4, false);
+}
+
+export function drawThorns(s: Shapes, thorns: readonly Thorn[], you: { x: number; y: number }): void {
+  for (const n of thorns) {
+    const near = Math.max(0, 1 - Math.hypot(n.side * ARENA.W - you.x, n.y - you.y) / 8);
+    drawThorn(s, n.side * ARENA.W, n.y, -n.side, 0, n.side, n.id, n.t, near);
+  }
+}
+
+/** A paper-bellied grub on moth wings, lit from inside. `load` is how tight your line is, 0 when nobody holds it. */
+export function drawLantern(s: Shapes, b: Lantern, t: number, held: boolean, load: number): void {
+  const R = LANTERN.R;
+  const { x, y } = b;
+  const work = held ? 1 : 0;
+  const beat = Math.sin(t * (held ? 58 : 34) + b.sway);
+  const lit = 0.66 + 0.08 * Math.sin(t * 3.1 + b.sway) + 0.16 * load;
+
+  s.glow(x, y, 3.4, GOLD, 0.16 + 0.2 * load);
+  // Wings: each stroke drawn as a fan of veins, soft where it moves fastest.
+  for (const o of [-1, 1]) {
+    for (const [len, lift, w] of [[2.0, 0.62, 1], [1.35, 0.05, 0.75]] as const) {
+      for (let g = 0; g < 2; g++) {
+        const swing = lift + (beat * (g ? -1 : 1)) * (0.34 + 0.12 * work);
+        for (let i = 0; i < 5; i++) {
+          const a = swing + (i - 2) * 0.115;
+          const r = len * (1 - Math.abs(i - 1.6) * 0.07);
+          const ex = x + o * (0.2 + Math.cos(a) * r);
+          const ey = y + 0.72 + Math.sin(a) * r;
+          s.limb(x + o * 0.2, y + 0.72, ex, ey, 0.03, 0.13 * w, mix3(BONE, GOLD, 0.25), 0.3, 0, 0.12, g ? 0.12 : 0.3);
+          if (!g) s.line(x + o * 0.2, y + 0.72, ex, ey, 0.02, 0.008, BONE, 0.5);
+        }
+      }
+    }
+  }
+  s.shade(x, y, 1.6, 0.45);
+  // Legs tucked under, trailing a little.
+  for (let i = 0; i < 6; i++) {
+    const u = (i - 2.5) / 2.5;
+    const k = Math.sin(t * 5 + i * 1.7) * 0.07;
+    s.limb(x + u * 0.42, y - 0.72, x + u * 0.66 + k, y - 1.12, 0.045, 0.035, INK, 1.1, 0.2);
+    s.limb(x + u * 0.66 + k, y - 1.12, x + u * 0.5 + k * 2, y - 1.42, 0.035, 0.01, INK, 1.1, 0.2);
+  }
+  const paper: Rgb = mix3([0.86, 0.47, 0.17], [0.95, 0.58, 0.22], load);
+  s.ball(x, y, R * 0.94, paper, 0.5, 0.08, lit * 0.62);
+  s.glow(x, y - 0.08, 0.8, mix3(GOLD, PALE, 0.3 + 0.2 * load), 0.42 + 0.16 * load);
+  // Ribs of a paper lantern.
+  for (let k = -3; k <= 3; k++) {
+    const w = Math.sin(k * 0.46) * R * 0.95;
+    let ax = x;
+    let ay = y + R * 0.9;
+    for (let i = 1; i <= 8; i++) {
+      const v = Math.PI * (i / 8);
+      const cx = x + w * Math.sin(v);
+      const cy = y + Math.cos(v) * R * 0.9;
+      s.line(ax, ay, cx, cy, 0.022, 0.022, [0.16, 0.07, 0.03], 0.62);
+      ax = cx;
+      ay = cy;
+    }
+  }
+  s.limb(x - 0.24, y - 0.86, x + 0.24, y - 0.86, 0.13, 0.13, INK, 1.2, 0.4);
+  s.limb(x - 0.3, y + 0.84, x + 0.3, y + 0.84, 0.17, 0.17, INK, 1.2, 0.4);
+  s.ball(x, y + 1.08, 0.27, INK, 1.3, 0.5);
+  for (const o of [-1, 1]) {
+    s.ball(x + o * 0.12, y + 1.13, 0.05, PALE, 0, 0, 0.9);
+    s.line(x + o * 0.1, y + 1.28, x + o * 0.36, y + 1.66, 0.022, 0.016, INK, 1);
+    s.line(x + o * 0.36, y + 1.66, x + o * 0.66, y + 1.7 + beat * 0.03, 0.016, 0.03, BONE, 0.7);
+  }
+  if (b.spike !== 0) {
+    // Armour down one side: a shield of plates, bristling.
+    const c = b.spike > 0 ? 0 : Math.PI;
+    for (let i = 0; i < 7; i++) {
+      const u = (i - 3) / 3;
+      const a = c + u * 1.24;
+      quill(s, x + Math.cos(a) * R * 0.9, y + Math.sin(a) * R * 0.9, a, 0.92 - u * u * 0.2 + (vary(b.id, i) - 0.5) * 0.14, u * 0.2, 0.55 + 0.25 * Math.sin(t * 4 + i));
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = c + ((i - 2.5) / 2.5) * 1.2;
+      s.ball(x + Math.cos(a) * R * 0.84, y + Math.sin(a) * R * 0.84, 0.32, INK, 1.35, 0.55);
+    }
+  }
+}
+
+/** The sheen of wet silk: cooler than you are, so it is never mistaken for you. */
+export const WET: Rgb = [0.62, 0.74, 0.74];
+
+/** Slime on brick: soaked into the wall and slowly running down it. */
+export function drawPatch(s: Shapes, p: Patch): void {
+  s.shade(p.side * ARENA.W, p.y - 0.2, 1.7, 0.4);
+  s.slime(p.side * ARENA.W, p.y, -p.side, vary(p.id, 1) * 40, p.t, Math.min(1, p.t * 6), WET);
+}
+
+export function drawBrood(s: Shapes, brood: readonly Brood[]): void {
+  for (const b of brood) {
+    s.line(b.x, b.y + 0.3, b.x + Math.sin(b.t) * 0.1, 24, 0.018, 0.018, BONE, 0.42);
+    const kick = Math.sin(b.t * 9);
+    for (let i = 0; i < 8; i++) {
+      const o = i < 4 ? -1 : 1;
+      const p = i % 4;
+      const a = 0.75 - p * 0.55 + kick * 0.09 * (p % 2 ? 1 : -1);
+      const kx = b.x + o * (0.5 + Math.cos(a) * 0.32);
+      const ky = b.y + Math.sin(a) * 0.62 + 0.24;
+      s.limb(b.x + o * 0.2, b.y, kx, ky, 0.065, 0.045, INK, 1.2, 0.2);
+      s.limb(kx, ky, kx + o * 0.2, ky - 0.62, 0.045, 0.012, INK, 1.2, 0.2);
+    }
+    s.ball(b.x, b.y + 0.38, 0.44, INK, 1.1, 0.7);
+    s.ball(b.x, b.y - 0.12, 0.27, INK, 1.1, 0.6);
+    for (const o of [-1, 1]) s.ball(b.x + o * 0.1, b.y - 0.24, 0.05, RED, 0, 0, 1.6);
+  }
+}
+
+
+
 ● ./src/render/fx.ts
 ────────────────────────────────────────────────────
 /** Short-lived matter: sparks, silk, chitin, dust. Purely cosmetic. */
 import type { Rgb, Shapes } from "./shapes.ts";
 import { ARENA } from "../sim/tuning.ts";
 
-type Kind = "spark" | "mote" | "shard" | "dust" | "silk";
+type Kind = "spark" | "mote" | "shard" | "dust" | "silk" | "goo";
 interface Bit {
   k: Kind;
   x: number;
@@ -2251,7 +2528,11 @@ export class Fx {
         s.line(b.x, b.y, b.x - b.vx * k, b.y - b.vy * k, b.r * u, b.r * 0.2 * u, b.c, 1.5 * u * Math.min(1, Math.hypot(b.vx, b.vy) / 5), 0.9, 0.1);
       } else if (b.k === "mote") s.glow(b.x, b.y, b.r * (0.6 + u), b.c, u * 0.8);
       else if (b.k === "dust") s.glow(b.x, b.y, b.r * (1.9 - u), b.c, u * u * 0.045);
-      else if (b.k === "shard") {
+      else if (b.k === "goo") {
+        // Heavy drops that string out as they fly.
+        const r = b.r * Math.min(1, u * 2.2);
+        s.limb(b.x, b.y, b.x - b.vx * 0.022, b.y - b.vy * 0.022, r, r * 0.35, b.c, 0.5, 1.2, 0.12, 0.92);
+      } else if (b.k === "shard") {
         const cx = Math.cos(b.a) * b.r;
         const cy = Math.sin(b.a) * b.r;
         s.limb(b.x - cx, b.y - cy, b.x + cx, b.y + cy, b.r * 0.62 * Math.min(1, u * 3), b.r * 0.2 * Math.min(1, u * 3), b.c, 1.1, 0.6);
@@ -2370,6 +2651,7 @@ export function reliefTexture(gl: GL, data: Uint8Array, w: number, h: number): W
 import type { Sim } from "../sim/sim.ts";
 import { ARENA } from "../sim/tuning.ts";
 import { BONE, GOLD, PALE, mix3 } from "./palette.ts";
+import { WET } from "./fauna.ts";
 import type { Rgb, Shapes } from "./shapes.ts";
 
 const N = 7;
@@ -2390,6 +2672,7 @@ export class LarvaRig {
   private squash = 0;
   private hurtT = 0;
   private stretch = 1;
+  private side = 1;
 
   constructor(x: number, y: number) {
     this.place(x, y);
@@ -2402,6 +2685,12 @@ export class LarvaRig {
   }
   hurt(): void {
     this.hurtT = 1;
+  }
+  /** One heave against the slime. */
+  heave(): void {
+    this.side = -this.side;
+    this.squash = Math.max(this.squash, 0.55);
+    for (let i = 1; i < N; i++) (this.seg[i] as P).px -= this.side * 0.13 * Math.sin((i / (N - 1)) * Math.PI * 1.5);
   }
 
   update(sim: Sim, dt: number): void {
@@ -2439,8 +2728,10 @@ export class LarvaRig {
       s.y += vy - 42 * dt * dt;
       if (cling) {
         // Flat to the wall, inching.
-        const wall = l.side * (ARENA.W - 0.4 + Math.max(0, Math.sin(this.t * 7 - i * 0.9)) * -0.06);
-        s.x += (wall - s.x) * 0.22;
+        const inch = Math.max(0, Math.sin(this.t * 7 - i * 0.9)) * -0.06;
+        // On a lantern the body follows its round belly.
+        const wall = l.on ? l.x + l.side * (0.02 + 0.035 * i * i * 0.5 + inch) : l.side * (ARENA.W - 0.4 + inch);
+        s.x += (wall - s.x) * (l.gum > 0 ? 0.1 : 0.22);
         s.y += (l.y - i * gap - s.y) * 0.1;
       } else if (!fling) {
         s.x += Math.sin(this.t * 4.2 - i * 0.8) * 0.0016 * i;
@@ -2517,6 +2808,7 @@ export class LarvaRig {
       const r = (RADII[i] as number) * 0.66;
       s.line(mx - (dy / d) * r, my + (dx / d) * r, mx + (dy / d) * r, my - (dx / d) * r, 0.022, 0.022, [0.3, 0.22, 0.18], 0.5);
     }
+    if (l.gum > 0) this.drawWrap(s, sim, time);
     // Face: looks along the line, at her.
     const m = sim.mouth;
     const h = this.seg[0] as P;
@@ -2529,7 +2821,8 @@ export class LarvaRig {
     const fd = Math.hypot(fx, fy) || 1;
     fx /= fd;
     fy /= fd;
-    const blink = Math.sin(time * 0.9) > 0.985 || l.state === "tumble" || l.state === "dead";
+    const strain = l.gum > 0 && this.squash > 0.2;
+    const blink = Math.sin(time * 0.9) > 0.985 || strain || l.state === "tumble" || l.state === "dead";
     for (const o of [-1, 1]) {
       const ex = h.x + fx * 0.14 - fy * o * 0.19;
       const ey = h.y + fy * 0.14 + fx * o * 0.19;
@@ -2538,6 +2831,54 @@ export class LarvaRig {
         s.ball(ex, ey, 0.085, [0.012, 0.01, 0.016], 0.2, 0.9);
       }
     }
+  }
+
+  /** The slime you are in, with one band of silk round you for every wriggle still to go. */
+  private drawWrap(s: Shapes, sim: Sim, time: number): void {
+    const l = sim.larva;
+    const wet = WET;
+    if (l.state === "cling") {
+      // Strings of it hold you to the wall, thinner as they stretch.
+      for (let i = 0; i < 6; i++) {
+        const a = this.seg[Math.min(N - 1, i)] as P;
+        const y = a.y + Math.sin(i * 2.4) * 0.7 + 0.2;
+        const wall = l.side * ARENA.W;
+        const mx = (a.x + wall) / 2;
+        s.limb(a.x, a.y, mx, (a.y + y) / 2 - 0.05, 0.14, 0.055, wet, 0.5, 1.1, 0.06, 0.9);
+        s.limb(mx, (a.y + y) / 2 - 0.05, wall, y, 0.055, 0.2, wet, 0.5, 1.1, 0.06, 0.9);
+      }
+    }
+    for (let i = N - 1; i >= 0; i--) {
+      const a = this.seg[i] as P;
+      const wob = 1 + 0.07 * Math.sin(time * 6 + i * 1.3) + this.squash * 0.25;
+      s.ball(a.x, a.y, ((RADII[i] as number) + 0.2) * wob, wet, 0.8, 1.5, 0, i ? 0.24 : 0.14);
+    }
+    for (let j = 0; j < l.gum; j++) {
+      const i = 1 + Math.min(N - 3, Math.round((j * (N - 2)) / Math.max(4, l.gum)));
+      const a = this.seg[i] as P;
+      const b = this.seg[i - 1] as P;
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const tilt = j % 2 ? 0.55 : -0.55;
+      const nx = -dy / d + (dx / d) * tilt;
+      const ny = dx / d + (dy / d) * tilt;
+      const r = (RADII[i] as number) + 0.13;
+      s.limb(a.x - nx * r, a.y - ny * r, a.x + nx * r, a.y + ny * r, 0.07, 0.07, mix3(wet, BONE, 0.5), 0.6, 1.2, 0.12);
+      // Its loose end hangs in a curl.
+      const o = j % 2 ? 1 : -1;
+      let ex = a.x + nx * r * o;
+      let ey = a.y + ny * r * o;
+      for (let k = 1; k <= 4; k++) {
+        const an = -1.57 + Math.sin(k * 1.1 + time * 3 + j) * 0.7;
+        const qx = ex + Math.cos(an) * 0.12;
+        const qy = ey + Math.sin(an) * 0.12;
+        s.line(ex, ey, qx, qy, 0.032, 0.03, wet, 0.8);
+        ex = qx;
+        ey = qy;
+      }
+    }
+    s.glow((this.seg[2] as P).x, (this.seg[2] as P).y, 1.5, [0.7, 0.8, 0.8], 0.07);
   }
 }
 
@@ -3117,8 +3458,8 @@ import type { Mood } from "./stage.ts";
  * Four colours, one meaning each.
  *   ink  - the shaft and her
  *   bone - silk: you, your line, what she is wound with
- *   gold - an opening: a full line, a cracked leg, a mended strand
- *   red  - her intent, and nothing else
+ *   gold - an opening: a full line, a cracked leg, a lantern worth holding
+ *   red  - what will hurt you: her intent, and the tips of quills
  */
 export const INK: Rgb = [0.022, 0.02, 0.03];
 export const BONE: Rgb = [0.84, 0.77, 0.66];
@@ -3170,9 +3511,10 @@ export const MOODS = {
 ────────────────────────────────────────────────────
 /** Turns the state of the fight into a picture. */
 import type { Sim } from "../sim/sim.ts";
-import type { SimEvent } from "../sim/types.ts";
+import type { Dir, SimEvent } from "../sim/types.ts";
 import { PERCH } from "../sim/sim.ts";
-import { ARENA, DROP, LINE } from "../sim/tuning.ts";
+import { ARENA, DROP, LINE, SLIME } from "../sim/tuning.ts";
+import { WET, drawBrood, drawLantern, drawPatch, drawThorn, drawThorns } from "./fauna.ts";
 import { Fx } from "./fx.ts";
 import type { GL } from "./gl.ts";
 import { LarvaRig } from "./larvaRig.ts";
@@ -3188,11 +3530,16 @@ import { DOT, writeWord } from "./wordmark.ts";
 const PTS = 380;
 const ROPE = 40;
 
-interface Splat {
+/** A thorn that has lost the wall. */
+interface Faller {
   x: number;
   y: number;
-  t: number;
-  seed: number;
+  vx: number;
+  vy: number;
+  a: number;
+  w: number;
+  side: Dir;
+  id: number;
 }
 interface Trail {
   x: number;
@@ -3231,7 +3578,7 @@ export class Scene {
   private camY = 0;
   private drain = 0;
   private flash: Light = { x: 0, y: 0, r: 5, k: 0, c: [1, 1, 1] };
-  private splats: Splat[] = [];
+  private fallers: Faller[] = [];
   private trail: Trail[] = [];
   private rope: { x: number; y: number; px: number; py: number }[] = [];
   private danger = 0;
@@ -3270,7 +3617,7 @@ export class Scene {
     this.larva.place(sim.larva.x, sim.larva.y);
     Object.assign(this.weaver, new WeaverRig());
     this.fx.bits = [];
-    this.splats = [];
+    this.fallers = [];
     this.trail = [];
     this.rope = [];
     this.unravel = 0;
@@ -3362,8 +3709,7 @@ export class Scene {
         this.shake(0.12);
         break;
       case "splat":
-        this.splats.push({ x: e.x, y: e.y, t: 0, seed: Math.random() * 6 });
-        fx.spray("spark", 7, e.x, e.y, -Math.sign(e.x), 0.3, 1.3, 3, 11, 0.4, 0.05, PALE, -14, 2);
+        fx.spray("goo", 8, e.x, e.y, -Math.sign(e.x), 0.4, 1.3, 3, 12, 0.7, 0.13, WET, -30, 1);
         break;
       case "drop":
         this.shake(0.2);
@@ -3397,14 +3743,54 @@ export class Scene {
       case "cut":
         fx.spray("shard", 6, e.x, e.y, 0, -1, 2.2, 2, 9, 0.9, 0.12, INK, -28, 0.5);
         fx.spray("silk", 3, e.x, e.y + 0.6, 0, 1, 1, 1, 6, 0.9, 0.11, BONE, -8);
-        fx.spray("spark", 6, e.x, e.y, 0, 1, 3.1, 4, 12, 0.35, 0.045, e.gold ? GOLD : PALE, 0, 3);
-        if (e.gold) {
-          this.light(e.x, e.y, 4, 1.2, GOLD);
-          for (let i = 0; i < 12; i++) {
-            const u = i / 12;
+        fx.spray("spark", 6, e.x, e.y, 0, 1, 3.1, 4, 12, 0.35, 0.045, PALE, 0, 3);
+        break;
+      case "latch":
+        this.larva.bump(1);
+        fx.spray("mote", 5, e.x, e.y, -e.side, 0, 1.4, 1, 4, 0.6, 0.26, GOLD, -2);
+        this.light(e.x, e.y, 4, 0.5, GOLD);
+        break;
+      case "burst":
+        if (e.fed) {
+          this.light(e.x, e.y, 6, 1.7, GOLD);
+          this.kick(e.x, e.y, 0.3);
+          fx.spray("spark", 18, e.x, e.y, 0, 1, 3.1, 6, 22, 0.55, 0.06, mix3(GOLD, PALE, 0.3), -14, 2);
+          // What was inside it finds its way to you.
+          for (let i = 0; i < 14; i++) {
+            const u = i / 14;
             fx.add("mote", e.x + (l.x - e.x) * u, e.y + (l.y - e.y) * u, 0, 0, 0.35 + u * 0.5, 0.34, GOLD, 0, 1);
           }
         }
+        fx.spray("goo", 9, e.x, e.y, 0, 1, 3.1, 4, 14, 0.8, 0.14, [0.9, 0.5, 0.2], -30, 1);
+        fx.spray("shard", 9, e.x, e.y, 0, 1, 3.1, 3, 13, 1, 0.13, INK, -30, 0.5);
+        fx.spray("silk", 5, e.x, e.y + 0.6, 0, 1, 2, 2, 7, 1, 0.13, BONE, -6);
+        break;
+      case "shed":
+        this.fallers.push({
+          x: e.x - e.side * 0.5, y: e.y, vx: -e.side * (2 + Math.random() * 3), vy: 5 + Math.random() * 3,
+          a: 0, w: e.side * (3 + Math.random() * 4), side: e.side, id: Math.round(e.y * 10)
+        });
+        fx.spray("dust", 6, e.x, e.y, -e.side, 0, 1, 1, 6, 0.7, 1, [0.5, 0.5, 0.52], 0);
+        fx.spray("shard", 5, e.x, e.y, -e.side, 0.3, 1, 3, 10, 0.9, 0.1, INK, -30, 0.5);
+        break;
+      case "gummed":
+        this.larva.bump(1);
+        this.shake(0.25);
+        this.light(e.x, e.y, 3.5, 0.6, PALE);
+        fx.spray("goo", 12, e.x, e.y, -Math.sign(e.x), 0.4, 2, 3, 12, 0.7, 0.14, WET, -26, 1);
+        break;
+      case "wriggle":
+        this.larva.heave();
+        this.shake(0.09);
+        fx.spray("goo", 4, e.x, e.y - 0.6, 0, 1, 3.1, 3, 9, 0.5, 0.1, WET, -26, 1);
+        fx.spray("silk", 1, e.x, e.y - 0.6, 0, 1, 3.1, 2, 6, 0.8, 0.12, BONE, -10);
+        break;
+      case "tore":
+        this.larva.bump(1);
+        this.shake(e.by === "spikes" ? 0.4 : 0.25);
+        this.light(e.x, e.y, 4, 0.9, PALE);
+        fx.spray("goo", 16, e.x, e.y - 0.6, 0, 1, 3.1, 5, 17, 0.7, 0.15, WET, -28, 1);
+        fx.spray("silk", 6, e.x, e.y - 0.6, 0, 1, 3.1, 3, 10, 1, 0.13, BONE, -8);
         break;
       case "mend":
         fx.spray("mote", 9, l.x, l.y - 0.6, 0, 1, 3.1, 0.5, 3, 0.9, 0.34, GOLD, 2);
@@ -3480,17 +3866,20 @@ export class Scene {
     else if (this.danger < 0.02) this.dangerX = w.x;
 
     this.lineGold += ((l.state === "cling" ? clamp01((l.tension - 0.2) / 0.66) : 0) - this.lineGold) * damp(12, dt);
-    this.lineRed = w.mode === "yankWind" ? clamp01((w.t / w.dur) * 1.04) : w.mode === "yank" ? 1 : this.lineRed * Math.exp(-9 * dt);
-    this.hum += dt * (30 + 90 * l.tension);
+    const reeling = w.mode === "reel" && l.gum > 0 ? 0.25 + 0.75 * clamp01(1 - Math.hypot(sim.mouth.x - l.x, sim.mouth.y - l.y) / LINE.HANG) : 0;
+    this.lineRed = w.mode === "yankWind" ? clamp01((w.t / w.dur) * 1.04) : w.mode === "yank" ? 1 : reeling ? reeling : this.lineRed * Math.exp(-9 * dt);
+    this.hum += dt * (30 + 90 * (l.tension + l.extra));
 
     if (l.state === "fling") this.trail.push({ x: l.x, y: l.y, t: 0, k: l.power });
     for (const p of this.trail) p.t += simDt;
     this.trail = this.trail.filter((p) => p.t < 0.34);
-    for (const s of this.splats) {
-      s.t += simDt;
-      s.y -= sim.scrollV * simDt;
+    for (const f of this.fallers) {
+      f.vy -= 42 * simDt;
+      f.x += f.vx * simDt;
+      f.y += f.vy * simDt;
+      f.a += f.w * simDt;
     }
-    this.splats = this.splats.filter((s) => s.t < 6 && s.y > -22);
+    this.fallers = this.fallers.filter((f) => f.y > -22);
     if (this.star) {
       this.star.t += dt;
       if (this.star.t > 0.42) this.star = null;
@@ -3592,6 +3981,8 @@ export class Scene {
     const m = sim.mouth;
     if (wind === "spit") lights.push({ x: m.x, y: m.y, r: 3.5, k: (w.t / w.dur) * 0.8, c: GOLD });
     else if (wind || w.mode === "drop") lights.push({ x: m.x, y: m.y, r: 4, k: 0.5, c: RED });
+    const lamp = sim.lanterns[0];
+    if (lamp && lights.length < 4) lights.push({ x: lamp.x, y: lamp.y, r: 4, k: 0.5 + (l.on === lamp.id ? 0.5 * l.tension : 0), c: GOLD });
     if (this.skylight > 0.02) lights.push({ x: 0, y: 14, r: 13, k: this.skylight * (sim.scene === "won" || w.mode === "fall" ? 1.0 : 0.75), c: mood.moon });
 
     const danger = { x: this.dangerX, half: DROP.HALF_W, k: this.danger * 0.9, top: w.y };
@@ -3619,11 +4010,14 @@ export class Scene {
     const s = this.shapes;
     s.begin();
     this.drawSkylight(s, sim);
-    this.drawSplats(s);
+    for (const p of sim.patches) drawPatch(s, p);
     this.weaver.drawBehind(s, sim);
-    this.drawBrood(s, sim);
+    drawBrood(s, sim.brood);
+    drawThorns(s, sim.thorns, l);
     this.drawTells(s, sim);
     this.weaver.drawFront(s, sim);
+    for (const b of sim.lanterns) drawLantern(s, b, this.t, l.on === b.id, l.on === b.id ? l.tension : 0);
+    for (const f of this.fallers) drawThorn(s, f.x, f.y, -f.side * Math.cos(f.a), -f.side * Math.sin(f.a), f.side, f.id, 0, 0);
     this.drawLine(s, sim);
     this.drawTrail(s);
     this.weaver.drawSevered(s);
@@ -3658,7 +4052,9 @@ export class Scene {
     const ny = dx / d;
     const tense = l.state === "cling" ? l.tension : sim.scene === "finale" ? l.tension : 0;
     const straight = clamp01(tense * 3);
-    const amp = tense > 0.3 ? (0.035 + 0.1 * Math.max(0, l.over / LINE.HOLD)) * tense : 0;
+    /** 0..1 as a glued line goes past what a grip could hold. */
+    const beyond = l.state === "cling" ? clamp01(l.extra / SLIME.EXTRA) : 0;
+    const amp = tense > 0.3 ? (0.035 + 0.1 * Math.max(0, l.over / LINE.HOLD) + 0.07 * beyond) * tense : 0;
     const pts: number[] = [];
     for (let i = 0; i < ROPE; i++) {
       const u = i / (ROPE - 1);
@@ -3672,8 +4068,8 @@ export class Scene {
     const g = sim.scene === "finale" ? 0 : this.lineGold;
     const blade = l.state === "cling" && l.tension >= LINE.TAUT;
     const full = l.state === "cling" && l.tension >= LINE.FULL;
-    const c = mix3(BONE, [1.0, 0.7, 0.36], g * 0.85);
-    const wdt = 0.036 + 0.014 * tense;
+    const c = mix3(mix3(BONE, [1.0, 0.7, 0.36], g * 0.85), PALE, beyond);
+    const wdt = 0.036 + 0.014 * tense + 0.03 * beyond;
     const at = (u: number): [number, number] => {
       const r = clamp01(u) * (ROPE - 1);
       const i = Math.min(ROPE - 2, Math.floor(r));
@@ -3684,13 +4080,13 @@ export class Scene {
       ];
     };
     const mode = sim.weaver.mode;
-    const redK = mode === "yankWind" || mode === "yank" ? 1 : this.lineRed;
+    const redK = mode === "yankWind" || mode === "yank" ? 1 : mode === "reel" ? 0.35 + 0.65 * this.lineRed : this.lineRed;
     for (let i = 0; i < ROPE - 1; i++) {
       const [x0, y0, x1, y1] = [pts[i * 2], pts[i * 2 + 1], pts[i * 2 + 2], pts[i * 2 + 3]] as [number, number, number, number];
-      if (blade) s.glowLine(x0, y0, x1, y1, 0.2, 0.2, GOLD, 0.03 + 0.09 * g + (full ? 0.05 : 0));
+      if (blade) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * beyond, 0.2 + 0.25 * beyond, GOLD, 0.03 + 0.09 * g + (full ? 0.05 : 0) + 0.1 * beyond);
       const u = i / (ROPE - 1);
       const red = this.lineRed > 0.01 && (mode === "yankWind" ? u <= this.lineRed : true) ? redK : 0;
-      s.line(x0, y0, x1, y1, wdt, wdt, red > 0 ? mix3(c, RED, red) : c, 1, 0.1 + g * 0.2 + red * 0.3);
+      s.line(x0, y0, x1, y1, wdt, wdt, red > 0 ? mix3(c, RED, red) : c, 1, 0.1 + g * 0.2 + red * 0.3 + beyond * 0.5);
       if (red > 0) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, RED, 0.17 * red);
     }
     // Dew on the thread: beads gather toward you as it tightens, and sing when it is full.
@@ -3784,26 +4180,6 @@ export class Scene {
     }
   }
 
-  private drawBrood(s: Shapes, sim: Sim): void {
-    for (const b of sim.brood) {
-      s.line(b.x, b.y + 0.3, b.x + Math.sin(b.t) * 0.1, 24, 0.018, 0.018, BONE, 0.42);
-      const kick = Math.sin(b.t * 9);
-      for (let i = 0; i < 8; i++) {
-        const o = i < 4 ? -1 : 1;
-        const p = i % 4;
-        const a = 0.75 - p * 0.55 + kick * 0.09 * (p % 2 ? 1 : -1);
-        const kx = b.x + o * (0.5 + Math.cos(a) * 0.32);
-        const ky = b.y + Math.sin(a) * 0.62 + 0.24;
-        s.limb(b.x + o * 0.2, b.y, kx, ky, 0.065, 0.045, INK, 1.2, 0.2);
-        s.limb(kx, ky, kx + o * 0.2, ky - 0.62, 0.045, 0.012, INK, 1.2, 0.2);
-      }
-      if (b.gold) s.glow(b.x, b.y + 0.3, 1.7, GOLD, 0.5 + 0.12 * Math.sin(b.t * 5));
-      s.ball(b.x, b.y + 0.38, 0.44, b.gold ? [0.9, 0.5, 0.18] : INK, 1.1, 0.7, b.gold ? 1.1 : 0);
-      s.ball(b.x, b.y - 0.12, 0.27, INK, 1.1, 0.6);
-      for (const o of [-1, 1]) s.ball(b.x + o * 0.1, b.y - 0.24, 0.05, RED, 0, 0, 1.6);
-    }
-  }
-
   private drawBolts(s: Shapes, sim: Sim): void {
     for (const b of sim.bolts) {
       const v = Math.hypot(b.vx, b.vy);
@@ -3816,23 +4192,13 @@ export class Scene {
         const wv = Math.sin(this.t * 40 + i * 2) * 0.09;
         s.line(b.x - uy * o, b.y + ux * o, b.x - ux * len * 0.9 - uy * (o * 0.3 + wv), b.y - uy * len * 0.9 + ux * (o * 0.3 + wv), 0.075, 0.02, BONE, 0.9, 0.1, 0);
       }
-      s.ball(b.x, b.y, 0.4, BONE, 0.6, 0.3, 0.55);
-    }
-  }
-
-  private drawSplats(s: Shapes): void {
-    for (const p of this.splats) {
-      const k = Math.min(1, p.t * 9);
-      const a = clamp01((6 - p.t) / 2) * 0.62;
-      const side = Math.sign(p.x);
-      for (let i = 0; i < 9; i++) {
-        const an = p.seed + i * 0.7;
-        const r = (0.7 + Math.sin(i * 7.7 + p.seed) * 0.32) * k;
-        const x = p.x + side * 0.25 + Math.cos(an) * r * 0.85;
-        const y = p.y + Math.sin(an) * r;
-        s.line(p.x + side * 0.12, p.y, x, y, 0.05, 0.012, BONE, a);
-        s.line(p.x + side * 0.2 + Math.cos(an) * r * 0.5, p.y + Math.sin(an) * r * 0.55, p.x + side * 0.2 + Math.cos(an + 0.7) * r * 0.5, p.y + Math.sin(an + 0.7) * r * 0.55, 0.016, 0.016, BONE, a * 0.8);
-      }
+      // One stretched drop, wobbling as it goes.
+      const wag = Math.sin(this.t * 34) * 0.12;
+      const back = Math.min(1.5, len);
+      const mx = b.x - ux * back * 0.5 - uy * wag;
+      const my = b.y - uy * back * 0.5 + ux * wag;
+      s.limb(mx, my, b.x - ux * back + uy * wag, b.y - uy * back - ux * wag, 0.25, 0.05, WET, 0.7, 1.3, 0.25);
+      s.limb(b.x, b.y, mx, my, 0.43, 0.27, WET, 0.7, 1.4, 0.35);
     }
   }
 
@@ -4031,6 +4397,32 @@ vec3 lit(vec3 alb, vec3 n, vec2 p, float rim, float gloss){
   return c;
 }
 
+float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+// A splat: a heavy middle, arms thrown out all round it, and runs that lengthen as it ages.
+// +x is into the shaft.
+float arm(vec2 p, vec2 a, vec2 b, float r0, float r1){
+  vec2 d = b - a;
+  float h = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+  return length(p - a - d * h) - mix(r0, r1, sqrt(h));
+}
+float goo(vec2 p, float seed, float age, float grow){
+  p.x += 0.22;
+  float d = length(p * vec2(1.12, 0.82)) - 0.6 * grow;
+  for (int i = 0; i < 9; i++) {
+    float f = float(i), u = hash(vec2(seed, f)), v = hash(vec2(seed, f + 40.0));
+    float an = (f + 0.7 * u) * 0.698;
+    vec2 e = vec2(cos(an) * 0.85, sin(an) * 1.25) * mix(0.62, 1.3, v) * grow;
+    d = smin(d, arm(p, e * 0.25, e, 0.3, 0.05), 0.3);
+    d = smin(d, length(p - e) - mix(0.05, 0.15, u) * grow, 0.12);
+    if (e.y < 0.25 && v > 0.3) { // it runs
+      float len = (0.25 + 1.1 * u) * min(1.0, age * 0.4 + 0.1) * grow;
+      d = smin(d, arm(p, e, e - vec2(0.0, len), 0.07, 0.03), 0.1);
+      d = smin(d, length(p - e + vec2(0.0, len)) - 0.075 * grow, 0.08);
+    }
+  }
+  return d;
+}
+
 void main(){
   vec2 a = vSeg.xy, b = vSeg.zw, p = vP;
   vec2 ba = b - a; float bb = max(dot(ba, ba), 1e-6);
@@ -4070,6 +4462,20 @@ void main(){
     float x = d / max(r, 1e-4);
     float al = clamp(exp(-x * x * 2.4) * vTint.a, 0.0, 1.0);
     o = vec4(vTint.rgb * al, al);
+  } else if (type == 6) { // slime
+    vec2 g = vec2((p.x - a.x) * vPar.x, p.y - a.y);
+    float dd = goo(g, vPar.y, vPar.z, vPar.w);
+    float cov = clamp(-dd / uPx + 0.5, 0.0, 1.0);
+    if (cov <= 0.0) discard;
+    vec2 e = vec2(0.03, 0.0);
+    vec2 gr = vec2(goo(g + e, vPar.y, vPar.z, vPar.w) - dd, goo(g + e.yx, vPar.y, vPar.z, vPar.w) - dd) / e.x;
+    gr /= max(1.0, length(gr));
+    float deep = smoothstep(0.0, 1.0, clamp(-dd / 0.26, 0.0, 1.0));
+    float t = 1.0 - deep;
+    vec3 n = normalize(vec3(gr.x * vPar.x * t, gr.y * t, sqrt(max(0.04, 1.0 - t * t))));
+    vec3 c = lit(vTint.rgb * mix(0.6, 0.34, deep), n, p, 0.8, 1.7);
+    float al = cov * mix(0.8, 0.9, deep);
+    o = vec4(c * al, al);
   } else { // the spool: a wound spindle of silk
     float len = sqrt(bb);
     vec2 ax = ba / len, no = vec2(-ax.y, ax.x);
@@ -4193,6 +4599,10 @@ export class Shapes {
   }
   shade(x: number, y: number, r: number, a: number, c: Rgb = [0, 0, 0]): void {
     this.put(x, y, x, y, r, r, 4, c, a, 0, 0, 0, 0);
+  }
+  /** A patch of slime on a wall; `into` is the direction of the shaft from it. */
+  slime(x: number, y: number, into: number, seed: number, age: number, grow: number, c: Rgb): void {
+    this.put(x, y, x, y, 2.9, 0, 6, c, 1, into, seed, age, grow);
   }
   spool(ax: number, ay: number, bx: number, by: number, r: number, c: Rgb, spin: number, gold: number, wear: number, tension: number): void {
     this.put(ax, ay, bx, by, r, r, 5, c, 1, spin, gold, wear, tension);
@@ -4644,7 +5054,7 @@ export class WeaverRig {
     this.open += ((awake ? 1 : 0) - this.open) * damp(mode === "wake" ? 7 : 4, dt);
 
     const wind = sim.winding;
-    const wantMenace = wind || mode === "drop" || mode === "yank" ? 1 : mode === "wake" ? 0.7 : 0;
+    const wantMenace = wind || mode === "drop" || mode === "yank" || mode === "reel" ? 1 : mode === "wake" ? 0.7 : 0;
     this.menace += (wantMenace - this.menace) * damp(wantMenace > this.menace ? 13 : 5, dt);
     const out = mode === "stagger" ? 0.75 : mode === "hang" || mode === "slip" || mode === "fall" ? 0.4 : 0;
     this.dim += (out - this.dim) * damp(6, dt);
@@ -4668,7 +5078,7 @@ export class WeaverRig {
     const squash = wind === "spit" ? 0.28 : mode === "dropWind" ? 0.42 : 0;
     this.abdomenY += (squash - this.abdomenY) * damp(9, dt);
     const pay = sim.larva.state === "cling" ? 0.12 + sim.larva.tension * 0.25 : 0.05;
-    this.spin += dt * (pay + (mode === "yankWind" ? -1.6 : 0) + (mode === "shift" ? 0.9 : 0));
+    this.spin += dt * (pay + (mode === "yankWind" || mode === "reel" ? -1.6 : 0) + (mode === "shift" ? 0.9 : 0));
 
     for (let i = 0; i < 8; i++) {
       this.stump[i] = Math.max(0, (this.stump[i] as number) - dt * 0.25);
@@ -4677,7 +5087,7 @@ export class WeaverRig {
     }
     this.solve(sim);
     this.stepSevered(dt);
-    const haul = mode === "yankWind" || mode === "yank" ? Math.sin(this.t * 15) : 0;
+    const haul = mode === "yankWind" || mode === "yank" ? Math.sin(this.t * 15) : mode === "reel" ? Math.sin(this.t * 9) : 0;
     const m = sim.mouth;
     const l = sim.larva;
     const lost = mode === "hang" || mode === "slip";
@@ -4726,6 +5136,10 @@ export class WeaverRig {
         return plant([6.2, 8.4, 8.6, 6.4][p] as number, [-1.6, 1.4, 5.0, 8.2][p] as number);
       case "yankWind":
         if (front) return reach(0.75, -3.4 - (Math.sin(this.t * 15 + (s > 0 ? Math.PI : 0)) * 0.5 + 0.5) * 2.2, 20);
+        break;
+      case "reel":
+        // Hand over hand, unhurried.
+        if (front) return reach(0.7, -3.2 - (Math.sin(this.t * 9 + (s > 0 ? Math.PI : 0)) * 0.5 + 0.5) * 2.0, 15);
         break;
       case "stagger": {
         const slack = Math.sin(this.t * 6 + i * 1.9) * 0.6;
@@ -5193,7 +5607,7 @@ export function writeWord(mx: number, my: number, lx: number, ly: number, n: num
  * late and misreads a tell with probability `slip`, so it can stand in for
  * anyone from a first-timer to an expert.
  */
-import { ARENA, DROP, DT, LINE } from "./tuning.ts";
+import { ARENA, DROP, DT, LANTERN, LINE, SLIME, THORN } from "./tuning.ts";
 import { Rng } from "./rng.ts";
 import type { Sim } from "./sim.ts";
 import type { Dir, LarvaState, WeaverMode } from "./types.ts";
@@ -5205,14 +5619,16 @@ export interface Skill {
   patience: number;
   /** Fires as soon as the line is this stretched. */
   greed: number;
+  /** Seconds between wriggles. */
+  tap: number;
 }
 
 export const SKILLS = {
-  masher: { delay: 0.38, slip: 0.75, patience: 0, greed: 0.5 },
-  novice: { delay: 0.33, slip: 0.38, patience: 0, greed: 0.62 },
-  learning: { delay: 0.28, slip: 0.2, patience: 0.25, greed: 0.84 },
-  good: { delay: 0.22, slip: 0.08, patience: 0.6, greed: 0.88 },
-  expert: { delay: 0.17, slip: 0.02, patience: 0.9, greed: 0.88 }
+  masher: { delay: 0.38, slip: 0.75, patience: 0, greed: 0.5, tap: 0.24 },
+  novice: { delay: 0.33, slip: 0.38, patience: 0, greed: 0.62, tap: 0.2 },
+  learning: { delay: 0.28, slip: 0.2, patience: 0.25, greed: 0.84, tap: 0.16 },
+  good: { delay: 0.22, slip: 0.08, patience: 0.6, greed: 0.88, tap: 0.13 },
+  expert: { delay: 0.17, slip: 0.02, patience: 0.9, greed: 0.88, tap: 0.11 }
 } as const satisfies Record<string, Skill>;
 
 interface Seen {
@@ -5225,6 +5641,8 @@ interface Seen {
   x: number;
   tension: number;
   side: Dir;
+  thorns: { id: number; side: Dir; y: number }[];
+  lantern: { x: number; y: number; spike: Dir; shy: number } | null;
 }
 
 export class Bot {
@@ -5234,6 +5652,10 @@ export class Bot {
   private lastMode: WeaverMode = "sleep";
   private misread = false;
   private held = 0;
+  /** Which thorns it has noticed, and which it has not. */
+  private lastGum = 99;
+  private startled = 0;
+  private noticed = new Map<number, boolean>();
   private readonly skill: Skill;
   constructor(skill: Skill, seed: number) {
     this.skill = skill;
@@ -5245,7 +5667,9 @@ export class Bot {
     const l = sim.larva;
     this.log.push({
       mode: w.mode, wx: w.x, aimX: w.aimX, frac: w.dur > 0 ? w.t / w.dur : 0, exposed: sim.exposed,
-      state: l.state, x: l.x, tension: l.tension, side: l.side
+      state: l.state, x: l.x, tension: l.tension, side: l.side,
+      thorns: sim.thorns.map((n) => ({ id: n.id, side: n.side, y: n.y })),
+      lantern: sim.lanterns[0] ? { ...sim.lanterns[0] } : null
     });
     const lag = Math.round(this.skill.delay / DT);
     if (this.log.length > lag + 1) this.log.shift();
@@ -5260,12 +5684,37 @@ export class Bot {
     }
     // Your own body is felt at once; only she is seen late.
     const clinging = l.state === "cling";
+    if (l.gum > 0) {
+      if (l.gumT < this.lastGum) this.startled = this.rng.next() < this.skill.slip ? 0.5 + this.rng.next() : 0;
+      this.lastGum = l.gumT;
+      const wait = this.skill.delay + this.startled;
+      if (l.gumT < wait) return clinging ? l.side : 0;
+      // Stuck to a wall with nothing coming, a patient player lets the line overfill.
+      const calm = s.mode === "prowl" || s.mode === "spit" || s.mode === "stagger" || s.mode === "yankWind";
+      if (clinging && calm && this.skill.patience >= 0.6 && l.gum <= 2 && l.extra < SLIME.EXTRA * 0.6) return l.side;
+      const beat = Math.floor((l.gumT - wait) / this.skill.tap) % 2;
+      return ((beat ? 1 : -1) * (l.side || 1)) as Dir;
+    }
+    /** Distance to the nearest noticed thorn coming down a wall, or a long way. */
+    const above = (side: Dir): number => {
+      let near = 99;
+      for (const n of s.thorns) {
+        if (!this.noticed.has(n.id)) this.noticed.set(n.id, this.rng.next() >= this.skill.slip * 0.8);
+        if (n.side === side && this.noticed.get(n.id) && n.y - l.y > -THORN.HALF - 1) near = Math.min(near, n.y - l.y);
+      }
+      return near;
+    };
+    if (l.gum === 0) this.lastGum = 99;
     this.held = clinging && l.tension >= (sim.scene === "sleep" ? 0.9 : this.skill.greed) ? this.held + DT : 0;
     const mode = this.misread ? "prowl" : s.mode;
 
     if (clinging) {
       const side = l.side;
       const underDrop = Math.abs(l.x - s.aimX) < DROP.HALF_W + 0.4;
+      if (!l.on && above(side) < 3.4 && mode !== "yankWind") {
+        const claws = mode === "dropWind" || mode === "drop";
+        return l.tension >= LINE.TAUT && !claws ? 0 : ((this.want = -side as Dir), this.want);
+      }
       switch (mode) {
         case "yankWind":
           return side;
@@ -5279,7 +5728,7 @@ export class Bot {
         case "stagger":
           return l.tension >= LINE.TAUT + 0.03 ? 0 : side;
         default:
-          if (l.over > LINE.HOLD * 0.75) return 0;
+          if (l.over > LINE.HOLD * 0.75 || l.extra > 0.15) return 0;
           return this.held > (sim.scene === "sleep" ? 0 : this.skill.patience) ? 0 : side;
       }
     }
@@ -5290,6 +5739,15 @@ export class Bot {
     }
     if (mode === "dropWind" || mode === "drop") {
       if (Math.abs(this.want * ARENA.W - s.aimX) < DROP.HALF_W + 1) this.want = -this.want as Dir;
+    }
+    // Take the wall without a thorn on the way down it.
+    if (above(this.want) < 6 && above(-this.want as Dir) > 6) this.want = -this.want as Dir;
+    // A lantern within reach, soft side facing: worth the detour.
+    const b = s.lantern;
+    if (b && b.shy <= 0 && !this.misread && mode !== "dropWind" && mode !== "drop" && mode !== "yankWind" && Math.abs(b.y - l.y) < LANTERN.R + (sim.larva.hp < 4 ? 4 : 2)) {
+      const to = (b.x > l.x ? 1 : -1) as Dir;
+      if (b.spike !== -to) this.want = to;
+      else if (Math.abs(b.x - l.x) < 3.5) this.want = -to as Dir;
     }
     return this.want;
   }
@@ -5333,11 +5791,20 @@ export class Rng {
  *   spit  - yes: beat it to the punch (counter)
  *   drop  - not here: leap away, then punish her at the bottom
  *   yank  - no: hold on, and her own pull staggers her
+ *
+ * What lives in the shaft asks it again in smaller ways:
+ *   brood   - hangs on threads; a taut line cuts it
+ *   thorn   - takes a wall away from you: leap, or let go
+ *   lantern - a hold in mid-air that sinks and fills the line; let go hard and
+ *             it bursts and mends a strand
+ *   slime   - will not let you let go until you wriggle. It is also armour.
  */
-import { ACTS, ARENA, BROOD, DROP, DT, FLING, LARVA, LINE, SHIFT_T, SPIT, STAGGER, WEAVER, YANK } from "./tuning.ts";
+import {
+  ACTS, ARENA, BROOD, DROP, DT, FLING, LANTERN, LARVA, LINE, SHIFT_T, SLIME, SPIT, STAGGER, THORN, WEAVER, YANK
+} from "./tuning.ts";
 import type { ActTuning } from "./tuning.ts";
 import { Rng } from "./rng.ts";
-import type { Attack, Bolt, Brood, Dir, Hurt, Larva, Scene, SimEvent, Stats, Weaver } from "./types.ts";
+import type { Attack, Bolt, Brood, Dir, Hurt, Lantern, Larva, Patch, Scene, SimEvent, Stats, Thorn, Weaver } from "./types.ts";
 
 /** Order legs are lost in: she is left hanging by the two uppermost. */
 const LEG_ORDER = [1, 5, 2, 6, 0, 4, 3, 7] as const;
@@ -5366,15 +5833,23 @@ export class Sim {
   weaver: Weaver;
   bolts: Bolt[] = [];
   brood: Brood[] = [];
+  thorns: Thorn[] = [];
+  lanterns: Lantern[] = [];
+  patches: Patch[] = [];
   events: SimEvent[] = [];
-  stats: Stats = { time: 0, flings: 0, hits: 0, counters: 0, hurts: 0, cuts: 0, slips: 0, hurtBy: {} };
+  stats: Stats = { time: 0, flings: 0, hits: 0, counters: 0, hurts: 0, cuts: 0, slips: 0, gums: 0, bursts: 0, hurtBy: {} };
   readonly rng: Rng;
 
   private queue: Attack[] = [];
   private last: Attack | null = null;
   private release = 0;
   private broodT = 0;
-  private broodN = 0;
+  private thornT = 0;
+  private lanternT = 0;
+  private thornSide: Dir = 1;
+  /** Last step's input: a wriggle is any fresh press. */
+  private was: Dir = 0;
+  private grace = 0;
   private ids = 0;
   private wander = 0;
   private sceneT = 0;
@@ -5387,7 +5862,8 @@ export class Sim {
     this.rng = new Rng(seed);
     this.larva = {
       x: 0, y: WEAVER.HOME_Y - WEAVER.MOUTH - LINE.HANG, vx: 0, vy: 0, state: "air", side: 0,
-      hp: LARVA.HP, tension: 0, over: 0, pay: 0, grip: 0, deep: 0, forced: 0, inv: 0, t: 0, power: 0
+      hp: LARVA.HP, tension: 0, over: 0, pay: 0, grip: 0, deep: 0, forced: 0, inv: 0, t: 0, power: 0,
+      gum: 0, gumT: 0, extra: 0, on: 0
     };
     this.weaver = {
       x: 0, y: WEAVER.HOME_Y, vx: 0, vy: 0, tilt: 0, mode: "sleep", t: 0, dur: 0,
@@ -5441,6 +5917,8 @@ export class Sim {
     this.stepLarva(dir, dt);
     this.stepBolts(dt);
     this.stepBrood(dt);
+    this.stepThorns(dt);
+    this.stepLanterns(dt);
     if (this.larva.state === "dead" && this.scene === "fight" && this.larva.t > 0.9) this.scene = "lost";
   }
 
@@ -5471,6 +5949,12 @@ export class Sim {
     const l = this.larva;
     l.t += dt;
     if (l.inv > 0) l.inv -= dt;
+    if (this.grace > 0) this.grace -= dt;
+    if (l.gum > 0) {
+      l.gumT += dt;
+      if (dir !== 0 && dir !== this.was) this.wriggle();
+    }
+    this.was = dir;
     switch (l.state) {
       case "cling":
         this.stepCling(dir, dt);
@@ -5493,7 +5977,65 @@ export class Sim {
       default:
         this.stepAir(dir, dt);
     }
-    if (l.state !== "cling") l.tension = approach(l.tension, 0, 9 * dt);
+    if (l.state !== "cling") {
+      l.tension = approach(l.tension, 0, 9 * dt);
+      l.extra = 0;
+      l.on = 0;
+    }
+  }
+
+  // ── Slime ───────────────────────────────────────────────────────────────
+
+  /** Wrapped by a shot, or stuck to a patch of it on the wall. */
+  private gum(wall: boolean): void {
+    const l = this.larva;
+    if (l.state === "dead" || l.state === "hauled" || (l.gum > 0 && l.gumT < 0.3)) return;
+    if (l.gum === 0) this.stats.gums++;
+    l.gum = l.gum > 0 ? Math.min(SLIME.MAX, l.gum + SLIME.MORE) : SLIME.WRIGGLES;
+    l.gumT = 0;
+    this.events.push({ k: "gummed", x: l.x, y: l.y, wall });
+    if (wall) return;
+    // The shot carries you off whatever you were holding.
+    if (l.state === "cling") {
+      this.quit(false);
+      l.vx = -l.side * 7;
+      l.vy = -4;
+    }
+    l.over = 0;
+    this.setLarva("air");
+  }
+
+  private wriggle(): void {
+    const l = this.larva;
+    l.gum--;
+    this.events.push({ k: "wriggle", x: l.x, y: l.y, left: l.gum });
+    if (l.gum > 0) return;
+    this.events.push({ k: "tore", x: l.x, y: l.y, by: "wriggle" });
+    l.over = 0;
+    this.grace = SLIME.GRACE;
+    if (l.state === "air") {
+      l.vy = Math.max(l.vy, 7);
+      l.inv = Math.max(l.inv, 0.35);
+      l.pay = Math.max(l.pay, 0);
+    }
+  }
+
+  /** Spikes and teeth meet the slime before they meet you. */
+  private shield(): boolean {
+    const l = this.larva;
+    if (l.gum === 0) return false;
+    l.gum = 0;
+    l.inv = Math.max(l.inv, 0.8);
+    this.events.push({ k: "tore", x: l.x, y: l.y, by: "spikes" });
+    return true;
+  }
+
+  private knock(away: number): void {
+    const l = this.larva;
+    l.vx = away * 13;
+    l.vy = 6;
+    l.pay = LINE.PAYOUT * 0.6;
+    if (l.state !== "dead") this.setLarva("air");
   }
 
   private setLarva(state: Larva["state"]): void {
@@ -5504,14 +6046,17 @@ export class Sim {
   private stepAir(dir: Dir, dt: number): void {
     const l = this.larva;
     const m = this.mouth;
-    l.vy += LARVA.GRAVITY * (dir === 0 ? 1 : LARVA.STEER_GRAVITY) * dt;
-    l.vx += dir * LARVA.STEER * dt;
+    const stuck = l.gum > 0;
+    l.vy += LARVA.GRAVITY * (dir === 0 || stuck ? 1 : LARVA.STEER_GRAVITY) * dt;
+    l.vx += dir * LARVA.STEER * (stuck ? SLIME.STEER : 1) * dt;
     l.vx *= Math.exp(-(LARVA.AIR_DRAG + (dir === 0 ? LARVA.IDLE_DRAG : 0)) * dt);
     l.vy *= Math.exp(-0.9 * dt);
     l.vx = clamp(l.vx, -LARVA.MAX_VX - 6, LARVA.MAX_VX + 6);
     l.vy = clamp(l.vy, -30, 34);
 
-    l.pay = approach(l.pay, dir === 0 ? 0 : LINE.PAYOUT, (dir === 0 ? LINE.REEL_RATE : LINE.PAY_RATE) * dt);
+    if (stuck && this.weaver.mode === "reel") l.pay = approach(l.pay, YANK.BITE_R * 0.6 - LINE.HANG, (LINE.HANG / this.act.reelT) * dt);
+    else if (stuck) l.pay = approach(l.pay, 0, LINE.REEL_RATE * dt);
+    else l.pay = approach(l.pay, dir === 0 ? 0 : LINE.PAYOUT, (dir === 0 ? LINE.REEL_RATE : LINE.PAY_RATE) * dt);
     const dx = m.x - l.x;
     const dy = m.y - l.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -5549,16 +6094,7 @@ export class Sim {
       const side: Dir = l.x > 0 ? 1 : -1;
       l.x = side * edge;
       if (dir === side && l.state === "air") {
-        l.side = side;
-        l.vx = 0;
-        l.over = 0;
-        l.tension = 0;
-        l.forced = 0;
-        l.deep = 0;
-        l.grip = Math.hypot(m.x - l.x, m.y - l.y);
-        this.release = 0;
-        this.wasTaut = this.wasFull = false;
-        this.setLarva("cling");
+        this.hold(side, 0);
         this.events.push({ k: "cling", x: l.x, y: l.y, side });
       } else {
         l.vx = -l.vx * 0.35;
@@ -5566,23 +6102,59 @@ export class Sim {
     }
   }
 
+  /** Takes hold of a wall, or of a lantern. Either way the line is measured from here. */
+  private hold(side: Dir, on: number): void {
+    const l = this.larva;
+    const m = this.mouth;
+    l.side = side;
+    l.on = on;
+    l.vx = 0;
+    l.over = l.tension = l.extra = l.forced = l.deep = 0;
+    l.grip = Math.hypot(m.x - l.x, m.y - l.y);
+    this.release = 0;
+    this.wasTaut = this.wasFull = false;
+    this.setLarva("cling");
+  }
+
   private stepCling(dir: Dir, dt: number): void {
     const l = this.larva;
-    // Catch the wall softly, then ride it down as she climbs.
-    const slide = -Math.max(this.scrollV, this.exposed ? 0.8 : this.scene === "sleep" ? 5.2 : 3);
-    l.vy += (slide - l.vy) * (1 - Math.exp(-14 * dt));
-    l.y += l.vy * dt;
-    if (l.y < ARENA.FLOOR) {
-      l.deep += ARENA.FLOOR - l.y;
-      l.y = ARENA.FLOOR;
+    if (l.on) {
+      const b = this.lanterns.find((n) => n.id === l.on);
+      if (!b) {
+        this.setLarva("air");
+        return;
+      }
+      // It cannot carry you: the two of you fall away from her together.
+      b.vy += (-(this.exposed ? 1.5 : LANTERN.SINK) - b.vy) * (1 - Math.exp(-5 * dt));
+      b.y += b.vy * dt;
+      if (b.y < ARENA.FLOOR) {
+        l.deep += ARENA.FLOOR - b.y;
+        b.y = ARENA.FLOOR;
+      }
+      l.x += (b.x - l.side * (LANTERN.R + 0.26) - l.x) * (1 - Math.exp(-30 * dt));
+      l.y += (b.y - l.y) * (1 - Math.exp(-30 * dt));
+      l.vy = b.vy;
+    } else {
+      // Catch the wall softly, then ride it down as she climbs.
+      const slide = -Math.max(this.scrollV, this.exposed ? 0.8 : this.scene === "sleep" ? 5.2 : 3);
+      l.vy += (slide - l.vy) * (1 - Math.exp(-14 * dt));
+      l.y += l.vy * dt;
+      if (l.y < ARENA.FLOOR) {
+        l.deep += ARENA.FLOOR - l.y;
+        l.y = ARENA.FLOOR;
+      }
     }
+    const glued = l.gum > 0;
 
     const m = this.mouth;
     const length = Math.hypot(m.x - l.x, m.y - l.y) + l.deep;
     l.grip = Math.min(l.grip, length);
     if (!this.exposed) l.forced = Math.max(0, l.forced - dt * 1.6);
-    const raw = clamp(Math.max(l.forced, (length - l.grip) / LINE.STRETCH), 0, 1);
+    const pull = (length - l.grip) / LINE.STRETCH;
+    const raw = clamp(Math.max(l.forced, pull), 0, 1);
     l.tension += (raw - l.tension) * (1 - Math.exp(-14 * dt));
+    if (glued) l.extra = Math.max(l.extra, clamp(pull - 1, 0, SLIME.EXTRA));
+    else l.extra = Math.max(0, l.extra - dt * 0.35);
 
     if (l.tension >= LINE.TAUT && !this.wasTaut) this.events.push({ k: "taut" });
     if (l.tension >= LINE.FULL && !this.wasFull) this.events.push({ k: "full" });
@@ -5590,7 +6162,7 @@ export class Sim {
     this.wasFull = l.tension >= LINE.FULL;
 
     // While she is hauling on the line you cannot lose your grip.
-    if (l.tension > 0.965 && this.weaver.mode !== "yankWind") l.over += dt;
+    if (l.tension > 0.965 && this.weaver.mode !== "yankWind" && !glued) l.over += dt;
     else l.over = Math.max(0, l.over - dt * 1.5);
     if (l.over > LINE.HOLD && this.scene === "fight") {
       this.stats.slips++;
@@ -5602,20 +6174,43 @@ export class Sim {
       return;
     }
 
-    if (dir === l.side) {
+    // You cannot let go of what will not let go of you.
+    if (dir === l.side || glued) {
       this.release = 0;
       return;
     }
     if (dir === -l.side) {
-      this.leap();
+      if (this.grace <= 0) this.leap();
       return;
     }
     this.release += dt;
     if (this.release >= LARVA.LEAP_GRACE * 0.5) this.launch();
   }
 
+  /** Leaves the lantern being held: gently, or hard enough to burst it. */
+  private quit(hard: boolean): void {
+    const l = this.larva;
+    const b = this.lanterns.find((n) => n.id === l.on);
+    l.on = 0;
+    if (!b) return;
+    if (hard) this.burst(b, true);
+    else {
+      b.shy = LANTERN.SHY;
+      b.vy = -3;
+    }
+  }
+
+  private burst(b: Lantern, fed: boolean): void {
+    this.lanterns = this.lanterns.filter((n) => n !== b);
+    this.events.push({ k: "burst", x: b.x, y: b.y, fed });
+    if (!fed) return;
+    this.stats.bursts++;
+    this.mend();
+  }
+
   private leap(): void {
     const l = this.larva;
+    this.quit(false);
     l.vx = -l.side * LARVA.LEAP_VX;
     l.vy = LARVA.LEAP_VY;
     l.pay = LINE.PAYOUT;
@@ -5626,7 +6221,8 @@ export class Sim {
 
   private launch(): void {
     const l = this.larva;
-    const power = l.tension;
+    const power = l.tension + l.extra;
+    this.quit(power >= LINE.TAUT);
     if (power < FLING.MIN || this.weaver.mode === "shift") {
       l.vx = -l.side * 9;
       l.vy = 6;
@@ -5661,6 +6257,9 @@ export class Sim {
     l.x += l.vx * dt;
     l.y += l.vy * dt;
     l.x = clamp(l.x, -ARENA.W + LARVA.R, ARENA.W - LARVA.R);
+    if (l.power >= LINE.TAUT) {
+      for (const b of this.lanterns) if (Math.hypot(b.x - l.x, b.y - l.y) < LANTERN.R + 0.7) this.burst(b, true);
+    }
     if (d < WEAVER.HIT_R) this.strike(dx / d, dy / d);
     else if (l.t > FLING.MAX_T) this.setLarva("air");
   }
@@ -5697,7 +6296,7 @@ export class Sim {
     const counter = w.mode === "spitWind" && power >= LINE.TAUT;
     const open = this.exposed || counter;
     const safe = w.mode === "shift" || w.mode === "wake";
-    const damage = safe || power < LINE.TAUT ? 0 : (power >= LINE.FULL ? 2 : 1) + (open ? 2 : 0);
+    const damage = safe || power < LINE.TAUT ? 0 : (power >= SLIME.OVERFULL ? 3 : power >= LINE.FULL ? 2 : 1) + (open ? 2 : 0);
     this.events.push({ k: "hit", x: hx, y: hy, dx: nx, dy: ny, power, damage, counter, open });
     this.bounce(nx, ny, power);
     l.inv = Math.max(l.inv, 0.7);
@@ -5717,6 +6316,7 @@ export class Sim {
   hurt(by: Hurt): boolean {
     const l = this.larva;
     if (l.inv > 0 || l.state === "dead" || this.scene !== "fight") return false;
+    l.gum = 0;
     l.hp--;
     l.inv = LARVA.INVULN;
     l.power = 0;
@@ -5780,10 +6380,7 @@ export class Sim {
     if (left <= this.act.until) {
       w.act++;
       this.queue = [];
-      this.bolts = [];
-      for (const b of this.brood) this.events.push({ k: "cut", x: b.x, y: b.y, gold: false, byLine: false });
-      this.brood = [];
-      this.broodT = 0;
+      this.sweep();
       this.mend();
       this.slow = 0.25;
       this.slowT = 0.5;
@@ -5800,6 +6397,23 @@ export class Sim {
     else if (w.mode === "dropWind" || w.mode === "yankWind") this.rest(0.6);
   }
 
+  /** Her scream clears the shaft. */
+  private sweep(): void {
+    this.bolts = [];
+    for (const b of this.brood) this.events.push({ k: "cut", x: b.x, y: b.y, byLine: false });
+    for (const b of [...this.lanterns]) this.burst(b, false);
+    this.brood = [];
+    this.patches = [];
+    this.shake();
+    this.broodT = this.thornT = this.lanternT = 0;
+  }
+
+  /** Everything clinging to the walls falls off them. */
+  private shake(): void {
+    for (const n of this.thorns) this.events.push({ k: "shed", x: n.side * ARENA.W, y: n.y, side: n.side });
+    this.thorns = [];
+  }
+
   private mend(): void {
     if (this.larva.hp >= LARVA.HP || this.larva.hp <= 0) return;
     this.larva.hp++;
@@ -5809,10 +6423,13 @@ export class Sim {
   private nextAttack(): Attack {
     if (this.queue.length === 0 && this.last === null) this.queue = [...(OPENERS[0] as readonly Attack[])];
     const queued = this.queue.shift();
-    if (queued) return queued;
     const l = this.larva;
-    const options: Attack[] = ["spit", "spit", "drop", "drop"];
-    if (this.weaver.act > 0) options.push("yank", "yank");
+    // "Hold on" must never be the wrong answer: no yank with a thorn about to reach you.
+    const reach = this.act.yankWind * (this.act.climb + this.act.thornCrawl) + 3;
+    const thorny = this.thorns.some((n) => n.side === l.side && n.y > l.y - 2 && n.y < l.y + reach);
+    if (queued) return queued === "yank" && thorny ? "spit" : queued;
+    const options: Attack[] = l.gum > 0 ? ["drop"] : ["spit", "spit", "drop", "drop"];
+    if (this.weaver.act > 0 && !thorny) options.push("yank", "yank");
     // She prefers what you are inviting: a drop when you dangle under her.
     if (l.state === "air" && Math.abs(l.x - this.weaver.x) < 4) options.push("drop");
     const fresh = options.filter((o) => o !== this.last);
@@ -5855,7 +6472,10 @@ export class Sim {
         this.wander += dt * (0.5 + speed * 0.075);
         tx = Math.sin(this.wander) * 4.3 + Math.sin(this.wander * 2.3 + 1.7) * 1.2;
         ty = WEAVER.HOME_Y + Math.sin(this.wander * 1.7) * 0.5;
-        if (done && l.state !== "dead") this.begin(this.nextAttack());
+        if (done && l.state !== "dead") {
+          if (l.gum > 0 && l.state === "air") this.reel();
+          else this.begin(this.nextAttack());
+        }
         break;
       }
       case "spitWind": {
@@ -5876,8 +6496,26 @@ export class Sim {
         break;
       }
       case "spit":
-        if (done) this.rest();
+        // She only has to wind in what she has already caught.
+        if (l.gum > 0 && l.state === "air" && w.t > 0.25) this.reel();
+        else if (done) this.rest();
         break;
+      case "reel": {
+        speed *= 0.25;
+        ty = WEAVER.HOME_Y + 0.4;
+        const m = this.mouth;
+        if (l.gum === 0 || l.state !== "air") this.rest(0.8);
+        else if (Math.hypot(m.x - l.x, m.y - l.y) < YANK.BITE_R + 0.7 || w.t > this.act.reelT + 0.8) {
+          l.inv = 0;
+          this.events.push({ k: "bite" });
+          this.hurt("reel");
+          l.vx = (l.x < w.x ? -1 : 1) * 8;
+          l.vy = -17;
+          l.pay = 0;
+          this.rest(0.8);
+        }
+        break;
+      }
       case "dropWind":
         if (w.t < w.dur - DROP.LOCK) w.aimX = approach(w.aimX, clamp(l.x, -DROP.X_LIMIT, DROP.X_LIMIT), DROP.CHASE * dt);
         else w.locked = true;
@@ -5900,6 +6538,7 @@ export class Sim {
           w.y = DROP.BOTTOM;
           w.vy = 0;
           this.events.push({ k: "land", x: w.x, y: w.y });
+          this.shake();
           if (l.state === "cling") {
             l.forced = Math.max(l.tension, DROP.JOLT);
             l.over = 0;
@@ -5969,6 +6608,11 @@ export class Sim {
     w.tilt += (lean - w.tilt) * (1 - Math.exp(-7 * dt));
   }
 
+  private reel(): void {
+    this.events.push({ k: "reel" });
+    this.setWeaver("reel");
+  }
+
   private startHaul(): void {
     this.larva.power = 0;
     this.setLarva("hauled");
@@ -6019,15 +6663,36 @@ export class Sim {
       b.t += dt;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (l.state !== "fling" && Math.hypot(b.x - l.x, b.y - l.y) < SPIT.R + LARVA.R && this.hurt("spit")) {
+      const hittable = l.state !== "fling" && l.state !== "dead" && l.state !== "hauled" && l.inv <= 0;
+      if (hittable && Math.hypot(b.x - l.x, b.y - l.y) < SPIT.R + LARVA.R) {
         this.events.push({ k: "splat", x: b.x, y: b.y });
+        this.gum(false);
+        return false;
+      }
+      const bug = this.lanterns.find((n) => Math.hypot(b.x - n.x, b.y - n.y) < LANTERN.R + 0.3);
+      if (bug) {
+        // Cover, of a kind.
+        this.events.push({ k: "splat", x: b.x, y: b.y });
+        bug.vy -= 7;
         return false;
       }
       if (Math.abs(b.x) > ARENA.W - 0.2) {
-        this.events.push({ k: "splat", x: Math.sign(b.x) * ARENA.W, y: b.y });
+        const side: Dir = b.x > 0 ? 1 : -1;
+        this.events.push({ k: "splat", x: side * ARENA.W, y: b.y });
+        this.patches.push({ id: ++this.ids, x: side * ARENA.W, y: b.y, side, t: 0 });
         return false;
       }
       return b.t < SPIT.LIFE && b.y > -18 && b.y < 20;
+    });
+    // What missed you stays on the wall and comes down with it.
+    this.patches = this.patches.filter((p) => {
+      p.t += dt;
+      p.y -= this.scrollV * dt;
+      if (l.state === "cling" && !l.on && l.side === p.side && l.gum === 0 && p.t > 0.25 && Math.abs(p.y - l.y) < SLIME.PATCH_R) {
+        this.gum(true);
+        return false;
+      }
+      return p.t < SLIME.PATCH_LIFE && p.y > -19;
     });
   }
 
@@ -6039,11 +6704,10 @@ export class Sim {
       this.broodT += dt;
       if (this.broodT >= every) {
         this.broodT = 0;
-        this.broodN++;
         let x = this.rng.range(-BROOD.X, BROOD.X);
         if (Math.abs(x - l.x) < 3) x = clamp(x - Math.sign(l.x || 1) * 5, -BROOD.X, BROOD.X);
         this.brood.push({
-          id: ++this.ids, x, y: ARENA.TOP + 3, gold: this.broodN % BROOD.GOLD_EVERY === 0, t: 0, sway: this.rng.range(0, 6.28)
+          id: ++this.ids, x, y: ARENA.TOP + 3, t: 0, sway: this.rng.range(0, 6.28)
         });
       }
     }
@@ -6065,13 +6729,126 @@ export class Sim {
       if (!cut && l.state === "fling" && d < 1.5) cut = true;
       if (cut) {
         this.stats.cuts++;
-        this.events.push({ k: "cut", x: b.x, y: b.y, gold: b.gold, byLine });
-        if (b.gold) this.mend();
+        this.events.push({ k: "cut", x: b.x, y: b.y, byLine });
         return false;
       }
-      if (l.state !== "hauled" && d < BROOD.R + LARVA.R * 0.8 && this.hurt("brood")) return false;
+      if (l.state !== "hauled" && l.inv <= 0 && d < BROOD.R + LARVA.R * 0.8 && (this.shield() || this.hurt("brood"))) return false;
       return b.y > ARENA.FLOOR - 5;
     });
+  }
+
+  /** Nothing new arrives until she has lost a leg, or while she is making an entrance. */
+  private get lively(): boolean {
+    const m = this.weaver.mode;
+    return this.scene === "fight" && this.larva.state !== "dead" && m !== "shift" && m !== "wake" && this.legsLeft < WEAVER.LEGS;
+  }
+
+  private stepThorns(dt: number): void {
+    const l = this.larva;
+    const a = this.act;
+    if (this.lively) {
+      this.thornT += dt;
+      if (this.thornT >= a.thornEvery && this.thorns.length < a.thorns) {
+        // Mostly the wall you are fond of, never both at once.
+        const side: Dir = l.side !== 0 && this.rng.next() < 0.6 ? l.side : (-this.thornSide as Dir);
+        const y = ARENA.TOP + 2.5;
+        if (this.thorns.every((n) => y - n.y > THORN.GAP)) {
+          this.thornT = 0;
+          this.thornSide = side;
+          this.thorns.push({ id: ++this.ids, side, y, t: 0 });
+          // One wall bites and the other holds: which trouble do you want?
+          if (this.rng.next() < a.smear) {
+            this.patches.push({ id: ++this.ids, x: -side * ARENA.W, y: y + this.rng.range(-1, 4), side: -side as Dir, t: 0 });
+          }
+        }
+      }
+    }
+    const soft = l.state === "air" || l.state === "cling" || l.state === "tumble";
+    this.thorns = this.thorns.filter((n) => {
+      n.t += dt;
+      n.y -= (this.scrollV + a.thornCrawl) * dt;
+      const touching = soft && l.inv <= 0 && !l.on
+        && ARENA.W - n.side * l.x < THORN.DEPTH + LARVA.R * 0.6
+        && Math.abs(n.y - l.y) < THORN.HALF + LARVA.R * 0.6;
+      if (touching) {
+        if (this.shield()) {
+          this.events.push({ k: "shed", x: n.side * ARENA.W, y: n.y, side: n.side });
+          this.knock(-n.side);
+          return false;
+        }
+        if (this.hurt("thorn")) this.knock(-n.side);
+      }
+      return n.y > ARENA.FLOOR - 6;
+    });
+  }
+
+  private stepLanterns(dt: number): void {
+    const l = this.larva;
+    const w = this.weaver;
+    const a = this.act;
+    if (this.lively && this.lanterns.length === 0) {
+      // The shaft is a little kinder when you are nearly spent.
+      this.lanternT += dt * (l.hp <= 2 ? 1.4 : 1);
+      if (this.lanternT >= a.lanternEvery) {
+        this.lanternT = 0;
+        const spike: Dir = this.rng.next() < a.lanternSpike ? (this.rng.next() < 0.5 ? -1 : 1) : 0;
+        this.lanterns.push({
+          id: ++this.ids, x: this.rng.range(-LANTERN.X, LANTERN.X), y: -19, vy: LANTERN.RISE,
+          hover: this.rng.range(LANTERN.HOVER[0], LANTERN.HOVER[1]), spike, t: 0, sway: this.rng.range(0, 6.28), shy: 0
+        });
+      }
+    }
+    for (const b of [...this.lanterns]) {
+      b.t += dt;
+      b.shy = Math.max(0, b.shy - dt);
+      if (l.on !== b.id) {
+        const leaving = b.t > LANTERN.LIFE;
+        const want = leaving ? -9 : clamp((b.hover + Math.sin(b.t * 1.5 + b.sway) * 0.7 - b.y) * 2.2, -5, LANTERN.RISE);
+        b.vy += (want - b.vy) * (1 - Math.exp(-4 * dt));
+        b.y += b.vy * dt;
+        b.x += Math.cos(b.t * 0.8 + b.sway) * 0.55 * dt;
+        if (b.y < -20) {
+          this.lanterns = this.lanterns.filter((n) => n !== b);
+          continue;
+        }
+        this.touchLantern(b);
+      }
+      if (w.mode === "drop" && b.y < w.y + DROP.OVER && b.y > w.y - DROP.REACH) {
+        const dx = b.x - w.x;
+        if (Math.abs(dx) < LANTERN.CRUSH) this.burst(b, false);
+        else if (Math.abs(dx) < DROP.HALF_W + 1 && l.on !== b.id) b.x = clamp(b.x + Math.sign(dx) * 16 * dt, -LANTERN.X - 2, LANTERN.X + 2);
+      }
+    }
+  }
+
+  private touchLantern(b: Lantern): void {
+    const l = this.larva;
+    if (l.state !== "air" && l.state !== "tumble") return;
+    const dx = b.x - l.x;
+    const dy = b.y - l.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d > LANTERN.R + LANTERN.LATCH) return;
+    const dir = this.was;
+    // Its armour covers the half of it that faces that way.
+    if (b.spike !== 0 && (-dx / d) * b.spike > LANTERN.ARC) {
+      if (d > LANTERN.R + 0.4 || l.inv > 0) return;
+      if (this.shield()) {
+        this.burst(b, false);
+        this.knock(b.spike);
+      } else if (this.hurt("thorn")) this.knock(b.spike);
+      return;
+    }
+    if (l.state === "air" && l.gum === 0 && b.shy <= 0 && dir !== 0 && b.spike !== -dir && dx * dir > -0.45 * d) {
+      this.hold(dir, b.id);
+      b.vy = Math.min(b.vy, l.vy * 0.4);
+      this.events.push({ k: "latch", x: b.x, y: b.y, side: dir });
+      return;
+    }
+    if (d < LANTERN.R + LARVA.R) {
+      const push = LANTERN.R + LARVA.R - d;
+      l.x -= (dx / d) * push;
+      l.y -= (dy / d) * push;
+    }
   }
 
   // ── Finale: she hangs from you ──────────────────────────────────────────
@@ -6080,9 +6857,7 @@ export class Sim {
     this.scene = "finale";
     this.sceneT = 0;
     this.armed = false;
-    this.bolts = [];
-    for (const b of this.brood) this.events.push({ k: "cut", x: b.x, y: b.y, gold: false, byLine: false });
-    this.brood = [];
+    this.sweep();
     this.slow = 0.28;
     this.slowT = 1.5;
     this.larva.tension = 0;
@@ -6248,6 +7023,17 @@ export interface ActTuning {
   yankWind: number;
   recover: number;
   broodEvery: number;
+  thornEvery: number;
+  /** Most thorns on the walls at once. */
+  thorns: number;
+  thornCrawl: number;
+  /** Chance that a thorn comes with a smear of slime down the other wall. */
+  smear: number;
+  /** How long she takes to wind a gummed larva in. */
+  reelT: number;
+  lanternEvery: number;
+  /** Chance that a lantern is armoured down one side. */
+  lanternSpike: number;
 }
 
 export const ACTS: readonly ActTuning[] = [
@@ -6262,7 +7048,14 @@ export const ACTS: readonly ActTuning[] = [
     dropWind: 1.0,
     yankWind: 1.1,
     recover: 1.35,
-    broodEvery: 0
+    broodEvery: 0,
+    thornEvery: 7.5,
+    thorns: 1,
+    thornCrawl: 2.2,
+    smear: 0,
+    reelT: 2.2,
+    lanternEvery: 7,
+    lanternSpike: 0
   },
   {
     until: 2,
@@ -6275,7 +7068,14 @@ export const ACTS: readonly ActTuning[] = [
     dropWind: 0.86,
     yankWind: 1.0,
     recover: 1.15,
-    broodEvery: 2.7
+    broodEvery: 3.6,
+    thornEvery: 5.5,
+    thorns: 2,
+    thornCrawl: 2.8,
+    smear: 0.7,
+    reelT: 1.9,
+    lanternEvery: 7,
+    lanternSpike: 0.7
   },
   {
     until: 0,
@@ -6288,7 +7088,14 @@ export const ACTS: readonly ActTuning[] = [
     dropWind: 0.72,
     yankWind: 0.86,
     recover: 1.0,
-    broodEvery: 2.0
+    broodEvery: 3.3,
+    thornEvery: 4.2,
+    thorns: 2,
+    thornCrawl: 3.4,
+    smear: 0.8,
+    reelT: 1.6,
+    lanternEvery: 6,
+    lanternSpike: 1
   }
 ];
 
@@ -6311,7 +7118,50 @@ export const DROP = {
 } as const;
 export const YANK = { HAUL: 52, BITE_R: 1.6, STAGGER: 1.7 } as const;
 export const STAGGER = 1.5;
-export const BROOD = { R: 0.62, FALL: 2.5, X: 8.2, GOLD_EVERY: 5 } as const;
+export const BROOD = { R: 0.62, FALL: 2.5, X: 8.2 } as const;
+
+/** Raw silk. It does not hurt, it holds: in the air she reels you in, on a wall you cannot let go. */
+export const SLIME = {
+  WRIGGLES: 4,
+  MORE: 2,
+  MAX: 6,
+  /** What is left of your steering inside it. */
+  STEER: 0.2,
+  /** Glued to a wall your grip cannot slip, so the line stretches this far past full. */
+  EXTRA: 0.4,
+  /** Power from which an overstretched fling hits harder than a full one. */
+  OVERFULL: 1.18,
+  /** After tearing loose, a moment before a held key counts as a leap. */
+  GRACE: 0.14,
+  PATCH_R: 1.05,
+  PATCH_LIFE: 9
+} as const;
+
+/** Spiked crawlers. They cannot be cut; they own the stretch of wall they are on. */
+export const THORN = {
+  HALF: 1.2,
+  DEPTH: 1.55,
+  /** Kept between thorns on opposite walls, so there is always somewhere to go. */
+  GAP: 10
+} as const;
+
+/** Winged grubs that hang in the shaft. Hold one and it sinks; kick off hard and it bursts. */
+export const LANTERN = {
+  R: 1.0,
+  X: 4.6,
+  RISE: 6.5,
+  /** Where your swing passes, so it is always nearly in your way. */
+  HOVER: [-6.6, -3.6],
+  LIFE: 11,
+  /** Falling under your weight stretches the line about twice as fast as her climb does. */
+  SINK: 11,
+  LATCH: 0.62,
+  /** How far round from its armoured side the spikes reach (cosine). */
+  ARC: 0.2,
+  SHY: 0.55,
+  /** Her drop only crushes what is right beneath her; the rest it blows aside. */
+  CRUSH: 1.9
+} as const;
 export const SHIFT_T = 2.7;
 
 
@@ -6344,6 +7194,8 @@ export type WeaverMode =
   | "climbBack"
   | "yankWind"
   | "yank"
+  /** Winding in a larva she has gummed. */
+  | "reel"
   | "stagger"
   | "shift"
   /** Finale. */
@@ -6352,7 +7204,7 @@ export type WeaverMode =
   | "fall";
 
 export type Attack = "spit" | "drop" | "yank";
-export type Hurt = Attack | "claws" | "brood";
+export type Hurt = "drop" | "yank" | "reel" | "claws" | "brood" | "thorn";
 export type Scene = "sleep" | "fight" | "finale" | "won" | "lost";
 
 export interface Larva {
@@ -6376,6 +7228,13 @@ export interface Larva {
   inv: number;
   t: number;
   power: number;
+  /** Wriggles left before the slime gives; 0 when clean. */
+  gum: number;
+  gumT: number;
+  /** Stretch beyond full, only possible while glued. */
+  extra: number;
+  /** Id of the lantern being held, 0 for a wall. */
+  on: number;
 }
 
 export interface Weaver {
@@ -6410,14 +7269,44 @@ export interface Brood {
   id: number;
   x: number;
   y: number;
-  gold: boolean;
   t: number;
   sway: number;
+}
+
+/** A patch of slime left where a shot met the wall. */
+export interface Patch {
+  id: number;
+  x: number;
+  y: number;
+  side: Dir;
+  t: number;
+}
+
+export interface Thorn {
+  id: number;
+  side: Dir;
+  y: number;
+  t: number;
+}
+
+export interface Lantern {
+  id: number;
+  x: number;
+  y: number;
+  vy: number;
+  hover: number;
+  /** The side its armour is on, 0 for none. */
+  spike: Dir;
+  t: number;
+  sway: number;
+  /** Time before it can be held again. */
+  shy: number;
 }
 
 export type SimEvent =
   | { k: "wake" }
   | { k: "cling"; x: number; y: number; side: Dir }
+  | { k: "latch"; x: number; y: number; side: Dir }
   | { k: "taut" }
   | { k: "full" }
   | { k: "slip"; x: number; y: number }
@@ -6429,12 +7318,20 @@ export type SimEvent =
   | { k: "wind"; attack: Attack }
   | { k: "spit"; x: number; y: number }
   | { k: "splat"; x: number; y: number }
+  | { k: "gummed"; x: number; y: number; wall: boolean }
+  | { k: "wriggle"; x: number; y: number; left: number }
+  /** Out of the slime: by wriggling, or because something sharp took it off you. */
+  | { k: "tore"; x: number; y: number; by: "wriggle" | "spikes" }
+  | { k: "reel" }
   | { k: "drop" }
   | { k: "land"; x: number; y: number }
   | { k: "yank"; held: boolean }
   | { k: "bite" }
   | { k: "hurt"; by: Hurt; hp: number; x: number; y: number }
-  | { k: "cut"; x: number; y: number; gold: boolean; byLine: boolean }
+  | { k: "cut"; x: number; y: number; byLine: boolean }
+  /** A thorn loses the wall. */
+  | { k: "shed"; x: number; y: number; side: Dir }
+  | { k: "burst"; x: number; y: number; fed: boolean }
   | { k: "mend"; hp: number }
   | { k: "act"; act: number }
   | { k: "slipping" }
@@ -6451,6 +7348,8 @@ export interface Stats {
   hurts: number;
   cuts: number;
   slips: number;
+  gums: number;
+  bursts: number;
   hurtBy: Partial<Record<Hurt, number>>;
 }
 
@@ -6548,7 +7447,7 @@ body {
 ────────────────────────────────────────────────────
 /** The few words the game needs, set in the world rather than on a dashboard. */
 import type { Sim } from "./sim/sim.ts";
-import type { Attack, Dir, Hurt } from "./sim/types.ts";
+import type { Attack, Dir, Hurt, SimEvent } from "./sim/types.ts";
 import { LARVA, LINE } from "./sim/tuning.ts";
 
 const el = <T extends HTMLElement>(id: string): T => {
@@ -6563,10 +7462,11 @@ const ANSWER: Record<Attack, readonly [string, string]> = {
   spit: ["let go", "keep moving"], drop: ["get clear", "get clear"], yank: ["hold on", "grab a wall"]
 };
 const LESSON: Record<Hurt, string> = {
-  spit: "When she takes aim, let go first.",
   drop: "When the stone turns red, get out from under her.",
   claws: "When her claws turn red, stay away from her.",
   yank: "When the red runs down your thread, hold the wall.",
+  reel: "Wrapped in slime, wriggle left and right before she winds you in.",
+  thorn: "Red quills mean leave. Leap to the other wall, or let go.",
   brood: "A tight thread cuts her brood. Sweep it through them."
 };
 
@@ -6581,6 +7481,8 @@ export class Ui {
   private hp = -1;
   /** How many more times each answer is worth spelling out. */
   private lessons: Record<Attack, number> = { spit: 2, drop: 2, yank: 2 };
+  /** The same for what lives in the shaft: leaping off a thorn's wall, riding a lantern. */
+  private meet = { thorn: 3, lantern: 2 };
   private pulled = false;
 
   constructor(onMute: () => void) {
@@ -6603,7 +7505,8 @@ export class Ui {
     this.pulled = false;
   }
   teachAgain(by: Hurt): void {
-    if (by === "spit" || by === "yank") this.lessons[by] = Math.max(1, this.lessons[by]);
+    if (by === "yank") this.lessons.yank = Math.max(1, this.lessons.yank);
+    else if (by === "thorn") this.meet.thorn = Math.max(1, this.meet.thorn);
     else if (by === "drop" || by === "claws") this.lessons.drop = Math.max(1, this.lessons.drop);
   }
 
@@ -6646,8 +7549,14 @@ export class Ui {
       return this.pulled ? "hold until it sings" : touch ? "hold either side" : "hold  ←  or  →";
     }
     if (sim.scene === "fight" && l.state !== "dead") {
+      // Slime comes first: nothing else you know how to do works until it is off.
+      if (l.gum > 0) return "wriggle  ←  →";
       const w = sim.winding;
       if (w && this.lessons[w] > 0 && l.state !== "fling") return ANSWER[w][l.state === "cling" ? 0 : 1];
+      if (l.state !== "cling") return "";
+      if (l.on) return this.meet.lantern > 0 ? (l.tension >= LINE.FULL ? "let go" : "it sinks: hold on") : "";
+      const thorn = sim.thorns.some((n) => n.side === l.side && n.y > l.y - 1 && n.y < l.y + 7);
+      if (thorn && this.meet.thorn > 0) return l.side > 0 ? "←  leap" : "leap  →";
       return "";
     }
     if (sim.scene === "finale" && sim.weaver.mode === "hang" && sim.weaver.t > 1.4) return touch ? "tap to let go" : "let go";
@@ -6658,6 +7567,12 @@ export class Ui {
     this.lessons[a] = Math.max(0, this.lessons[a] - 1);
   }
 
+  /** Something in the shaft has been dealt with; it needs less explaining next time. */
+  met(e: Extract<SimEvent, { k: "tore" | "burst" | "leap" }>, sim: Sim): void {
+    if (e.k === "burst" && e.fed) this.meet.lantern = Math.max(0, this.meet.lantern - 1);
+    else if (e.k === "leap" && sim.thorns.some((n) => n.side === e.side && Math.abs(n.y - e.y) < 9)) this.meet.thorn = Math.max(0, this.meet.thorn - 1);
+  }
+
   frame(sim: Sim, dt: number, at: { x: number; y: number; lean: Dir }, touch: boolean): void {
     const want = this.want(sim, touch);
     this.wordT += dt;
@@ -6666,7 +7581,7 @@ export class Ui {
       this.wordT = 0;
       if (want) this.say.textContent = want;
       this.say.classList.toggle("on", want !== "");
-      this.say.classList.toggle("hot", want === "let go" || (sim.winding !== null && want !== ""));
+      this.say.classList.toggle("hot", want === "let go" || sim.larva.gum > 0 || (sim.winding !== null && want !== ""));
     }
     const half = this.say.offsetWidth / 2;
     const x = Math.max(half + 14, Math.min(innerWidth - half - 14, at.x + at.lean * half));
@@ -6694,7 +7609,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Bot, SKILLS } from "../src/sim/bot.ts";
 import { Sim } from "../src/sim/sim.ts";
-import { LARVA, LINE } from "../src/sim/tuning.ts";
+import { LARVA, LINE, SLIME } from "../src/sim/tuning.ts";
 import type { Dir, SimEvent } from "../src/sim/types.ts";
 
 type Of<K extends SimEvent["k"]> = Extract<SimEvent, { k: K }>;
@@ -6729,6 +7644,9 @@ class Fight {
     this.hold(dir, (s) => {
       s.larva.hp = LARVA.HP;
       s.larva.over = 0;
+      s.larva.gum = 0;
+      s.thorns = [];
+      s.lanterns = [];
       return cond(s);
     });
     this.seen = [];
@@ -6823,6 +7741,111 @@ test("overholding costs your grip, never your life", () => {
   f.sim.weaver.dur = 99;
   f.hold(1, () => f.all("slip").length > 0);
   assert.equal(f.sim.larva.hp, LARVA.HP);
+});
+
+/** A quiet fight on the right wall, for trying one thing at a time. */
+const quiet = (): Fight => {
+  const f = awake();
+  f.sim.weaver.dur = 99;
+  f.until(1, (s) => s.larva.state === "cling" && s.larva.t > 0.2);
+  return f;
+};
+const wriggle = (f: Fight, until: (s: Sim) => boolean): void => {
+  for (let i = 0; !until(f.sim) && i < 600; i++) f.step(Math.floor(i / 12) % 2 ? 1 : -1);
+  assert.ok(until(f.sim), "wriggling never got there");
+};
+
+test("a thorn owns its wall: leave it, or lose a strand", () => {
+  const meet = (dir: Dir): Fight => {
+    const f = quiet();
+    f.sim.thorns.push({ id: 900, side: 1, y: f.sim.larva.y + 4, t: 0 });
+    for (let i = 0; i < 200; i++) f.step(dir);
+    return f;
+  };
+  assert.equal(meet(1).all("hurt")[0]?.by, "thorn");
+  assert.equal(meet(-1).all("hurt").length, 0, "leaping clears it");
+  assert.equal(meet(0).all("hurt").length, 0, "so does letting go");
+});
+
+test("slime costs nothing by itself, but you must wriggle out before her jaws", () => {
+  const wrapped = (): Fight => {
+    const f = quiet();
+    const l = f.sim.larva;
+    f.sim.bolts.push({ id: 900, x: l.x - 1, y: l.y, vx: 20, vy: 0, t: 0 });
+    f.hold(1, () => f.all("gummed").length > 0);
+    assert.equal(l.hp, LARVA.HP);
+    assert.equal(l.state, "air", "the shot takes you off the wall");
+    f.sim.weaver.dur = 0.01;
+    f.hold(0, () => f.all("reel").length > 0);
+    return f;
+  };
+  const still = wrapped();
+  still.hold(0, () => still.all("hurt").length > 0);
+  assert.equal(still.all("hurt")[0]?.by, "reel");
+  const free = wrapped();
+  wriggle(free, (s) => s.larva.gum === 0);
+  assert.equal(free.all("hurt").length, 0);
+  assert.equal(free.all("tore")[0]?.by, "wriggle");
+});
+
+test("glued to a wall the line stretches past full, and tearing loose hits hardest", () => {
+  const f = quiet();
+  f.sim.patches.push({ id: 900, x: 10, y: f.sim.larva.y, side: 1, t: 1 });
+  f.hold(1, (s) => s.larva.gum > 0);
+  for (let i = 0; i < 30; i++) f.step(0);
+  assert.equal(f.sim.larva.state, "cling", "letting go does nothing");
+  f.hold(1, (s) => s.larva.extra >= SLIME.OVERFULL - 1 + 0.1);
+  assert.equal(f.all("slip").length, 0, "and your grip cannot slip");
+  wriggle(f, (s) => s.larva.gum === 0);
+  f.hold(0, () => f.all("hit").length > 0);
+  assert.equal(f.all("hit")[0]?.damage, 3);
+});
+
+test("slime is armour: spikes take it instead of a strand", () => {
+  const f = quiet();
+  f.sim.patches.push({ id: 900, x: 10, y: f.sim.larva.y, side: 1, t: 1 });
+  f.hold(1, (s) => s.larva.gum > 0);
+  f.sim.thorns.push({ id: 901, side: 1, y: f.sim.larva.y + 3, t: 0 });
+  f.hold(1, () => f.all("tore").length > 0);
+  assert.equal(f.all("tore")[0]?.by, "spikes");
+  assert.equal(f.all("shed").length, 1, "and the thorn goes with it");
+  assert.equal(f.sim.larva.hp, LARVA.HP);
+});
+
+test("a lantern: hold the soft side, mind the other, kick off hard to be mended", () => {
+  const swingInto = (spike: Dir): Fight => {
+    const f = quiet();
+    f.sim.weaver.x = f.sim.weaver.vx = 0;
+    f.hold(-1, (s) => s.larva.state === "air");
+    const l = f.sim.larva;
+    f.sim.lanterns.push({ id: 900, x: l.x - 4, y: l.y + 0.5, vy: 0, hover: l.y + 0.5, spike, t: 0, sway: 0, shy: 0 });
+    f.hold(-1, (s) => s.larva.on === 900 || f.all("hurt").length > 0);
+    return f;
+  };
+  assert.equal(swingInto(1).all("hurt")[0]?.by, "thorn", "spikes toward you");
+  const f = swingInto(-1);
+  assert.equal(f.all("latch").length, 1, "spikes the far side");
+  f.sim.larva.hp = 2;
+  const from = f.sim.larva.t;
+  f.hold(-1, (s) => s.larva.tension >= LINE.FULL);
+  assert.ok(f.sim.larva.t - from < 1.6, "it sinks, so the line fills fast");
+  f.hold(0, () => f.all("burst").length > 0);
+  assert.equal(f.sim.larva.hp, 3);
+});
+
+test("she never says hold on when a thorn says leave", () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const sim = new Sim(seed);
+    const bot = new Bot(SKILLS.learning, seed);
+    for (let i = 0; i < 120 * 120 && sim.scene !== "won" && sim.scene !== "lost"; i++) {
+      sim.step(bot.decide(sim));
+      const l = sim.larva;
+      const yanked = sim.drain().some((e) => e.k === "wind" && e.attack === "yank");
+      if (!yanked || l.state !== "cling" || l.on) continue;
+      const near = sim.thorns.filter((n) => n.side === l.side && n.y > l.y - 1.5 && n.y < l.y + 8);
+      assert.equal(near.length, 0, `seed ${seed} at ${sim.t.toFixed(1)}s`);
+    }
+  }
 });
 
 test("the same seed and inputs give the same fight", () => {

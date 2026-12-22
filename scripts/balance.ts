@@ -20,6 +20,8 @@ for (const [name, skill] of Object.entries(SKILLS)) {
   let flings = 0;
   let hits = 0;
   let counters = 0;
+  let gums = 0;
+  let bursts = 0;
   for (let seed = 1; seed <= FIGHTS; seed++) {
     const sim = new Sim(seed);
     const bot = new Bot(skill, seed * 77 + 5);
@@ -36,13 +38,15 @@ for (const [name, skill] of Object.entries(SKILLS)) {
     flings += sim.stats.flings;
     hits += sim.stats.hits;
     counters += sim.stats.counters;
+    gums += sim.stats.gums;
+    bursts += sim.stats.bursts;
     for (const [k, n] of Object.entries(sim.stats.hurtBy)) hurtBy.set(k, (hurtBy.get(k) ?? 0) + n);
   }
   const hurts = [...hurtBy].map(([k, n]) => `${k} ${(n / FIGHTS).toFixed(1)}`).join("  ");
   console.log(
     `${name.padEnd(9)} wins ${((100 * wins.length) / FIGHTS).toFixed(0).padStart(3)}%  ` +
     `in ${at(wins, 0.1)}/${at(wins, 0.5)}/${at(wins, 0.9)}s  loses at ${at(losses, 0.5)}s with ${at(legs, 0.5)} legs taken  ` +
-    `hits ${((100 * hits) / flings).toFixed(0)}% of flings  counters ${(counters / FIGHTS).toFixed(1)}  hurt by: ${hurts}` +
+    `hits ${((100 * hits) / flings).toFixed(0)}% of flings  counters ${(counters / FIGHTS).toFixed(1)}  slimed ${(gums / FIGHTS).toFixed(1)}  lanterns ${(bursts / FIGHTS).toFixed(1)}  hurt by: ${hurts}` +
     (stuck ? `  STUCK ${stuck}` : "")
   );
 }

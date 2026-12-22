@@ -130,7 +130,7 @@ export class WeaverRig {
     this.open += ((awake ? 1 : 0) - this.open) * damp(mode === "wake" ? 7 : 4, dt);
 
     const wind = sim.winding;
-    const wantMenace = wind || mode === "drop" || mode === "yank" ? 1 : mode === "wake" ? 0.7 : 0;
+    const wantMenace = wind || mode === "drop" || mode === "yank" || mode === "reel" ? 1 : mode === "wake" ? 0.7 : 0;
     this.menace += (wantMenace - this.menace) * damp(wantMenace > this.menace ? 13 : 5, dt);
     const out = mode === "stagger" ? 0.75 : mode === "hang" || mode === "slip" || mode === "fall" ? 0.4 : 0;
     this.dim += (out - this.dim) * damp(6, dt);
@@ -154,7 +154,7 @@ export class WeaverRig {
     const squash = wind === "spit" ? 0.28 : mode === "dropWind" ? 0.42 : 0;
     this.abdomenY += (squash - this.abdomenY) * damp(9, dt);
     const pay = sim.larva.state === "cling" ? 0.12 + sim.larva.tension * 0.25 : 0.05;
-    this.spin += dt * (pay + (mode === "yankWind" ? -1.6 : 0) + (mode === "shift" ? 0.9 : 0));
+    this.spin += dt * (pay + (mode === "yankWind" || mode === "reel" ? -1.6 : 0) + (mode === "shift" ? 0.9 : 0));
 
     for (let i = 0; i < 8; i++) {
       this.stump[i] = Math.max(0, (this.stump[i] as number) - dt * 0.25);
@@ -163,7 +163,7 @@ export class WeaverRig {
     }
     this.solve(sim);
     this.stepSevered(dt);
-    const haul = mode === "yankWind" || mode === "yank" ? Math.sin(this.t * 15) : 0;
+    const haul = mode === "yankWind" || mode === "yank" ? Math.sin(this.t * 15) : mode === "reel" ? Math.sin(this.t * 9) : 0;
     const m = sim.mouth;
     const l = sim.larva;
     const lost = mode === "hang" || mode === "slip";
@@ -212,6 +212,10 @@ export class WeaverRig {
         return plant([6.2, 8.4, 8.6, 6.4][p] as number, [-1.6, 1.4, 5.0, 8.2][p] as number);
       case "yankWind":
         if (front) return reach(0.75, -3.4 - (Math.sin(this.t * 15 + (s > 0 ? Math.PI : 0)) * 0.5 + 0.5) * 2.2, 20);
+        break;
+      case "reel":
+        // Hand over hand, unhurried.
+        if (front) return reach(0.7, -3.2 - (Math.sin(this.t * 9 + (s > 0 ? Math.PI : 0)) * 0.5 + 0.5) * 2.0, 15);
         break;
       case "stagger": {
         const slack = Math.sin(this.t * 6 + i * 1.9) * 0.6;

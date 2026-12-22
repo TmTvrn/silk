@@ -34,7 +34,17 @@ One line, one verb: *let go*. Each of her attacks asks whether this is the momen
   - The stone turns red: get out from under her, then punish her at the bottom.
   - Red runs down your thread: hold on. Her own pull unbalances her.
 
-A tight thread also cuts anything that crosses it. There is no health bar: she has eight legs,
+What lives in the shaft:
+
+  - Brood hang on threads. A tight line cuts them down.
+  - Thorns crawl down the walls. Red quills mean leave: leap across, or let go.
+  - Lanterns are something to hold in mid-air. They sink under you, so the thread fills fast. Kick off hard and one
+    bursts and mends a strand. Mind the armoured side.
+  - Slime holds you. If a shot wraps you, wriggle left and right before she reels you in. If a wall has you, the thread
+    stretches further than your grip ever could, so tearing loose hits hardest of all. Spikes will take the slime
+    instead of you.
+
+There is no health bar: she has eight legs,
 braced against the shaft, and you can see how many are left.
 
 ---

@@ -1,8 +1,9 @@
 /** Turns the state of the fight into a picture. */
 import type { Sim } from "../sim/sim.ts";
-import type { SimEvent } from "../sim/types.ts";
+import type { Dir, SimEvent } from "../sim/types.ts";
 import { PERCH } from "../sim/sim.ts";
-import { ARENA, DROP, LINE } from "../sim/tuning.ts";
+import { ARENA, DROP, LINE, SLIME } from "../sim/tuning.ts";
+import { WET, drawBrood, drawLantern, drawPatch, drawThorn, drawThorns } from "./fauna.ts";
 import { Fx } from "./fx.ts";
 import type { GL } from "./gl.ts";
 import { LarvaRig } from "./larvaRig.ts";
@@ -18,11 +19,16 @@ import { DOT, writeWord } from "./wordmark.ts";
 const PTS = 380;
 const ROPE = 40;
 
-interface Splat {
+/** A thorn that has lost the wall. */
+interface Faller {
   x: number;
   y: number;
-  t: number;
-  seed: number;
+  vx: number;
+  vy: number;
+  a: number;
+  w: number;
+  side: Dir;
+  id: number;
 }
 interface Trail {
   x: number;
@@ -61,7 +67,7 @@ export class Scene {
   private camY = 0;
   private drain = 0;
   private flash: Light = { x: 0, y: 0, r: 5, k: 0, c: [1, 1, 1] };
-  private splats: Splat[] = [];
+  private fallers: Faller[] = [];
   private trail: Trail[] = [];
   private rope: { x: number; y: number; px: number; py: number }[] = [];
   private danger = 0;
@@ -100,7 +106,7 @@ export class Scene {
     this.larva.place(sim.larva.x, sim.larva.y);
     Object.assign(this.weaver, new WeaverRig());
     this.fx.bits = [];
-    this.splats = [];
+    this.fallers = [];
     this.trail = [];
     this.rope = [];
     this.unravel = 0;
@@ -192,8 +198,7 @@ export class Scene {
         this.shake(0.12);
         break;
       case "splat":
-        this.splats.push({ x: e.x, y: e.y, t: 0, seed: Math.random() * 6 });
-        fx.spray("spark", 7, e.x, e.y, -Math.sign(e.x), 0.3, 1.3, 3, 11, 0.4, 0.05, PALE, -14, 2);
+        fx.spray("goo", 8, e.x, e.y, -Math.sign(e.x), 0.4, 1.3, 3, 12, 0.7, 0.13, WET, -30, 1);
         break;
       case "drop":
         this.shake(0.2);
@@ -227,14 +232,54 @@ export class Scene {
       case "cut":
         fx.spray("shard", 6, e.x, e.y, 0, -1, 2.2, 2, 9, 0.9, 0.12, INK, -28, 0.5);
         fx.spray("silk", 3, e.x, e.y + 0.6, 0, 1, 1, 1, 6, 0.9, 0.11, BONE, -8);
-        fx.spray("spark", 6, e.x, e.y, 0, 1, 3.1, 4, 12, 0.35, 0.045, e.gold ? GOLD : PALE, 0, 3);
-        if (e.gold) {
-          this.light(e.x, e.y, 4, 1.2, GOLD);
-          for (let i = 0; i < 12; i++) {
-            const u = i / 12;
+        fx.spray("spark", 6, e.x, e.y, 0, 1, 3.1, 4, 12, 0.35, 0.045, PALE, 0, 3);
+        break;
+      case "latch":
+        this.larva.bump(1);
+        fx.spray("mote", 5, e.x, e.y, -e.side, 0, 1.4, 1, 4, 0.6, 0.26, GOLD, -2);
+        this.light(e.x, e.y, 4, 0.5, GOLD);
+        break;
+      case "burst":
+        if (e.fed) {
+          this.light(e.x, e.y, 6, 1.7, GOLD);
+          this.kick(e.x, e.y, 0.3);
+          fx.spray("spark", 18, e.x, e.y, 0, 1, 3.1, 6, 22, 0.55, 0.06, mix3(GOLD, PALE, 0.3), -14, 2);
+          // What was inside it finds its way to you.
+          for (let i = 0; i < 14; i++) {
+            const u = i / 14;
             fx.add("mote", e.x + (l.x - e.x) * u, e.y + (l.y - e.y) * u, 0, 0, 0.35 + u * 0.5, 0.34, GOLD, 0, 1);
           }
         }
+        fx.spray("goo", 9, e.x, e.y, 0, 1, 3.1, 4, 14, 0.8, 0.14, [0.9, 0.5, 0.2], -30, 1);
+        fx.spray("shard", 9, e.x, e.y, 0, 1, 3.1, 3, 13, 1, 0.13, INK, -30, 0.5);
+        fx.spray("silk", 5, e.x, e.y + 0.6, 0, 1, 2, 2, 7, 1, 0.13, BONE, -6);
+        break;
+      case "shed":
+        this.fallers.push({
+          x: e.x - e.side * 0.5, y: e.y, vx: -e.side * (2 + Math.random() * 3), vy: 5 + Math.random() * 3,
+          a: 0, w: e.side * (3 + Math.random() * 4), side: e.side, id: Math.round(e.y * 10)
+        });
+        fx.spray("dust", 6, e.x, e.y, -e.side, 0, 1, 1, 6, 0.7, 1, [0.5, 0.5, 0.52], 0);
+        fx.spray("shard", 5, e.x, e.y, -e.side, 0.3, 1, 3, 10, 0.9, 0.1, INK, -30, 0.5);
+        break;
+      case "gummed":
+        this.larva.bump(1);
+        this.shake(0.25);
+        this.light(e.x, e.y, 3.5, 0.6, PALE);
+        fx.spray("goo", 12, e.x, e.y, -Math.sign(e.x), 0.4, 2, 3, 12, 0.7, 0.14, WET, -26, 1);
+        break;
+      case "wriggle":
+        this.larva.heave();
+        this.shake(0.09);
+        fx.spray("goo", 4, e.x, e.y - 0.6, 0, 1, 3.1, 3, 9, 0.5, 0.1, WET, -26, 1);
+        fx.spray("silk", 1, e.x, e.y - 0.6, 0, 1, 3.1, 2, 6, 0.8, 0.12, BONE, -10);
+        break;
+      case "tore":
+        this.larva.bump(1);
+        this.shake(e.by === "spikes" ? 0.4 : 0.25);
+        this.light(e.x, e.y, 4, 0.9, PALE);
+        fx.spray("goo", 16, e.x, e.y - 0.6, 0, 1, 3.1, 5, 17, 0.7, 0.15, WET, -28, 1);
+        fx.spray("silk", 6, e.x, e.y - 0.6, 0, 1, 3.1, 3, 10, 1, 0.13, BONE, -8);
         break;
       case "mend":
         fx.spray("mote", 9, l.x, l.y - 0.6, 0, 1, 3.1, 0.5, 3, 0.9, 0.34, GOLD, 2);
@@ -310,17 +355,20 @@ export class Scene {
     else if (this.danger < 0.02) this.dangerX = w.x;
 
     this.lineGold += ((l.state === "cling" ? clamp01((l.tension - 0.2) / 0.66) : 0) - this.lineGold) * damp(12, dt);
-    this.lineRed = w.mode === "yankWind" ? clamp01((w.t / w.dur) * 1.04) : w.mode === "yank" ? 1 : this.lineRed * Math.exp(-9 * dt);
-    this.hum += dt * (30 + 90 * l.tension);
+    const reeling = w.mode === "reel" && l.gum > 0 ? 0.25 + 0.75 * clamp01(1 - Math.hypot(sim.mouth.x - l.x, sim.mouth.y - l.y) / LINE.HANG) : 0;
+    this.lineRed = w.mode === "yankWind" ? clamp01((w.t / w.dur) * 1.04) : w.mode === "yank" ? 1 : reeling ? reeling : this.lineRed * Math.exp(-9 * dt);
+    this.hum += dt * (30 + 90 * (l.tension + l.extra));
 
     if (l.state === "fling") this.trail.push({ x: l.x, y: l.y, t: 0, k: l.power });
     for (const p of this.trail) p.t += simDt;
     this.trail = this.trail.filter((p) => p.t < 0.34);
-    for (const s of this.splats) {
-      s.t += simDt;
-      s.y -= sim.scrollV * simDt;
+    for (const f of this.fallers) {
+      f.vy -= 42 * simDt;
+      f.x += f.vx * simDt;
+      f.y += f.vy * simDt;
+      f.a += f.w * simDt;
     }
-    this.splats = this.splats.filter((s) => s.t < 6 && s.y > -22);
+    this.fallers = this.fallers.filter((f) => f.y > -22);
     if (this.star) {
       this.star.t += dt;
       if (this.star.t > 0.42) this.star = null;
@@ -422,6 +470,8 @@ export class Scene {
     const m = sim.mouth;
     if (wind === "spit") lights.push({ x: m.x, y: m.y, r: 3.5, k: (w.t / w.dur) * 0.8, c: GOLD });
     else if (wind || w.mode === "drop") lights.push({ x: m.x, y: m.y, r: 4, k: 0.5, c: RED });
+    const lamp = sim.lanterns[0];
+    if (lamp && lights.length < 4) lights.push({ x: lamp.x, y: lamp.y, r: 4, k: 0.5 + (l.on === lamp.id ? 0.5 * l.tension : 0), c: GOLD });
     if (this.skylight > 0.02) lights.push({ x: 0, y: 14, r: 13, k: this.skylight * (sim.scene === "won" || w.mode === "fall" ? 1.0 : 0.75), c: mood.moon });
 
     const danger = { x: this.dangerX, half: DROP.HALF_W, k: this.danger * 0.9, top: w.y };
@@ -449,11 +499,14 @@ export class Scene {
     const s = this.shapes;
     s.begin();
     this.drawSkylight(s, sim);
-    this.drawSplats(s);
+    for (const p of sim.patches) drawPatch(s, p);
     this.weaver.drawBehind(s, sim);
-    this.drawBrood(s, sim);
+    drawBrood(s, sim.brood);
+    drawThorns(s, sim.thorns, l);
     this.drawTells(s, sim);
     this.weaver.drawFront(s, sim);
+    for (const b of sim.lanterns) drawLantern(s, b, this.t, l.on === b.id, l.on === b.id ? l.tension : 0);
+    for (const f of this.fallers) drawThorn(s, f.x, f.y, -f.side * Math.cos(f.a), -f.side * Math.sin(f.a), f.side, f.id, 0, 0);
     this.drawLine(s, sim);
     this.drawTrail(s);
     this.weaver.drawSevered(s);
@@ -488,7 +541,9 @@ export class Scene {
     const ny = dx / d;
     const tense = l.state === "cling" ? l.tension : sim.scene === "finale" ? l.tension : 0;
     const straight = clamp01(tense * 3);
-    const amp = tense > 0.3 ? (0.035 + 0.1 * Math.max(0, l.over / LINE.HOLD)) * tense : 0;
+    /** 0..1 as a glued line goes past what a grip could hold. */
+    const beyond = l.state === "cling" ? clamp01(l.extra / SLIME.EXTRA) : 0;
+    const amp = tense > 0.3 ? (0.035 + 0.1 * Math.max(0, l.over / LINE.HOLD) + 0.07 * beyond) * tense : 0;
     const pts: number[] = [];
     for (let i = 0; i < ROPE; i++) {
       const u = i / (ROPE - 1);
@@ -502,8 +557,8 @@ export class Scene {
     const g = sim.scene === "finale" ? 0 : this.lineGold;
     const blade = l.state === "cling" && l.tension >= LINE.TAUT;
     const full = l.state === "cling" && l.tension >= LINE.FULL;
-    const c = mix3(BONE, [1.0, 0.7, 0.36], g * 0.85);
-    const wdt = 0.036 + 0.014 * tense;
+    const c = mix3(mix3(BONE, [1.0, 0.7, 0.36], g * 0.85), PALE, beyond);
+    const wdt = 0.036 + 0.014 * tense + 0.03 * beyond;
     const at = (u: number): [number, number] => {
       const r = clamp01(u) * (ROPE - 1);
       const i = Math.min(ROPE - 2, Math.floor(r));
@@ -514,13 +569,13 @@ export class Scene {
       ];
     };
     const mode = sim.weaver.mode;
-    const redK = mode === "yankWind" || mode === "yank" ? 1 : this.lineRed;
+    const redK = mode === "yankWind" || mode === "yank" ? 1 : mode === "reel" ? 0.35 + 0.65 * this.lineRed : this.lineRed;
     for (let i = 0; i < ROPE - 1; i++) {
       const [x0, y0, x1, y1] = [pts[i * 2], pts[i * 2 + 1], pts[i * 2 + 2], pts[i * 2 + 3]] as [number, number, number, number];
-      if (blade) s.glowLine(x0, y0, x1, y1, 0.2, 0.2, GOLD, 0.03 + 0.09 * g + (full ? 0.05 : 0));
+      if (blade) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * beyond, 0.2 + 0.25 * beyond, GOLD, 0.03 + 0.09 * g + (full ? 0.05 : 0) + 0.1 * beyond);
       const u = i / (ROPE - 1);
       const red = this.lineRed > 0.01 && (mode === "yankWind" ? u <= this.lineRed : true) ? redK : 0;
-      s.line(x0, y0, x1, y1, wdt, wdt, red > 0 ? mix3(c, RED, red) : c, 1, 0.1 + g * 0.2 + red * 0.3);
+      s.line(x0, y0, x1, y1, wdt, wdt, red > 0 ? mix3(c, RED, red) : c, 1, 0.1 + g * 0.2 + red * 0.3 + beyond * 0.5);
       if (red > 0) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, RED, 0.17 * red);
     }
     // Dew on the thread: beads gather toward you as it tightens, and sing when it is full.
@@ -614,26 +669,6 @@ export class Scene {
     }
   }
 
-  private drawBrood(s: Shapes, sim: Sim): void {
-    for (const b of sim.brood) {
-      s.line(b.x, b.y + 0.3, b.x + Math.sin(b.t) * 0.1, 24, 0.018, 0.018, BONE, 0.42);
-      const kick = Math.sin(b.t * 9);
-      for (let i = 0; i < 8; i++) {
-        const o = i < 4 ? -1 : 1;
-        const p = i % 4;
-        const a = 0.75 - p * 0.55 + kick * 0.09 * (p % 2 ? 1 : -1);
-        const kx = b.x + o * (0.5 + Math.cos(a) * 0.32);
-        const ky = b.y + Math.sin(a) * 0.62 + 0.24;
-        s.limb(b.x + o * 0.2, b.y, kx, ky, 0.065, 0.045, INK, 1.2, 0.2);
-        s.limb(kx, ky, kx + o * 0.2, ky - 0.62, 0.045, 0.012, INK, 1.2, 0.2);
-      }
-      if (b.gold) s.glow(b.x, b.y + 0.3, 1.7, GOLD, 0.5 + 0.12 * Math.sin(b.t * 5));
-      s.ball(b.x, b.y + 0.38, 0.44, b.gold ? [0.9, 0.5, 0.18] : INK, 1.1, 0.7, b.gold ? 1.1 : 0);
-      s.ball(b.x, b.y - 0.12, 0.27, INK, 1.1, 0.6);
-      for (const o of [-1, 1]) s.ball(b.x + o * 0.1, b.y - 0.24, 0.05, RED, 0, 0, 1.6);
-    }
-  }
-
   private drawBolts(s: Shapes, sim: Sim): void {
     for (const b of sim.bolts) {
       const v = Math.hypot(b.vx, b.vy);
@@ -646,23 +681,13 @@ export class Scene {
         const wv = Math.sin(this.t * 40 + i * 2) * 0.09;
         s.line(b.x - uy * o, b.y + ux * o, b.x - ux * len * 0.9 - uy * (o * 0.3 + wv), b.y - uy * len * 0.9 + ux * (o * 0.3 + wv), 0.075, 0.02, BONE, 0.9, 0.1, 0);
       }
-      s.ball(b.x, b.y, 0.4, BONE, 0.6, 0.3, 0.55);
-    }
-  }
-
-  private drawSplats(s: Shapes): void {
-    for (const p of this.splats) {
-      const k = Math.min(1, p.t * 9);
-      const a = clamp01((6 - p.t) / 2) * 0.62;
-      const side = Math.sign(p.x);
-      for (let i = 0; i < 9; i++) {
-        const an = p.seed + i * 0.7;
-        const r = (0.7 + Math.sin(i * 7.7 + p.seed) * 0.32) * k;
-        const x = p.x + side * 0.25 + Math.cos(an) * r * 0.85;
-        const y = p.y + Math.sin(an) * r;
-        s.line(p.x + side * 0.12, p.y, x, y, 0.05, 0.012, BONE, a);
-        s.line(p.x + side * 0.2 + Math.cos(an) * r * 0.5, p.y + Math.sin(an) * r * 0.55, p.x + side * 0.2 + Math.cos(an + 0.7) * r * 0.5, p.y + Math.sin(an + 0.7) * r * 0.55, 0.016, 0.016, BONE, a * 0.8);
-      }
+      // One stretched drop, wobbling as it goes.
+      const wag = Math.sin(this.t * 34) * 0.12;
+      const back = Math.min(1.5, len);
+      const mx = b.x - ux * back * 0.5 - uy * wag;
+      const my = b.y - uy * back * 0.5 + ux * wag;
+      s.limb(mx, my, b.x - ux * back + uy * wag, b.y - uy * back - ux * wag, 0.25, 0.05, WET, 0.7, 1.3, 0.25);
+      s.limb(b.x, b.y, mx, my, 0.43, 0.27, WET, 0.7, 1.4, 0.35);
     }
   }
 

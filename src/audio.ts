@@ -5,7 +5,7 @@
  */
 import type { Sim } from "./sim/sim.ts";
 import type { Attack, SimEvent } from "./sim/types.ts";
-import { LINE } from "./sim/tuning.ts";
+import { LINE, SLIME } from "./sim/tuning.ts";
 
 const CLIPS = {
   fling: "player_fling",
@@ -20,8 +20,13 @@ const CLIPS = {
   death: "boss_death",
   pop: "health_bug_rupture",
   bite: "touched_spike",
-  slow: "player_death_slowmo"
+  slow: "player_death_slowmo",
+  wings: "health_bug_fly_1",
+  strain: "stage3_tether_stretch",
+  ratchet: "tether_ratchet"
 } as const;
+/** Recordings that run underneath and are faded up while something lasts. */
+const BEDS = ["wings", "strain", "ratchet"] as const;
 type Clip = keyof typeof CLIPS;
 
 const hz = (semi: number): number => 146.832 * Math.pow(2, semi / 12);
@@ -49,6 +54,7 @@ export class Audio {
   private sfx!: GainNode;
   private room!: GainNode;
   private clips = new Map<Clip, AudioBuffer>();
+  private beds = new Map<Clip, { g: GainNode; s: AudioBufferSourceNode }>();
   private string!: AudioBuffer;
   private noise!: AudioBuffer;
   private drone: { g: GainNode; f: BiquadFilterNode }[] = [];
@@ -195,9 +201,29 @@ export class Audio {
       void fetch(`${import.meta.env.BASE_URL}sfx/${file}.mp3`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((buf) => c.decodeAudioData(buf))
-        .then((buf) => this.clips.set(name, buf))
+        .then((buf) => {
+          this.clips.set(name, buf);
+          if ((BEDS as readonly Clip[]).includes(name)) this.bed(c, name, buf);
+        })
         .catch(() => undefined);
     }
+  }
+
+  private bed(c: AudioContext, name: Clip, buf: AudioBuffer): void {
+    const s = c.createBufferSource();
+    s.buffer = buf;
+    s.loop = true;
+    const g = c.createGain();
+    g.gain.value = 0;
+    s.connect(g).connect(this.sfx);
+    s.start(0, Math.random() * buf.duration);
+    this.beds.set(name, { g, s });
+  }
+  private setBed(name: (typeof BEDS)[number], gain: number, rate: number, now: number): void {
+    const b = this.beds.get(name);
+    if (!b) return;
+    b.g.gain.setTargetAtTime(gain, now, gain > 0 ? 0.08 : 0.05);
+    b.s.playbackRate.setTargetAtTime(rate, now, 0.05);
   }
 
   /** One plucked gut string (Karplus-Strong), rendered once and re-pitched. */
@@ -390,7 +416,7 @@ export class Audio {
         this.clip("bite", 0.5, 0.9);
         break;
       case "hurt":
-        this.clip("struck", 0.6);
+        this.clip(e.by === "thorn" ? "bite" : "struck", 0.6);
         this.tone("sine", 220, 48, 0.4, 0.6, 0, 0.4);
         this.pluck(-1, 0.6, c.currentTime + 0.02, 1500, "sfx", 0.7);
         break;
@@ -400,8 +426,34 @@ export class Audio {
         this.pluck(-13, 0.9, c.currentTime + 0.05, 1200, "sfx", 0.9);
         break;
       case "cut":
-        this.pluck(e.gold ? 19 : 15 + ((sim.stats.cuts * 2) % 5), 0.4, c.currentTime, 7000, "sfx", 0.5);
+        this.pluck(15 + ((sim.stats.cuts * 2) % 5), 0.4, c.currentTime, 7000, "sfx", 0.5);
         this.clip("pop", 0.24, 1.35);
+        break;
+      case "latch":
+        this.clip("stick", 0.6, 1.25);
+        this.pluck(7, 0.4, c.currentTime, 3200, "sfx", 0.5);
+        break;
+      case "burst":
+        this.clip("pop", e.fed ? 0.75 : 0.35, e.fed ? 0.9 : 1.1, 0.3);
+        this.hush("lowpass", 2600, 300, 0.8, 0.14, e.fed ? 0.4 : 0.2, 0.001, 0, 0.3);
+        break;
+      case "shed":
+        for (let i = 0; i < 4; i++) this.hush("bandpass", 2600 - i * 300, 1500, 8, 0.03, 0.34, 0.002, i * 0.055, 0.3);
+        break;
+      case "gummed":
+        this.clip("splat", 0.8, 0.72, 0.2);
+        this.clip("stick", 0.7, 0.75);
+        break;
+      case "wriggle": {
+        // Four rising steps to the way out.
+        const step = [12, 7, 5, 3, 0, -2, -5][Math.min(6, e.left)] as number;
+        this.pluck(step, 0.42, c.currentTime, 2600, "sfx", 0.3);
+        this.clip("stick", 0.45, 1.35);
+        break;
+      }
+      case "tore":
+        this.clip("snap", 0.7, 1.12, 0.25);
+        this.clip("splat", 0.4, 1.3);
         break;
       case "mend":
         [12, 16, 19, 24].forEach((s, i) => this.pluck(s, 0.34, c.currentTime + i * 0.07, 6000, "sfx", 0.8));
@@ -441,7 +493,8 @@ export class Audio {
     const held = l.state === "cling" && sim.scene !== "lost";
     const k = held ? l.tension : 0;
     // Rises through the octave and settles on it exactly when the line is full.
-    const semi = Math.min(12, (k / LINE.FULL) * 12);
+    // Glued, it climbs on past the octave to a place no grip could take it.
+    const semi = Math.min(12, (k / LINE.FULL) * 12) + (held ? (l.extra / SLIME.EXTRA) * 7 : 0);
     const strain = Math.max(0, l.over / LINE.HOLD);
     const wob = strain * 0.5 * Math.sin(now * 38);
     const freq = hz(semi + wob);
@@ -450,6 +503,12 @@ export class Audio {
     f.frequency.setTargetAtTime(freq * (1.4 + k * 2.6), now, 0.03);
     g.gain.setTargetAtTime(k > 0.05 ? 0.04 + 0.1 * k * k : 0, now, held ? 0.05 : 0.025);
     og.gain.setTargetAtTime(k >= LINE.FULL ? 0.05 + strain * 0.03 : 0, now, 0.03);
+
+    const lamp = sim.scene === "fight" ? sim.lanterns[0] : undefined;
+    const carried = lamp !== undefined && l.on === lamp.id;
+    this.setBed("wings", lamp ? (carried ? 0.95 : 0.4) : 0, carried ? 1.15 + 0.35 * l.tension : 1, now);
+    this.setBed("strain", held && l.gum > 0 && l.tension > 0.9 ? 0.5 + l.extra : 0, 0.8 + l.extra * 1.4, now);
+    this.setBed("ratchet", w.mode === "reel" && l.gum > 0 ? 0.9 : 0, 1.25, now);
 
     const part =
       sim.scene === "sleep" ? 0

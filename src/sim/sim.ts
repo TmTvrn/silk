@@ -7,11 +7,20 @@
  *   spit  - yes: beat it to the punch (counter)
  *   drop  - not here: leap away, then punish her at the bottom
  *   yank  - no: hold on, and her own pull staggers her
+ *
+ * What lives in the shaft asks it again in smaller ways:
+ *   brood   - hangs on threads; a taut line cuts it
+ *   thorn   - takes a wall away from you: leap, or let go
+ *   lantern - a hold in mid-air that sinks and fills the line; let go hard and
+ *             it bursts and mends a strand
+ *   slime   - will not let you let go until you wriggle. It is also armour.
  */
-import { ACTS, ARENA, BROOD, DROP, DT, FLING, LARVA, LINE, SHIFT_T, SPIT, STAGGER, WEAVER, YANK } from "./tuning.ts";
+import {
+  ACTS, ARENA, BROOD, DROP, DT, FLING, LANTERN, LARVA, LINE, SHIFT_T, SLIME, SPIT, STAGGER, THORN, WEAVER, YANK
+} from "./tuning.ts";
 import type { ActTuning } from "./tuning.ts";
 import { Rng } from "./rng.ts";
-import type { Attack, Bolt, Brood, Dir, Hurt, Larva, Scene, SimEvent, Stats, Weaver } from "./types.ts";
+import type { Attack, Bolt, Brood, Dir, Hurt, Lantern, Larva, Patch, Scene, SimEvent, Stats, Thorn, Weaver } from "./types.ts";
 
 /** Order legs are lost in: she is left hanging by the two uppermost. */
 const LEG_ORDER = [1, 5, 2, 6, 0, 4, 3, 7] as const;
@@ -40,15 +49,23 @@ export class Sim {
   weaver: Weaver;
   bolts: Bolt[] = [];
   brood: Brood[] = [];
+  thorns: Thorn[] = [];
+  lanterns: Lantern[] = [];
+  patches: Patch[] = [];
   events: SimEvent[] = [];
-  stats: Stats = { time: 0, flings: 0, hits: 0, counters: 0, hurts: 0, cuts: 0, slips: 0, hurtBy: {} };
+  stats: Stats = { time: 0, flings: 0, hits: 0, counters: 0, hurts: 0, cuts: 0, slips: 0, gums: 0, bursts: 0, hurtBy: {} };
   readonly rng: Rng;
 
   private queue: Attack[] = [];
   private last: Attack | null = null;
   private release = 0;
   private broodT = 0;
-  private broodN = 0;
+  private thornT = 0;
+  private lanternT = 0;
+  private thornSide: Dir = 1;
+  /** Last step's input: a wriggle is any fresh press. */
+  private was: Dir = 0;
+  private grace = 0;
   private ids = 0;
   private wander = 0;
   private sceneT = 0;
@@ -61,7 +78,8 @@ export class Sim {
     this.rng = new Rng(seed);
     this.larva = {
       x: 0, y: WEAVER.HOME_Y - WEAVER.MOUTH - LINE.HANG, vx: 0, vy: 0, state: "air", side: 0,
-      hp: LARVA.HP, tension: 0, over: 0, pay: 0, grip: 0, deep: 0, forced: 0, inv: 0, t: 0, power: 0
+      hp: LARVA.HP, tension: 0, over: 0, pay: 0, grip: 0, deep: 0, forced: 0, inv: 0, t: 0, power: 0,
+      gum: 0, gumT: 0, extra: 0, on: 0
     };
     this.weaver = {
       x: 0, y: WEAVER.HOME_Y, vx: 0, vy: 0, tilt: 0, mode: "sleep", t: 0, dur: 0,
@@ -115,6 +133,8 @@ export class Sim {
     this.stepLarva(dir, dt);
     this.stepBolts(dt);
     this.stepBrood(dt);
+    this.stepThorns(dt);
+    this.stepLanterns(dt);
     if (this.larva.state === "dead" && this.scene === "fight" && this.larva.t > 0.9) this.scene = "lost";
   }
 
@@ -145,6 +165,12 @@ export class Sim {
     const l = this.larva;
     l.t += dt;
     if (l.inv > 0) l.inv -= dt;
+    if (this.grace > 0) this.grace -= dt;
+    if (l.gum > 0) {
+      l.gumT += dt;
+      if (dir !== 0 && dir !== this.was) this.wriggle();
+    }
+    this.was = dir;
     switch (l.state) {
       case "cling":
         this.stepCling(dir, dt);
@@ -167,7 +193,65 @@ export class Sim {
       default:
         this.stepAir(dir, dt);
     }
-    if (l.state !== "cling") l.tension = approach(l.tension, 0, 9 * dt);
+    if (l.state !== "cling") {
+      l.tension = approach(l.tension, 0, 9 * dt);
+      l.extra = 0;
+      l.on = 0;
+    }
+  }
+
+  // ── Slime ───────────────────────────────────────────────────────────────
+
+  /** Wrapped by a shot, or stuck to a patch of it on the wall. */
+  private gum(wall: boolean): void {
+    const l = this.larva;
+    if (l.state === "dead" || l.state === "hauled" || (l.gum > 0 && l.gumT < 0.3)) return;
+    if (l.gum === 0) this.stats.gums++;
+    l.gum = l.gum > 0 ? Math.min(SLIME.MAX, l.gum + SLIME.MORE) : SLIME.WRIGGLES;
+    l.gumT = 0;
+    this.events.push({ k: "gummed", x: l.x, y: l.y, wall });
+    if (wall) return;
+    // The shot carries you off whatever you were holding.
+    if (l.state === "cling") {
+      this.quit(false);
+      l.vx = -l.side * 7;
+      l.vy = -4;
+    }
+    l.over = 0;
+    this.setLarva("air");
+  }
+
+  private wriggle(): void {
+    const l = this.larva;
+    l.gum--;
+    this.events.push({ k: "wriggle", x: l.x, y: l.y, left: l.gum });
+    if (l.gum > 0) return;
+    this.events.push({ k: "tore", x: l.x, y: l.y, by: "wriggle" });
+    l.over = 0;
+    this.grace = SLIME.GRACE;
+    if (l.state === "air") {
+      l.vy = Math.max(l.vy, 7);
+      l.inv = Math.max(l.inv, 0.35);
+      l.pay = Math.max(l.pay, 0);
+    }
+  }
+
+  /** Spikes and teeth meet the slime before they meet you. */
+  private shield(): boolean {
+    const l = this.larva;
+    if (l.gum === 0) return false;
+    l.gum = 0;
+    l.inv = Math.max(l.inv, 0.8);
+    this.events.push({ k: "tore", x: l.x, y: l.y, by: "spikes" });
+    return true;
+  }
+
+  private knock(away: number): void {
+    const l = this.larva;
+    l.vx = away * 13;
+    l.vy = 6;
+    l.pay = LINE.PAYOUT * 0.6;
+    if (l.state !== "dead") this.setLarva("air");
   }
 
   private setLarva(state: Larva["state"]): void {
@@ -178,14 +262,17 @@ export class Sim {
   private stepAir(dir: Dir, dt: number): void {
     const l = this.larva;
     const m = this.mouth;
-    l.vy += LARVA.GRAVITY * (dir === 0 ? 1 : LARVA.STEER_GRAVITY) * dt;
-    l.vx += dir * LARVA.STEER * dt;
+    const stuck = l.gum > 0;
+    l.vy += LARVA.GRAVITY * (dir === 0 || stuck ? 1 : LARVA.STEER_GRAVITY) * dt;
+    l.vx += dir * LARVA.STEER * (stuck ? SLIME.STEER : 1) * dt;
     l.vx *= Math.exp(-(LARVA.AIR_DRAG + (dir === 0 ? LARVA.IDLE_DRAG : 0)) * dt);
     l.vy *= Math.exp(-0.9 * dt);
     l.vx = clamp(l.vx, -LARVA.MAX_VX - 6, LARVA.MAX_VX + 6);
     l.vy = clamp(l.vy, -30, 34);
 
-    l.pay = approach(l.pay, dir === 0 ? 0 : LINE.PAYOUT, (dir === 0 ? LINE.REEL_RATE : LINE.PAY_RATE) * dt);
+    if (stuck && this.weaver.mode === "reel") l.pay = approach(l.pay, YANK.BITE_R * 0.6 - LINE.HANG, (LINE.HANG / this.act.reelT) * dt);
+    else if (stuck) l.pay = approach(l.pay, 0, LINE.REEL_RATE * dt);
+    else l.pay = approach(l.pay, dir === 0 ? 0 : LINE.PAYOUT, (dir === 0 ? LINE.REEL_RATE : LINE.PAY_RATE) * dt);
     const dx = m.x - l.x;
     const dy = m.y - l.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -223,16 +310,7 @@ export class Sim {
       const side: Dir = l.x > 0 ? 1 : -1;
       l.x = side * edge;
       if (dir === side && l.state === "air") {
-        l.side = side;
-        l.vx = 0;
-        l.over = 0;
-        l.tension = 0;
-        l.forced = 0;
-        l.deep = 0;
-        l.grip = Math.hypot(m.x - l.x, m.y - l.y);
-        this.release = 0;
-        this.wasTaut = this.wasFull = false;
-        this.setLarva("cling");
+        this.hold(side, 0);
         this.events.push({ k: "cling", x: l.x, y: l.y, side });
       } else {
         l.vx = -l.vx * 0.35;
@@ -240,23 +318,59 @@ export class Sim {
     }
   }
 
+  /** Takes hold of a wall, or of a lantern. Either way the line is measured from here. */
+  private hold(side: Dir, on: number): void {
+    const l = this.larva;
+    const m = this.mouth;
+    l.side = side;
+    l.on = on;
+    l.vx = 0;
+    l.over = l.tension = l.extra = l.forced = l.deep = 0;
+    l.grip = Math.hypot(m.x - l.x, m.y - l.y);
+    this.release = 0;
+    this.wasTaut = this.wasFull = false;
+    this.setLarva("cling");
+  }
+
   private stepCling(dir: Dir, dt: number): void {
     const l = this.larva;
-    // Catch the wall softly, then ride it down as she climbs.
-    const slide = -Math.max(this.scrollV, this.exposed ? 0.8 : this.scene === "sleep" ? 5.2 : 3);
-    l.vy += (slide - l.vy) * (1 - Math.exp(-14 * dt));
-    l.y += l.vy * dt;
-    if (l.y < ARENA.FLOOR) {
-      l.deep += ARENA.FLOOR - l.y;
-      l.y = ARENA.FLOOR;
+    if (l.on) {
+      const b = this.lanterns.find((n) => n.id === l.on);
+      if (!b) {
+        this.setLarva("air");
+        return;
+      }
+      // It cannot carry you: the two of you fall away from her together.
+      b.vy += (-(this.exposed ? 1.5 : LANTERN.SINK) - b.vy) * (1 - Math.exp(-5 * dt));
+      b.y += b.vy * dt;
+      if (b.y < ARENA.FLOOR) {
+        l.deep += ARENA.FLOOR - b.y;
+        b.y = ARENA.FLOOR;
+      }
+      l.x += (b.x - l.side * (LANTERN.R + 0.26) - l.x) * (1 - Math.exp(-30 * dt));
+      l.y += (b.y - l.y) * (1 - Math.exp(-30 * dt));
+      l.vy = b.vy;
+    } else {
+      // Catch the wall softly, then ride it down as she climbs.
+      const slide = -Math.max(this.scrollV, this.exposed ? 0.8 : this.scene === "sleep" ? 5.2 : 3);
+      l.vy += (slide - l.vy) * (1 - Math.exp(-14 * dt));
+      l.y += l.vy * dt;
+      if (l.y < ARENA.FLOOR) {
+        l.deep += ARENA.FLOOR - l.y;
+        l.y = ARENA.FLOOR;
+      }
     }
+    const glued = l.gum > 0;
 
     const m = this.mouth;
     const length = Math.hypot(m.x - l.x, m.y - l.y) + l.deep;
     l.grip = Math.min(l.grip, length);
     if (!this.exposed) l.forced = Math.max(0, l.forced - dt * 1.6);
-    const raw = clamp(Math.max(l.forced, (length - l.grip) / LINE.STRETCH), 0, 1);
+    const pull = (length - l.grip) / LINE.STRETCH;
+    const raw = clamp(Math.max(l.forced, pull), 0, 1);
     l.tension += (raw - l.tension) * (1 - Math.exp(-14 * dt));
+    if (glued) l.extra = Math.max(l.extra, clamp(pull - 1, 0, SLIME.EXTRA));
+    else l.extra = Math.max(0, l.extra - dt * 0.35);
 
     if (l.tension >= LINE.TAUT && !this.wasTaut) this.events.push({ k: "taut" });
     if (l.tension >= LINE.FULL && !this.wasFull) this.events.push({ k: "full" });
@@ -264,7 +378,7 @@ export class Sim {
     this.wasFull = l.tension >= LINE.FULL;
 
     // While she is hauling on the line you cannot lose your grip.
-    if (l.tension > 0.965 && this.weaver.mode !== "yankWind") l.over += dt;
+    if (l.tension > 0.965 && this.weaver.mode !== "yankWind" && !glued) l.over += dt;
     else l.over = Math.max(0, l.over - dt * 1.5);
     if (l.over > LINE.HOLD && this.scene === "fight") {
       this.stats.slips++;
@@ -276,20 +390,43 @@ export class Sim {
       return;
     }
 
-    if (dir === l.side) {
+    // You cannot let go of what will not let go of you.
+    if (dir === l.side || glued) {
       this.release = 0;
       return;
     }
     if (dir === -l.side) {
-      this.leap();
+      if (this.grace <= 0) this.leap();
       return;
     }
     this.release += dt;
     if (this.release >= LARVA.LEAP_GRACE * 0.5) this.launch();
   }
 
+  /** Leaves the lantern being held: gently, or hard enough to burst it. */
+  private quit(hard: boolean): void {
+    const l = this.larva;
+    const b = this.lanterns.find((n) => n.id === l.on);
+    l.on = 0;
+    if (!b) return;
+    if (hard) this.burst(b, true);
+    else {
+      b.shy = LANTERN.SHY;
+      b.vy = -3;
+    }
+  }
+
+  private burst(b: Lantern, fed: boolean): void {
+    this.lanterns = this.lanterns.filter((n) => n !== b);
+    this.events.push({ k: "burst", x: b.x, y: b.y, fed });
+    if (!fed) return;
+    this.stats.bursts++;
+    this.mend();
+  }
+
   private leap(): void {
     const l = this.larva;
+    this.quit(false);
     l.vx = -l.side * LARVA.LEAP_VX;
     l.vy = LARVA.LEAP_VY;
     l.pay = LINE.PAYOUT;
@@ -300,7 +437,8 @@ export class Sim {
 
   private launch(): void {
     const l = this.larva;
-    const power = l.tension;
+    const power = l.tension + l.extra;
+    this.quit(power >= LINE.TAUT);
     if (power < FLING.MIN || this.weaver.mode === "shift") {
       l.vx = -l.side * 9;
       l.vy = 6;
@@ -335,6 +473,9 @@ export class Sim {
     l.x += l.vx * dt;
     l.y += l.vy * dt;
     l.x = clamp(l.x, -ARENA.W + LARVA.R, ARENA.W - LARVA.R);
+    if (l.power >= LINE.TAUT) {
+      for (const b of this.lanterns) if (Math.hypot(b.x - l.x, b.y - l.y) < LANTERN.R + 0.7) this.burst(b, true);
+    }
     if (d < WEAVER.HIT_R) this.strike(dx / d, dy / d);
     else if (l.t > FLING.MAX_T) this.setLarva("air");
   }
@@ -371,7 +512,7 @@ export class Sim {
     const counter = w.mode === "spitWind" && power >= LINE.TAUT;
     const open = this.exposed || counter;
     const safe = w.mode === "shift" || w.mode === "wake";
-    const damage = safe || power < LINE.TAUT ? 0 : (power >= LINE.FULL ? 2 : 1) + (open ? 2 : 0);
+    const damage = safe || power < LINE.TAUT ? 0 : (power >= SLIME.OVERFULL ? 3 : power >= LINE.FULL ? 2 : 1) + (open ? 2 : 0);
     this.events.push({ k: "hit", x: hx, y: hy, dx: nx, dy: ny, power, damage, counter, open });
     this.bounce(nx, ny, power);
     l.inv = Math.max(l.inv, 0.7);
@@ -391,6 +532,7 @@ export class Sim {
   hurt(by: Hurt): boolean {
     const l = this.larva;
     if (l.inv > 0 || l.state === "dead" || this.scene !== "fight") return false;
+    l.gum = 0;
     l.hp--;
     l.inv = LARVA.INVULN;
     l.power = 0;
@@ -454,10 +596,7 @@ export class Sim {
     if (left <= this.act.until) {
       w.act++;
       this.queue = [];
-      this.bolts = [];
-      for (const b of this.brood) this.events.push({ k: "cut", x: b.x, y: b.y, gold: false, byLine: false });
-      this.brood = [];
-      this.broodT = 0;
+      this.sweep();
       this.mend();
       this.slow = 0.25;
       this.slowT = 0.5;
@@ -474,6 +613,23 @@ export class Sim {
     else if (w.mode === "dropWind" || w.mode === "yankWind") this.rest(0.6);
   }
 
+  /** Her scream clears the shaft. */
+  private sweep(): void {
+    this.bolts = [];
+    for (const b of this.brood) this.events.push({ k: "cut", x: b.x, y: b.y, byLine: false });
+    for (const b of [...this.lanterns]) this.burst(b, false);
+    this.brood = [];
+    this.patches = [];
+    this.shake();
+    this.broodT = this.thornT = this.lanternT = 0;
+  }
+
+  /** Everything clinging to the walls falls off them. */
+  private shake(): void {
+    for (const n of this.thorns) this.events.push({ k: "shed", x: n.side * ARENA.W, y: n.y, side: n.side });
+    this.thorns = [];
+  }
+
   private mend(): void {
     if (this.larva.hp >= LARVA.HP || this.larva.hp <= 0) return;
     this.larva.hp++;
@@ -483,10 +639,13 @@ export class Sim {
   private nextAttack(): Attack {
     if (this.queue.length === 0 && this.last === null) this.queue = [...(OPENERS[0] as readonly Attack[])];
     const queued = this.queue.shift();
-    if (queued) return queued;
     const l = this.larva;
-    const options: Attack[] = ["spit", "spit", "drop", "drop"];
-    if (this.weaver.act > 0) options.push("yank", "yank");
+    // "Hold on" must never be the wrong answer: no yank with a thorn about to reach you.
+    const reach = this.act.yankWind * (this.act.climb + this.act.thornCrawl) + 3;
+    const thorny = this.thorns.some((n) => n.side === l.side && n.y > l.y - 2 && n.y < l.y + reach);
+    if (queued) return queued === "yank" && thorny ? "spit" : queued;
+    const options: Attack[] = l.gum > 0 ? ["drop"] : ["spit", "spit", "drop", "drop"];
+    if (this.weaver.act > 0 && !thorny) options.push("yank", "yank");
     // She prefers what you are inviting: a drop when you dangle under her.
     if (l.state === "air" && Math.abs(l.x - this.weaver.x) < 4) options.push("drop");
     const fresh = options.filter((o) => o !== this.last);
@@ -529,7 +688,10 @@ export class Sim {
         this.wander += dt * (0.5 + speed * 0.075);
         tx = Math.sin(this.wander) * 4.3 + Math.sin(this.wander * 2.3 + 1.7) * 1.2;
         ty = WEAVER.HOME_Y + Math.sin(this.wander * 1.7) * 0.5;
-        if (done && l.state !== "dead") this.begin(this.nextAttack());
+        if (done && l.state !== "dead") {
+          if (l.gum > 0 && l.state === "air") this.reel();
+          else this.begin(this.nextAttack());
+        }
         break;
       }
       case "spitWind": {
@@ -550,8 +712,26 @@ export class Sim {
         break;
       }
       case "spit":
-        if (done) this.rest();
+        // She only has to wind in what she has already caught.
+        if (l.gum > 0 && l.state === "air" && w.t > 0.25) this.reel();
+        else if (done) this.rest();
         break;
+      case "reel": {
+        speed *= 0.25;
+        ty = WEAVER.HOME_Y + 0.4;
+        const m = this.mouth;
+        if (l.gum === 0 || l.state !== "air") this.rest(0.8);
+        else if (Math.hypot(m.x - l.x, m.y - l.y) < YANK.BITE_R + 0.7 || w.t > this.act.reelT + 0.8) {
+          l.inv = 0;
+          this.events.push({ k: "bite" });
+          this.hurt("reel");
+          l.vx = (l.x < w.x ? -1 : 1) * 8;
+          l.vy = -17;
+          l.pay = 0;
+          this.rest(0.8);
+        }
+        break;
+      }
       case "dropWind":
         if (w.t < w.dur - DROP.LOCK) w.aimX = approach(w.aimX, clamp(l.x, -DROP.X_LIMIT, DROP.X_LIMIT), DROP.CHASE * dt);
         else w.locked = true;
@@ -574,6 +754,7 @@ export class Sim {
           w.y = DROP.BOTTOM;
           w.vy = 0;
           this.events.push({ k: "land", x: w.x, y: w.y });
+          this.shake();
           if (l.state === "cling") {
             l.forced = Math.max(l.tension, DROP.JOLT);
             l.over = 0;
@@ -643,6 +824,11 @@ export class Sim {
     w.tilt += (lean - w.tilt) * (1 - Math.exp(-7 * dt));
   }
 
+  private reel(): void {
+    this.events.push({ k: "reel" });
+    this.setWeaver("reel");
+  }
+
   private startHaul(): void {
     this.larva.power = 0;
     this.setLarva("hauled");
@@ -693,15 +879,36 @@ export class Sim {
       b.t += dt;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (l.state !== "fling" && Math.hypot(b.x - l.x, b.y - l.y) < SPIT.R + LARVA.R && this.hurt("spit")) {
+      const hittable = l.state !== "fling" && l.state !== "dead" && l.state !== "hauled" && l.inv <= 0;
+      if (hittable && Math.hypot(b.x - l.x, b.y - l.y) < SPIT.R + LARVA.R) {
         this.events.push({ k: "splat", x: b.x, y: b.y });
+        this.gum(false);
+        return false;
+      }
+      const bug = this.lanterns.find((n) => Math.hypot(b.x - n.x, b.y - n.y) < LANTERN.R + 0.3);
+      if (bug) {
+        // Cover, of a kind.
+        this.events.push({ k: "splat", x: b.x, y: b.y });
+        bug.vy -= 7;
         return false;
       }
       if (Math.abs(b.x) > ARENA.W - 0.2) {
-        this.events.push({ k: "splat", x: Math.sign(b.x) * ARENA.W, y: b.y });
+        const side: Dir = b.x > 0 ? 1 : -1;
+        this.events.push({ k: "splat", x: side * ARENA.W, y: b.y });
+        this.patches.push({ id: ++this.ids, x: side * ARENA.W, y: b.y, side, t: 0 });
         return false;
       }
       return b.t < SPIT.LIFE && b.y > -18 && b.y < 20;
+    });
+    // What missed you stays on the wall and comes down with it.
+    this.patches = this.patches.filter((p) => {
+      p.t += dt;
+      p.y -= this.scrollV * dt;
+      if (l.state === "cling" && !l.on && l.side === p.side && l.gum === 0 && p.t > 0.25 && Math.abs(p.y - l.y) < SLIME.PATCH_R) {
+        this.gum(true);
+        return false;
+      }
+      return p.t < SLIME.PATCH_LIFE && p.y > -19;
     });
   }
 
@@ -713,11 +920,10 @@ export class Sim {
       this.broodT += dt;
       if (this.broodT >= every) {
         this.broodT = 0;
-        this.broodN++;
         let x = this.rng.range(-BROOD.X, BROOD.X);
         if (Math.abs(x - l.x) < 3) x = clamp(x - Math.sign(l.x || 1) * 5, -BROOD.X, BROOD.X);
         this.brood.push({
-          id: ++this.ids, x, y: ARENA.TOP + 3, gold: this.broodN % BROOD.GOLD_EVERY === 0, t: 0, sway: this.rng.range(0, 6.28)
+          id: ++this.ids, x, y: ARENA.TOP + 3, t: 0, sway: this.rng.range(0, 6.28)
         });
       }
     }
@@ -739,13 +945,126 @@ export class Sim {
       if (!cut && l.state === "fling" && d < 1.5) cut = true;
       if (cut) {
         this.stats.cuts++;
-        this.events.push({ k: "cut", x: b.x, y: b.y, gold: b.gold, byLine });
-        if (b.gold) this.mend();
+        this.events.push({ k: "cut", x: b.x, y: b.y, byLine });
         return false;
       }
-      if (l.state !== "hauled" && d < BROOD.R + LARVA.R * 0.8 && this.hurt("brood")) return false;
+      if (l.state !== "hauled" && l.inv <= 0 && d < BROOD.R + LARVA.R * 0.8 && (this.shield() || this.hurt("brood"))) return false;
       return b.y > ARENA.FLOOR - 5;
     });
+  }
+
+  /** Nothing new arrives until she has lost a leg, or while she is making an entrance. */
+  private get lively(): boolean {
+    const m = this.weaver.mode;
+    return this.scene === "fight" && this.larva.state !== "dead" && m !== "shift" && m !== "wake" && this.legsLeft < WEAVER.LEGS;
+  }
+
+  private stepThorns(dt: number): void {
+    const l = this.larva;
+    const a = this.act;
+    if (this.lively) {
+      this.thornT += dt;
+      if (this.thornT >= a.thornEvery && this.thorns.length < a.thorns) {
+        // Mostly the wall you are fond of, never both at once.
+        const side: Dir = l.side !== 0 && this.rng.next() < 0.6 ? l.side : (-this.thornSide as Dir);
+        const y = ARENA.TOP + 2.5;
+        if (this.thorns.every((n) => y - n.y > THORN.GAP)) {
+          this.thornT = 0;
+          this.thornSide = side;
+          this.thorns.push({ id: ++this.ids, side, y, t: 0 });
+          // One wall bites and the other holds: which trouble do you want?
+          if (this.rng.next() < a.smear) {
+            this.patches.push({ id: ++this.ids, x: -side * ARENA.W, y: y + this.rng.range(-1, 4), side: -side as Dir, t: 0 });
+          }
+        }
+      }
+    }
+    const soft = l.state === "air" || l.state === "cling" || l.state === "tumble";
+    this.thorns = this.thorns.filter((n) => {
+      n.t += dt;
+      n.y -= (this.scrollV + a.thornCrawl) * dt;
+      const touching = soft && l.inv <= 0 && !l.on
+        && ARENA.W - n.side * l.x < THORN.DEPTH + LARVA.R * 0.6
+        && Math.abs(n.y - l.y) < THORN.HALF + LARVA.R * 0.6;
+      if (touching) {
+        if (this.shield()) {
+          this.events.push({ k: "shed", x: n.side * ARENA.W, y: n.y, side: n.side });
+          this.knock(-n.side);
+          return false;
+        }
+        if (this.hurt("thorn")) this.knock(-n.side);
+      }
+      return n.y > ARENA.FLOOR - 6;
+    });
+  }
+
+  private stepLanterns(dt: number): void {
+    const l = this.larva;
+    const w = this.weaver;
+    const a = this.act;
+    if (this.lively && this.lanterns.length === 0) {
+      // The shaft is a little kinder when you are nearly spent.
+      this.lanternT += dt * (l.hp <= 2 ? 1.4 : 1);
+      if (this.lanternT >= a.lanternEvery) {
+        this.lanternT = 0;
+        const spike: Dir = this.rng.next() < a.lanternSpike ? (this.rng.next() < 0.5 ? -1 : 1) : 0;
+        this.lanterns.push({
+          id: ++this.ids, x: this.rng.range(-LANTERN.X, LANTERN.X), y: -19, vy: LANTERN.RISE,
+          hover: this.rng.range(LANTERN.HOVER[0], LANTERN.HOVER[1]), spike, t: 0, sway: this.rng.range(0, 6.28), shy: 0
+        });
+      }
+    }
+    for (const b of [...this.lanterns]) {
+      b.t += dt;
+      b.shy = Math.max(0, b.shy - dt);
+      if (l.on !== b.id) {
+        const leaving = b.t > LANTERN.LIFE;
+        const want = leaving ? -9 : clamp((b.hover + Math.sin(b.t * 1.5 + b.sway) * 0.7 - b.y) * 2.2, -5, LANTERN.RISE);
+        b.vy += (want - b.vy) * (1 - Math.exp(-4 * dt));
+        b.y += b.vy * dt;
+        b.x += Math.cos(b.t * 0.8 + b.sway) * 0.55 * dt;
+        if (b.y < -20) {
+          this.lanterns = this.lanterns.filter((n) => n !== b);
+          continue;
+        }
+        this.touchLantern(b);
+      }
+      if (w.mode === "drop" && b.y < w.y + DROP.OVER && b.y > w.y - DROP.REACH) {
+        const dx = b.x - w.x;
+        if (Math.abs(dx) < LANTERN.CRUSH) this.burst(b, false);
+        else if (Math.abs(dx) < DROP.HALF_W + 1 && l.on !== b.id) b.x = clamp(b.x + Math.sign(dx) * 16 * dt, -LANTERN.X - 2, LANTERN.X + 2);
+      }
+    }
+  }
+
+  private touchLantern(b: Lantern): void {
+    const l = this.larva;
+    if (l.state !== "air" && l.state !== "tumble") return;
+    const dx = b.x - l.x;
+    const dy = b.y - l.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d > LANTERN.R + LANTERN.LATCH) return;
+    const dir = this.was;
+    // Its armour covers the half of it that faces that way.
+    if (b.spike !== 0 && (-dx / d) * b.spike > LANTERN.ARC) {
+      if (d > LANTERN.R + 0.4 || l.inv > 0) return;
+      if (this.shield()) {
+        this.burst(b, false);
+        this.knock(b.spike);
+      } else if (this.hurt("thorn")) this.knock(b.spike);
+      return;
+    }
+    if (l.state === "air" && l.gum === 0 && b.shy <= 0 && dir !== 0 && b.spike !== -dir && dx * dir > -0.45 * d) {
+      this.hold(dir, b.id);
+      b.vy = Math.min(b.vy, l.vy * 0.4);
+      this.events.push({ k: "latch", x: b.x, y: b.y, side: dir });
+      return;
+    }
+    if (d < LANTERN.R + LARVA.R) {
+      const push = LANTERN.R + LARVA.R - d;
+      l.x -= (dx / d) * push;
+      l.y -= (dy / d) * push;
+    }
   }
 
   // ── Finale: she hangs from you ──────────────────────────────────────────
@@ -754,9 +1073,7 @@ export class Sim {
     this.scene = "finale";
     this.sceneT = 0;
     this.armed = false;
-    this.bolts = [];
-    for (const b of this.brood) this.events.push({ k: "cut", x: b.x, y: b.y, gold: false, byLine: false });
-    this.brood = [];
+    this.sweep();
     this.slow = 0.28;
     this.slowT = 1.5;
     this.larva.tension = 0;

@@ -1,6 +1,6 @@
 /** The few words the game needs, set in the world rather than on a dashboard. */
 import type { Sim } from "./sim/sim.ts";
-import type { Attack, Dir, Hurt } from "./sim/types.ts";
+import type { Attack, Dir, Hurt, SimEvent } from "./sim/types.ts";
 import { LARVA, LINE } from "./sim/tuning.ts";
 
 const el = <T extends HTMLElement>(id: string): T => {
@@ -15,10 +15,11 @@ const ANSWER: Record<Attack, readonly [string, string]> = {
   spit: ["let go", "keep moving"], drop: ["get clear", "get clear"], yank: ["hold on", "grab a wall"]
 };
 const LESSON: Record<Hurt, string> = {
-  spit: "When she takes aim, let go first.",
   drop: "When the stone turns red, get out from under her.",
   claws: "When her claws turn red, stay away from her.",
   yank: "When the red runs down your thread, hold the wall.",
+  reel: "Wrapped in slime, wriggle left and right before she winds you in.",
+  thorn: "Red quills mean leave. Leap to the other wall, or let go.",
   brood: "A tight thread cuts her brood. Sweep it through them."
 };
 
@@ -33,6 +34,8 @@ export class Ui {
   private hp = -1;
   /** How many more times each answer is worth spelling out. */
   private lessons: Record<Attack, number> = { spit: 2, drop: 2, yank: 2 };
+  /** The same for what lives in the shaft: leaping off a thorn's wall, riding a lantern. */
+  private meet = { thorn: 3, lantern: 2 };
   private pulled = false;
 
   constructor(onMute: () => void) {
@@ -55,7 +58,8 @@ export class Ui {
     this.pulled = false;
   }
   teachAgain(by: Hurt): void {
-    if (by === "spit" || by === "yank") this.lessons[by] = Math.max(1, this.lessons[by]);
+    if (by === "yank") this.lessons.yank = Math.max(1, this.lessons.yank);
+    else if (by === "thorn") this.meet.thorn = Math.max(1, this.meet.thorn);
     else if (by === "drop" || by === "claws") this.lessons.drop = Math.max(1, this.lessons.drop);
   }
 
@@ -98,8 +102,14 @@ export class Ui {
       return this.pulled ? "hold until it sings" : touch ? "hold either side" : "hold  ←  or  →";
     }
     if (sim.scene === "fight" && l.state !== "dead") {
+      // Slime comes first: nothing else you know how to do works until it is off.
+      if (l.gum > 0) return "wriggle  ←  →";
       const w = sim.winding;
       if (w && this.lessons[w] > 0 && l.state !== "fling") return ANSWER[w][l.state === "cling" ? 0 : 1];
+      if (l.state !== "cling") return "";
+      if (l.on) return this.meet.lantern > 0 ? (l.tension >= LINE.FULL ? "let go" : "it sinks: hold on") : "";
+      const thorn = sim.thorns.some((n) => n.side === l.side && n.y > l.y - 1 && n.y < l.y + 7);
+      if (thorn && this.meet.thorn > 0) return l.side > 0 ? "←  leap" : "leap  →";
       return "";
     }
     if (sim.scene === "finale" && sim.weaver.mode === "hang" && sim.weaver.t > 1.4) return touch ? "tap to let go" : "let go";
@@ -110,6 +120,12 @@ export class Ui {
     this.lessons[a] = Math.max(0, this.lessons[a] - 1);
   }
 
+  /** Something in the shaft has been dealt with; it needs less explaining next time. */
+  met(e: Extract<SimEvent, { k: "tore" | "burst" | "leap" }>, sim: Sim): void {
+    if (e.k === "burst" && e.fed) this.meet.lantern = Math.max(0, this.meet.lantern - 1);
+    else if (e.k === "leap" && sim.thorns.some((n) => n.side === e.side && Math.abs(n.y - e.y) < 9)) this.meet.thorn = Math.max(0, this.meet.thorn - 1);
+  }
+
   frame(sim: Sim, dt: number, at: { x: number; y: number; lean: Dir }, touch: boolean): void {
     const want = this.want(sim, touch);
     this.wordT += dt;
@@ -118,7 +134,7 @@ export class Ui {
       this.wordT = 0;
       if (want) this.say.textContent = want;
       this.say.classList.toggle("on", want !== "");
-      this.say.classList.toggle("hot", want === "let go" || (sim.winding !== null && want !== ""));
+      this.say.classList.toggle("hot", want === "let go" || sim.larva.gum > 0 || (sim.winding !== null && want !== ""));
     }
     const half = this.say.offsetWidth / 2;
     const x = Math.max(half + 14, Math.min(innerWidth - half - 14, at.x + at.lean * half));

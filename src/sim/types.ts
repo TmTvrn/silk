@@ -24,6 +24,8 @@ export type WeaverMode =
   | "climbBack"
   | "yankWind"
   | "yank"
+  /** Winding in a larva she has gummed. */
+  | "reel"
   | "stagger"
   | "shift"
   /** Finale. */
@@ -32,7 +34,7 @@ export type WeaverMode =
   | "fall";
 
 export type Attack = "spit" | "drop" | "yank";
-export type Hurt = Attack | "claws" | "brood";
+export type Hurt = "drop" | "yank" | "reel" | "claws" | "brood" | "thorn";
 export type Scene = "sleep" | "fight" | "finale" | "won" | "lost";
 
 export interface Larva {
@@ -56,6 +58,13 @@ export interface Larva {
   inv: number;
   t: number;
   power: number;
+  /** Wriggles left before the slime gives; 0 when clean. */
+  gum: number;
+  gumT: number;
+  /** Stretch beyond full, only possible while glued. */
+  extra: number;
+  /** Id of the lantern being held, 0 for a wall. */
+  on: number;
 }
 
 export interface Weaver {
@@ -90,14 +99,44 @@ export interface Brood {
   id: number;
   x: number;
   y: number;
-  gold: boolean;
   t: number;
   sway: number;
+}
+
+/** A patch of slime left where a shot met the wall. */
+export interface Patch {
+  id: number;
+  x: number;
+  y: number;
+  side: Dir;
+  t: number;
+}
+
+export interface Thorn {
+  id: number;
+  side: Dir;
+  y: number;
+  t: number;
+}
+
+export interface Lantern {
+  id: number;
+  x: number;
+  y: number;
+  vy: number;
+  hover: number;
+  /** The side its armour is on, 0 for none. */
+  spike: Dir;
+  t: number;
+  sway: number;
+  /** Time before it can be held again. */
+  shy: number;
 }
 
 export type SimEvent =
   | { k: "wake" }
   | { k: "cling"; x: number; y: number; side: Dir }
+  | { k: "latch"; x: number; y: number; side: Dir }
   | { k: "taut" }
   | { k: "full" }
   | { k: "slip"; x: number; y: number }
@@ -109,12 +148,20 @@ export type SimEvent =
   | { k: "wind"; attack: Attack }
   | { k: "spit"; x: number; y: number }
   | { k: "splat"; x: number; y: number }
+  | { k: "gummed"; x: number; y: number; wall: boolean }
+  | { k: "wriggle"; x: number; y: number; left: number }
+  /** Out of the slime: by wriggling, or because something sharp took it off you. */
+  | { k: "tore"; x: number; y: number; by: "wriggle" | "spikes" }
+  | { k: "reel" }
   | { k: "drop" }
   | { k: "land"; x: number; y: number }
   | { k: "yank"; held: boolean }
   | { k: "bite" }
   | { k: "hurt"; by: Hurt; hp: number; x: number; y: number }
-  | { k: "cut"; x: number; y: number; gold: boolean; byLine: boolean }
+  | { k: "cut"; x: number; y: number; byLine: boolean }
+  /** A thorn loses the wall. */
+  | { k: "shed"; x: number; y: number; side: Dir }
+  | { k: "burst"; x: number; y: number; fed: boolean }
   | { k: "mend"; hp: number }
   | { k: "act"; act: number }
   | { k: "slipping" }
@@ -131,5 +178,7 @@ export interface Stats {
   hurts: number;
   cuts: number;
   slips: number;
+  gums: number;
+  bursts: number;
   hurtBy: Partial<Record<Hurt, number>>;
 }

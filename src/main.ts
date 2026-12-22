@@ -49,7 +49,7 @@ function start(): void {
   let title = true;
   /** Seconds since the fight ended; cards wait for the moment to land. */
   let over = -1;
-  let killer: Hurt = "spit";
+  let killer: Hurt = "drop";
 
   const ui = new Ui(() => setMuted(!audio.muted));
   const setMuted = (m: boolean): void => {
@@ -119,6 +119,7 @@ function start(): void {
     audio.on(e, sim);
     if (e.k === "splat" || (e.k === "hit" && e.counter)) ui.spent("spit");
     else if (e.k === "land") ui.spent("drop");
+    else if (e.k === "tore" || e.k === "burst" || e.k === "leap") ui.met(e, sim);
     else if (e.k === "yank") ui.spent("yank" satisfies Attack);
     else if (e.k === "dead") {
       killer = e.by;

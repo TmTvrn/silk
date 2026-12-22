@@ -38,11 +38,24 @@ const SHOTS = {
   hit: (s) => { s.play((g) => g.legsLeft === 6 && g.larva.state === "fling" && g.larva.power > 0.8); until(s, 0, () => s.sim.freeze > 0); s.run(3, 0); },
   brood: (s) => { s.play((g) => g.weaver.act === 1 && g.brood.length >= 3 && g.larva.tension > 0.7); },
   yank: (s) => { s.play((g) => g.weaver.mode === "yankWind" && g.larva.state === "cling"); until(s, "side", () => s.sim.weaver.t > 0.62); },
+  thorn: (s) => { find(s, (g) => g.weaver.mode === "prowl" && g.larva.state === "cling" && g.larva.tension > 0.5 && g.thorns.some((n) => n.side === g.larva.side && n.y < g.larva.y + 7)); s.sim.weaver.dur = 99; until(s, "side", () => s.sim.thorns.some((n) => n.y < s.sim.larva.y + 3.2)); },
+  patch: (s) => { find(s, (g) => g.weaver.act >= 1 && g.patches.some((n) => n.y < 4 && n.y > -8 && n.t > 1) && g.larva.state === "cling"); },
+  lantern: (s) => { find(s, (g) => g.larva.on > 0 && g.larva.tension > 0.6); },
+  armour: (s) => { find(s, (g) => g.weaver.act >= 1 && g.lanterns.some((b) => b.spike && b.y > -8 && b.t > 2)); },
+  wrapped: (s) => { find(s, (g) => g.weaver.mode === "prowl" && g.larva.state === "air" && g.larva.t > 0.4 && g.scene === "fight"); const l = s.sim.larva; s.sim.bolts.push({ id: 9999, x: l.x - 0.5, y: l.y, vx: 5, vy: 0, t: 0 }); until(s, 0, () => s.sim.weaver.mode === "reel" && s.sim.weaver.t > 0.7); },
+  glued: (s) => { find(s, (g) => g.weaver.act === 1 && g.weaver.mode === "prowl" && g.larva.state === "cling" && g.larva.t > 0.2 && g.weaver.t < 0.2); s.sim.weaver.dur = 99; const l = s.sim.larva; s.sim.patches.push({ id: 9998, x: l.side * 10, y: l.y, side: l.side, t: 1 }); until(s, "side", () => l.extra > 0.3); },
   frenzy: (s) => { s.play((g) => g.weaver.act === 2 && g.weaver.mode === "prowl" && g.larva.tension > 0.7); },
   hang: (s) => { s.play((g) => g.weaver.mode === "hang" && g.weaver.t > 1.7); },
   fall: (s) => { s.play((g) => g.weaver.mode === "fall"); s.run(70, 0); },
   won: (s) => { s.play((g) => g.scene === "won"); s.run(420, 0); s.wait(5); },
   lost: (s) => { s.play((g) => g.scene === "fight"); s.sim.larva.hp = 1; until(s, 1, () => s.sim.scene === "lost"); s.wait(1.4); }
+};
+/** Watches fights until one contains the moment. */
+const find = (s, cond) => {
+  for (let k = 0; k < 10; k++) {
+    if (s.play((g) => g.scene === "won" || g.scene === "lost" || cond(g), 14000) && cond(s.sim)) return;
+    s.restart(true);
+  }
 };
 const until = (s, dir, cond) => {
   for (let i = 0; i < 4000 && !cond(); i++) s.run(1, dir === "side" ? s.sim.larva.side : dir);
@@ -59,7 +72,7 @@ async function capture(browser, name, view) {
   await page.addStyleTag({ content: "*{animation:none!important;transition:none!important}" });
   for (const [shot, fn] of Object.entries(SHOTS)) {
     if (only.length && !only.includes(shot)) continue;
-    await page.evaluate(`(() => { const until = ${until}; const s = window.silk; s.restart(true); (${fn})(s); s.wait(0.3); })()`);
+    await page.evaluate(`(() => { const until = ${until}; const find = ${find}; const s = window.silk; s.restart(true); (${fn})(s); s.wait(0.3); })()`);
     // The canvas is only guaranteed intact in the frame that drew it, so grab both layers together.
     await page.evaluate(() => {
       window.silk.draw();

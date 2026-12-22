@@ -1,5 +1,5 @@
 ===========================================================================
-  SILK // SYSTEMS ARCHITECTURE                                 Version 2.0
+  SILK // SYSTEMS ARCHITECTURE                                 Version 2.1
 ===========================================================================
 
 1. THE IDEA
@@ -9,15 +9,26 @@ stretches it; letting go flings you along it. Every system hangs off that:
 
   - The thread is the charge meter (slack, taut, full) in colour and in pitch.
   - Her three attacks are three answers to "do I let go now?"
-        spit   yes, first      (a taut hit while she aims staggers her)
+        spit   yes, first      (a taut hit while she aims staggers her;
+                                too late and you are wrapped and reeled in)
         drop   not here        (leap clear, then punish her at the bottom)
         yank   no              (hold on, and her own pull staggers her)
-  - A taut thread cuts her brood; a gold one mends a strand of yours.
+  - What lives in the shaft asks the same question in smaller ways:
+        brood    hangs on threads. A taut line cuts it.
+        thorn    crawls down a wall and owns that stretch of it. Leap, or let go.
+        lantern  a hold in mid-air. It sinks under you, so the line fills about
+                 twice as fast; kick off a taut line and it bursts and mends a
+                 strand. From act two it is armoured down one side.
+        slime    does not hurt, it holds. A shot that hits you wraps you, and
+                 she reels you in until you wriggle free. A patch on a wall
+                 glues you there: letting go does nothing, your grip cannot
+                 slip, and the line stretches past full for the hardest hit in
+                 the game. Spikes and brood take the slime instead of a strand.
   - Her eight legs are her health. When none are left she hangs from you,
     and the last input of the game is to let go.
 
 Colour carries meaning and nothing else gets to use it (render/palette.ts):
-ink is her and the shaft, bone is silk, gold is an opening, red is her intent.
+ink is her and the shaft, bone is silk, gold is an opening, red will hurt you.
 
 
 2. LAYOUT
@@ -34,7 +45,8 @@ ink is her and the shaft, bone is silk, gold is an opening, red is her intent.
     painter.ts     paints the shaft into height / albedo / light maps at load
     shapes.ts      instanced signed-distance capsules: everything alive
     weaverRig.ts   planted feet, two-bone legs, spool, face, severed legs
-    larvaRig.ts    the silkworm, a seven-segment rope
+    larvaRig.ts    the silkworm, a seven-segment rope, and the slime around it
+    fauna.ts       brood, thorns, lanterns, slime on the walls
     fx.ts          sparks, chitin, silk, dust
     wordmark.ts    the title, written as one continuous thread
     scene.ts       composition, camera, the line, reactions to events
@@ -81,6 +93,15 @@ falls. Her abdomen is a spool that turns as line pays out and shows more bare
 core as she loses legs.
 
 
+FAIRNESS IN THE SHAFT
+  - Nothing but her appears until she has lost a leg.
+  - Thorns on opposite walls are kept apart, so one wall is always open.
+  - She never starts a yank ("hold on") with a thorn about to reach you.
+  - Her landing shakes every thorn off the walls; her scream between acts
+    clears the shaft.
+  - Lanterns come more often when you are down to two strands.
+
+
 6. SOUND
 --------
 The score is in D minor. The line is bowed from D3 upward and reaches the
@@ -91,7 +112,7 @@ finale is almost silent; the last note resolves to major.
 
 7. CHANGING THE BALANCE
 -----------------------
-Edit src/sim/tuning.ts, then:
+Edit src/sim/tuning.ts (the pace of each act, creatures included, is in ACTS), then:
 
   npm test               the rules still hold
   npm run balance        win rate and length for each skill level

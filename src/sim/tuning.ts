@@ -86,6 +86,17 @@ export interface ActTuning {
   yankWind: number;
   recover: number;
   broodEvery: number;
+  thornEvery: number;
+  /** Most thorns on the walls at once. */
+  thorns: number;
+  thornCrawl: number;
+  /** Chance that a thorn comes with a smear of slime down the other wall. */
+  smear: number;
+  /** How long she takes to wind a gummed larva in. */
+  reelT: number;
+  lanternEvery: number;
+  /** Chance that a lantern is armoured down one side. */
+  lanternSpike: number;
 }
 
 export const ACTS: readonly ActTuning[] = [
@@ -100,7 +111,14 @@ export const ACTS: readonly ActTuning[] = [
     dropWind: 1.0,
     yankWind: 1.1,
     recover: 1.35,
-    broodEvery: 0
+    broodEvery: 0,
+    thornEvery: 7.5,
+    thorns: 1,
+    thornCrawl: 2.2,
+    smear: 0,
+    reelT: 2.2,
+    lanternEvery: 7,
+    lanternSpike: 0
   },
   {
     until: 2,
@@ -113,7 +131,14 @@ export const ACTS: readonly ActTuning[] = [
     dropWind: 0.86,
     yankWind: 1.0,
     recover: 1.15,
-    broodEvery: 2.7
+    broodEvery: 3.6,
+    thornEvery: 5.5,
+    thorns: 2,
+    thornCrawl: 2.8,
+    smear: 0.7,
+    reelT: 1.9,
+    lanternEvery: 7,
+    lanternSpike: 0.7
   },
   {
     until: 0,
@@ -126,7 +151,14 @@ export const ACTS: readonly ActTuning[] = [
     dropWind: 0.72,
     yankWind: 0.86,
     recover: 1.0,
-    broodEvery: 2.0
+    broodEvery: 3.3,
+    thornEvery: 4.2,
+    thorns: 2,
+    thornCrawl: 3.4,
+    smear: 0.8,
+    reelT: 1.6,
+    lanternEvery: 6,
+    lanternSpike: 1
   }
 ];
 
@@ -149,5 +181,48 @@ export const DROP = {
 } as const;
 export const YANK = { HAUL: 52, BITE_R: 1.6, STAGGER: 1.7 } as const;
 export const STAGGER = 1.5;
-export const BROOD = { R: 0.62, FALL: 2.5, X: 8.2, GOLD_EVERY: 5 } as const;
+export const BROOD = { R: 0.62, FALL: 2.5, X: 8.2 } as const;
+
+/** Raw silk. It does not hurt, it holds: in the air she reels you in, on a wall you cannot let go. */
+export const SLIME = {
+  WRIGGLES: 4,
+  MORE: 2,
+  MAX: 6,
+  /** What is left of your steering inside it. */
+  STEER: 0.2,
+  /** Glued to a wall your grip cannot slip, so the line stretches this far past full. */
+  EXTRA: 0.4,
+  /** Power from which an overstretched fling hits harder than a full one. */
+  OVERFULL: 1.18,
+  /** After tearing loose, a moment before a held key counts as a leap. */
+  GRACE: 0.14,
+  PATCH_R: 1.05,
+  PATCH_LIFE: 9
+} as const;
+
+/** Spiked crawlers. They cannot be cut; they own the stretch of wall they are on. */
+export const THORN = {
+  HALF: 1.2,
+  DEPTH: 1.55,
+  /** Kept between thorns on opposite walls, so there is always somewhere to go. */
+  GAP: 10
+} as const;
+
+/** Winged grubs that hang in the shaft. Hold one and it sinks; kick off hard and it bursts. */
+export const LANTERN = {
+  R: 1.0,
+  X: 4.6,
+  RISE: 6.5,
+  /** Where your swing passes, so it is always nearly in your way. */
+  HOVER: [-6.6, -3.6],
+  LIFE: 11,
+  /** Falling under your weight stretches the line about twice as fast as her climb does. */
+  SINK: 11,
+  LATCH: 0.62,
+  /** How far round from its armoured side the spikes reach (cosine). */
+  ARC: 0.2,
+  SHY: 0.55,
+  /** Her drop only crushes what is right beneath her; the rest it blows aside. */
+  CRUSH: 1.9
+} as const;
 export const SHIFT_T = 2.7;
