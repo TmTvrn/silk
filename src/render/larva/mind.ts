@@ -4,6 +4,8 @@ import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA, LINE } from "../../sim/tuning.ts";
 import { shedding } from "./anatomy.ts";
+import type { Bearing } from "./bearing.ts";
+import type { Manners } from "./manners.ts";
 
 /** How long it is pleased with itself, and how long its head hurts. */
 const PRIDE = 1.15;
@@ -63,22 +65,22 @@ export class Mind implements Look {
     return this.sore <= 0 ? 0 : ease((SORE - this.sore - 0.4) / 0.15) * ease(this.sore / 0.15);
   }
 
-  /** `glance` is where it would look, if it has nothing better to do, -1 to 1 across; `effort` how hard it is holding. */
-  update(sim: Sim, head: Point, glance: number, yawn: number, effort: number, strain: number, dt: number): void {
+  /** `glance` is where it would look, if it has nothing better to do, -1 to 1 across; `b` is how it is carrying itself. */
+  update(sim: Sim, head: Point, glance: number, manners: Manners, b: Bearing, dt: number): void {
     this.pride = Math.max(0, this.pride - dt);
     this.sore = Math.max(0, this.sore - dt);
     this.pain = Math.max(0, this.pain - dt);
-    const to = this.feel(sim, yawn, effort, strain);
+    const to = this.feel(sim, manners, b);
     const k = damp(QUICK, dt);
     this.open += (to.open - this.open) * k;
     this.brow += (to.brow - this.brow) * k;
     this.joy += (to.joy - this.joy) * k;
     this.wince += (to.wince - this.wince) * damp(to.wince > this.wince ? 60 : 9, dt);
-    this.lookTo(sim, head, glance, dt);
+    this.lookTo(sim, head, glance, manners, dt);
     this.blinkNow(sim, dt);
   }
 
-  private feel(sim: Sim, yawn: number, effort: number, strain: number): Look {
+  private feel(sim: Sim, manners: Manners, { yawn, effort, strain }: Bearing): Look {
     const { larva: l, weaver: w } = sim;
     face.open = 1;
     face.brow = face.joy = face.wince = 0;
@@ -102,7 +104,7 @@ export class Mind implements Look {
       face.brow = -0.7;
       if (l.slimeTime < 0.2) face.wince = 1;
     }
-    if (this.gloating > 0.1 && l.state === "air") face.joy = 1;
+    if (manners.pleased || (this.gloating > 0.1 && l.state === "air")) face.joy = 1;
     if (this.rubbing > 0.1) {
       face.open = 0.5;
       face.brow = -0.8;
@@ -110,9 +112,11 @@ export class Mind implements Look {
     return face;
   }
 
-  private lookTo(sim: Sim, head: Point, glance: number, dt: number): void {
+  private lookTo(sim: Sim, head: Point, glance: number, { look, who }: Manners, dt: number): void {
     const { gaze } = this;
     attend(sim, head);
+    at.x = lerp(at.x, who.x, look);
+    at.y = lerp(at.y, who.y, look);
     let x = at.x - head.x;
     let y = at.y - head.y;
     const d = distance(x, y) || 1;

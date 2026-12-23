@@ -20,6 +20,7 @@ import { Body } from "./body.ts";
 import { Face } from "./face.ts";
 import { Feet } from "./feet.ts";
 import { Husk } from "./husk.ts";
+import { Manners } from "./manners.ts";
 import { drawBuds, drawInside, drawMarks, drawSplit } from "./markings.ts";
 import { Mind } from "./mind.ts";
 import { Pastimes } from "./pastimes.ts";
@@ -44,6 +45,7 @@ export class LarvaRig implements Pose {
   private readonly face = new Face();
   private readonly mind = new Mind();
   private readonly pastimes = new Pastimes();
+  private readonly manners = new Manners();
   private readonly zip = new ZipThread();
   private readonly turn = new Spring(9, 0.8);
   private readonly leanX = new Spring(20, 0.7);
@@ -79,6 +81,7 @@ export class LarvaRig implements Pose {
     this.body.place(x, y, this.skin.gap);
     this.zip.clear();
     this.mind.clear();
+    this.manners.clear();
     this.husk = null;
     this.dark = this.pain = this.effort = 0;
     for (const spring of [this.turn, this.leanX, this.leanY]) spring.set(0);
@@ -102,6 +105,10 @@ export class LarvaRig implements Pose {
   gloat(): void {
     this.mind.gloat();
   }
+  /** Somebody at (x, y) has wished it good evening. It will answer, as soon as it has a moment: once, however often this is said. */
+  greet(x: number, y: number): void {
+    this.manners.greet(x, y);
+  }
   /** One heave against the slime. */
   heave(): void {
     this.side = -this.side;
@@ -123,18 +130,21 @@ export class LarvaRig implements Pose {
     this.pastimes.update(waiting, this.instar, dt);
 
     const b = this.bear(sim, dt);
+    const { manners } = this;
+    manners.update(isStill(sim, b.effort), dt);
     const head = this.leanOut(l, line, b, dt);
     this.body.update(sim, b, head.x, head.y, this.skin.gap, dt);
     this.turnRound(sim, dt);
 
     const { mind, pastimes } = this;
-    mind.update(sim, head, pastimes.glance, pastimes.at("yawn"), b.effort, b.strain, dt);
+    mind.update(sim, head, pastimes.glance, manners, b, dt);
     this.arms.update(sim, line, {
       effort: b.effort, wave: pastimes.at("wave"), rub: Math.max(mind.rubbing, pastimes.at("scratch")),
-      cheer: mind.gloating, yawn: pastimes.at("yawn"), side: pastimes.side
+      cheer: mind.gloating, yawn: pastimes.at("yawn"), side: pastimes.side, salute: manners.salute
     }, this.t, dt);
     this.feet.update(sim, this, b.effort, dt);
     this.horn.update(this, dt);
+    this.face.bow = manners.nod;
     this.face.update(this, mind.gaze, dt);
     this.hold.x = head.x + this.arms.grip.x * this.skin.head;
     this.hold.y = head.y + this.arms.grip.y * this.skin.head;
@@ -166,8 +176,9 @@ export class LarvaRig implements Pose {
     const x = this.leanX.to(line.x * out, dt);
     const y = this.leanY.to(line.y * out, dt);
     const d = Math.max(1, distance(x, y) / 0.34);
-    at.x = l.x + x / d;
-    at.y = l.y + y / d;
+    const { nod, who } = this.manners;
+    at.x = l.x + x / d + Math.sign(who.x - l.x) * 0.07 * nod;
+    at.y = l.y + y / d - 0.2 * nod;
     return at;
   }
 
@@ -250,6 +261,13 @@ export class LarvaRig implements Pose {
       s.shade(a.x, a.y, radiusAt(this, i) + 0.27, 0.5, [0.006, 0.008, 0.012]);
     }
   }
+}
+
+/** Whether it has a moment to itself: holding on or hanging, with nothing pulling at it and nothing on its way. */
+function isStill(sim: Sim, effort: number): boolean {
+  const { larva: l } = sim;
+  if (sim.act !== "fight" || sim.windingUp || sim.bolts.length > 0 || l.slime > 0 || l.moult > 0) return false;
+  return l.state === "cling" ? effort < 0.7 : l.state === "air" && Math.abs(l.vx) < 5;
 }
 
 /** Where the head is this frame. */

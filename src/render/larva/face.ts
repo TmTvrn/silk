@@ -19,14 +19,18 @@ const MORE_EYES = [[0.27, 0.1, 0.05, 0.6], [0.02, 0.3, 0.035, 0.75], [0.3, 0.27,
 /** How far round the head from the middle of the face each eye is. */
 const APART = 0.45;
 /** As far as it can turn its head on its neck. */
-const TWIST = 0.75;
-const TURN = 0.42;
+const TWIST = 0.42;
+const TURN = 0.48;
 
 export class Face {
   /** Which way the head points: along the neck, turned toward whatever it is looking at. */
   readonly crown: Point = { x: 0, y: 1 };
   /** How far round the head its face has gone after that, in radians. */
   private turn = 0;
+  /** And how far down it: 1 is a good deep nod. */
+  bow = 0;
+  /** How far down it is looking, over its own cheeks. */
+  private down = 0;
 
   update(pose: Pose, gaze: Point, dt: number): void {
     const h = pose.segments[0] as Point;
@@ -43,7 +47,8 @@ export class Face {
     crown.x = d < 0.05 ? Math.cos(neck + nod) : x / d;
     crown.y = d < 0.05 ? Math.sin(neck + nod) : y / d;
     // It follows the look round, and the body a little: but it wants you to see its face.
-    const round = clamp(-(turn - nod) * 0.5 - nod * 0.3 + pose.roll * 0.16, -TURN, TURN);
+    const round = clamp(-Math.sin(turn) * 0.62 + pose.roll * 0.16, -TURN, TURN);
+    this.down += (Math.max(0, -Math.cos(turn)) - this.down) * damp(14, dt);
     this.turn += (round - this.turn) * damp(14, dt);
   }
 
@@ -77,7 +82,7 @@ export class Face {
     const size = (pose.instar === 0 ? 0.118 : 0.106) * (1 + 0.16 * moulting);
     const open = mind.open * (1 - mind.blink);
     const ink: Rgb = old > 0 ? mix3(EYE, HERS, ease((old - 0.45) * 3)) : EYE;
-    const up = R * 0.17;
+    const up = R * (0.17 - 0.38 * this.bow - 0.26 * this.down);
     for (const o of ENDS) {
       const a = o * APART + turn;
       const out = Math.sin(a) * R * 0.94;
@@ -121,10 +126,17 @@ function drawOpen(s: ShapeBatch, x: number, y: number, fx: number, fy: number, s
 function drawShut(s: ShapeBatch, x: number, y: number, fx: number, fy: number, size: number, arch: number): void {
   const w = size * 0.95;
   const h = size * 0.5 * arch;
-  const mx = x + fx * h;
-  const my = y + fy * h;
-  s.line(x - fy * w - fx * h, y + fx * w - fy * h, mx, my, 0.03, 0.03, EYE, 1);
-  s.line(mx, my, x + fy * w - fx * h, y - fx * w - fy * h, 0.03, 0.03, EYE, 1);
+  let px = 0;
+  let py = 0;
+  for (let i = 0; i <= 4; i++) {
+    const across = (i / 2 - 1) * w;
+    const up = (1 - 2 * (i / 2 - 1) ** 2) * h;
+    const nx = x + fy * across + fx * up;
+    const ny = y - fx * across + fy * up;
+    if (i > 0) s.line(px, py, nx, ny, 0.03, 0.03, EYE, 1);
+    px = nx;
+    py = ny;
+  }
 }
 
 /** Tight: two arrows pointing at the nose. */

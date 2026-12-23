@@ -21,6 +21,8 @@ export interface Hands {
   cheer: number;
   yawn: number;
   side: number;
+  /** One to its brow, for somebody who has lifted his hat. */
+  salute: number;
 }
 
 type Arm = -1 | 1;
@@ -77,6 +79,7 @@ export class Arms {
     if (l.moult > 0 && l.state === "air") return this.struggle(arm, l, onLine, t);
     const special = POSES[l.state];
     if (special) return special(arm, sim, line, onLine, t);
+    if (mine && will.salute > 0.1) return reach(arm * 0.26, 0.4);
     if (l.state === "cling") {
       // One hand for the wall, until it takes both.
       if (mine && will.effort < 0.28 && l.slime === 0) return reach(l.lanternId ? l.side * 0.42 : l.side * (ARENA.HALF_WIDTH - 0.06) - l.x, 0.36);
