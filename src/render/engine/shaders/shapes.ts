@@ -1,3 +1,8 @@
+import { CARAPACE } from "./carapace.ts";
+import { PEN } from "./pen.ts";
+import { SHELL } from "./shell.ts";
+import { SPOOL } from "./spool.ts";
+
 /** Every living or moving thing: one signed-distance shape to a quad, a dozen or so kinds of it, shaded as if round. */
 export const SHAPE_VERTEX = `
 layout(location=0) in vec2 corner;
@@ -18,7 +23,7 @@ void main(){
   vec2 c = mix(a, b, corner.x * 0.5 + 0.5) + u * corner.x * pad + vec2(-u.y, u.x) * corner.y * pad;
   if (dim.w > 6.5 && dim.w < 7.5) // a wing: root, one axis to seg.zw, the other in dim.xy
     c = a + d * (corner.x * 0.65 + 0.5) + dim.xy * corner.y * 1.15;
-  if (dim.w > 13.5 && dim.w < 14.5) // a cut-out: its middle, and half of it each way
+  if (dim.w > 13.5) // a cut-out, or a piece of her drawn whole: its middle, and half of it each way
     c = a + d * corner.x * 1.1 + dim.xy * corner.y * 1.1;
   vP = c; vSeg = seg; vDim = dim; vTint = tint; vPar = par;
   gl_Position = vec4((c - uView.xy) / uView.zw, 0.0, 1.0);
@@ -38,7 +43,7 @@ uniform float uFar;      // how much of that is in the way: none, for whatever i
 out vec4 o;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-
+${PEN}
 vec3 lit(vec3 alb, vec3 n, vec2 p, float rim, float gloss){
   vec3 c = alb * uAmb * (0.6 + 0.4 * n.y);
   vec3 l = normalize(vec3(0.12, 0.86, 0.36));
@@ -165,40 +170,7 @@ float cutout(vec2 q, int kind, out float mark){
   k = min(k, max(abs(q.x) - 0.09, abs(q.y + 0.3) - 0.66));
   return min(k, max(abs(q.x - 0.2) - 0.2, min(abs(q.y + 0.86), abs(q.y + 0.56)) - 0.08));
 }
-// Her shell: black lacquer, with a thin cold light along the edge the moon finds and a thin
-// low one along the edge it does not, so that she never quite goes into the wall behind her.
-vec4 shell(vec2 p, vec2 a, vec2 ba, vec2 q, float r, float d, vec3 low, vec4 par){
-  float l = max(sqrt(dot(ba, ba)), 1e-3);
-  vec2 t = ba / l, no = vec2(-t.y, t.x);
-  float s = dot(p - a, t), v = dot(p - a, no);
-  bool link = par.z > 0.0;
-  vec2 nn = link ? no * clamp(v / max(r, 1e-4), -1.0, 1.0) : q / max(r, 1e-4);
-  float in1 = length(nn);
-  nn *= min(1.0, 0.995 / max(in1, 1e-4));
-  vec3 n = vec3(nn, sqrt(max(0.0, 1.0 - dot(nn, nn))));
-  float cov = clamp((r - d) / uPx + 0.5, 0.0, 1.0);
-  float band = min(max(0.045, 1.6 * uPx), r * 0.42);
-  float edge = smoothstep(band * 1.7, 0.0, r * (1.0 - in1)) * smoothstep(0.02, 0.13, r);
-  float up = dot(nn, vec2(-0.42, 0.91));
-  vec3 c = lit(vec3(0.022, 0.02, 0.03), n, p, par.x * 0.62, par.y);
-  c += uSky * edge * smoothstep(0.05, 0.85, up) * par.x * 0.42;
-  c += low * edge * smoothstep(0.05, 0.85, -up);
-  float al = cov;
-  float e = abs(v) - r;
-  if (link && cov < 1.0 && e < par.z && s > 0.0 && s < l) {
-    // Hair, lying toward the foot.
-    float k = (s + par.w - max(e, 0.0) * 0.9) / 0.12, id = floor(k);
-    float len = par.z * (0.3 + 0.7 * hash(vec2(id, v > 0.0 ? 3.0 : 7.0)));
-    float w = 0.017 * max(0.0, 1.0 - max(e, 0.0) / len);
-    float fine = max(w, uPx * 0.5);
-    float hair = clamp((fine - abs(fract(k) - 0.5) * 0.12) / uPx + 0.5, 0.0, 1.0) * min(1.0, w / (uPx * 0.5)) * 0.85;
-    vec3 hc = uSky * (0.03 + 0.12 * max(0.0, up)) + vec3(0.012);
-    c = mix(hc, c, cov);
-    al = max(cov, hair);
-  }
-  return vec4(c, al);
-}
-
+${SHELL}${CARAPACE}${SPOOL}
 void main(){
   vec2 a = vSeg.xy, b = vSeg.zw, p = vP;
   vec2 ba = b - a; float bb = max(dot(ba, ba), 1e-6);
@@ -346,7 +318,7 @@ void main(){
     float al = cov * vTint.a;
     o = vec4(c * al, al);
   } else if (type == 8) {
-    vec4 c = shell(p, a, ba, q, r, d, vTint.rgb, vPar);
+    vec4 c = shell(p, a, ba, q, r, d, vDim.z, vTint.rgb, vPar);
     float al = c.a * vTint.a;
     if (al <= 0.0) discard;
     o = vec4(c.rgb * al, al);
@@ -355,48 +327,18 @@ void main(){
     float f = 1.0 - x * x;
     float al = f * f * vTint.a * mix(1.0, vPar.x, h);
     o = vec4(vTint.rgb * al, al);
-  } else { // the spool: a wound spindle of silk
-    float len = sqrt(bb);
-    vec2 ax = ba / len, no = vec2(-ax.y, ax.x);
-    float u = dot(p - a, ax) / len;      // 0 at the waist, 1 at the tip
-    float v = dot(p - a, no);
-    float prof = pow(clamp(u, 0.0, 1.0), 0.66) * pow(clamp(1.0 - u, 0.0, 1.0), 0.60) * 1.90;
-    float rr = vDim.x * prof;
-    float cov = clamp((rr - abs(v)) / uPx + 0.5, 0.0, 1.0) * step(0.0, u) * step(u, 1.0);
-    if (cov <= 0.0) discard;
-    float s = clamp(v / max(rr, 1e-3), -1.0, 1.0);
-    float ang = asin(s);
-    float spin = vPar.x, gold = vPar.y, wear = vPar.z, tens = vPar.w;
-    // Two crossed helices of thread, thinning as she loses it.
-    float k = 21.0, th = ang + spin; // it turns about its own length
-    float p1 = u * k + th * 1.15, p2 = u * k * 0.86 - th * 1.3;
-    float w1 = sin(p1 * 6.2831), w2 = sin(p2 * 6.2831);
-    // Broad passes laid over one another, as on a real bobbin.
-    float over = smoothstep(-0.25, 0.25, sin((u * 2.6 + th * 0.22) * 6.2831));
-    float wind = mix(w1, w2, over);
-    float seam = 1.0 - 0.45 * exp(-pow(sin((u * 2.6 + th * 0.22) * 6.2831) * 3.2, 2.0));
-    float soft = smoothstep(0.0, 0.9, abs(s));
-    float fine = mix(smoothstep(-0.9, 1.0, wind), 0.62, soft * 0.5) * seam;
-    float wound = smoothstep(0.13, 0.17, u + 0.02 * sin(th * 9.0)) * smoothstep(0.9, 0.86, u + 0.02 * sin(th * 7.0));
-    float lay = u * 5.0 + 0.3 * sin(th + 0.6) + 0.1 * sin(th * 3.0);
-    float cell = floor(lay), into = fract(lay);
-    float keep0 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell, 3.0)));
-    float keep1 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell + 1.0, 3.0)));
-    float fray = into + 0.055 * wind;
-    wound *= mix(keep0, keep1, smoothstep(0.90, 0.96, fray));
-    vec3 n3 = vec3(no * s + ax * (u - 0.5) * 0.35, 0.0);
-    n3 += vec3(ax * cos(mix(p1, p2, step(0.5, over)) * 6.2831) * 0.16 * wound, 0.0);
-    n3.z = sqrt(max(0.02, 1.0 - min(0.98, dot(n3.xy, n3.xy))));
-    n3 = normalize(n3);
-    vec3 silk = mix(vec3(0.17, 0.145, 0.135), vTint.rgb * 0.92, fine);
-    silk *= 1.0 - 0.42 * smoothstep(0.35, 0.95, sin(th * 2.0 + u * 2.2)); // uneven, so you can see it turn
-    vec3 alb = mix(vec3(0.018, 0.016, 0.024), silk, wound);
-    vec3 c = lit(alb, n3, p, mix(0.9, 0.35, wound), mix(0.5, 0.05, wound));
-    // Light held inside the winding.
-    float core = pow(max(0.0, cos(ang)), 1.6) * wound;
-    c += mix(vec3(0.9, 0.8, 0.66) * 0.05, vec3(1.0, 0.56, 0.16) * 0.9, gold) * core * (0.45 + 0.75 * (1.0 - fine)) ;
-    c += vec3(1.0, 0.72, 0.36) * tens * core * fine * 0.12;
-    o = vec4(c * cov, cov);
+  } else if (type == 15) {
+    vec2 X = ba, Y = vDim.xy;
+    float det = X.x * Y.y - X.y * Y.x;
+    det = abs(det) < 1e-4 ? 1e-4 : det;
+    vec2 w = vec2((p.x - a.x) * Y.y - (p.y - a.y) * Y.x, X.x * (p.y - a.y) - X.y * (p.x - a.x)) / det;
+    vec4 c = carapace(w, normalize(X), normalize(Y), sqrt(abs(det)), int(vPar.x + 0.5), p, vTint.rgb, vPar);
+    if (c.a <= 0.0) discard;
+    o = vec4(c.rgb * c.a, c.a);
+  } else {
+    vec4 c = spool(p, a, ba, vDim.x, vTint.rgb, vPar);
+    if (c.a <= 0.0) discard;
+    o = vec4(c.rgb * c.a, c.a);
   }
 
   if (uFar > 0.0) { // it belongs to the wall behind, and is as far away

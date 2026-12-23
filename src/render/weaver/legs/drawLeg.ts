@@ -1,3 +1,4 @@
+import { distance } from "../../../shared/math.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import { mix3 } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
@@ -31,6 +32,7 @@ function bone(s: ShapeBatch, [x0, y0]: Pair, [x1, y1]: Pair, girth: readonly num
   const n = girth.length - 1;
   const dx = x1 - x0;
   const dy = y1 - y0;
+  const step = distance(dx, dy) / n;
   let px = x0;
   let py = y0;
   for (let i = 1; i <= n; i++) {
@@ -38,7 +40,7 @@ function bone(s: ShapeBatch, [x0, y0]: Pair, [x1, y1]: Pair, girth: readonly num
     const b = 4 * u * (1 - u) * bow;
     const x = x0 + dx * u - dy * b;
     const y = y0 + dy * u + dx * b;
-    s.shell(px, py, x, y, (girth[i - 1] as number) * k, (girth[i] as number) * k, low, 1, 0.5, hair * k, along + i * 1.27);
+    s.shell(px, py, x, y, (girth[i - 1] as number) * k, (girth[i] as number) * k, low, 1, 0.5, hair * k, along + (i - 1) * step);
     px = x;
     py = y;
   }

@@ -64,13 +64,13 @@ export class ShapeBatch {
 
   private put(
     ax: number, ay: number, bx: number, by: number, ra: number, rb: number, type: number,
-    c: Rgb, a: number, p0: number, p1: number, p2: number, p3: number
+    c: Rgb, a: number, p0: number, p1: number, p2: number, p3: number, more = 0
   ): void {
     if (this.n >= this.max) return;
     const d = this.data;
     let i = this.n++ * FLOATS;
     d[i++] = ax; d[i++] = ay + this.offsetY; d[i++] = bx; d[i++] = by + this.offsetY;
-    d[i++] = ra; d[i++] = rb; d[i++] = 0; d[i++] = type;
+    d[i++] = ra; d[i++] = rb; d[i++] = more; d[i++] = type;
     d[i++] = c[0]; d[i++] = c[1]; d[i++] = c[2]; d[i++] = a;
     d[i++] = p0; d[i++] = p1; d[i++] = p2; d[i] = p3;
   }
@@ -116,13 +116,17 @@ export class ShapeBatch {
     const wide = Math.cos(turn);
     this.put(x, y, x + ca * wide, y + sa * wide, -sa, ca, 14, c, alpha, kind, gloss, self, Math.sin(turn));
   }
-  /** One link of her, black, from joint to joint. `low` is the light that catches its underside; `along` is how far down the limb it begins, for the hair. */
-  shell(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number, hair: number, along: number): void {
-    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, Math.max(hair, 1e-3), along);
+  /** One link of her, in pen and wash, from joint to joint. `low` is the light that catches its underside; `along` is how far down the limb it begins, so that the strokes carry on from the last one; `tone` is how much of it is left pale. */
+  shell(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number, hair: number, along: number, tone = 0.5): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, Math.max(hair, 1e-3), along, tone);
   }
   /** The same, with rounded ends: a plate of her rather than a limb. */
-  plate(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number): void {
-    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, -1e-3, 0);
+  plate(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number, tone = 0.5): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, -1e-3, 0, tone);
+  }
+  /** A piece of her drawn whole. (xx, xy) is half of it across and (yx, yy) half of it toward her head; what `b`, `c` and `d` mean is in shaders/carapace.ts, with the kinds. */
+  drawn(kind: number, x: number, y: number, xx: number, xy: number, yx: number, yy: number, low: Rgb, b = 0, c = 0, d = 0): void {
+    this.put(x, y, x + xx, y + xy, yx, yy, 15, low, 1, kind, b, c, d);
   }
   /** What a long thin thing keeps the light off. `fade` is how much of it is left at the far end. */
   cast(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, a: number, fade = 1): void {
