@@ -46,7 +46,7 @@ export interface Coat {
   /** How much its eyes light up its face, 0 to 1. */
   glare: number;
 }
-export const ON_DUTY: Coat = { shell: INK, silk: [0.6, 0.55, 0.48], eye: [0.85, 0.1, 0.035], glare: 0.1 };
+const ON_DUTY: Coat = { shell: INK, silk: [0.6, 0.55, 0.48], eye: [0.85, 0.1, 0.035], glare: 0.1 };
 
 const at = new Frame();
 /** The knee and the foot of the leg being drawn. */

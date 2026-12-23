@@ -15,7 +15,7 @@ export interface Pigment {
 const byte = (v: number): number => Math.round(Math.max(0, Math.min(1, v)) * 255);
 
 /** Red and blue are kept as they are next to green, and shine in green's place. */
-export const pigment = (r: number, g: number, b: number, gloss = 0): Pigment => {
+const pigment = (r: number, g: number, b: number, gloss = 0): Pigment => {
   const rgb = `${byte(r / g / 2)},${byte(gloss)},${byte(b / g / 2)}`;
   return { css: `rgb(${rgb})`, rgb };
 };

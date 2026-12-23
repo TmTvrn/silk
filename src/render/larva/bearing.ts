@@ -9,7 +9,7 @@ import { RADII, SEGMENTS, shedding } from "./anatomy.ts";
 
 const WALL = ARENA.HALF_WIDTH;
 /** How far its feet hold it off whatever it is standing on. */
-export const STAND = 0.1;
+const STAND = 0.1;
 
 export interface Bearing {
   l: Larva;

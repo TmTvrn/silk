@@ -17,7 +17,7 @@ export interface Bones {
   tarsus: number;
 }
 /** Front to back. The first pair feels the way and is the longest; the third is always the shortest. */
-export const BONES: readonly Bones[] = [
+const BONES: readonly Bones[] = [
   { femur: 5.3, tibia: 5.0, tarsus: 2.7 },
   { femur: 5.0, tibia: 4.7, tarsus: 2.5 },
   { femur: 4.5, tibia: 4.2, tarsus: 2.3 },
