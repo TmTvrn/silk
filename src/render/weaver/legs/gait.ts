@@ -9,14 +9,14 @@
  * A planted foot belongs to whatever it is holding, and moves only as that moves.
  */
 import { clamp, distance, hash, smooth, wrap } from "../../../shared/math.ts";
-import { ARENA } from "../../../sim/tuning.ts";
 import { pairOf, setOf, sideOf } from "../anatomy.ts";
 import type { Dragline } from "../dragline.ts";
 import { pull } from "../spring.ts";
+import { drift, tether, tuck } from "./air.ts";
 import type { Footing } from "./footing.ts";
 import { angleOf } from "./footing.ts";
 import type { Leg } from "./leg.ts";
-import { reachOf } from "./leg.ts";
+import { reachOf, spanOf } from "./leg.ts";
 
 /** What a leg has been asked to do. */
 export type Goal =
@@ -49,7 +49,6 @@ export interface Stride {
   idle: boolean;
 }
 
-const WALL = ARENA.HALF_WIDTH - 0.02;
 /** How long after the back of the set each pair lifts, in turns of the stride. */
 const WAVE = [0.15, 0.075, 0, 0.03] as const;
 const liftsAt = (i: number): number => setOf(i) * 0.5 + (WAVE[pairOf(i)] as number) + hash(i * 3.1) * 0.03;
@@ -59,7 +58,6 @@ const THERE = 0.7;
 const SURE = 0.88;
 
 export const holdY = (l: Leg, scroll: number): number => l.grip.alt - scroll * l.grip.pace;
-const spanOf = (l: Leg): number => distance(l.x - l.hip[0], l.y - l.hip[1]);
 const alive = (legHp: readonly number[], i: number): boolean => (legHp[i] as number) > 0;
 
 /** The angle of the leg in front of this one or behind it, or past anything if there is none. */
@@ -109,49 +107,6 @@ function beginStep(legs: readonly Leg[], legHp: readonly number[], i: number, g:
   l.step = 0;
   l.state = "swing";
   return true;
-}
-
-/** Keeps a foot no farther off than the leg is long. */
-function tether(l: Leg, i: number): void {
-  const most = reachOf(i) * 0.985;
-  const d = spanOf(l);
-  if (d <= most) return;
-  l.x = l.hip[0] + ((l.x - l.hip[0]) * most) / d;
-  l.y = l.hip[1] + ((l.y - l.hip[1]) * most) / d;
-}
-
-/** From above her to below her, or back, a foot goes round by the outside. */
-function roundabout(l: Leg, i: number, x: number, y: number): readonly [number, number] {
-  const s = sideOf(i);
-  const [hx, hy] = l.hip;
-  const from = angleOf(s, l.x - hx, l.y - hy);
-  const to = angleOf(s, x - hx, y - hy);
-  if (from * to > 0 || Math.abs(from) < 0.3 || Math.abs(to - from) < 1.5) return [x, y];
-  const far = reachOf(i) * 0.66;
-  return [hx + s * far, hy + Math.sign(to) * far * 0.35];
-}
-
-/** A foot in the air travels with her, and finds its place on a spring. */
-function drift(l: Leg, i: number, x: number, y: number, rate: number, damping: number, moved: { x: number; y: number }, dt: number): void {
-  const [tx, ty] = roundabout(l, i, x, y);
-  const across = { x: l.x + moved.x, v: l.vx };
-  const along = { x: l.y + moved.y, v: l.vy };
-  l.x = clamp(pull(across, tx, rate, damping, dt), -WALL, WALL);
-  l.y = pull(along, ty, rate, damping, dt);
-  l.vx = across.v;
-  l.vy = along.v;
-  l.state = "free";
-  l.rope = false;
-  l.load += (0 - l.load) * Math.min(1, dt * 12);
-  pull(l.give, 0, 16, 0.6, dt);
-  tether(l, i);
-}
-
-/** With nothing to hold she keeps it folded by her, ready. */
-const TUCK = [[2.9, -3.4], [3.9, -0.8], [3.2, 3], [2.2, 5]] as const;
-function tuck(l: Leg, i: number, moved: { x: number; y: number }, dt: number): void {
-  const [out, along] = TUCK[pairOf(i)] as readonly [number, number];
-  drift(l, i, l.hip[0] + sideOf(i) * out, l.hip[1] + along, 13, 0.7, moved, dt);
 }
 
 /** Whether a planted foot ought to be somewhere else: 0 it is well, 1 it will have to move, 2 it cannot stay. */

@@ -82,8 +82,10 @@ export class Spool {
     s.spool(bx, by, tx, ty, radius, BONE, this.spin, gold, wear * 0.72 - 0.05, sim.larva.tension);
     this.drawCrossings(s, bx, by, ux, uy, d, radius, wear);
     if (hanging) this.drawNewTurns(s, bx, by, tx, ty, ux, uy, d, radius);
-    const side = radius * 0.72;
-    this.loose.draw(s, bx + ux * d * (0.3 + wear * 0.3) - uy * side, by + uy * d * (0.3 + wear * 0.3) + ux * side, 1.5 + wear * 2.6, this.thrown);
+    // Where the wound part ends, on the edge of her.
+    const u = 0.32 + wear * 0.42;
+    const edge = radius * Math.pow(u, 0.66) * Math.pow(1 - u, 0.6) * 1.86;
+    this.loose.draw(s, bx + ux * d * u - uy * edge, by + uy * d * u + ux * edge, 1.3 + wear * 2.4, -1, this.thrown);
     this.drawSpinnerets(s, tx, ty, ux, uy, low);
     if (gold > 0.02) s.glow((bx + tx) / 2, (by + ty) / 2, 3.4, GOLD, gold * 0.16);
   }

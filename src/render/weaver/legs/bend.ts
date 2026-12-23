@@ -50,7 +50,7 @@ export function bendLeg(l: Leg, i: number, size: number, claw: number, dt: numbe
   const cos = clamp((f * f + d * d - t * t) / (2 * f * d), -1, 1);
   const along = f * cos;
   // Folded tight, it comes toward you as much as out to the side.
-  const off = f * Math.sqrt(1 - cos * cos) * (THROW[pairOf(i)] as number) * (0.4 + 0.6 * Math.min(1, d / (max * 0.75))) * side;
+  const off = f * Math.sqrt(1 - cos * cos) * (side < 0 && pairOf(i) === 0 ? 1.05 : THROW[pairOf(i)] as number) * (0.4 + 0.6 * Math.min(1, d / (max * 0.75))) * side;
   const kx = (dx / d) * along - (dy / d) * s * off;
   // Never across the middle of her.
   settle(l, s * Math.max(0.35, kx * s), (dy / d) * along + (dx / d) * s * off, dt);

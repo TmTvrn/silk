@@ -1,3 +1,4 @@
+import { distance } from "../../../shared/math.ts";
 import { REACH, pairOf, sideOf } from "../anatomy.ts";
 import type { Spring } from "../spring.ts";
 import { springAt } from "../spring.ts";
@@ -57,3 +58,4 @@ export const newLeg = (i: number): Leg => ({
 });
 
 export const reachOf = (i: number): number => REACH[pairOf(i)] as number;
+export const spanOf = (l: Leg): number => distance(l.x - l.hip[0], l.y - l.hip[1]);

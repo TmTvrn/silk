@@ -28,7 +28,7 @@ export function spitWindup(r: Reach): Goal | null {
     // Down and in, and then up like horns.
     if (r.sim.weaver.modeTime < 0.05) return free(r, 3.4, -5.2, 24, 0.8);
     const draw = ease(k * 1.2);
-    return free(r, 5.7 + 1.1 * draw, 7.2 + 0.9 * draw + tremble(r, 0.09), 19, 0.6);
+    return free(r, 6.5 + 0.8 * draw, 5.4 + 1.1 * draw + tremble(r, 0.09), 19, 0.6);
   }
   // With no forelegs it is whatever she can spare, and it goes out sideways, all the way.
   if (isSpare(r)) return free(r, 7.6 + 0.8 * ease(k * 1.4), 4.4 + tremble(r, 0.09), 19, 0.6);

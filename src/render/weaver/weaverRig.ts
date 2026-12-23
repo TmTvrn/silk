@@ -86,12 +86,12 @@ export class WeaverRig {
     this.posture.jolt(7, sideOf(i) * 9);
   }
 
-  /** The light of the place. Lamplight is only a breath of colour on her: gold on her has to mean something. */
-  light({ warm, lamps }: Mood): void {
+  /** What comes back up from the floor below, with a breath of the lamps in it. Only a breath: gold on her has to mean something. */
+  light({ low, warm, lamps }: Mood): void {
     const grey = (warm[0] + warm[1] + warm[2]) / 3;
-    const k = 0.08 + 0.15 * lamps;
+    const k = 0.07 * lamps;
     const c = mix3(warm, [grey, grey, grey], 0.5);
-    this.low = [c[0] * k, c[1] * k, c[2] * k];
+    this.low = [c[0] * k + low[0] * 0.9, c[1] * k + low[1] * 0.9, c[2] * k + low[2] * 0.9];
   }
 
   update(sim: Sim, dt: number): void {
