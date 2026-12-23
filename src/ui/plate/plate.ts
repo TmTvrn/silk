@@ -93,7 +93,9 @@ export class Plate {
     }, { passive: true });
     old.replaceWith(page);
     this.page = page;
-    page.classList.toggle("long", page.scrollHeight > page.clientHeight + 4);
+    // Asked of where each line will be: they are all still on their way there.
+    const foot = Math.max(...Array.from(page.children, (n) => (n instanceof HTMLElement ? n.offsetTop + n.offsetHeight : 0)));
+    page.classList.toggle("long", foot - page.offsetTop > page.clientHeight + 2);
   }
 
   /** The light, the thread and the hand all go to where you are. */
