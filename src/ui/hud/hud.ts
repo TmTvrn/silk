@@ -2,6 +2,7 @@ import { FLOORS } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { el } from "../dom.ts";
 import { floorName } from "../text.ts";
+import { glass, rem } from "../window.ts";
 import { Card } from "./card.ts";
 import { Kin } from "./kin.ts";
 import type { PromptPlace } from "./prompt.ts";
@@ -19,7 +20,9 @@ export class Hud {
   private readonly foot = el("foot");
   private readonly where = el("where");
   private readonly handle = el("handle");
+  private readonly floor = this.where.querySelector(".floor") as HTMLElement;
   private readonly mute = el<HTMLButtonElement>("mute");
+  private readonly heard = this.mute.querySelector("span") as HTMLElement;
   private atTitle = false;
   /** Legs she had when last looked at. */
   private legs = 0;
@@ -34,8 +37,8 @@ export class Hud {
   }
 
   setMuted(m: boolean): void {
-    this.mute.textContent = m ? "sound off" : "sound on";
-    this.mute.setAttribute("aria-pressed", String(!m));
+    this.heard.textContent = m ? "off" : "on";
+    this.mute.setAttribute("aria-checked", String(!m));
   }
 
   /** The title, and which landing it goes on from, if it does. */
@@ -43,8 +46,10 @@ export class Hud {
     this.atTitle = on;
     this.foot.classList.toggle("on", on);
     this.handle.classList.toggle("on", !on);
-    this.where.classList.toggle("on", on && floor > 0);
-    if (on && floor > 0) this.where.textContent = `${floorName(floor)}, where you left off`;
+    // When you set off it goes with the rest of the foot, not before it.
+    if (!on) return;
+    this.where.hidden = floor === 0;
+    this.floor.textContent = floorName(floor);
   }
   /** Everything away, for a new start. */
   begin(): void {
@@ -64,7 +69,8 @@ export class Hud {
     this.legs = legs;
     this.sign.update(dt);
     // On a landing the sign has your place, and the word goes under it.
-    const y = this.sign.up ? innerHeight * 0.94 : Math.min(innerHeight - 44, at.y);
+    const lowest = innerHeight - glass("bottom") - rem(2.5);
+    const y = this.sign.up ? lowest : Math.min(lowest, at.y);
     const urgent = sim.larva.slime > 0 || sim.windingUp !== null;
     const word = this.prompt.update(dt, want, urgent, { ...at, y }, fade);
     const { larva: l } = sim;

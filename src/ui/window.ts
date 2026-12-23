@@ -9,11 +9,19 @@ export const wide = (): boolean => broad.matches;
 export const low = (): boolean => short.matches;
 
 let unit = 0;
+const taken = new Map<string, number>();
 addEventListener("resize", () => {
   unit = 0;
+  taken.clear();
 });
 /** `n` steps of sixteen pixels, or of whatever the page is counted in, in pixels. */
 export function rem(n: number): number {
   unit ||= parseFloat(getComputedStyle(document.documentElement).fontSize);
   return n * unit;
+}
+/** How much of that side of the window is the notch's or the bar's, in pixels. */
+export function glass(side: "top" | "bottom"): number {
+  let px = taken.get(side);
+  if (px === undefined) taken.set(side, (px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--${side}`)) || 0));
+  return px;
 }
