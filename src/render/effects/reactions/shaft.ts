@@ -11,8 +11,8 @@ export const SHAFT_REACTIONS: Reactions = {
     particles.spray("silk", 3, e.x, e.y + 0.6, 0, 1, { spread: 1, speed: [1, 6], life: 0.9, size: 0.11, colour: BONE, gravity: -8 });
     particles.spray("spark", 6, e.x, e.y, 0, 1, { spread: 3.1, speed: [4, 12], life: 0.35, size: 0.045, colour: PALE, gravity: 0, drag: 3 });
   },
-  shed(e, { fallingThorns, particles }) {
-    fallingThorns.knock(e.x, e.y, e.side);
+  shed(e, { fallingThorns, particles }, sim) {
+    fallingThorns.knock(e.x, e.y, e.side, sim.floor);
     particles.spray("dust", 6, e.x, e.y, -e.side, 0, { spread: 1, speed: [1, 6], life: 0.7, size: 1, colour: MORTAR, gravity: 0 });
     particles.spray("shard", 5, e.x, e.y, -e.side, 0.3, { spread: 1, speed: [3, 10], life: 0.9, size: 0.1, colour: INK, gravity: -30, drag: 0.5 });
   },

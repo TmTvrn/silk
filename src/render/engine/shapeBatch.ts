@@ -118,6 +118,15 @@ export class ShapeBatch {
     this.put(ax, ay, bx, by, r, r, 5, c, 1, spin, gold, wear, tension);
   }
 
+  /** A paper lantern from its foot to its neck. `yaw` turns it, `lit` is how well it burns, `flare` moves the flame, `load` is how hard it is being pulled. */
+  paper(ax: number, ay: number, bx: number, by: number, r: number, c: Rgb, yaw: number, lit: number, flare: number, load: number): void {
+    this.put(ax, ay, bx, by, r, r, 12, c, 1, yaw, lit, flare, load);
+  }
+  /** A limb wound in silk, `threads` of it to a unit; `turn` is how far round it has gone and `self` the light inside. */
+  wound(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, rim: number, turn: number, self: number, threads: number, alpha = 1): void {
+    this.put(ax, ay, bx, by, ra, rb, 13, c, alpha, rim, turn, self, threads);
+  }
+
   /** Draws them. `far` is how much air there is between them and you. */
   flush(view: Float32Array, px: number, { moon, ambient, fog, low }: Mood, lights: readonly Light[], time: number, far = 0): void {
     if (this.n === 0) return;
