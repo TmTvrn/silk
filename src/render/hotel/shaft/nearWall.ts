@@ -2,7 +2,9 @@
 import type { Job } from "../../../shared/job.ts";
 import type { Relief } from "../../engine/relief.ts";
 import { decorOf } from "../floors/index.ts";
+import { bake } from "../paint/bake.ts";
 import { Pad } from "../paint/pad.ts";
+import { PLAIN } from "../paint/pigments.ts";
 import { STOREY, TILE } from "../paint/sizes.ts";
 import { strand } from "../paint/surfaces.ts";
 import type { Room } from "./rooms.ts";
@@ -14,7 +16,7 @@ const THICK = 3.1;
 
 export function* paintNearWall(floor: number, px: number): Job<Relief> {
   const { course: c, rooms, silk: k } = decorOf(floor);
-  const p = new Pad(WIDTH, TILE, px, 37 + floor * 7, { h: 0.2, a: 0.16, e: 0 }, true);
+  const p = new Pad(WIDTH, TILE, px, 37 + floor * 7, { h: 0.2, a: 0.16, e: 0, t: c.of[0] ?? PLAIN }, true);
   yield;
   for (let f = 0; f < 3; f++) {
     const top = f * STOREY;
@@ -49,7 +51,7 @@ export function* paintNearWall(floor: number, px: number): Job<Relief> {
       const l = xs[i] as number;
       const q = new Path2D();
       q.roundRect(l + 0.03, y + 0.035, (xs[i + 1] as number) - l - 0.06, bh - 0.07, i === 0 ? 0.13 : 0.06);
-      p.fill(q, { h: c.height + (p.rng.next() - 0.5) * c.uneven, a: (i === 0 ? c.tone : c.tone * 0.75) + (p.rng.next() - 0.5) * 0.12, e: 0 });
+      p.fill(q, { h: c.height + (p.rng.next() - 0.5) * c.uneven, a: (i === 0 ? c.tone : c.tone * 0.75) + (p.rng.next() - 0.5) * 0.12, e: 0, t: p.rng.pick(c.of) });
       if (c.rivets) for (const v of [0.25, 0.75]) p.oval(l + 0.25, y + bh * v, 0.07, 0.07, { h: 1, a: 0.42 });
     }
   }
@@ -74,5 +76,5 @@ export function* paintNearWall(floor: number, px: number): Job<Relief> {
   }
   p.M.fillRect(LIP + 0.42, -1, 3, p.uh + 2);
   yield;
-  return yield* p.bake(7);
+  return yield* bake(p, 7);
 }

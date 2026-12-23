@@ -3,6 +3,7 @@ import { Bot } from "../bot/bot.ts";
 import { BOT_SKILLS } from "../bot/skills.ts";
 import type { Climb } from "../save/save.ts";
 import { newClimb } from "../save/save.ts";
+import type { Point } from "../shared/point.ts";
 import type { Sim } from "../sim/sim.ts";
 import type { Dir, Phase } from "../sim/types.ts";
 import type { Game } from "./game.ts";
@@ -61,6 +62,10 @@ export function attach(game: Game): Bot["decide"] {
     },
     draw(): void {
       game.present(0, 1);
+    },
+    /** Where something in the world is in the window, in fractions of it, for a script that wants a closer look. */
+    where(x: number, y: number): Point {
+      return game.scene.camera.project(x, y);
     }
   };
   Object.assign(window, { silk: api });

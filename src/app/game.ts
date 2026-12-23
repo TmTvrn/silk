@@ -269,6 +269,7 @@ export class Game {
     return {
       save,
       playing: () => !this.title,
+      climb: () => progress.climb,
       ease: () => progress.climb.ease,
       resume: () => this.closeMenu(),
       floor: (n) => {

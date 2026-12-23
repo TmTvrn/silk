@@ -1,6 +1,8 @@
 /** Ballroom: damask, and mirrors with nothing in them. */
-import { parcel } from "../paint/ornaments.ts";
+import { parcel } from "../paint/guests.ts";
+import { clutch, hole, perch } from "../paint/homes.ts";
 import type { Pad } from "../paint/pad.ts";
+import { BRASS, IRON, MARBLE_ROSE, SLATE, SOOT } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import type { Picture } from "../paint/stage.ts";
 import { lamp, room, under } from "../paint/stage.ts";
@@ -120,7 +122,7 @@ const back: BackWall = {
         if ((f + (s > 0 ? 1 : 0)) % 2 === 0) p.wash("E", cx + o * 0.62, top + 6, 1.3, 1.9, 1, 0.75);
       }
     }
-    ledge(p, top);
+    ledge(p, top, MARBLE_ROSE);
     // Swags of curtain, looped along the ledge. One has let go.
     for (let i = 0; i < 6; i++) {
       const x = i * 4.8 - 0.4;
@@ -132,12 +134,20 @@ const back: BackWall = {
       for (let k = 0; k < 5; k++) p.at(0, gone ? 0 : k * -0.26, () => p.stroke(drop, 0.34 - k * 0.03, { h: 0.5 + (k % 2) * 0.3, a: 0.27 + (k % 2) * 0.08 }));
     }
   },
-  stains: 14, cracks: 3
+  weather: { stains: 14, cracks: 3, of: SOOT }
 };
 
 export const ballroom: Decor = {
   silk: 0.38, doorSilk: 0.3, cables: true, parcels: true,
   picture, hang, back,
   rooms: [windowed, musicRoom, windowed],
-  course: { rows: 33, bite: 0.5, tone: 0.4, height: 0.6, uneven: 0.16 }
+  course: { of: [MARBLE_ROSE, SLATE], rows: 33, bite: 0.5, tone: 0.4, height: 0.6, uneven: 0.16 },
+  iron: IRON,
+  frame: [MARBLE_ROSE, BRASS],
+  homes: [
+    hole(14.4, 6.1, 0.8), hole(5.8, 20.1, 0.8), hole(23, 33.1, 0.8), hole(9, 11.3, 0.4), hole(19, 24.4, 0.4),
+    clutch(9.1, 27.4, 0.5), clutch(19.4, 1.6, 0.5),
+    perch(14, 13), perch(14, 26)
+  ],
+  life: {}
 };

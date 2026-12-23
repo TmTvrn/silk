@@ -37,6 +37,8 @@ export class Trail {
     const n = this.marks.length;
     const last = this.marks[n - 1];
     const back = this.marks[n - 2];
+    // Nothing has moved: the fight is holding its breath.
+    if (last && distance(x - last.x, y - last.y) < 1e-3) return;
     // The newest goes with you until it is far enough from the one before.
     if (last && back && distance(last.x - back.x, last.y - back.y) < APART) {
       last.x = x;

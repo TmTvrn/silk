@@ -2,11 +2,18 @@ import { clamp, damp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { BODY_SCALE, isHung, isPulling, turnBetween } from "./anatomy.ts";
+import { bearingOf, towardYou } from "./bearing.ts";
+import { pull, springAt } from "./spring.ts";
+
+/** How much of a move her head is left behind by, and the most it can be. */
+const DRAG = 0.4;
+const NECK = 0.24;
 
 /**
  * Where her body is, as drawn: the simulation says where she means to be, and
  * this is all that weight getting there. The more legs she has lost, the more
- * she swings from what is left.
+ * she swings from what is left. Her head comes after her body, and is a while
+ * settling once it has caught up.
  */
 export class Posture {
   /** Her middle. */
@@ -15,23 +22,30 @@ export class Posture {
   /** Which way her head points: 0 is straight down. */
   roll = 0;
   /** How far her head is turned on its neck. */
-  head = 0;
-  sway = 0;
+  readonly head = springAt();
+  /** How far behind the rest of her it is. */
+  readonly nodX = springAt();
+  readonly nodY = springAt();
+  /** The whole of the last leg's worth of swing. */
+  readonly sway = springAt();
   /** How fast she is going up or down the window. */
   vy = 0;
   /** How far she went this frame. */
   readonly moved: Point = { x: 0, y: 0 };
-  private rollV = 0;
-  private bob = 0;
-  private bobV = 0;
-  private swayV = 0;
+  private readonly bob = springAt();
+  private readonly swing = springAt();
+  private readonly leanX = springAt();
+  private readonly leanY = springAt();
+  private readonly leanRoll = springAt();
   private was: Point | null = null;
   private placed = false;
 
   /** A blow, or a landing: up or down, and across. */
   jolt(down: number, across = 0): void {
-    this.bobV -= down;
-    this.swayV += across;
+    this.bob.v -= down;
+    this.sway.v += across;
+    this.nodY.v += down * 0.5;
+    this.head.v += across * 0.4;
   }
 
   /** How fast she is really going, whoever is moving her. Returns true the first time. */
@@ -43,36 +57,59 @@ export class Posture {
     return fresh;
   }
 
-  update(sim: Sim, t: number, dt: number): void {
+  /** `lean` is whatever she is doing with herself while she waits. */
+  update(sim: Sim, t: number, lean: number, dt: number): void {
     const w = sim.weaver;
     const l = sim.larva;
-    const legs = sim.legsLeft;
+    const hung = isHung(w.mode);
+    this.carry(sim, dt);
+    if (hung) {
+      // Your line has her by the front now, and all that weight swings round under it.
+      this.swing.x = this.roll;
+      pull(this.swing, this.roll + turnBetween(this.roll, Math.atan2(l.x - w.x, w.y - l.y)), 4, 0.45, dt);
+      this.roll = this.swing.x;
+    } else {
+      const writhe = w.mode === "bitten" ? Math.sin(t * 15) * 0.1 : 0;
+      const b = bearingOf(sim, t);
+      const [ux, uy] = towardYou(sim);
+      pull(this.leanX, ux * b.toward, b.rate, b.damping, dt);
+      pull(this.leanY, uy * b.toward + b.up, b.rate, b.damping, dt);
+      pull(this.leanRoll, b.roll + lean, b.rate, b.damping, dt);
+      this.roll = w.tilt + this.sway.x * 0.22 + writhe + this.leanRoll.x;
+      this.swing.v = 0;
+    }
+    if (hung) for (const s of [this.leanX, this.leanY, this.leanRoll]) pull(s, 0, 5, 0.8, dt);
+    const shake = w.aimLocked && w.mode === "dropWindup" ? Math.sin(t * 70) * 0.045 : 0;
+    this.moveTo(w.x + this.sway.x + this.leanX.x + shake, w.y + this.bob.x + this.leanY.x);
+    this.follow(dt);
+  }
+
+  /** How she hangs from the legs she has: the heave goes through her, one side and then the other. */
+  private carry(sim: Sim, dt: number): void {
+    const { weaver: w, legsLeft: legs } = sim;
     const pulling = isPulling(sim);
     const few = 1 - Math.max(0, legs - 1) / 7;
     const beat = pulling ? Math.cos(w.stride * Math.PI * 2) : 0;
+    if (isHung(w.mode)) {
+      pull(this.bob, 0, 5, 0.8, dt);
+      pull(this.sway, 0, 5, 0.8, dt);
+      return;
+    }
     const left = [0, 1, 2, 3].filter((i) => (w.legHp[i] as number) > 0).length;
     const lopsided = legs > 0 ? (left * 2 - legs) / legs : 0;
-    // One arm: up on the pull, down again while it lets go to reach.
-    const lurch = legs === 1 && pulling ? -beat * 0.5 : legs === 2 && pulling ? Math.sin(w.stride * Math.PI * 4) * 0.2 : 0;
-    this.bobV += ((lurch - this.bob) * 70 - this.bobV * (9 - 4 * few)) * dt;
-    this.bob += this.bobV * dt;
-    const push = beat * (0.1 + 0.3 * few * few) + lopsided * 0.35 * few;
-    this.swayV += ((push - this.sway) * (46 - 26 * few) - this.swayV * (8 - 5.5 * few)) * dt;
-    this.sway += this.swayV * dt;
-    if (isHung(w.mode)) {
-      this.bob *= Math.exp(-3 * dt);
-      this.sway *= Math.exp(-3 * dt);
-      // Your line has her by the front now, and all that weight swings round under it.
-      const to = turnBetween(this.roll, Math.atan2(l.x - w.x, w.y - l.y));
-      this.rollV += (to * 16 - this.rollV * 3.6) * dt;
-      this.roll += this.rollV * dt;
-    } else {
-      const writhe = w.mode === "bitten" ? Math.sin(t * 15) * 0.1 : 0;
-      this.roll = w.tilt + this.sway * 0.22 + writhe;
-      this.rollV = 0;
-    }
-    const shake = w.aimLocked && w.mode === "dropWindup" ? Math.sin(t * 70) * 0.045 : 0;
-    this.moveTo(w.x + this.sway + shake, w.y + this.bob);
+    // One leg: up on the pull, down again while it lets go to reach. Eight: a sag as the new feet take the weight.
+    const sag = pulling ? -0.09 * Math.max(0, Math.cos((w.stride * 2 - 0.72) * Math.PI * 2)) : 0;
+    const lurch = !pulling ? 0 : legs === 1 ? -beat * 0.5 : legs === 2 ? Math.sin(w.stride * Math.PI * 4) * 0.2 : sag;
+    pull(this.bob, lurch, 8.4, 0.54 - 0.24 * few, dt);
+    pull(this.sway, beat * (0.1 + 0.3 * few * few) + lopsided * 0.35 * few, 6.8 - 2.3 * few, 0.59 - 0.31 * few, dt);
+  }
+
+  private follow(dt: number): void {
+    const { moved, nodX, nodY } = this;
+    nodX.x = clamp(nodX.x - moved.x * DRAG, -NECK, NECK);
+    nodY.x = clamp(nodY.x - moved.y * DRAG, -NECK, NECK);
+    pull(nodX, 0, 15, 0.42, dt);
+    pull(nodY, 0, 17, 0.36, dt);
   }
 
   private moveTo(x: number, y: number): void {
@@ -91,9 +128,12 @@ export class Posture {
   }
   /** A point on her head. */
   onHead(lx: number, ly: number): [number, number] {
-    const c = Math.cos(this.head);
-    const s = Math.sin(this.head);
+    const c = Math.cos(this.head.x);
+    const s = Math.sin(this.head.x);
     const y = ly - 0.66;
-    return this.onBody(lx * c + y * s, 0.66 + y * c - lx * s);
+    const p = this.onBody(lx * c + y * s, 0.66 + y * c - lx * s);
+    p[0] += this.nodX.x;
+    p[1] += this.nodY.x;
+    return p;
   }
 }

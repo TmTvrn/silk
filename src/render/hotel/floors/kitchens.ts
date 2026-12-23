@@ -1,6 +1,8 @@
 /** Kitchens: greasy tile, extractor fans with the ranges still lit behind them, copper. */
 import { pot, sheet, shine } from "../paint/ornaments.ts";
+import { clutch, hole, perch } from "../paint/homes.ts";
 import type { Pad } from "../paint/pad.ts";
+import { COPPER, IRON, RUST, SOOT, VERDIGRIS, ZINC } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX, DARK } from "../paint/sizes.ts";
 import type { Picture } from "../paint/stage.ts";
 import { lamp, room, under } from "../paint/stage.ts";
@@ -104,12 +106,20 @@ const back: BackWall = {
       if (Math.abs(px - x) > 1.6) pot(p, px, top + 1.2, r, pan);
     }
   },
-  stains: 40, cracks: 3
+  weather: { stains: 40, cracks: 3, of: RUST }
 };
 
 export const kitchens: Decor = {
   silk: 0.26, doorSilk: 0.15, cables: true, parcels: false,
   picture, hang, back,
   rooms: [scullery, shelves(true), scullery],
-  course: { rows: 52, bite: 0.6, tone: 0.42, height: 0.66, uneven: 0.12 }
+  course: { of: [SOOT, COPPER, VERDIGRIS], rows: 52, bite: 0.6, tone: 0.42, height: 0.66, uneven: 0.12 },
+  iron: IRON,
+  frame: [ZINC, COPPER],
+  homes: [
+    hole(18.9, 8.6, 0.55), hole(9.2, 17.6, 0.5), hole(18.2, 35.4, 0.6), hole(20.4, 22.6, 0.4),
+    clutch(21.3, 3.3, 0.6), clutch(6, 37.2, 0.6),
+    perch(17, 13), perch(14, 26)
+  ],
+  life: {}
 };

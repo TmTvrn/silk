@@ -1,0 +1,39 @@
+/* ── Who made it, and who got out ───────────────────────────────────── */
+#menu .drift { flex: 1 1 auto; min-height: 0; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+#menu .page:has(.drift) { overflow: hidden; }
+#menu .roll { text-align: center; padding: 0 8px; font-size: 19px; line-height: 1.7; animation: drift var(--long, 30s) linear infinite; }
+@keyframes drift { from { transform: translateY(min(24vh, 200px)); } to { transform: translateY(-100%); } }
+#menu .roll .title { line-height: 0; margin-bottom: 26px; }
+#menu .word { width: 190px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.word .stroke { stroke: var(--bone); stroke-width: 2.6; stroke-dasharray: 1; animation: write 1.9s 0.25s cubic-bezier(0.5, 0.1, 0.4, 1) backwards; }
+.word .gleam { stroke: #fff; stroke-width: 2.6; stroke-dasharray: 0.07 1.2; stroke-dashoffset: 0.08; animation: gleam 6s 2.4s linear infinite; }
+.word .dot { fill: var(--pale); filter: drop-shadow(0 0 5px #ffe9c4); animation: kindle-dot 0.5s 2s backwards; }
+@keyframes write { from { stroke-dashoffset: 1; } }
+@keyframes gleam { 0% { stroke-dashoffset: 0.08; } 45%, 100% { stroke-dashoffset: -1.1; } }
+@keyframes kindle-dot { from { opacity: 0; } }
+#menu .roll .head { margin: 2.2em 0 0.3em; color: #b9ae9c; font-size: 15px; letter-spacing: 0.16em; }
+#menu .roll .head::before { content: ""; display: block; width: 74px; height: 1px; margin: 0 auto 1.3em; background: linear-gradient(90deg, transparent, var(--brass), transparent); }
+#menu .roll .hers { font-size: 23px; }
+#menu .roll .them { position: relative; font: italic 400 22px/1.3 var(--hers); letter-spacing: 0; margin: 0 auto 1.05em; max-width: 14em; text-wrap: balance; }
+
+.moth { width: 20px; height: 16px; overflow: visible; }
+.moth path { fill: #eec894; stroke: none; }
+.moth .body { fill: none; stroke: #5b4128; stroke-width: 1; stroke-linecap: round; }
+.moth :is(.left, .right) { transform-origin: 10px 8px; animation: beat 0.34s ease-in-out infinite alternate; animation-delay: calc(var(--n, 0) * -73ms); }
+@keyframes beat { to { transform: scaleX(0.34); } }
+#menu .them .moth { display: block; margin: 0 auto 2px; transform: rotate(calc((var(--n) * 37 - 20) * 1deg)); transform: rotate(calc(mod(var(--n) * 37, 50) * 1deg - 25deg)); }
+
+#menu .links { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+#menu .links :is(a, button) { display: grid; place-items: center; min-width: min(88px, 24vw); padding: 3px 8px 0; font-size: clamp(16px, 4.7vw, 18px); white-space: nowrap; }
+
+/* After an ending there is no plate, only the picture, and names going up past it. */
+#menu.over { background: linear-gradient(#05060978, #0506093d 40%, #050609b8); transition-duration: 1.4s; }
+#menu.over .plate { animation: none; transform: none; }
+#menu.over :is(.metal, .sheen, .dial, .cord, .crest) { display: none; }
+#menu.over .plate { height: 100%; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 0 16px 10px; }
+#menu.over .page { grid-area: 1 / 1; }
+#menu.over .roll { text-shadow: 0 0 14px #000, 0 1px 3px #000c; }
+/* The hand goes from the lobby to the roof while they do. */
+#menu[data-page="credits"] .needle { transition: transform var(--long, 40s) linear 0.4s; }
+#menu[data-page="credits"] .lamp .halo { opacity: 0; }
+#menu[data-page="credits"] .lamp .glass { fill: #20262a; }

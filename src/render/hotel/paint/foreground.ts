@@ -1,5 +1,6 @@
 import { runJob } from "../../../shared/job.ts";
 import type { Relief } from "../../engine/relief.ts";
+import { bake } from "./bake.ts";
 import { Pad } from "./pad.ts";
 import { strand } from "./surfaces.ts";
 
@@ -12,7 +13,7 @@ export function paintForeground(px: number): Relief {
     p.line([[-1, 44], [27, 47.5]], 0.8, { h: 0.2, a: 0.05 }, 0.7);
     strand(p, -1, 12, 27, 7, 4, 0.12, 0.16);
   });
-  const r = runJob(p.bake(0));
+  const r = runJob(bake(p, 0, 0));
   // Cheap separable blur on coverage: these are far inside the focal plane.
   const { cols: w, rows: h, data } = r;
   const rad = Math.round(px * 0.22);
