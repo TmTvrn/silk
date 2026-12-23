@@ -1,6 +1,7 @@
 /** Somebody has lifted his hat to it. It has no hat, but it knows what one does. */
 import { ease } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
+import type { Sim } from "../../sim/sim.ts";
 
 /** Seconds from noticing to looking away again. */
 const TAKES = 1.7;
@@ -60,4 +61,11 @@ export class Manners {
   get pleased(): boolean {
     return this.t > 0.52 && this.t < 1.3;
   }
+}
+
+/** Whether it has a moment to itself: holding on or hanging, with nothing pulling at it and nothing on its way. */
+export function isStill(sim: Sim, effort: number): boolean {
+  const { larva: l } = sim;
+  if (sim.act !== "fight" || sim.windingUp || sim.bolts.length > 0 || l.slime > 0 || l.moult > 0) return false;
+  return l.state === "cling" ? effort < 0.7 : l.state === "air" && Math.abs(l.vx) < 5;
 }

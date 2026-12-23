@@ -3,7 +3,7 @@
  * for your line and feet for the wall, a mind of its own, and whatever it
  * happens to be covered in.
  */
-import { clamp, clamp01, damp, distance, ease, lerp } from "../../shared/math.ts";
+import { clamp, clamp01, damp, distance, ease } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import { Spring } from "../../shared/spring.ts";
 import type { Sim } from "../../sim/sim.ts";
@@ -13,14 +13,14 @@ import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { GOLD, PALE } from "../palette.ts";
 import type { Pose, Skin } from "./anatomy.ts";
-import { OPENS, SEGMENTS, SKINS, radiusAt, shedding, strainOf } from "./anatomy.ts";
+import { OPENS, SEGMENTS, radiusAt, shedding, strainOf } from "./anatomy.ts";
 import { Arms } from "./arms.ts";
 import type { Bearing } from "./bearing.ts";
 import { Body } from "./body.ts";
 import { Face } from "./face.ts";
 import { Feet } from "./feet.ts";
-import { Husk } from "./husk.ts";
-import { Manners } from "./manners.ts";
+import { Growth } from "./growth.ts";
+import { Manners, isStill } from "./manners.ts";
 import { drawBuds, drawInside, drawMarks, drawSplit } from "./markings.ts";
 import { Mind } from "./mind.ts";
 import { Pastimes } from "./pastimes.ts";
@@ -33,12 +33,11 @@ import { ZipThread } from "./zipThread.ts";
 const LEAN = 0.2;
 
 export class LarvaRig implements Pose {
-  skin: Skin = SKINS[0] as Skin;
-  instar = 0;
   dark = 0;
   /** Where your line comes to it. */
   readonly hold: Point = { x: 0, y: 0 };
   private readonly body = new Body();
+  private readonly growth = new Growth();
   private readonly arms = new Arms();
   private readonly feet = new Feet();
   private readonly horn = new Horn();
@@ -50,7 +49,6 @@ export class LarvaRig implements Pose {
   private readonly turn = new Spring(9, 0.8);
   private readonly leanX = new Spring(20, 0.7);
   private readonly leanY = new Spring(20, 0.7);
-  private husk: Husk | null = null;
   private t = 0;
   private pain = 0;
   private side = 1;
@@ -60,6 +58,12 @@ export class LarvaRig implements Pose {
 
   constructor(x: number, y: number) {
     this.place(x, y);
+  }
+  get skin(): Skin {
+    return this.growth.skin;
+  }
+  get instar(): number {
+    return this.growth.instar;
   }
   get segments(): readonly Point[] {
     return this.body.shown;
@@ -82,7 +86,7 @@ export class LarvaRig implements Pose {
     this.zip.clear();
     this.mind.clear();
     this.manners.clear();
-    this.husk = null;
+    this.growth.clear();
     this.dark = this.pain = this.effort = 0;
     for (const spring of [this.turn, this.leanX, this.leanY]) spring.set(0);
     this.hold.x = x;
@@ -123,7 +127,7 @@ export class LarvaRig implements Pose {
     const l = sim.larva;
     this.t += dt;
     this.pain = Math.max(0, this.pain - dt * 3.4);
-    this.grow(l, dt);
+    this.growth.update(l, this, dt);
     this.zip.update(l, dt);
     this.dark = sim.kept && sim.act === "won" ? Math.min(1, this.dark + dt / 5) : 0;
     const waiting = sim.phase === "rest" && sim.act === "fight" && sim.weaver.mode === "perch" && l.state === "air" && l.moult <= 0;
@@ -195,24 +199,6 @@ export class LarvaRig implements Pose {
     if (Math.abs(this.turn.at) > Math.PI * 2) this.turn.at -= Math.sign(this.turn.at) * Math.PI * 2;
   }
 
-  /** Into the next skin, and out of the last. Until the old one splits you are still the old size. */
-  private grow(l: Larva, dt: number): void {
-    const shed = shedding(l);
-    const instar = shed < OPENS ? Math.max(0, l.instar - 1) : l.instar;
-    if (instar !== this.instar && shed >= OPENS && shed < 1) this.husk = new Husk(this);
-    this.instar = instar;
-    const from = this.skin;
-    const to = SKINS[instar] as Skin;
-    if (from !== to) {
-      const k = damp(shed < 1 ? 4 : 30, dt);
-      this.skin = Math.abs(from.gap - to.gap) + Math.abs(from.fat - to.fat) < 1e-4 ? to : {
-        gap: lerp(from.gap, to.gap, k), fat: lerp(from.fat, to.fat, k), head: lerp(from.head, to.head, k),
-        tint: mix3(from.tint, to.tint, k), dusk: mix3(from.dusk, to.dusk, k)
-      };
-    }
-    if (this.husk && !this.husk.step(shed, this.segments, dt)) this.husk = null;
-  }
-
   // ── Drawing it ──────────────────────────────────────────────────────────
 
   draw(s: ShapeBatch, sim: Sim, time: number): void {
@@ -232,7 +218,7 @@ export class LarvaRig implements Pose {
     drawMarks(s, this, c.charge, c.strain, c.clear, time);
     if (!bound) feet.draw(s, sim, this, true, t);
     if (l.moult > 0 && c.shed < OPENS + 0.12) drawSplit(s, this, c.shed);
-    this.husk?.draw(s, c.shed);
+    this.growth.drawHusk(s, c.shed);
     if (l.slime > 0) drawSlimeCoat(s, this, l, time);
     if (!bound) arms.draw(s, this, mix3(tintAt(this, 0, c), this.skin.dusk, 0.3));
     face.draw(s, this, this.mind, l.moult > 0 && c.shed > 0.62 ? 1 : 0);
@@ -245,7 +231,7 @@ export class LarvaRig implements Pose {
     c.strain = strainOf(l);
     c.pain = this.pain;
     c.charge = l.state === "cling" ? Math.max(0, (l.tension - 0.45) / 0.55) : l.state === "fling" || l.state === "soar" ? Math.min(1, l.power) : 0;
-    c.clear = clamp01(this.instar - 2) * (1 - ease(this.dark * 1.6)) * (this.husk && c.shed < 1 ? c.shed : 1);
+    c.clear = clamp01(this.instar - 2) * (1 - ease(this.dark * 1.6)) * (this.growth.trailing && c.shed < 1 ? c.shed : 1);
     const spared = l.invulnerable > 0 && l.hp > 0 && this.pain <= 0.3 && sim.act === "fight" && sim.stats.hurts > 0 && l.invulnerable < 1.2 && l.state !== "bite";
     c.faint = spared ? 0.8 + 0.2 * Math.sin(time * 16) : 1;
     return c;
@@ -261,13 +247,6 @@ export class LarvaRig implements Pose {
       s.shade(a.x, a.y, radiusAt(this, i) + 0.27, 0.5, [0.006, 0.008, 0.012]);
     }
   }
-}
-
-/** Whether it has a moment to itself: holding on or hanging, with nothing pulling at it and nothing on its way. */
-function isStill(sim: Sim, effort: number): boolean {
-  const { larva: l } = sim;
-  if (sim.act !== "fight" || sim.windingUp || sim.bolts.length > 0 || l.slime > 0 || l.moult > 0) return false;
-  return l.state === "cling" ? effort < 0.7 : l.state === "air" && Math.abs(l.vx) < 5;
 }
 
 /** Where the head is this frame. */
