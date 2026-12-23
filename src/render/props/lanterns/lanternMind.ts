@@ -9,6 +9,9 @@ import { pull, spring } from "../spring.ts";
 /** Seconds before it can look you in the eye again. */
 const SULKS = 1.2;
 
+/** Seconds into going out. */
+const PATS = [1.2, 1.55, 1.9];
+
 /** A lantern grub: too fat to fly, and flying. What it thinks of being held, and how its body takes the weight. */
 export class LanternMind {
   readonly id: number;
@@ -126,7 +129,7 @@ export class LanternMind {
     this.gutter = Math.max(0, this.gutter - dt * 2.6);
     // It sinks; three pats, and a little more each time; and then it catches.
     const out = this.fading.part(0.1, 2.15, 0.6);
-    for (const at of [1.2, 1.55, 1.9]) if (this.fading.hits(at, dt)) this.squash.v -= 2.6;
+    for (const at of PATS) if (this.fading.hits(at, dt)) this.squash.v -= 2.6;
     if (this.fading.hits(2.2, dt)) {
       this.squash.v += 4.5;
       this.lit = 1.25;

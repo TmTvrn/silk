@@ -14,6 +14,9 @@ const CLIMB = 3.1;
 /** Those who still ask to be picked up. */
 const HOPEFUL: readonly Temper[] = ["nosy", "mimic", "climber", "dancer"];
 
+/** Seconds into asking. */
+const JUMPS = [1.1, 1.5, 1.9];
+
 /** One of her young: what it is up to, and how its body takes it. The game has where it hangs; none of this moves that. */
 export class BroodMind {
   readonly id: number;
@@ -167,7 +170,7 @@ export class BroodMind {
     if (up.t <= 0) return;
     if (up.hits(0, now.dt)) this.round = now.herX < b.x ? -1 : 1;
     // Three little jumps, as if that would do it.
-    for (const at of [1.1, 1.5, 1.9]) if (up.hits(at, now.dt)) this.bob.v += 2.1;
+    for (const at of JUMPS) if (up.hits(at, now.dt)) this.bob.v += 2.1;
     if (up.hits(3, now.dt)) this.bob.v -= 0.9;
     if (up.t < 2.7) this.face(now.herX - b.x, now.herY - b.y);
     else this.face(0, -1);

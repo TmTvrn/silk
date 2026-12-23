@@ -15,6 +15,10 @@ const GILT: Rgb = [0.1, 0.066, 0.036];
 const CRYSTAL: Rgb = [0.24, 0.2, 0.23];
 const WAX: Rgb = [BONE[0] * 0.42, BONE[1] * 0.4, BONE[2] * 0.4];
 
+const FOLDS = [-0.23, -0.05, 0.16];
+/** The towel being drawn: where it hangs, how it leans, and how the air has it. */
+const fall = { u: 0, lean: 0, lift: 0 };
+
 /** Lobby: a joist, riveted, with the scrollwork still on it and a length of the velvet rope they kept people back with. */
 export function joist(w: Span): void {
   const { s, at } = w;
@@ -75,23 +79,29 @@ export function curtainPole(w: Span): void {
 /** It swings from the top, and the hem comes after. */
 function drawTowel(w: Span, u: number, i: number): void {
   const { s, at } = w;
-  const top = w.hang(i, true);
+  fall.u = u;
+  fall.lean = Math.sin(w.hang(i, true));
+  fall.lift = w.light.v * 0.05 + Math.sin(w.clock * 1.6 + i) * 0.04 * w.sway;
   const long = 0.62 + quirk(w.id, i + 9) * 0.34;
-  const over = (v: number): number => Math.sin(top) * v + (w.light.v * 0.05 + Math.sin(w.clock * 1.6 + i) * 0.04 * w.sway) * v * v;
-  const drop = (o: number, from: number, to: number, r0: number, r1: number, c: Rgb): void => {
-    at.line(s, u + o + over(from), -0.1 - from, u + o * 1.06 + over(to), -0.1 - to, r0, r1, c, 1);
-  };
   // Wide strips laid edge to edge, the hem in points where it has gone.
   for (let k = -2; k <= 2; k++) {
     const l = long * (0.94 + 0.12 * quirk(w.id, i * 5 + k + 200));
-    drop(k * 0.15, 0, l * 0.5, 0.095, 0.1, SHEET);
-    drop(k * 0.15, l * 0.5, l, 0.1, 0.075, SHEET);
-    drop(k * 0.15 + 0.03, l * 0.9, l + 0.2 * quirk(w.id, i * 9 + k), 0.06, 0.008, SHEET);
+    drawFall(w, k * 0.15, 0, l * 0.5, 0.095, 0.1, SHEET);
+    drawFall(w, k * 0.15, l * 0.5, l, 0.1, 0.075, SHEET);
+    drawFall(w, k * 0.15 + 0.03, l * 0.9, l + 0.2 * quirk(w.id, i * 9 + k), 0.06, 0.008, SHEET);
   }
   // Folds, a stripe for the hotel, and the light on the edge of it.
-  for (const o of [-0.23, -0.05, 0.16]) drop(o, 0.05, long * 0.92, 0.022, 0.05, SHADOW);
-  drop(-0.33, 0.04, long * 0.9, 0.014, 0.012, HEM);
-  at.line(s, u - 0.36 + over(long * 0.72), -0.1 - long * 0.72, u + 0.36 + over(long * 0.72), -0.1 - long * 0.72, 0.026, 0.026, HEM, 0.5);
+  for (const o of FOLDS) drawFall(w, o, 0.05, long * 0.92, 0.022, 0.05, SHADOW);
+  drawFall(w, -0.33, 0.04, long * 0.9, 0.014, 0.012, HEM);
+  const v = long * 0.72;
+  const x = u + fall.lean * v + fall.lift * v * v;
+  at.line(s, x - 0.36, -0.1 - v, x + 0.36, -0.1 - v, 0.026, 0.026, HEM, 0.5);
+}
+
+/** A strip of the towel in hand, `o` along from its middle, between two depths. */
+function drawFall(w: Span, o: number, from: number, to: number, r0: number, r1: number, c: Rgb): void {
+  const { u, lean, lift } = fall;
+  w.at.line(w.s, u + o + lean * from + lift * from * from, -0.1 - from, u + o * 1.06 + lean * to + lift * to * to, -0.1 - to, r0, r1, c, 1);
 }
 
 /** Kitchens: a rail, and what they hung on it. */
