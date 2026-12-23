@@ -42,7 +42,7 @@ export const nursery: Life = {
     // Whoever they were left on for sleeps slowly.
     for (let k = -1; k <= 1; k++) if ((k + f + 4) % 3 === 0) {
       const b = Math.sin(t * 0.8 + id * 2.3);
-      s.glow(k * 5.6, top - 7.9, 2.6, mood.warm, (0.13 + 0.035 * b * calm) * mood.lamps);
+      s.glow(k * 5.6, top - 7.9, 2.6, mood.warm, (0.1 + 0.03 * b * calm) * mood.lamps);
     }
     // One of the paper ones comes off its string.
     const u = habit(t, 31, 10, id * 0.53);

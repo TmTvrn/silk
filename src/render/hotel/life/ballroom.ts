@@ -30,7 +30,7 @@ export const ballroom: Life = {
   wall(m, top, f, id) {
     const { s, t, calm } = m;
     // Two on each side; the same ones have been lit for a very long time.
-    for (const side of [-1, 1]) if ((f + (side > 0 ? 1 : 0)) % 2 === 0) for (const o of [-1, 1]) flame(m, side * 5 + o * 0.62, top - 6.1, 0.12, id * 7 + side + o * 2, 0.8);
+    for (const side of [-1, 1]) if ((f + (side > 0 ? 1 : 0)) % 2 === 0) for (const o of [-1, 1]) flame(m, side * 5 + o * 0.62, top - 6.1, 0.12, id * 7 + side + o * 2, 0.6);
 
     // They are not in the room. They are only in the glass.
     const u = habit(t, 24, 9, id * 0.41);

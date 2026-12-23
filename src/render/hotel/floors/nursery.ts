@@ -64,7 +64,7 @@ const back: BackWall = {
         for (const o of [-1.2, 1.2]) p.line([[x + o, foot - 5], [x, top + 3]], 0.035, { h: 1, a: 0.7, t: SILK }, 0.8);
         cradle(p, x, foot - 5, 1.25, 0.54);
         p.oval(x, foot - 4.86, 0.8, 0.16, { h: 0.9, a: 0.5, t: SHELL });
-        if (lit) p.wash("E", x, foot - 5.3, 0.9, 0.5, 1, 0.6);
+        if (lit) p.wash("E", x, foot - 5.3, 0.9, 0.5, 1, 0.44);
       });
       // Its number, on a card.
       p.rect(x - 0.3, foot - 3.2, 0.6, 0.4, { h: 0.9, a: 0.6, t: LINEN });

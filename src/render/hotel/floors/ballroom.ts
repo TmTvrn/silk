@@ -110,7 +110,7 @@ const back: BackWall = {
       for (const o of [-1, 1]) {
         p.line([[cx, top + 7.6], [cx + o * 0.5, top + 7.9], [cx + o * 0.62, top + 7]], 0.12, { h: 1, a: 0.62, t: GILT });
         p.rect(cx + o * 0.62 - 0.1, top + 6.2 + (lit ? 0 : 0.3), 0.2, lit ? 0.8 : 0.5, { h: 0.9, a: 0.56, t: LINEN });
-        if (lit) p.wash("E", cx + o * 0.62, top + 6, 1.3, 1.9, 1, 0.75);
+        if (lit) p.wash("E", cx + o * 0.62, top + 6, 1.3, 1.9, 1, 0.5);
         // The wallpaper over a candle is always black.
         p.wash("C", cx + o * 0.62, top + 4.7, 0.5, 1.5, 0, 0.6);
       }
