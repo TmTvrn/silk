@@ -1479,6 +1479,15 @@ export class Sim {
       this.events.push({ k: "lift", on: false });
       return;
     }
+    // Whatever it meets on the way, it goes through.
+    const passed = <T extends { y: number }>(xs: T[]): T[] => (xs.some((x) => x.y < n.y) ? xs.filter((x) => x.y >= n.y) : xs);
+    for (const b of this.spars) if (b.y < n.y) this.events.push({ k: "crush", x: Math.max(-8, Math.min(8, (b.x0 + b.x1) / 2)), y: n.y });
+    this.spars = passed(this.spars);
+    this.thorns = passed(this.thorns);
+    this.patches = passed(this.patches);
+    this.cocoons = passed(this.cocoons);
+    this.brood = passed(this.brood);
+    this.lanterns = this.lanterns.filter((b) => b.y >= n.y || b.id === l.on);
     if (l.state === "dead" || l.state === "soar" || n.y < l.y - LARVA.R - LIFT.REACH) return;
     if (this.shield() || this.hurt("lift")) {
       l.vy = 17;

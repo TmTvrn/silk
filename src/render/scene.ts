@@ -399,6 +399,13 @@ export class Scene {
         for (const o of [-1, 1]) fx.spray("spark", 6, o * 9.7, e.y, -o, 0.2, 1, 3, 12, 0.4, 0.05, PALE, -8, 2);
         this.shake(0.2);
         break;
+      case "crush":
+        this.shake(0.5);
+        for (let i = -3; i <= 3; i++) {
+          fx.spray("shard", 2, e.x + i * 1.2, e.y, 0, 1, 1.4, 6, 18, 0.9, 0.16, INK, -34);
+          fx.spray("spark", 2, e.x + i * 1.2, e.y, 0, 1, 1.2, 8, 20, 0.5, 0.06, RED, -30, 2);
+        }
+        break;
       case "tear":
         this.light(e.x, e.y, 6, 1.2, PALE);
         this.kick(e.x, e.y, 0.35);

@@ -172,7 +172,7 @@ export const SPAR = {
 /** Her web: the gap she leaves, how long before it can hurt, and what tearing it leaves of your speed. */
 export const WEB = { GAP: 6.4, SET: 0.3, TORN: 0.55, APART: 11 } as const;
 /** The lift: where it starts from, the furthest behind it ever is, and how it takes a knock. */
-export const LIFT = { FROM: -36, BEHIND: -22, EASE: 7, STALL: 1.5, REACH: 0.7 } as const;
+export const LIFT = { FROM: -36, BEHIND: -19, EASE: 7, STALL: 1.5, REACH: 0.7 } as const;
 export const COCOON = { R: 1.45 } as const;
 
 /** Holding a direction as you hit her sinks your teeth in. */
