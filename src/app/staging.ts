@@ -16,7 +16,7 @@ export function besideYou({ act, larva: l }: Sim, camera: Camera): PromptPlace {
 }
 
 /** How far she reaches over and under herself, not counting her legs. */
-const HER = { ABOVE: 6.6, BELOW: 4.1, HANGING: 9.4 } as const;
+const HER = { ABOVE: 7.7, BELOW: 4.1, HANGING: 9.4 } as const;
 
 /** Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame. */
 export function besideHer({ act, weaver: w }: Sim, camera: Camera, word: number | null): Staging {

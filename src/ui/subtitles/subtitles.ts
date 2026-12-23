@@ -146,8 +146,8 @@ export class Subtitles {
 
   private start(text: string, { her, wall, ending }: Staging): void {
     const el = node("p", "hers");
-    // On the side that has the room when she begins.
-    const side = ending === null && roomy(wall) ? (her.x < 0.5 ? 1 : -1) : 0;
+    // On the side that has the room when she begins. When she is in the middle, that is the left: the signs hang on the right.
+    const side = ending === null && roomy(wall) ? (her.x < 0.48 ? 1 : -1) : 0;
     if (side) {
       el.classList.add(side < 0 ? "left" : "right");
       el.style.maxWidth = `${Math.round(wall - GAP * 2)}px`;

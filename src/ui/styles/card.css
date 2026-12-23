@@ -11,7 +11,7 @@
 #card .mark { line-height: 0; }
 #card .line { font-size: clamp(18px, 2.7vh, 24px); line-height: 1.38; max-width: 21em; color: #ded3c2; animation: arrive 0.36s 0.16s var(--out) backwards; }
 #card .act { margin-top: 1.1em; color: var(--gold); font-weight: 400; letter-spacing: 0.08em; animation: arrive 0.36s 0.28s var(--out) backwards, breathe 2.8s 1.2s ease-in-out infinite; }
-@keyframes breathe { 50% { opacity: 0.55; } }
+@keyframes breathe { 50% { opacity: 0.7; } }
 
 .breath { animation: breath 0.42s ease-out backwards; }
 @keyframes breath { from { opacity: 0; filter: blur(5px); } }
@@ -47,15 +47,21 @@
 #card.low .small { margin-top: 0.9em; }
 #card.low .act { margin-top: 0.6em; }
 
-/* On its side a phone has no room underneath, and plenty beside. */
-@media (max-height: 500px) and (min-aspect-ratio: 3/2) {
-  #card.end { place-content: center start; justify-items: start; text-align: left; right: auto; width: 46vw; padding: 0 12vw 0 max(20px, var(--left)); background: linear-gradient(90deg, #040508d9, #040508a8 52%, transparent); }
-  #card.end .big { font-size: 29px; }
-  #card.end .line { font-size: 17px; }
-  #card.end .small { display: grid; justify-items: start; font-size: 14px; margin-top: 1em; }
-  #card.end .small span { padding: 0; }
-  #card.end .small span + span { box-shadow: none; }
-  #card.end .note { font-size: 14px; }
-  #card.end .act { margin-top: 0.8em; }
-  .days, .wound { width: 170px; margin-bottom: 8px; }
+/* A window on its side has a dark room to put them in, and the picture is left alone. */
+@media (min-aspect-ratio: 3/2) {
+  #card.end { place-content: center start; justify-items: start; text-align: left; right: auto; width: calc(var(--wall, 32vw) + 14vw); padding: 0 14vw 0 max(2.4vw, 18px, var(--left)); background: linear-gradient(90deg, #040508e0, #040508b8 56%, transparent); }
+  #card.end .big { font-size: clamp(34px, min(4.9vw, 9.4vh), 92px); line-height: 1.06; letter-spacing: 0.03em; }
+  #card.low .big { font-size: clamp(27px, 3.3vw, 62px); white-space: nowrap; }
+  #card.end .line { font-size: clamp(16px, 1.75vw, 30px); }
+  #card.end .small { display: grid; gap: 5px; font-size: clamp(14px, 1.35vw, 20px); margin-top: 1.5em; }
+  #card.end .small span { padding: 0; flex-basis: auto; box-shadow: none; }
+  #card.end .note { font-size: clamp(14px, 1.35vw, 20px); margin-top: 1em; }
+  #card.end .act { margin-top: 1em; }
+  .days, .wound { width: clamp(168px, 17.5vw, 300px); margin-bottom: 12px; }
+}
+@media (min-aspect-ratio: 3/2) and (max-height: 500px) {
+  #card.end .small { gap: 2px; margin-top: 0.9em; }
+  #card.end .note { margin-top: 0.7em; }
+  #card.end .act { margin-top: 0.7em; }
+  .days, .wound { margin-bottom: 7px; }
 }

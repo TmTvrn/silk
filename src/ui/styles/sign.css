@@ -74,14 +74,19 @@
 #sign.done .cut { stroke: #ffd49a; }
 @keyframes struck { 0% { opacity: 0; transform: scale(1.7); } 35% { opacity: 1; transform: scale(0.94); } 60% { transform: scale(1.03); } }
 
-@media (max-height: 560px) {
-  #sign { bottom: 50px; }
-  #sign .big { font-size: clamp(30px, 9.4vh, 40px); }
+/* A window on its side has little room under the landing, and a whole dark room next to it. */
+@media (min-aspect-ratio: 3/2) {
+  #sign { left: auto; width: var(--wall, 40vw); bottom: 21vh; padding: 0 max(12px, var(--right)) 0 12px; }
+  #sign::before { inset: -40px 0 -36px; }
+  #sign .big { font-size: clamp(27px, min(8.6vh, 4.6vw), 78px); }
+  #sign .mark { margin-bottom: 14px; }
+  #sign .lamps { margin-top: 10px; }
+  .strung { width: min(clamp(190px, 32vh, 290px), 100%); }
+}
+@media (min-aspect-ratio: 3/2) and (max-height: 560px) {
   #sign .line { font-size: 16px; }
-  #sign .over { font-size: 12px; }
-  #sign .mark { display: none; }
-  #sign.done .mark { display: block; }
-  #sign .lamps { margin-top: 0; }
-  .strung { width: 190px; }
-  #sign.gold .big { font-size: 27px; }
+  #sign .over { font-size: 13px; }
+  #sign .mark { margin-bottom: 9px; }
+  #sign .lamps { margin-top: 5px; }
+  #sign.gold .big { font-size: 26px; }
 }
