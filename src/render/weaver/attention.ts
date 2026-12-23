@@ -13,7 +13,7 @@ import { pull } from "./spring.ts";
 import type { Temper } from "./temper.ts";
 
 /** Modes in which her mind can wander. */
-const CALM = new Set(["perch", "prowl", "shift", "sleep"]);
+const CALM = new Set(["perch", "prowl", "shift", "sleep", "hang"]);
 
 export class Attention {
   /** Where her eyes are pointed, in the shaft. */
@@ -56,6 +56,8 @@ export class Attention {
     this.away = 0.5 + Math.random() * (w.mode === "perch" ? 1.1 : 0.4);
     this.there.x = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 4);
     this.there.y = -5 + Math.random() * 12;
+    // Hanging there, there is only you, and the light behind you that she was so afraid of.
+    if (w.mode === "hang") Object.assign(this.there, { x: 0, y: 22 });
   }
 
   private turn(posture: Posture, sim: Sim, temper: Temper, t: number): number {

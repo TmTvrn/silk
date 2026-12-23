@@ -1,0 +1,71 @@
+/**
+ * You put her away as she did the others: from the feet up, round and round, and
+ * then hung where you can see her. It never quite hides who it was.
+ */
+import { clamp01, ease, lerp } from "../../shared/math.ts";
+import type { Rgb } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { BONE } from "../palette.ts";
+
+/** When you begin on her, when you have finished, and when she is where she will stay. */
+const WRAP = [6.2, 9.4, 11.6] as const;
+/** She is all silk by now: there is nothing of her left to draw. */
+export const shrouded = (t: number): boolean => t > WRAP[1];
+
+const SILK: Rgb = [1.1, 1.02, 0.92];
+/** The shape of her, in a few pieces, from the spinnerets to the top of her head: from how far up, how wide, to where, how wide. */
+const HER = [[-5.7, 0.4, -4.5, 1.3], [-3.95, 1.86, -2.75, 2.12], [-0.9, 1.46, 0.45, 1.5], [1.3, 1.16, 3.3, 0.3]] as const;
+/** What is left of eight legs, on either side. */
+const STUMPS = [-0.85, -0.3, 0.25, 0.75] as const;
+const FOOT = -6;
+const TOP = 3.6;
+
+/** (wx, wy) is where she was when you began, `roof` what she hangs from after, (handX, handY) where the thread comes from. */
+export function drawShroud(s: ShapeBatch, t: number, clock: number, wx: number, wy: number, roof: number, handX: number, handY: number): void {
+  const k = clamp01((t - WRAP[0]) / (WRAP[1] - WRAP[0]));
+  if (k <= 0) return;
+  const aside = ease((t - WRAP[1]) / (WRAP[2] - WRAP[1]));
+  const late = Math.max(0, t - WRAP[2]);
+  const swing = aside * (Math.sin((t - WRAP[1]) * 1.5) * 0.09 * Math.exp(-late * 0.35) + Math.sin(clock * 0.5) * 0.008);
+  const size = 1 - 0.42 * aside;
+  const x = lerp(wx, -5.6, aside);
+  const y = lerp(wy, 4.9, aside);
+  const breath = 1 + Math.sin(clock * 1.1) * 0.012;
+  // Hung from the top of it, and swinging about that.
+  const at = (u: number, v: number): [number, number] => [x + (u + (v - TOP) * swing) * size, y + v * size];
+  if (aside > 0) {
+    const [tx, ty] = at(0, TOP);
+    s.line(tx, ty, lerp(tx, -5.6, 0.7), ty + (roof - ty) * Math.min(1, aside * 3), 0.05, 0.05, BONE, 0.9, 0.08);
+    s.shade(x + 0.3, y - 1.4 * size, 3.4 * size, 0.3);
+  }
+  const level = lerp(FOOT, TOP, k);
+  const turn = Math.min(t, WRAP[1]) * 1.6;
+  STUMPS.forEach((v, i) => {
+    const there = clamp01(level - v);
+    if (there > 0) for (const o of [-1, 1]) {
+      const [ax, ay] = at(o * 0.9, v);
+      const [bx, by] = at(o * (1.3 + 0.42 * there), v + 0.12 * (1.5 - i));
+      s.wound(ax, ay, bx, by, 0.42 * size, 0.3 * size, SILK, 0.6, turn + i, 0.05, 5 / size);
+    }
+  });
+  for (const [v0, r0, v1, r1] of HER) {
+    // Not until the thread has got that far.
+    const u = clamp01((level - v0 + r0) / (v1 + r1 - v0 + r0));
+    if (u <= 0) break;
+    const [ax, ay] = at(0, v0);
+    const [bx, by] = at(0, lerp(v0, v1, u));
+    const there = Math.min(1, u * 3) * size * breath;
+    s.wound(ax, ay, bx, by, r0 * there, lerp(r0, r1, u) * there, SILK, 0.6, turn, 0.055, 5 / size);
+  }
+  if (k < 1) drawLaying(s, at, t, level, handX, handY);
+}
+
+/** The thread itself, from you to where you have got to. */
+function drawLaying(s: ShapeBatch, at: (u: number, v: number) => [number, number], t: number, level: number, handX: number, handY: number): void {
+  const wide = level < -1.4 ? 2.1 : level < 1 ? 1.7 : 1.2;
+  const a = t * 7;
+  const [x, y] = at(Math.sin(a) * wide, level + 0.1);
+  const [bx, by] = at(-Math.sin(a) * wide * 0.4, level - 0.1);
+  s.line(handX, handY, x, y, 0.035, 0.045, BONE, 0.9, 0.06);
+  if (Math.cos(a) > 0) s.line(x, y, bx, by, 0.055, 0.055, BONE, 0.9, 0.06);
+}

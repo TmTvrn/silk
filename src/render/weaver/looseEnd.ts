@@ -14,7 +14,7 @@ export class LooseEnd {
   update(movedX: number, rise: number, dt: number): void {
     let to = clamp(-movedX / Math.max(dt, 1e-3) * 0.09, -1.2, 1.2);
     this.links.forEach((l, i) => {
-      to = clamp(pull(l, to, 9 - i, 0.32, dt), -1.6, 1.6);
+      to = clamp(pull(l, to, 9 - i, 0.42, dt), -1.3, 1.3);
     });
     // Going up fast, it streams straight; falling, it flies.
     const last = this.links[LINKS - 1] as Spring;

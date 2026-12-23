@@ -25,7 +25,7 @@ import { clawOf, goalOf } from "./legs/goals.ts";
 import type { Leg } from "./legs/leg.ts";
 import { newLeg } from "./legs/leg.ts";
 import { SeveredLegs } from "./legs/severedLegs.ts";
-import { drawCracks, drawStump } from "./legs/wounds.ts";
+import { drawCracks, drawStump, stumpSwing } from "./legs/wounds.ts";
 import { Palps } from "./palps.ts";
 import { Posture } from "./posture.ts";
 import { drawSpunThread } from "./spinning.ts";
@@ -228,9 +228,7 @@ export class WeaverRig {
     const leg = this.legs[i] as Leg;
     const side = sideOf(i);
     if ((w.legHp[i] as number) <= 0) {
-      // It still tries to walk.
-      const swing = isHung(w.mode) ? 0 : 0.35 * Math.sin(w.stride * Math.PI * 2 + i);
-      drawStump(s, leg.hip, side, this.posture.roll + swing, this.stumpGlow[i] as number, this.low, BONE);
+      drawStump(s, leg.hip, side, this.posture.roll + stumpSwing(w, i, this.t), this.stumpGlow[i] as number, this.low, BONE);
       return;
     }
     drawLeg(s, leg, { claw: clawOf(sim, this.temper, i), side, size: 0.7 + 0.3 * this.open, low: this.low });

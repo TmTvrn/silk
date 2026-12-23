@@ -3,8 +3,9 @@ import type { Sim } from "../../sim/sim.ts";
 import type { Rgb } from "../engine/colour.ts";
 import type { Light } from "../engine/lights.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { drawKept, wrapped } from "./keeping.ts";
+import { drawKept } from "./keeping.ts";
 import { drawFirstFlight, drawFlock } from "./morning.ts";
+import { shrouded } from "./shroud.ts";
 import { drawSkylight, roofAt } from "./skylight.ts";
 
 /** The roof, and the two ways it can end up there. */
@@ -29,7 +30,7 @@ export class FinaleView {
 
   /** She is all silk by now, and there is nothing of her left to draw. */
   hidesWeaver(sim: Sim): boolean {
-    return sim.kept && wrapped(this.kept);
+    return sim.kept && shrouded(this.kept);
   }
   /** You have come out of your skin for the last time. */
   hidesLarva(sim: Sim): boolean {
