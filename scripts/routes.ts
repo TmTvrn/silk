@@ -3,7 +3,7 @@
  * and keeping the most promising. If it cannot find one, neither can anyone.
  *   node scripts/routes.ts [floor] [players kept, 60]        (Node 22.18 or newer)
  */
-import { FLOORS, PER_FLOOR } from "../src/sim/floors.ts";
+import { FLOORS, COCOONS_PER_FLOOR } from "../src/sim/floors.ts";
 import { Rng } from "../src/sim/rng.ts";
 import { Sim } from "../src/sim/sim.ts";
 import type { Dir } from "../src/sim/types.ts";
@@ -39,14 +39,14 @@ export function route(floor: number, seed: number, keep: number, greedy: boolean
         const n = clone(s);
         for (let i = 0; i < CHOICE; i++) n.step(dir);
         if (n.stats.hurts > 0 || n.larva.state === "dead") continue;
-        if (n.phase === "duel") return { clean: true, seconds: n.t, freed: n.freed.length, reached: 1 };
+        if (n.phase === "duel") return { clean: true, seconds: n.time, freed: n.freed.length, reached: 1 };
         const l = n.larva;
         reached = Math.max(reached, n.climbed);
         const missed = n.landing;
         const passed = n.cocoons.filter((c) => c.y < l.y - 6).length;
         next.push({
           s: n,
-          score: -missed + l.tension * 9 - l.gum * 4 - l.over * 4 + (greedy ? n.freed.length * 40 - passed * 30 : 0),
+          score: -missed + l.tension * 9 - l.slime * 4 - l.strainTime * 4 + (greedy ? n.freed.length * 40 - passed * 30 : 0),
           key: `${Math.round(l.x / 2)}|${Math.round(l.y / 2)}|${l.state}|${Math.round(l.tension * 4)}|${Math.round(-missed / 4)}|${n.freed.length}`
         });
       }
@@ -73,6 +73,6 @@ if (import.meta.main ?? process.argv[1]?.endsWith("routes.ts")) {
     const fast = route(f, 5, keep, false);
     const kind = route(f, 5, keep * 2, true);
     const say = (r: Route): string => (r.clean ? `clean in ${r.seconds.toFixed(0)}s` : `NO WAY FOUND past ${(100 * r.reached).toFixed(0)}%`);
-    console.log(`${floor.name.padEnd(14)} ${say(fast)}; taking everyone: ${say(kind)}, ${kind.freed} of ${PER_FLOOR}`);
+    console.log(`${floor.name.padEnd(14)} ${say(fast)}; taking everyone: ${say(kind)}, ${kind.freed} of ${COCOONS_PER_FLOOR}`);
   });
 }

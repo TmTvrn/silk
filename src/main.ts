@@ -1,25 +1,26 @@
 import "@fontsource/im-fell-english/latin-400-italic.css";
 import "@fontsource/josefin-sans/latin-300.css";
 import "@fontsource/josefin-sans/latin-400.css";
-import "./style.css";
-import { Audio } from "./audio.ts";
-import { Hints } from "./hints.ts";
-import { Input } from "./input.ts";
-import { Menu } from "./menu.ts";
-import { createContext } from "./render/gl.ts";
+import "./ui/style.css";
+import { Audio } from "./audio/audio.ts";
+import { Hints } from "./ui/hints.ts";
+import { Input } from "./app/input.ts";
+import { Menu } from "./ui/menu.ts";
+import { createContext } from "./render/engine/gl.ts";
 import { Scene } from "./render/scene.ts";
-import { Save, newClimb } from "./save.ts";
-import type { Skill } from "./save.ts";
-import { FLOORS, PER_FLOOR, instarAt } from "./sim/floors.ts";
+import { Save, newClimb } from "./app/save.ts";
+import type { Taught } from "./app/save.ts";
+import { FLOORS, COCOONS_PER_FLOOR, instarAt } from "./sim/floors.ts";
 import { Sim } from "./sim/sim.ts";
 import { DT } from "./sim/tuning.ts";
-import type { Dir, Ease, Hurt, SimEvent } from "./sim/types.ts";
-import { utter } from "./speech.ts";
-import { stock } from "./synth.ts";
-import { ENDINGS, FLOOR_STORY, FREED, HANGING, KEPT, LOST, MOULT, TAKEN, WAKE } from "./story.ts";
-import { Ui, clock, el } from "./ui.ts";
-import type { Moult } from "./ui.ts";
-import { Voice } from "./voice.ts";
+import type { SimEvent } from "./sim/events.ts";
+import type { Dir, Difficulty, Hurt } from "./sim/types.ts";
+import { utter } from "./story/speech.ts";
+import { stock } from "./audio/synth.ts";
+import { ENDINGS, FLOOR_STORY, FREED, HANGING, KEPT, LOST, MOULT, TAKEN, WAKE } from "./story/story.ts";
+import { Ui, clock, el } from "./ui/hud.ts";
+import type { Moult } from "./ui/hud.ts";
+import { Voice } from "./ui/subtitles.ts";
 
 /** Lines from a list, in a shuffled order that never says one twice running. */
 function deal(lines: readonly string[]): () => string {
@@ -66,7 +67,7 @@ function start(): void {
   let visit = false;
   /** Time already on the climb's clock when this attempt began. */
   let base = climb.time;
-  let sim = new Sim(seed, { floor: climb.floor, ease: climb.ease, freed: climb.freed });
+  let sim = new Sim(seed, { floor: climb.floor, difficulty: climb.ease, freed: climb.freed });
   let scale = Math.min(2, devicePixelRatio);
   let paused = false;
   /** After the menu, the game waits until you have hold of things again. */
@@ -129,14 +130,14 @@ function start(): void {
     climb.time = base + sim.stats.time;
   };
   const keep = (): void => {
-    if (!visit && sim.scene !== "won") save.data.climb = climb;
+    if (!visit && sim.act !== "won") save.data.climb = climb;
     save.data.reached = Math.max(save.data.reached, climb.floor);
     save.write();
   };
   /** What this floor's skin is for, if it still needs saying. */
   const lesson = (floor: number): Moult | null => {
     const n = instarAt(floor);
-    const skill = ([null, "bite", "zip", "clear"] as const)[n] as Skill | null;
+    const skill = ([null, "bite", "zip", "clear"] as const)[n] as Taught | null;
     return skill && !save.data.learned[skill] && hints.on ? MOULT[n] ?? null : null;
   };
   const say = (key: string, lines: readonly string[], first = 0, wait?: number): void => {
@@ -148,7 +149,7 @@ function start(): void {
   /** Begins again: at the title, on a landing, or in the thick of it. */
   const restart = (toTitle: boolean, how: { duel?: boolean; awake?: boolean } = {}): void => {
     base = climb.time;
-    sim = new Sim(++seed, { floor: climb.floor, ease: climb.ease, freed: climb.freed, ...how });
+    sim = new Sim(++seed, { floor: climb.floor, difficulty: climb.ease, freed: climb.freed, ...how });
     scene.reset(sim);
     title = toTitle;
     if (!toTitle) scene.unravel = 1;
@@ -181,7 +182,7 @@ function start(): void {
     title = false;
     scene.pull();
     ui.title(false);
-    if (sim.scene === "sleep") return;
+    if (sim.act === "sleep") return;
     if (climb.duel) sim.begin("duel");
     else greet(0.9);
   };
@@ -195,12 +196,12 @@ function start(): void {
   // ── The menu ────────────────────────────────────────────────────────────
 
   const openMenu = (): void => {
-    if (menu.open || over >= 0 && sim.scene === "won") return;
+    if (menu.open || over >= 0 && sim.act === "won") return;
     if (!title) {
       paused = true;
       gate = { side: lastDir, t: 0 };
       bank();
-      if (sim.scene !== "won") save.write();
+      if (sim.act !== "won") save.write();
     }
     input.clear();
     input.menu = true;
@@ -234,7 +235,7 @@ function start(): void {
       keep();
       greet(1.2);
     },
-    fresh: (ease: Ease) => {
+    fresh: (ease: Difficulty) => {
       save.data.climb = null;
       climb = newClimb(ease);
       save.write();
@@ -260,9 +261,9 @@ function start(): void {
       if (was === climb.ease) return;
       if (!visit) save.data.climb = climb;
       // At once: whoever asks for this needs it now, not at the next landing.
-      Object.assign(sim, { ease: climb.ease });
-      l.max += on ? 2 : -2;
-      l.hp = on ? l.hp + 2 : Math.max(1, Math.min(l.max, l.hp));
+      sim.difficulty = climb.ease;
+      l.maxHp += on ? 2 : -2;
+      l.hp = on ? l.hp + 2 : Math.max(1, Math.min(l.maxHp, l.hp));
       save.write();
     },
     changed: (k) => {
@@ -282,10 +283,10 @@ function start(): void {
   input.onMute = () => setMuted(!audio.muted);
   input.onPress = () => {
     audio.unlock();
-    if (sim.scene === "won") {
+    if (sim.act === "won") {
       if (over > 8 + told() && !menu.open) credits();
     } else if (over > 0.25) again();
-    else if (sim.larva.state === "dead" && sim.larva.t > 0.25) eager = true;
+    else if (sim.larva.state === "dead" && sim.larva.stateTime > 0.25) eager = true;
   };
   const credits = (): void => {
     ui.away();
@@ -309,7 +310,7 @@ function start(): void {
       audio.suspend();
     });
     addEventListener("pagehide", () => {
-      if (title || sim.scene === "won") return;
+      if (title || sim.act === "won") return;
       bank();
       save.write();
     });
@@ -323,7 +324,7 @@ function start(): void {
     audio.on(e, sim);
     hints.met(e, sim);
     feel(e);
-    switch (e.k) {
+    switch (e.type) {
       case "wake":
         say("wake", WAKE, 0.5, 0.3);
         break;
@@ -376,7 +377,7 @@ function start(): void {
           voice.free(line, at);
           audio.squeak(utter(line, 0.115), e.id);
           // She has noticed, after they have had their say.
-          const floor = Math.floor(e.id / PER_FLOOR);
+          const floor = Math.floor(e.id / COCOONS_PER_FLOOR);
           if (!said.has(`taken${floor}`) && !voice.speaking) say(`taken${floor}`, [nextTaken()], 2.4);
         }
         break;
@@ -407,13 +408,13 @@ function start(): void {
   const feel = (e: SimEvent): void => {
     // Whoever turned off the shaking screen would not thank us for a shaking hand.
     if (!save.data.options.shake) return;
-    if (e.k === "hit" && e.damage > 0) input.rumble(0.35 + e.damage * 0.12, 0.5, 90 + e.damage * 25);
-    else if (e.k === "hurt") input.rumble(0.9, 0.7, 240);
-    else if (e.k === "leg") input.rumble(1, 1, 460);
-    else if (e.k === "land") input.rumble(0.8, 0.2, 180);
-    else if (e.k === "full") input.rumble(0, 0.35, 45);
-    else if (e.k === "chew") input.rumble(0.3, 0.6, 60);
-    else if (e.k === "hanging") input.rumble(0.7, 0.3, 300);
+    if (e.type === "hit" && e.damage > 0) input.rumble(0.35 + e.damage * 0.12, 0.5, 90 + e.damage * 25);
+    else if (e.type === "hurt") input.rumble(0.9, 0.7, 240);
+    else if (e.type === "leg") input.rumble(1, 1, 460);
+    else if (e.type === "land") input.rumble(0.8, 0.2, 180);
+    else if (e.type === "full") input.rumble(0, 0.35, 45);
+    else if (e.type === "chew") input.rumble(0.3, 0.6, 60);
+    else if (e.type === "hanging") input.rumble(0.7, 0.3, 300);
   };
 
   /** Holding on takes longer to tell. */
@@ -438,13 +439,13 @@ function start(): void {
   const old = { lx: 0, ly: 0, wx: 0, wy: 0, tilt: 0, scroll: 0, t: 0 };
   const snap = (): void => {
     const { larva: l, weaver: w } = sim;
-    Object.assign(old, { lx: l.x, ly: l.y, wx: w.x, wy: w.y, tilt: w.tilt, scroll: sim.scroll, t: sim.t });
+    Object.assign(old, { lx: l.x, ly: l.y, wx: w.x, wy: w.y, tilt: w.tilt, scroll: sim.scroll, t: sim.time });
   };
   snap();
   let shown = 0;
   const blended = (a: number, draw: (simDt: number) => void): void => {
     const { larva: l, weaver: w } = sim;
-    const now = { lx: l.x, ly: l.y, wx: w.x, wy: w.y, tilt: w.tilt, scroll: sim.scroll, t: sim.t };
+    const now = { lx: l.x, ly: l.y, wx: w.x, wy: w.y, tilt: w.tilt, scroll: sim.scroll, t: sim.time };
     const mix = (k: keyof typeof old): number => old[k] + (now[k] - old[k]) * a;
     // A teleport (new scene) is not a movement.
     const jump = Math.hypot(now.lx - old.lx, now.ly - old.ly) > 3;
@@ -462,16 +463,16 @@ function start(): void {
     snap();
     if (title && dir !== 0) setOff();
     lastDir = dir;
-    if (sim.scene === "finale" && sim.weaver.mode === "hang") holding = dir === 0 ? 0 : holding + DT;
+    if (sim.act === "finale" && sim.weaver.mode === "hang") holding = dir === 0 ? 0 : holding + DT;
     sim.step(dir);
     for (const e of sim.drain()) react(e);
   };
 
   const present = (dt: number, a: number, draw = true): void => {
-    if (over >= 0 || sim.scene === "won" || sim.scene === "lost") {
+    if (over >= 0 || sim.act === "won" || sim.act === "lost") {
       const was = over;
       over = Math.max(0, over) + dt;
-      if (sim.scene === "lost" && was < 0.06 && over >= 0.06) {
+      if (sim.act === "lost" && was < 0.06 && over >= 0.06) {
         if (eager) {
           again();
           return;
@@ -480,9 +481,9 @@ function start(): void {
         ui.lost(line, killer, input.touch);
         audio.speak(utter(line));
       }
-      if (sim.scene === "won" && was < 0) ui.quiet();
-      if (sim.scene === "won" && was < 4.6 + told() && over >= 4.6 + told()) finish();
-      if (sim.scene === "won" && was < 9 + told() && over >= 9 + told()) ui.ask(input.touch ? "tap to go on" : "any key to go on");
+      if (sim.act === "won" && was < 0) ui.quiet();
+      if (sim.act === "won" && was < 4.6 + told() && over >= 4.6 + told()) finish();
+      if (sim.act === "won" && was < 9 + told() && over >= 9 + told()) ui.ask(input.touch ? "tap to go on" : "any key to go on");
     }
     blended(a, (simDt) => {
       scene.setScroll(sim.scroll);
@@ -493,14 +494,14 @@ function start(): void {
       // Words hang below you in the air, and beside you on a wall, where there is always room.
       const l = sim.larva;
       const w = sim.weaver;
-      const lean: Dir = sim.scene === "finale" ? 1 : l.state === "cling" ? (-l.side as Dir) : 0;
+      const lean: Dir = sim.act === "finale" ? 1 : l.state === "cling" ? (-l.side as Dir) : 0;
       const at = scene.project(l.x + lean * 1.5, l.y - (lean ? 1.1 : 3.1));
       const want = gate && gate.side !== 0 ? (input.touch ? "hold on" : gate.side < 0 ? "hold  ←" : "hold  →")
-        : title && sim.scene !== "sleep" ? (input.touch ? "hold either side" : "hold  ←  or  →")
+        : title && sim.act !== "sleep" ? (input.touch ? "hold either side" : "hold  ←  or  →")
         : hints.want(sim, dt, input.touch);
       const word = ui.frame(sim, dt, want, { x: at.x * innerWidth, y: at.y * innerHeight, lean }, 1 - Math.min(0.72, holding * 0.075));
       // Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame.
-      const end = sim.scene === "finale" || sim.scene === "won";
+      const end = sim.act === "finale" || sim.act === "won";
       const off = end ? -9.4 : w.y > 8.5 ? -5.4 : 5.2;
       voice.frame(dt, scene.project(w.x, w.y + off), 62, word, end ? null : scene.project(w.x, w.y).y);
     });
@@ -522,14 +523,14 @@ function start(): void {
 
   if (qa) {
     const live = qa === "live";
-    void import("./qa.ts").then(({ attach }) => attach({
+    void import("./app/qa.ts").then(({ attach }) => attach({
       sim: () => sim,
       step,
       settle: () => blended(1, (simDt) => scene.update(sim, simDt || DT, simDt)),
       present: (dt, draw) => present(dt, 1, draw),
       restart: (t) => {
         climb.duel = false;
-        if (sim.scene === "won") climb = newClimb(climb.ease);
+        if (sim.act === "won") climb = newClimb(climb.ease);
         said = new Set();
         restart(t);
       },

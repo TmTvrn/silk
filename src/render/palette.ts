@@ -1,5 +1,5 @@
-import type { Rgb } from "./shapes.ts";
-import type { Mood } from "./stage.ts";
+import type { Rgb } from "./engine/shapes.ts";
+import type { Mood } from "./engine/stage.ts";
 
 /**
  * Four colours, one meaning each.

@@ -1,23 +1,23 @@
 /** Turns the state of the fight into a picture. */
 import type { Sim } from "../sim/sim.ts";
-import type { Dir, SimEvent } from "../sim/types.ts";
-import { PERCH } from "../sim/sim.ts";
-import { ARENA, DROP, LARVA, LINE, SLIME, SOAR } from "../sim/tuning.ts";
-import { drawFlock, drawKept, wrapped } from "./ending.ts";
-import { WET, drawBrood, drawCocoon, drawLantern, drawPatch, drawThorn, drawThorns } from "./fauna.ts";
-import { drawCar, drawSpars } from "./hazards.ts";
-import { Fx } from "./fx.ts";
-import type { GL } from "./gl.ts";
-import { LarvaRig } from "./larvaRig.ts";
-import { Hotel } from "./hotel.ts";
-import { drawMoth } from "./moth.ts";
+import type { SimEvent } from "../sim/events.ts";
+import type { Dir } from "../sim/types.ts";
+import { ARENA, DROP, FINALE, LARVA, LINE, SLIME, SOAR } from "../sim/tuning.ts";
+import { drawFlock, drawKept, wrapped } from "./finale/ending.ts";
+import { WET, drawBrood, drawCocoon, drawLantern, drawPatch, drawThorn, drawThorns } from "./props/creatures.ts";
+import { drawCar, drawSpars } from "./props/barriers.ts";
+import { Fx } from "./effects/particles.ts";
+import type { GL } from "./engine/gl.ts";
+import { LarvaRig } from "./larva/larvaRig.ts";
+import { Hotel } from "./hotel/hotel.ts";
+import { drawMoth } from "./props/moth.ts";
 import { BONE, FLOOR_MOODS, GOLD, INK, MOODS, PALE, RED, mix3 } from "./palette.ts";
-import type { Light, Rgb } from "./shapes.ts";
-import { Shapes } from "./shapes.ts";
-import type { Mood } from "./stage.ts";
-import { Stage } from "./stage.ts";
-import { WeaverRig } from "./weaverRig.ts";
-import { DOT, writeWord } from "./wordmark.ts";
+import type { Light, Rgb } from "./engine/shapes.ts";
+import { Shapes } from "./engine/shapes.ts";
+import type { Mood } from "./engine/stage.ts";
+import { Stage } from "./engine/stage.ts";
+import { WeaverRig } from "./weaver/weaverRig.ts";
+import { DOT, writeWord } from "./line/wordmark.ts";
 
 const PTS = 380;
 const ROPE = 40;
@@ -160,7 +160,7 @@ export class Scene {
   on(e: SimEvent, sim: Sim): void {
     const fx = this.fx;
     const l = sim.larva;
-    switch (e.k) {
+    switch (e.type) {
       case "cling":
         this.larva.bump(0.8);
         fx.spray("dust", 5, e.x, e.y, -e.side, 0.2, 1.2, 0.5, 2.5, 0.7, 0.9, [0.5, 0.55, 0.6], 0);
@@ -250,7 +250,7 @@ export class Scene {
         this.shake(0.6);
         this.kick(e.x, e.y, 0.3);
         this.light(e.x, e.y, 5, 1.6, RED);
-        if (e.by === "spar" || e.by === "lift") {
+        if (e.by === "barrier" || e.by === "lift") {
           // Stopped dead: everything you were carrying goes on without you.
           this.rush = 0;
           this.shake(0.4);
@@ -298,7 +298,7 @@ export class Scene {
         fx.spray("dust", 6, e.x, e.y, -e.side, 0, 1, 1, 6, 0.7, 1, [0.5, 0.5, 0.52], 0);
         fx.spray("shard", 5, e.x, e.y, -e.side, 0.3, 1, 3, 10, 0.9, 0.1, INK, -30, 0.5);
         break;
-      case "gummed":
+      case "slimed":
         this.larva.bump(1);
         this.shake(0.25);
         this.light(e.x, e.y, 3.5, 0.6, PALE);
@@ -426,7 +426,7 @@ export class Scene {
         if (e.on) for (const o of [-1, 1]) fx.spray("dust", 12, o * 9, -15, -o * 0.3, 1, 0.6, 4, 16, 2, 1.7, this.mood.warm, 4, 1);
         break;
       case "kept":
-        this.light(PERCH.x, PERCH.y, 12, 0.8, PALE);
+        this.light(FINALE.PERCH.x, FINALE.PERCH.y, 12, 0.8, PALE);
         break;
       case "slipping":
         this.light(sim.weaver.x, sim.weaver.y, 22, 2.4, PALE);
@@ -440,7 +440,7 @@ export class Scene {
         break;
       case "letgo":
         this.snapped = 1;
-        fx.spray("silk", 5, PERCH.x, PERCH.y - 0.6, 0, -1, 0.9, 1, 4, 1.4, 0.13, BONE, -4);
+        fx.spray("silk", 5, FINALE.PERCH.x, FINALE.PERCH.y - 0.6, 0, -1, 0.9, 1, 4, 1.4, 0.13, BONE, -4);
         break;
       default:
         break;
@@ -453,11 +453,11 @@ export class Scene {
   }
 
   private targetMood(sim: Sim): Mood {
-    if (sim.scene === "lost" || sim.larva.state === "dead") return MOODS.lost;
+    if (sim.act === "lost" || sim.larva.state === "dead") return MOODS.lost;
     if (sim.kept) return MOODS.kept;
-    if (sim.scene === "won" || sim.weaver.mode === "fall") return MOODS.dawn;
-    if (sim.scene === "finale") return MOODS.hush;
-    if (sim.scene === "sleep") return MOODS.sleep;
+    if (sim.act === "won" || sim.weaver.mode === "fall") return MOODS.dawn;
+    if (sim.act === "finale") return MOODS.hush;
+    if (sim.act === "sleep") return MOODS.sleep;
     return FLOOR_MOODS[sim.floor] ?? MOODS.sleep;
   }
 
@@ -470,7 +470,7 @@ export class Scene {
     this.fx.update(simDt, sim.scrollV);
     this.live(sim, dt, simDt);
     for (const f of this.weaver.footfalls) {
-      if (Math.abs(f.x) > ARENA.W - 0.5) {
+      if (Math.abs(f.x) > ARENA.HALF_WIDTH - 0.5) {
         this.fx.spray("dust", f.hard ? 5 : 1, f.x, f.y, -Math.sign(f.x), 0, 1, 0.5, f.hard ? 6 : 2, 0.6, f.hard ? 1.2 : 0.6, [0.5, 0.5, 0.52], 0);
         if (f.hard) this.shake(0.12);
       }
@@ -479,7 +479,7 @@ export class Scene {
 
     this.hotel.update(sim, dt);
     const m = this.targetMood(sim);
-    const rate = damp(sim.scene === "won" || w.mode === "fall" ? 0.7 : 1.5, dt);
+    const rate = damp(sim.act === "won" || w.mode === "fall" ? 0.7 : 1.5, dt);
     const mood = this.mood;
     for (const k of ["moon", "amb", "fog", "warm"] as const) mood[k] = mix3(mood[k], m[k], rate);
     for (const k of ["lamps", "rays", "exposure"] as const) mood[k] += (m[k] - mood[k]) * rate;
@@ -487,20 +487,20 @@ export class Scene {
     if (this.pulled && this.unravel < 1) this.unravel = Math.min(1, this.unravel + dt / 0.75);
     this.trauma = Math.max(0, this.trauma - dt * 1.5);
     this.punch *= Math.exp(-7 * dt);
-    const low = l.hp === 1 && sim.scene === "fight" ? 0.42 : sim.scene === "lost" || l.state === "dead" ? 0.75 : 0;
+    const low = l.hp === 1 && sim.act === "fight" ? 0.42 : sim.act === "lost" || l.state === "dead" ? 0.75 : 0;
     this.drain += (low - this.drain) * damp(this.drain > low ? 2.6 : 3, dt);
     this.flash.k *= Math.exp(-(sim.freeze > 0 ? 2 : 7) * dt);
     this.snapped = Math.max(0, this.snapped - dt * 0.5);
 
-    const wantDanger = w.mode === "dropWind" ? 0.25 + 0.75 * Math.pow(w.t / w.dur, 1.4) : w.mode === "drop" ? 1 : 0;
+    const wantDanger = w.mode === "dropWind" ? 0.25 + 0.75 * Math.pow(w.modeTime / w.modeLength, 1.4) : w.mode === "drop" ? 1 : 0;
     this.danger += (wantDanger - this.danger) * damp(wantDanger > this.danger ? 16 : 7, dt);
     if (w.mode === "dropWind" || w.mode === "drop") this.dangerX += ((w.mode === "drop" ? w.x : w.aimX) - this.dangerX) * damp(22, dt);
     else if (this.danger < 0.02) this.dangerX = w.x;
 
     this.lineGold += ((l.state === "cling" ? clamp01((l.tension - 0.2) / 0.66) : 0) - this.lineGold) * damp(12, dt);
-    const reeling = w.mode === "reel" && l.gum > 0 ? 0.25 + 0.75 * clamp01(1 - Math.hypot(sim.mouth.x - l.x, sim.mouth.y - l.y) / LINE.HANG) : 0;
-    this.lineRed = w.mode === "yankWind" ? clamp01((w.t / w.dur) * 1.04) : w.mode === "yank" ? 1 : reeling ? reeling : this.lineRed * Math.exp(-9 * dt);
-    this.hum += dt * (30 + 90 * (l.tension + l.extra));
+    const reeling = w.mode === "reel" && l.slime > 0 ? 0.25 + 0.75 * clamp01(1 - Math.hypot(sim.mouth.x - l.x, sim.mouth.y - l.y) / LINE.HANG) : 0;
+    this.lineRed = w.mode === "yankWind" ? clamp01((w.modeTime / w.modeLength) * 1.04) : w.mode === "yank" ? 1 : reeling ? reeling : this.lineRed * Math.exp(-9 * dt);
+    this.hum += dt * (30 + 90 * (l.tension + l.overfill));
 
     if (l.state === "fling" || l.state === "soar" || l.state === "zip") this.trail.push({ x: l.x, y: l.y, t: 0, k: l.power });
     for (const p of this.trail) p.t += simDt;
@@ -517,15 +517,15 @@ export class Scene {
       if (this.star.t > 0.42) this.star = null;
     }
 
-    const finale = sim.scene === "finale" || sim.scene === "won";
+    const finale = sim.act === "finale" || sim.act === "won";
     if (sim.kept) this.kept += dt;
     this.skylight += ((finale ? 1 : 0) - this.skylight) * damp(1.9, dt);
-    if (sim.scene === "won" && !sim.kept) this.moth += dt;
+    if (sim.act === "won" && !sim.kept) this.moth += dt;
 
     // Camera: mostly still, leaning toward the action. On a climb the action is what is above you.
     const wide = this.w / this.h;
     const portrait = wide < 0.8;
-    const climb = sim.scene === "fight" && sim.phase === "climb" && l.state !== "dead";
+    const climb = sim.act === "fight" && sim.phase === "climb" && l.state !== "dead";
     // Room to look further up, but only where there is height to spare: rows come into being at 30.
     const zoom = climb && !portrait ? 1.1 + (this.reduced ? 0 : 0.05 * this.rush) : 1;
     this.zoom += (zoom - this.zoom) * damp(zoom > this.zoom ? 1.8 : 1.1, dt);
@@ -559,16 +559,16 @@ export class Scene {
 
     // Is the line clear for as far as letting go would carry you?
     let block = Infinity;
-    const ready = sim.scene === "fight" && sim.phase === "climb" && l.state === "cling" && l.gum === 0 && l.tension >= LINE.TAUT * 0.8;
+    const ready = sim.act === "fight" && sim.phase === "climb" && l.state === "cling" && l.slime === 0 && l.tension >= LINE.TAUT * 0.8;
     if (ready) {
       const m = sim.mouth;
-      const far = Math.min((SOAR.SPEED + SOAR.SPEED_PER_TENSION * (l.tension + l.extra)) * 0.62 - 9, 34);
-      for (const n of sim.spars) {
+      const far = Math.min((SOAR.SPEED + SOAR.SPEED_PER_TENSION * (l.tension + l.overfill)) * 0.62 - 9, 34);
+      for (const n of sim.barriers) {
         const dy = n.y - l.y;
         if (dy < 0.4 || dy > far + 3 || dy > m.y - l.y) continue;
         const u = dy / Math.max(1, m.y - l.y);
         const x = l.x + (m.x - l.x) * u;
-        if (x > n.x0 - LARVA.R - 0.35 && x < n.x1 + LARVA.R + 0.35) block = Math.min(block, u);
+        if (x > n.x0 - LARVA.RADIUS - 0.35 && x < n.x1 + LARVA.RADIUS + 0.35) block = Math.min(block, u);
       }
     }
     const open = ready && block === Infinity;
@@ -577,8 +577,8 @@ export class Scene {
     this.clear += ((open ? 1 : 0) - this.clear) * damp(open ? 7 : 14, dt);
 
     // It grinds its way up, and the shaft fills with what it knocks loose, well ahead of it.
-    const car = sim.car;
-    if (car && Math.random() < dt * (car.v > 0.5 ? 26 : 5)) {
+    const car = sim.lift;
+    if (car && Math.random() < dt * (car.speed > 0.5 ? 26 : 5)) {
       const o = Math.random() < 0.5 ? -1 : 1;
       this.fx.spray("spark", 3, o * 9.7, car.y - 1, -o * 0.5, 1, 0.5, 9, 30, 0.8, 0.06, mix3(GOLD, PALE, 0.3), -16, 0.6);
       this.fx.spray("dust", 1, o * 9, Math.max(car.y, this.camY - 17), -o * 0.2, 1, 0.5, 3, 11, 1.8, 1.7, this.mood.warm, 3, 0.8);
@@ -678,18 +678,18 @@ export class Scene {
     const g = this.lineGold;
     lights.push({ x: l.x, y: l.y, r: 2.6 + g * 1.4, k: (0.2 + g * 0.75) * (l.state === "dead" ? 0.3 : 1), c: mix3([0.9, 0.86, 0.8], GOLD, g) });
     if (this.flash.k > 0.01) lights.push(this.flash);
-    const wind = sim.winding;
+    const wind = sim.windingUp;
     const m = sim.mouth;
-    if (wind === "spit") lights.push({ x: m.x, y: m.y, r: 3.5, k: (w.t / w.dur) * 0.8, c: GOLD });
+    if (wind === "spit") lights.push({ x: m.x, y: m.y, r: 3.5, k: (w.modeTime / w.modeLength) * 0.8, c: GOLD });
     else if ((wind && wind !== "weave") || w.mode === "drop" || sim.clawing) lights.push({ x: m.x, y: m.y, r: 4, k: 0.5, c: RED });
     const lamp = sim.lanterns[0];
-    if (lamp && lights.length < 4) lights.push({ x: lamp.x, y: lamp.y, r: 4, k: 0.5 + (l.on === lamp.id ? 0.5 * l.tension : 0), c: GOLD });
-    if (this.skylight > 0.02) lights.push({ x: 0, y: 14, r: 13, k: this.skylight * (sim.kept ? 0.75 - 0.5 * clamp01(this.kept / 5) : sim.scene === "won" || w.mode === "fall" ? 1.0 : 0.75), c: mood.moon });
+    if (lamp && lights.length < 4) lights.push({ x: lamp.x, y: lamp.y, r: 4, k: 0.5 + (l.lanternId === lamp.id ? 0.5 * l.tension : 0), c: GOLD });
+    if (this.skylight > 0.02) lights.push({ x: 0, y: 14, r: 13, k: this.skylight * (sim.kept ? 0.75 - 0.5 * clamp01(this.kept / 5) : sim.act === "won" || w.mode === "fall" ? 1.0 : 0.75), c: mood.moon });
 
     const sill = lights.length < 4 ? this.hotel.light(sim, mood) : null;
     if (sill) lights.push(sill);
 
-    const danger = { x: this.dangerX, half: DROP.HALF_W, k: this.danger * 0.9, top: w.y };
+    const danger = { x: this.dangerX, half: DROP.HALF_WIDTH, k: this.danger * 0.9, top: w.y };
     const st = this.stage;
     st.begin([mood.fog[0] * 0.2, mood.fog[1] * 0.2, mood.fog[2] * 0.2]);
     this.hotel.draw(sim, this.view, mood, lights, danger, this.t, this.reduced);
@@ -704,8 +704,8 @@ export class Scene {
     const gone = sim.kept && wrapped(this.kept);
     if (!gone) this.weaver.drawBehind(s, sim);
     s.dy = this.lag;
-    if (sim.car) drawCar(s, sim.car, sim.floor, this.t, this.camY - hh);
-    drawSpars(s, sim.spars, sim.floor, this.t);
+    if (sim.lift) drawCar(s, sim.lift, sim.floor, this.t, this.camY - hh);
+    drawSpars(s, sim.barriers, sim.floor, this.t);
     for (const c of sim.cocoons) drawCocoon(s, c, this.t, clamp01(1 - Math.hypot(c.x - l.x, c.y - l.y) / 9));
     drawBrood(s, sim.brood);
     drawThorns(s, sim.thorns, l);
@@ -713,8 +713,8 @@ export class Scene {
     this.drawTells(s, sim);
     if (!gone) this.weaver.drawFront(s, sim);
     for (const b of sim.lanterns) {
-      s.dy = l.on === b.id ? 0 : this.lag;
-      drawLantern(s, b, this.t, l.on === b.id, l.on === b.id ? l.tension : 0);
+      s.dy = l.lanternId === b.id ? 0 : this.lag;
+      drawLantern(s, b, this.t, l.lanternId === b.id, l.lanternId === b.id ? l.tension : 0);
     }
     s.dy = 0;
     for (const f of this.fallers) drawThorn(s, f.x, f.y, -f.side * Math.cos(f.a), -f.side * Math.sin(f.a), f.side, f.id, 0, 0);
@@ -730,7 +730,7 @@ export class Scene {
       s.glow(f.x, f.y, 1.7, GOLD, 0.2 * (1 - clamp01(f.t / 4)));
       drawMoth(s, f.x, f.y, 0.5, 0.25 + 0.75 * u, f.t * 24 + f.id, 1);
     }
-    const morning = sim.weaver.mode === "fall" ? this.moth + Math.min(2.4, sim.weaver.t) : 0;
+    const morning = sim.weaver.mode === "fall" ? this.moth + Math.min(2.4, sim.weaver.modeTime) : 0;
     if (morning > 0) drawFlock(s, sim.freed, morning, false);
     if (morning > 0) drawFlock(s, sim.freed, morning, true);
     this.drawGrand(s, sim);
@@ -745,13 +745,13 @@ export class Scene {
 
   private drawLine(s: Shapes, sim: Sim): void {
     const l = sim.larva;
-    const cut = this.snapped > 0 || l.state === "dead" || (sim.scene === "won" && !sim.kept) || sim.scene === "lost" || sim.weaver.mode === "fall";
+    const cut = this.snapped > 0 || l.state === "dead" || (sim.act === "won" && !sim.kept) || sim.act === "lost" || sim.weaver.mode === "fall";
     if (this.unravel < 1) {
       this.drawWord(s, sim);
       return;
     }
     // She has no more use for it, and you have another.
-    if (sim.kept && sim.scene === "won") return;
+    if (sim.kept && sim.act === "won") return;
     if (cut) {
       this.drawSnapped(s, sim);
       return;
@@ -762,11 +762,11 @@ export class Scene {
     const d = Math.hypot(dx, dy) || 1;
     const nx = -dy / d;
     const ny = dx / d;
-    const tense = l.state === "cling" ? l.tension : sim.scene === "finale" ? l.tension : 0;
+    const tense = l.state === "cling" ? l.tension : sim.act === "finale" ? l.tension : 0;
     const straight = clamp01(tense * 3);
     /** 0..1 as a glued line goes past what a grip could hold. */
-    const beyond = l.state === "cling" ? clamp01(l.extra / SLIME.EXTRA) : 0;
-    const amp = tense > 0.3 ? (0.035 + 0.1 * Math.max(0, l.over / LINE.HOLD) + 0.07 * beyond) * tense : 0;
+    const beyond = l.state === "cling" ? clamp01(l.overfill / SLIME.MAX_OVERFILL) : 0;
+    const amp = tense > 0.3 ? (0.035 + 0.1 * Math.max(0, l.strainTime / LINE.GRIP_TIME) + 0.07 * beyond) * tense : 0;
     const pts: number[] = [];
     for (let i = 0; i < ROPE; i++) {
       const u = i / (ROPE - 1);
@@ -777,7 +777,7 @@ export class Scene {
         p.y + (a.y + dy * u - p.y) * straight + ny * v
       );
     }
-    const g = sim.scene === "finale" ? 0 : this.lineGold;
+    const g = sim.act === "finale" ? 0 : this.lineGold;
     const blade = l.state === "cling" && l.tension >= LINE.TAUT;
     const full = l.state === "cling" && l.tension >= LINE.FULL;
     const c = mix3(mix3(BONE, [1.0, 0.7, 0.36], g * 0.85), PALE, beyond);
@@ -909,7 +909,7 @@ export class Scene {
     const m = this.weaver.mouthHand;
     const l = sim.larva;
     const age = 1 - this.snapped;
-    for (const [x, y, dir] of [[m.x, m.y, sim.weaver.mode === "fall" ? 1 : -1], [l.x, l.y, sim.scene === "lost" || l.state === "dead" ? 1 : -1]] as const) {
+    for (const [x, y, dir] of [[m.x, m.y, sim.weaver.mode === "fall" ? 1 : -1], [l.x, l.y, sim.act === "lost" || l.state === "dead" ? 1 : -1]] as const) {
       let px = x;
       let py = y;
       const len = 3.4 - age * 1.4;
@@ -917,7 +917,7 @@ export class Scene {
         const u = i / 14;
         const nx = x + Math.sin(u * 7 + this.t * 5) * 0.55 * u * (1 - age * 0.4);
         const ny = y + dir * len * u;
-        s.line(px, py, nx, ny, 0.036, 0.036, BONE, (1 - u * 0.6) * (sim.scene === "won" ? Math.max(0, 1 - this.moth) : 1), 0.15);
+        s.line(px, py, nx, ny, 0.036, 0.036, BONE, (1 - u * 0.6) * (sim.act === "won" ? Math.max(0, 1 - this.moth) : 1), 0.15);
         px = nx;
         py = ny;
       }
@@ -926,12 +926,12 @@ export class Scene {
 
   private drawTells(s: Shapes, sim: Sim): void {
     const w = sim.weaver;
-    if (sim.winding === "spit" && sim.larva.state !== "fling") {
+    if (sim.windingUp === "spit" && sim.larva.state !== "fling") {
       // Where it will land: arcs that close as she commits.
-      const k = w.t / w.dur;
+      const k = w.modeTime / w.modeLength;
       const r = 2.5 - 1.55 * k * k;
-      const a = (w.locked ? 1 : 0.4 + 0.3 * k) * 0.85;
-      s.ring(w.aimX, w.aimY, r, w.locked ? 0.06 : 0.035, RED, a);
+      const a = (w.aimLocked ? 1 : 0.4 + 0.3 * k) * 0.85;
+      s.ring(w.aimX, w.aimY, r, w.aimLocked ? 0.06 : 0.035, RED, a);
       const m = sim.mouth;
       const u = clamp01(k * 1.4);
       const x = m.x + (w.aimX - m.x) * u;
@@ -946,7 +946,7 @@ export class Scene {
       const v = Math.hypot(b.vx, b.vy);
       const ux = b.vx / v;
       const uy = b.vy / v;
-      const len = Math.min(3.6, b.t * 26);
+      const len = Math.min(3.6, b.age * 26);
       s.glowLine(b.x, b.y, b.x - ux * len, b.y - uy * len, 0.95, 0.25, RED, 0.5);
       for (let i = 0; i < 3; i++) {
         const o = (i - 1) * 0.2;
@@ -1018,7 +1018,7 @@ export class Scene {
     if (k < 0.01) return;
     const e = k * k * (3 - 2 * k);
     const y = 13.4 + (1 - e) * 16;
-    const won = (sim.scene === "won" && !sim.kept) || sim.weaver.mode === "fall";
+    const won = (sim.act === "won" && !sim.kept) || sim.weaver.mode === "fall";
     const c = this.mood.moon;
     const shut = sim.kept ? 1 - 0.88 * clamp01((this.kept - 1) / 4.5) : 1;
     s.glow(0, y, 16, c, (won ? 0.24 : 0.2) * e * shut);
@@ -1043,7 +1043,7 @@ export class Scene {
   }
 
   private drawGrand(s: Shapes, sim: Sim): void {
-    if (sim.scene !== "won" || sim.kept) return;
+    if (sim.act !== "won" || sim.kept) return;
     const t = this.moth;
     const born = clamp01((t - 0.8) / 0.6);
     if (born <= 0) return;
@@ -1054,7 +1054,7 @@ export class Scene {
     const lift = clamp01(fly / 3.4);
     const e = lift * lift * (3 - 2 * lift);
     const x = Math.sin(fly * 0.55) * 1.7 * clamp01(fly * 0.5);
-    const y = PERCH.y - 0.9 - 5.6 * e + Math.sin(fly * 0.9) * 0.55 * e;
+    const y = FINALE.PERCH.y - 0.9 - 5.6 * e + Math.sin(fly * 0.9) * 0.55 * e;
     // A few slow tries at it first.
     const beat = fly > 0 ? fly * 7.5 : Math.max(0, t - 2.6) * 2.857 * 2;
     s.glow(x, y, 5 * spread, this.mood.moon, 0.1 * spread);

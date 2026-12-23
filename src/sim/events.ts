@@ -1,0 +1,77 @@
+/**
+ * Everything the simulation says out loud. Drawing, sound, hints and the story
+ * never look for changes themselves: they listen for these.
+ */
+import type { Attack, Dir, Hurt } from "./types.ts";
+
+export type SimEvent =
+  | { type: "wake" }
+  /** Arrived at a landing. */
+  | { type: "floor"; floor: number }
+  | { type: "climb"; floor: number }
+  /** She has turned round. */
+  | { type: "duel"; floor: number }
+  | { type: "moult"; instar: number }
+  | { type: "freed"; id: number; x: number; y: number }
+  /** One heave of her climb: which set of legs took the weight. */
+  | { type: "haul"; set: 0 | 1 }
+  | { type: "soar"; x: number; y: number; power: number; side: Dir }
+  | { type: "sink"; x: number; y: number }
+  | { type: "chew"; x: number; y: number; n: number }
+  | { type: "zip"; x: number; y: number; side: Dir }
+  /** Something has started up the shaft below you, or has given up. */
+  | { type: "lift"; on: boolean }
+  /** It has gone through a beam. */
+  | { type: "crush"; x: number; y: number }
+  | { type: "cling"; x: number; y: number; side: Dir }
+  | { type: "latch"; x: number; y: number; side: Dir }
+  | { type: "taut" }
+  | { type: "full" }
+  | { type: "slip"; x: number; y: number }
+  | { type: "leap"; x: number; y: number; side: Dir }
+  | { type: "fling"; x: number; y: number; power: number; side: Dir }
+  | { type: "hit"; x: number; y: number; dx: number; dy: number; power: number; damage: number; counter: boolean; open: boolean }
+  | { type: "leg"; index: number; left: number }
+  | { type: "crack"; index: number; hp: number }
+  /** The leg is half gone, and she changes her mind about you. */
+  | { type: "half"; index: number }
+  | { type: "weave"; y: number; gap: number }
+  /** You went through her web instead of round it. */
+  | { type: "tear"; x: number; y: number }
+  | { type: "wind"; attack: Attack }
+  | { type: "spit"; x: number; y: number }
+  | { type: "splat"; x: number; y: number }
+  | { type: "slimed"; x: number; y: number; wall: boolean }
+  | { type: "wriggle"; x: number; y: number; left: number }
+  /** Out of the slime: by wriggling, or because something sharp took it off you. */
+  | { type: "tore"; x: number; y: number; by: "wriggle" | "spikes" }
+  | { type: "reel" }
+  | { type: "drop" }
+  | { type: "land"; x: number; y: number }
+  | { type: "yank"; held: boolean }
+  | { type: "bite" }
+  | { type: "hurt"; by: Hurt; hp: number; x: number; y: number }
+  | { type: "cut"; x: number; y: number; byLine: boolean }
+  /** A thorn loses the wall. */
+  | { type: "shed"; x: number; y: number; side: Dir }
+  | { type: "burst"; x: number; y: number; fed: boolean }
+  | { type: "mend"; hp: number }
+  | { type: "slipping" }
+  | { type: "hanging" }
+  | { type: "letgo" }
+  | { type: "kept" }
+  | { type: "won"; kept: boolean }
+  | { type: "dead"; by: Hurt };
+
+export type EventType = SimEvent["type"];
+export type EventOf<T extends EventType> = Extract<SimEvent, { type: T }>;
+
+/** What to do about each kind of event, for those that matter to whoever is listening. */
+export type EventHandlers<Args extends unknown[] = []> = {
+  readonly [T in EventType]?: (event: EventOf<T>, ...args: Args) => void;
+};
+
+export function dispatch<Args extends unknown[]>(handlers: EventHandlers<Args>, event: SimEvent, ...args: Args): void {
+  // The table pairs every type with its own handler, which the compiler cannot follow through a lookup.
+  (handlers[event.type] as ((event: SimEvent, ...args: Args) => void) | undefined)?.(event, ...args);
+}
