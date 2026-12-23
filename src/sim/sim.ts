@@ -1002,18 +1002,20 @@ export class Sim {
   }
 
   private nextAttack(): Attack {
-    const queued = this.queue.shift();
     const l = this.larva;
+    // Her own web is enough to ask of anyone: nothing that takes away the gap until it has gone by.
+    if (this.spars.some((n) => n.y > l.y - 2)) return "spit";
+    const queued = this.queue.shift();
     const deck = this.half ? this.here.turn : this.here.deck;
     const has = (a: Attack): boolean => deck.includes(a);
     // "Hold on" must never be the wrong answer: no yank with a thorn about to reach you.
     const near = this.here.yankWind * this.patience * (this.here.climb + this.here.thornCrawl) + 3;
     const thorny = this.thorns.some((n) => n.side === l.side && n.y > l.y - 2 && n.y < l.y + near);
-    if (queued) return (queued === "yank" && thorny) || (queued === "weave" && this.spars.length > 0) ? "spit" : queued;
+    if (queued) return queued === "yank" && thorny ? "spit" : queued;
     const options: Attack[] = l.gum > 0 && has("drop") ? ["drop"] : ["spit", "spit"];
     if (has("drop")) options.push("drop", "drop");
     if (has("yank") && !thorny && l.gum === 0) options.push("yank", "yank");
-    if (has("weave") && l.gum === 0 && this.spars.length === 0) options.push("weave", "weave");
+    if (has("weave") && l.gum === 0) options.push("weave", "weave");
     // She prefers what you are inviting: a drop when you dangle under her.
     if (has("drop") && l.state === "air" && Math.abs(l.x - this.weaver.x) < 4) options.push("drop");
     const fresh = options.filter((o) => o !== this.last);
