@@ -20,8 +20,6 @@ import { Hotel } from "./hotel/hotel.ts";
 import { LarvaRig } from "./larva/larvaRig.ts";
 import { Lighting } from "./lighting.ts";
 import { Thread } from "./line/thread.ts";
-import { drawBarriers } from "./props/barriers.ts";
-import { drawLift } from "./props/lift.ts";
 import { Residents } from "./props/residents.ts";
 import { drawBolts } from "./props/slime/spitting.ts";
 import { Tenants } from "./tenants/tenants.ts";
@@ -145,8 +143,7 @@ export class Scene implements Cast {
 
     // What is fixed to the shaft goes past with the painted walls, not with the last step of the game.
     s.offsetY = lag;
-    if (sim.lift) drawLift(s, sim.lift, sim.floor, time, camera.y - camera.halfHeight);
-    drawBarriers(s, sim.barriers, sim.floor, time);
+    residents.drawWreckage(s, sim);
     residents.drawCocoons(s, sim);
     residents.drawBrood(s, sim);
     residents.drawThorns(s, sim);
