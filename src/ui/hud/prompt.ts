@@ -1,5 +1,7 @@
 import type { Dir } from "../../sim/types.ts";
-import { el, standAt } from "../dom.ts";
+import { el, node, standAt } from "../dom.ts";
+import { drawing, path } from "../marks/svg.ts";
+import { calm } from "../motion.ts";
 
 /** The two or three gold words that say what your hands should be doing, set beside you. */
 export interface PromptPlace {
@@ -32,10 +34,13 @@ export class Prompt {
     if (want !== this.word && (this.age > 0.25 || want !== "")) {
       this.word = want;
       this.age = 0;
-      this.stale = true;
-      if (want) this.box.textContent = want;
+      const hot = want === "let go" || (urgent && want !== "");
+      if (want) {
+        this.set(want, hot);
+        this.stale = true;
+      }
       this.box.classList.toggle("on", want !== "");
-      this.box.classList.toggle("hot", want === "let go" || (urgent && want !== ""));
+      if (want) this.box.classList.toggle("hot", hot);
     }
     this.box.style.opacity = fade < 1 && this.word ? fade.toFixed(2) : "";
     if (this.stale) this.half = this.box.offsetWidth / 2;
@@ -44,4 +49,24 @@ export class Prompt {
     standAt(this.box, Math.max(half + 14, Math.min(innerWidth - half - 14, at.x + at.lean * half)), at.y);
     return want ? at.y : null;
   }
+
+  /** The words, with each arrow drawn, and leaning the way it means. */
+  private set(text: string, hot: boolean): void {
+    const line = node("span", "words");
+    for (const part of text.split(/([←→])/)) {
+      if (part === "←" || part === "→") line.append(arrow(part === "←"));
+      else if (part.trim()) line.append(node("span", "", part.trim()));
+    }
+    this.box.replaceChildren(line);
+    if (calm()) return;
+    const from = hot ? { opacity: 0.2, transform: "scale(1.22)" } : { opacity: 0, transform: "translateY(7px)" };
+    line.animate([from, { opacity: 1, transform: "none" }], { duration: hot ? 170 : 220, easing: "cubic-bezier(0.3, 1.5, 0.5, 1)" });
+  }
+}
+
+/** Drawn rather than typed, but still there to be read out. */
+function arrow(left: boolean): HTMLElement {
+  const n = node("span", left ? "arrow left" : "arrow");
+  n.append(node("span", "unseen", left ? "left" : "right"), drawing("", 30, 14, path("M2 7.6C9 5.4 17 8.6 27 7M20.6 1.8C22.2 4.6 24.4 6.2 27.2 7 24.4 7.9 22.2 9.6 20.6 12.3")));
+  return n;
 }

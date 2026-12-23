@@ -1,12 +1,18 @@
 /* ── The thread's voice ─────────────────────────────────────────────── */
 #say {
-  position: fixed; top: 0; left: 0;
-  white-space: pre; pointer-events: none;
-  font-size: clamp(17px, 2.5vh, 24px); letter-spacing: 0.12em;
-  text-shadow: 0 0 14px #000, 0 0 4px #000, 0 1px 2px #000;
-  opacity: 0; transition: opacity 0.22s, color 0.12s;
+  position: fixed; top: 0; left: 0; pointer-events: none; white-space: nowrap;
+  font-size: clamp(18px, 2.6vh, 25px); font-weight: 400; letter-spacing: 0.1em; color: #fff3df;
+  text-shadow: 0 0 3px #000, 0 0 12px #000, 0 1px 2px #000;
+  opacity: 0; transition: opacity 0.18s ease-in;
 }
-#say.on { opacity: 0.92; }
-#say.hot { color: var(--gold); opacity: 0; }
-#say.hot.on { opacity: 1; font-weight: 400; }
-
+/* Whatever is painted behind them is a little darker there. */
+#say::before { content: ""; position: absolute; z-index: -1; inset: -20px -46px; background: radial-gradient(closest-side, #040608b3, #04060880 48%, transparent); }
+#say .words { display: flex; align-items: center; gap: 0.5em; margin-right: -0.1em; }
+#say.on { opacity: 1; transition: opacity 0.1s ease-out; }
+#say.hot { color: var(--gold); text-shadow: 0 0 3px #000, 0 0 12px #000, 0 1px 2px #000, 0 0 22px #ffbf7359; }
+#say .arrow { display: inline-flex; margin-top: -0.12em; }
+#say .arrow.left { transform: scaleX(-1); }
+#say .arrow svg { width: 1.35em; height: 0.63em; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 2px #000); animation: this-way 1.15s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
+/* When there are two of them, they take turns. */
+#say .arrow ~ .arrow svg { animation-delay: -0.575s; }
+@keyframes this-way { 0%, 40%, 100% { transform: none; } 18% { transform: translateX(5px); } }

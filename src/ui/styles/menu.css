@@ -50,7 +50,7 @@
 
 /* ── How you like things ── */
 #menu .tuner { width: 112px; height: 34px; margin-left: auto; overflow: visible; fill: none; stroke-linecap: round; }
-.tuner .line { stroke: #cfc3ae; stroke-width: 1.6; transition: stroke 0.3s; }
+.tuner .laid { stroke: #cfc3ae; stroke-width: 1.6; transition: stroke 0.3s; }
 .tuner .shadow { stroke: #000a; stroke-width: 2; transform: translate(1px, 3px); }
 .tuner circle { fill: #3a3f42; stroke: #0a0d0f; stroke-width: 0.8; transition: fill 0.3s; }
 .tuner circle.on { fill: #f2e7d3; }
@@ -58,8 +58,8 @@
 .tuner .cap { fill: #5e533f; }
 .tuner .slot { stroke: #0d0a06; stroke-width: 1.8; }
 .tuner .peg { transition: transform 0.3s var(--settle); }
-.tuner.loose .line { stroke: #8a8173; }
-#menu .level:focus .line { stroke: #ffd49a; }
+.tuner.loose .laid { stroke: #8a8173; }
+#menu .level:focus .laid { stroke: #ffd49a; }
 #menu .level:focus circle.on { fill: var(--gold); }
 
 #menu .toggle:has(small) { padding-block: 10px 7px; }

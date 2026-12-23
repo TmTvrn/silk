@@ -2,7 +2,11 @@
 import type { Climb } from "../../save/save.ts";
 import { SIBLINGS } from "../../sim/floors.ts";
 import type { Hurt } from "../../sim/types.ts";
-import { el, fill } from "../dom.ts";
+import { utter } from "../../story/speech.ts";
+import { el, fill, node } from "../dom.ts";
+import { spell } from "../letters.ts";
+import { sixDays, wound } from "../marks/days.ts";
+import { flourish } from "../marks/threads.ts";
 import { clock } from "../text.ts";
 
 const LESSON: Readonly<Record<Hurt, string>> = {
@@ -18,25 +22,37 @@ const LESSON: Readonly<Record<Hurt, string>> = {
 
 export class Card {
   private readonly box = el("card");
+  private readonly part = (cls: string): HTMLElement => this.box.querySelector(`.${cls}`) as HTMLElement;
 
   lost(hers: string, by: Hurt, touch: boolean): void {
-    fill(this.box, { hers, big: "", line: LESSON[by], small: "", act: touch ? "tap to go again" : "any key to go again" });
-    this.box.classList.remove("end");
+    this.box.classList.remove("end", "low");
+    fill(this.box, { hers, big: "", line: LESSON[by], small: "", note: "", act: touch ? "tap to go again" : "any key to go again" });
+    // Her words come as she says them. What went wrong does not wait for her.
+    const said = utter(hers).words.map(({ text, at }) => {
+      const n = node("span", "breath", text);
+      n.style.animationDelay = `${(0.1 + at * 0.8).toFixed(2)}s`;
+      return n;
+    });
+    this.part("hers").replaceChildren(...said.flatMap((n, i) => (i ? [" ", n] : [n])));
+    this.part("mark").replaceChildren(flourish());
   }
   /** `low` sets it at the foot of the window, for the ending with somebody in the middle. */
   won(end: { big: string; line: string }, climb: Climb, note: string, low: boolean): void {
-    const who = `${climb.freed.length} of ${SIBLINGS} set free`;
-    const falls = climb.falls === 0 ? "without a fall" : climb.falls === 1 ? "one fall" : `${climb.falls} falls`;
-    const how = `${clock(climb.time)}   ${who}   ${falls}`;
-    fill(this.box, { hers: "", big: end.big, line: end.line, small: note ? `${how}\n${note}` : how, act: "\u00a0" });
+    fill(this.box, { hers: "", big: end.big, line: end.line, small: " ", note, act: "\u00a0" });
     this.box.classList.add("end");
     this.box.classList.toggle("low", low);
+    spell(this.part("big"), end.big);
+    this.part("mark").replaceChildren(low ? wound() : sixDays());
+    const falls = climb.falls === 0 ? "without a fall" : climb.falls === 1 ? "one fall" : `${climb.falls} falls`;
+    const facts = [clock(climb.time), falls, `${climb.freed.length} of ${SIBLINGS} checked out`];
+    this.part("small").replaceChildren(...facts.map((text) => node("span", "", text)));
   }
   /** The last card asks for nothing until there has been time to read it. */
   ask(text: string): void {
     fill(this.box, { act: text });
+    this.box.classList.add("asks");
   }
   clear(): void {
-    this.box.classList.remove("on");
+    this.box.classList.remove("on", "asks");
   }
 }

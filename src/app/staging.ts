@@ -15,17 +15,22 @@ export function besideYou({ act, larva: l }: Sim, camera: Camera): PromptPlace {
   return { x: at.x * innerWidth, y: at.y * innerHeight, lean };
 }
 
+/** How far she reaches over and under herself, not counting her legs. */
+const HER = { ABOVE: 6.6, BELOW: 4.1, HANGING: 9.4 } as const;
+
 /** Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame. */
 export function besideHer({ act, weaver: w }: Sim, camera: Camera, word: number | null): Staging {
-  const ending = act === "finale" || act === "won";
-  const off = ending ? -9.4 : w.y > 8.5 ? -5.4 : 5.2;
+  const her = camera.project(w.x, w.y);
   return {
-    at: camera.project(w.x, w.y + off),
-    beside: ending ? null : camera.project(w.x, w.y).y,
+    her,
+    above: camera.project(w.x, w.y + HER.ABOVE).y,
+    below: camera.project(w.x, w.y - HER.BELOW).y,
+    ending: act === "finale" || act === "won" ? camera.project(w.x, w.y - HER.HANGING).y : null,
     top: TOP,
-    word
+    word,
+    wall: wallEdge(camera)
   };
 }
 
-/** How far down the window the brickwork is, in pixels from its left. */
+/** How far across the window the brickwork begins, in pixels from its left. */
 export const wallEdge = (camera: Camera): number => camera.project(-11.9, 0).x * innerWidth;

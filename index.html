@@ -13,22 +13,33 @@
   <body>
     <canvas id="shaft" role="img" aria-label="A silkworm hanging by a thread from a giant spider in a lift shaft"></canvas>
     <div id="sign" aria-live="polite">
-      <p class="lamps" aria-hidden="true"></p>
+      <p class="mark" aria-hidden="true"></p>
       <p class="over"></p>
       <p class="big"></p>
+      <p class="lamps" aria-hidden="true"></p>
       <p class="line"></p>
     </div>
     <div id="voices" role="log" aria-live="polite"></div>
     <p id="say" role="status"></p>
     <div id="strands" role="img"></div>
+    <div id="kin" aria-hidden="true"></div>
     <section id="card" aria-live="polite">
+      <p class="mark" aria-hidden="true"></p>
       <p class="hers"></p>
       <p class="big"></p>
       <p class="line"></p>
       <p class="small"></p>
+      <p class="note"></p>
       <p class="act"></p>
     </section>
-    <button id="handle" type="button" aria-label="menu"><i></i><i></i></button>
+    <button id="handle" type="button" aria-label="menu">
+      <svg viewBox="0 0 52 60" aria-hidden="true">
+        <path class="shadow" d="M22.5 -40V25a3.5 4.5 0 0 0 7 0V-40" />
+        <path class="cord" d="M22.5 -40V25a3.5 4.5 0 0 0 7 0V-40" />
+        <path class="tassel" d="M26 33l-2.6 9.5M26 33v10.5M26 33l2.6 9.5M24.7 33l.2 10M27.3 33l-.2 10" />
+        <circle class="knot" cx="26" cy="32" r="3" />
+      </svg>
+    </button>
     <p id="where"></p>
     <footer id="foot">
       <button id="open" type="button">menu</button>

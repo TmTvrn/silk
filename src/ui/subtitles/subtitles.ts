@@ -20,25 +20,31 @@ interface Spoken {
   t: number;
   /** Seconds it is left up after its last word. */
   stay: number;
-  /** Its size, in pixels, and which side of her it stands. */
+  /** Its size, in pixels, and which side of the shaft it stands, if it is not in it. */
   w: number;
   h: number;
   side: number;
 }
 
-/** Where she and everything else is this frame. */
+/** Where she and everything else is this frame. Heights and places are fractions of the window, unless they say pixels. */
 export interface Staging {
-  /** Where the line goes in a narrow window: over her, or under her. In fractions of the window. */
-  at: Point;
-  /** Her own height in the window, for when a line may stand next to her. */
-  beside: number | null;
-  /** How much of the window's top is taken, and where the gold word is, in pixels. */
+  her: Point;
+  /** The end of her spool and the tips of her palps: between them is her, and nobody writes on her. */
+  above: number;
+  below: number;
+  /** For the last conversation: under where she hangs, whatever the window. */
+  ending: number | null;
+  /** How much of the window's top is taken, where the gold word is, and where the brickwork ends, in pixels. */
   top: number;
   word: number | null;
+  wall: number;
 }
 
-/** Wide enough for a line to stand beside her. */
-const roomy = (): boolean => innerWidth > innerHeight * 1.3;
+/** Clear space round a line, and the least room beside the shaft that is worth standing in. In pixels. */
+const GAP = 16;
+const ROOM = 190;
+/** Wide enough for a line to stand beside her, in the rooms. */
+const roomy = (wall: number): boolean => innerWidth > innerHeight * 1.3 && wall - GAP * 2 > ROOM;
 
 export class Subtitles {
   /** Sounds a line as it starts, and stops it if it is cut off. */
@@ -48,11 +54,13 @@ export class Subtitles {
   private queue: Waiting[] = [];
   private now: Spoken | null = null;
   private gap = 0;
-  /** Where the line is drawn, in pixels: she moves faster than anyone can read, so it follows at its own pace. */
+  /** Where the line is drawn, in pixels. */
   private place: Point | null = null;
 
   constructor(box: HTMLElement) {
     this.box = box;
+    // Fetched before she needs it: a line measured in another hand would be set in the wrong place.
+    void document.fonts.load("italic 400 30px 'IM Fell English'");
   }
 
   get speaking(): boolean {
@@ -100,7 +108,7 @@ export class Subtitles {
       const next = this.queue[0];
       if (!next || (this.gap -= dt) > 0) return;
       this.queue.shift();
-      this.start(next.text);
+      this.start(next.text, staging);
     }
     const n = this.now;
     if (!n) return;
@@ -112,38 +120,52 @@ export class Subtitles {
     this.follow(n, dt, staging);
   }
 
-  /** Clear of her legs, on the side that had the room when she began; over her in a narrow window. */
-  private follow(n: Spoken, dt: number, { at, beside, top, word }: Staging): void {
+  /** In the rooms beside her if there is width for it. Otherwise over her or under her, wherever there is height. */
+  private follow(n: Spoken, dt: number, stage: Staging): void {
     const W = innerWidth;
     const H = innerHeight;
-    const next = beside !== null && roomy();
-    if (!n.side) n.side = at.x < 0.5 ? 1 : -1;
-    const x = confine(at.x * W + (next ? n.side * (n.w / 2 + H * 0.17) : 0), n.w / 2 + 18, W - n.w / 2 - 18);
-    let y = confine((next ? beside : at.y) * H, top + n.h / 2, H - n.h / 2 - 24);
+    const { her, top, word, wall, ending } = stage;
+    let x = confine(her.x * W, n.w / 2 + GAP, W - n.w / 2 - GAP);
+    let y: number;
+    if (ending !== null) y = ending * H;
+    else if (n.side) {
+      x = n.side < 0 ? wall - GAP - n.w / 2 : W - wall + GAP + n.w / 2;
+      y = her.y * H;
+    } else y = stage.above * H - n.h - 6 > top ? stage.above * H - n.h / 2 - 6 : stage.below * H + n.h / 2 + 6;
+    y = confine(y, top + n.h / 2, H - n.h / 2 - 24);
     // Whatever she is saying, what your hands need to know comes first.
-    const room = n.h / 2 + 26;
-    if (word !== null && Math.abs(y - word) < room) y = word - room < top + n.h / 2 ? word + room : word - room;
+    const room = n.h / 2 + 30;
+    if (word !== null && !n.side && Math.abs(y - word) < room) y = word - room < top + n.h / 2 ? word + room : word - room;
     this.place ??= { x, y };
-    const k = damp(3.2, dt);
+    // She moves faster than anyone can read, so it only drifts after her.
+    const k = damp(1.8, dt);
     this.place.x += (x - this.place.x) * k;
     this.place.y += (y - this.place.y) * k;
-    standAt(n.el, confine(this.place.x, n.w / 2 + 14, W - n.w / 2 - 14), this.place.y);
+    standAt(n.el, this.place.x, this.place.y);
   }
 
-  private start(text: string): void {
+  private start(text: string, { her, wall, ending }: Staging): void {
     const el = node("p", "hers");
+    // On the side that has the room when she begins.
+    const side = ending === null && roomy(wall) ? (her.x < 0.5 ? 1 : -1) : 0;
+    if (side) {
+      el.classList.add(side < 0 ? "left" : "right");
+      el.style.maxWidth = `${Math.round(wall - GAP * 2)}px`;
+    }
     this.box.append(el);
-    // Narrow enough to stand between her and the edge of the window.
-    if (roomy()) el.style.maxWidth = `${Math.round(innerWidth / 2 - innerHeight * 0.24)}px`;
-    // The whole line is there for a screen reader; only its look arrives by the word.
+    // The whole line is there for a screen reader; only its look arrives by the word. Each sentence has a line of its own.
     const u = utter(text);
+    let phrase: HTMLElement | null = null;
     const words = u.words.map((w, i) => {
-      const s = node("span", "", w.text);
-      if (i) el.append(" ");
-      el.append(s);
+      const s = node("span", "said", w.text);
+      s.style.setProperty("--n", String(i));
+      if (phrase) phrase.append(" ");
+      else el.append((phrase = node("span", "phrase")), " ");
+      phrase.append(s);
+      if (/[.?!]$/.test(w.text)) phrase = null;
       return s;
     });
-    this.now = { el, words, u, t: 0, stay: 0.9 + text.length * 0.022, w: el.offsetWidth, h: el.offsetHeight, side: 0 };
+    this.now = { el, words, u, t: 0, stay: 0.9 + text.length * 0.022, w: el.offsetWidth, h: el.offsetHeight, side };
     this.place = null;
     this.onSpeak(u);
   }
@@ -153,7 +175,7 @@ export class Subtitles {
     if (!n) return;
     this.now = null;
     n.el.classList.add("gone");
-    setTimeout(() => n.el.remove(), 600);
+    setTimeout(() => n.el.remove(), 700);
     this.gap = this.queue[0]?.wait ?? 0;
   }
 }
