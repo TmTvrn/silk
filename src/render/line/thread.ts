@@ -106,8 +106,9 @@ export class Thread {
     this.slack += (slackOf(sim) - this.slack) * damp(9, simDt);
     // In the air there is always a little more of it than she can get in at once.
     const length = Math.max(apart * (1 + this.slack), l.state === "air" ? lerp(apart, 7.8, 0.4) : 0);
-    const flying = l.state === "fling" || l.state === "soar" || l.state === "hauled" || l.state === "zip";
-    this.rope.step(hand, yours, length, flying ? 0.92 : held ? 0.5 : 0.3, simDt);
+    // Whoever is taking it in takes in all of it, and leaves no heap of it by the way.
+    const taken = l.state === "fling" || l.state === "soar" || l.state === "hauled" || l.state === "zip" || sim.weaver.mode === "reel" || l.slime > 0;
+    this.rope.step(hand, yours, length, taken ? 0.94 : held ? 0.5 : 0.45, simDt);
     this.ripple.update(held ? 0.25 + l.tension * 0.75 : 0.3, simDt);
     this.findLead(yours);
   }

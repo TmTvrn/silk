@@ -153,7 +153,7 @@ export class LarvaRig implements Pose {
     b.effort = this.effort;
     b.strain = strainOf(l);
     b.crouch = l.state === "cling" ? clamp01(sim.control.releaseTime / (LARVA.LEAP_GRACE * 0.4)) * Math.max(0.35, l.tension) : 0;
-    b.curl = asleep ? 1.15 + 0.12 * Math.sin(t * 0.9) : pastimes.side * pastimes.at("curl") * 1.5;
+    b.curl = asleep ? 0.98 + 0.1 * Math.sin(t * 0.9) : pastimes.side * pastimes.at("curl") * 1.05;
     b.shimmy = pastimes.at("wag") + this.mind.gloating * 0.8;
     b.yawn = pastimes.at("yawn");
     b.perched = (l.state === "anchor" || l.state === "free") && !sim.kept;
@@ -178,7 +178,7 @@ export class LarvaRig implements Pose {
       : l.state === "tumble" || l.state === "dead" ? this.turn.at + Math.sign(l.vx || 1) * 0.4
       : l.state === "anchor" || l.state === "free" ? (sim.kept ? 0 : 1.2)
       : l.state === "bite" ? 0.7
-      : sim.act === "sleep" ? 0.5
+      : sim.act === "sleep" ? 0.75
       : clamp(l.vx * 0.075, -1.1, 1.1) + this.pastimes.glance * 0.6;
     this.turn.to(to, dt);
     if (Math.abs(this.turn.at) > Math.PI * 2) this.turn.at -= Math.sign(this.turn.at) * Math.PI * 2;
@@ -215,7 +215,7 @@ export class LarvaRig implements Pose {
     horn.draw(s, this, c);
     if (!bound) feet.draw(s, sim, this, false, t);
     if (c.clear > 0.02) drawInside(s, this, c.clear, c.strain);
-    face.drawJaws(s, this, l, time);
+    if (sim.act !== "sleep") face.drawJaws(s, this, l, time);
     drawSkin(s, this, c, t);
     if (c.clear > 0.02) drawBuds(s, this, c.clear, time);
     drawMarks(s, this, c.charge, c.strain, c.clear, time);

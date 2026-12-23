@@ -158,15 +158,27 @@ function beThrownAbout(s: Bead, i: number, { larva: l, weaver: w }: Sim, t: numb
 }
 
 /** At the end of the line, with nothing under it. */
-function dangle(s: Bead, i: number, { l, t, curl, shimmy }: Bearing, head: Point): void {
+function dangle(s: Bead, i: number, { l, t, gap, curl, shimmy }: Bearing, head: Point): void {
   s.x += Math.sin(t * 1.7 - i * 0.6) * 0.00016 * i;
-  if (i > 2 && curl !== 0) {
-    s.x += curl * 0.0021 * (i - 2);
-    s.y += Math.abs(curl) * 0.0019 * (i - 2);
-  }
+  if (curl !== 0) curlUp(s, i, curl, gap, head);
   if (shimmy > 0) s.x += Math.sin(t * 27 - i * 0.8) * 0.0062 * i * shimmy;
   if (l.state === "air") reachForWall(s, i, l, head);
   if (l.moult > 0) workLoose(s, i, l, t);
+}
+
+/** Round into a comma, each segment a little further than the one above it. */
+function curlUp(s: Bead, i: number, curl: number, gap: number, head: Point): void {
+  let x = head.x;
+  let y = head.y;
+  let a = -Math.PI / 2 - curl * 0.35;
+  for (let j = 1; j <= i; j++) {
+    a += curl * 0.4 * Math.min(1, j / 2);
+    x += Math.cos(a) * gap * 0.95;
+    y += Math.sin(a) * gap * 0.95;
+  }
+  const k = 0.05 * Math.min(1, Math.abs(curl) * 2);
+  s.x += (x - s.x) * k;
+  s.y += (y - s.y) * k;
 }
 
 /** Tail first, belly to the wall, the way a cat arrives. */

@@ -53,9 +53,9 @@ export class Face {
     const { x: fx, y: fy } = this.crown;
     const h = pose.segments[0] as Point;
     const bite = l.state === "bite";
-    const gape = bite ? 0.07 + 0.07 * Math.sin(t * 26) : l.state === "fling" ? 0.2 : 0.05;
-    const out = bite || l.state === "fling" ? 0.12 : 0;
-    const r = radiusAt(pose, 0) * 0.84 + out;
+    const keen = bite || l.state === "fling" || l.state === "hauled";
+    const gape = bite ? 0.07 + 0.07 * Math.sin(t * 26) : keen ? 0.17 : 0.02;
+    const r = radiusAt(pose, 0) * 0.84 + (keen ? 0.1 : -0.1);
     for (const o of ENDS) {
       const ax = h.x + fx * r + fy * o * 0.17;
       const ay = h.y + fy * r - fx * o * 0.17;
