@@ -1,3 +1,4 @@
+import type { Point } from "../../shared/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import type { Watch } from "./watch.ts";
 
@@ -9,6 +10,8 @@ import type { Watch } from "./watch.ts";
 export interface Tenant {
   update(w: Watch): void;
   draw(s: ShapeBatch, w: Watch): void;
+  /** Their face, while they are greeting you. It would be rude not to answer. */
+  greeting?(): Point | null;
 }
 
 /** A storey of wall, from one ledge to the next. */

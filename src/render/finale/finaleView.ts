@@ -4,9 +4,10 @@ import type { Rgb } from "../engine/colour.ts";
 import type { Light } from "../engine/lights.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { drawKept } from "./keeping.ts";
+import { LastGuest } from "./lastGuest.ts";
 import { drawFirstFlight, drawFlock } from "./morning.ts";
 import { shrouded } from "./shroud.ts";
-import { drawSkylight, roofAt } from "./skylight.ts";
+import { beamAt, drawSkylight, roofAt } from "./skylight.ts";
 
 /** The roof, and the two ways it can end up there. */
 export class FinaleView {
@@ -16,16 +17,19 @@ export class FinaleView {
   private kept = 0;
   /** Seconds of morning. */
   morning = 0;
+  private readonly guest = new LastGuest();
 
   reset(): void {
     this.open = this.kept = this.morning = 0;
+    this.guest.reset();
   }
 
-  update(sim: Sim, dt: number): void {
+  update(sim: Sim, reduced: boolean, dt: number): void {
     const there = sim.act === "finale" || sim.act === "won";
     if (sim.kept) this.kept += dt;
     this.open += ((there ? 1 : 0) - this.open) * damp(1.9, dt);
     if (sim.act === "won" && !sim.kept) this.morning += dt;
+    if (this.open > 0.6) this.guest.update(this.kept, this.morning, reduced ? 0.3 : 1, dt);
   }
 
   /** She is all silk by now, and there is nothing of her left to draw. */
@@ -46,6 +50,7 @@ export class FinaleView {
   drawRoof(s: ShapeBatch, sim: Sim, moon: Rgb): void {
     const lit = sim.kept ? 1 - 0.88 * clamp01((this.kept - 1) / 4.5) : 1;
     drawSkylight(s, this.open, lit, bright(sim) && !sim.kept, moon);
+    if (this.open > 0.6) this.guest.draw(s, beamAt(this.open));
   }
 
   /** What you did, if you held on. */
