@@ -11,5 +11,6 @@ public/silk_source_code.txt
 # What npm run qa:capture photographs
 qa-captures/
 
-# Shared design guidance refreshed locally at session start
+# Shared kits refreshed by tools/refresh-kits.mjs
 /kits/design-kit/
+/kits/agent-kit/

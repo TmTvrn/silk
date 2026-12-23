@@ -2,6 +2,6 @@
 
 Read docs/AI_INSTRUCTIONS.txt and the relevant project notes. Use docs/DESIGN.md for creative direction and docs/ARCHITECTURE.txt for code boundaries.
 
-Before starting each task, including in an existing chat, one agent runs `sh scripts/refresh-design-kit.sh` from the Silk root before the team uses the kit. The helper installs a missing kit and checks GitHub only when the last successful refresh is unknown or at least 24 hours old. Keep the revision fixed during the task. If offline, report the failed refresh and use the last available trusted copy. If the checkout is unexpected or modified, preserve it and report the issue. Continue independent work if the kit is unavailable.
+Before each task, including in an existing chat, one agent runs `node tools/refresh-kits.mjs` from the project root. Each kit refreshes after 24 hours or on first use. Keep the same revisions throughout the task. Report failures and preserve modified checkouts. If offline, use trusted cached copies and continue independent work. Read `kits/agent-kit/START.md` for coordination. Project instructions and existing assignments take precedence.
 
 For design reviews, read kits/design-kit/START.md and use the relevant guides. Silk's brief and explicit project decisions take precedence. Keep Silk-specific changes in this repository, outside the shared kit.
