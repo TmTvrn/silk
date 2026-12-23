@@ -101,6 +101,16 @@ export class ShapeBatch {
     this.put(ax, ay, bx, by, r, r, 5, c, 1, spin, gold, wear, tension);
   }
 
+  /** Two strands of silk twisted together, if you are near enough to see it. `along` is how far from its end this piece begins, and `twist` how many turns to a unit. */
+  cord(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, a: number, add: number, along: number, twist: number): void {
+    this.put(ax, ay, bx, by, ra, rb, 10, c, a, add, 1, along, twist);
+  }
+
+  /** One piece of a longer streak of light, soft at its edges and square at its ends, so that nothing shows at the joints. `ab` and `bb` are how strong it is at each end. */
+  ribbon(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, ab: number, bb: number, add = 1): void {
+    this.put(ax, ay, bx, by, ra, rb, 11, c, 1, add, ab, bb, 0);
+  }
+
   flush(view: Float32Array, px: number, sky: Rgb, amb: Rgb, lights: readonly Light[], time: number): void {
     if (this.n === 0) return;
     const gl = this.gl;

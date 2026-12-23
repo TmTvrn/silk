@@ -2,9 +2,13 @@ import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { GOLD, PALE } from "../palette.ts";
 
-const LASTS = 0.2;
+const LASTS = 0.26;
+/** Round the blow, in radians from the way it was going, and how long each is: most of it goes on through. */
+const BLADES = [
+  [0, 3.1], [0.42, 1.7], [-0.36, 2.1], [0.95, 1.05], [-1.05, 1.25], [1.75, 0.8], [-1.6, 0.7], [Math.PI, 2.3], [2.72, 1.2], [-2.8, 1.0]
+] as const;
 
-/** The blow itself: a few hard needles of light, gone in a blink. */
+/** The blow itself: a few hard blades of light and one ring that opens the way you were going, gone in a blink. */
 export class Impact {
   private x = 0;
   private y = 0;
@@ -28,16 +32,43 @@ export class Impact {
 
   draw(s: ShapeBatch): void {
     const { x, y, angle, power } = this;
-    const u = Math.max(0, 1 - this.age / LASTS);
-    if (u <= 0) return;
-    const needles = 9;
-    for (let i = 0; i < needles; i++) {
-      const a = angle + (i / needles) * 6.283 + Math.sin(i * 12.9) * 0.3;
-      const back = Math.cos(a - angle) < 0 ? 1.5 : 0.6;
-      const r0 = 0.6 + (1 - u) * 3.4 * power;
-      const r1 = r0 + (1.2 + Math.abs(Math.sin(i * 78.2)) * 4.2) * power * back * (0.3 + 0.7 * u);
-      s.line(x + Math.cos(a) * r0, y + Math.sin(a) * r0, x + Math.cos(a) * r1, y + Math.sin(a) * r1, 0.055 * u, 0.006, PALE, 1.5 * u, 1, 0);
+    const u = this.age / LASTS;
+    if (u >= 1) return;
+    // Nearly all the way there at once, and then a long time arriving.
+    const out = 1 - (1 - u) ** 4;
+    const left = (1 - u) ** 2;
+    BLADES.forEach(([turn, length], i) => {
+      const a = angle + turn;
+      const c = Math.cos(a);
+      const n = Math.sin(a);
+      const from = (0.35 + out * 1.9) * power;
+      const to = from + length * (0.5 + 1.1 * out) * power * (1 - u * 0.5);
+      const colour = i % 3 ? PALE : mix3(PALE, GOLD, 0.45);
+      s.ribbon(x + c * from, y + n * from, x + c * to, y + n * to, 0.13 * power * left, 0.004, colour, 1.5 * left, 0.7 * left);
+    });
+    this.drawArc(s, out, left);
+    s.glow(x, y, (0.9 + out) * power, mix3(PALE, GOLD, 0.35), 0.55 * left);
+  }
+
+  /** What the air does about it. */
+  private drawArc(s: ShapeBatch, out: number, left: number): void {
+    const { x, y, angle, power } = this;
+    const r = (0.7 + 2.5 * out) * power;
+    const joints = 12;
+    const half = 1.15;
+    for (let i = 0; i < joints; i++) {
+      const v = (i / joints) * 2 - 1;
+      const w = ((i + 1) / joints) * 2 - 1;
+      const thick = (q: number): number => 0.17 * power * left * (1 - q * q);
+      // Flattened toward the way it is going.
+      const at = (q: number): [number, number] => {
+        const along = Math.cos(q * half) * r * 1.15;
+        const across = Math.sin(q * half) * r;
+        return [x + Math.cos(angle) * along - Math.sin(angle) * across, y + Math.sin(angle) * along + Math.cos(angle) * across];
+      };
+      const [ax, ay] = at(v);
+      const [bx, by] = at(w);
+      s.ribbon(ax, ay, bx, by, thick(v), thick(w), PALE, 0.6 * left, 0.6 * left);
     }
-    s.glow(x, y, 1.7 * power, mix3(PALE, GOLD, 0.3), 0.9 * u * u);
   }
 }
