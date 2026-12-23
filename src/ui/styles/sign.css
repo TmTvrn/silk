@@ -4,16 +4,16 @@
   position: fixed; left: 0; right: 0; bottom: calc(var(--bottom) + 2.5rem + var(--s6));
   padding: 0 calc(var(--right) + var(--edge)) 0 calc(var(--left) + var(--edge));
   display: grid; justify-items: center; text-align: center; pointer-events: none;
-  text-shadow: 0 0 20px #000, 0 0 7px #000c, 0 1px 3px #000;
+  text-shadow: var(--shade);
   opacity: 0; transform: translateY(-5px); transition: opacity 0.3s ease-in, transform 0.3s ease-in;
 }
 #sign.on { opacity: 1; transform: none; transition: opacity 0.25s ease-out, transform 0s; }
 /* A little dusk behind the words, with no edge to it. */
-#sign::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1) calc(50% - 20rem); background: radial-gradient(closest-side, #040608b0, #04060880 45%, #04060838 75%, transparent); }
+#sign::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1) calc(50% - 20rem); background: var(--dusk); }
 #sign p { position: relative; }
 #sign .over { margin-bottom: var(--s2); letter-spacing: 0.3em; margin-right: -0.3em; font-size: var(--t2); line-height: 1.3; }
 #sign .big { font-size: var(--t7); line-height: 1.08; letter-spacing: 0.08em; margin-right: -0.08em; color: var(--pale); }
-#sign .line { margin-top: var(--s4); font-size: var(--t3); font-weight: 400; max-width: 24em; line-height: 1.4; text-wrap: balance; }
+#sign .line { margin: var(--s3) 0 var(--s2); font-size: var(--t3); font-weight: 400; max-width: 24em; line-height: 1.4; text-wrap: balance; }
 #sign .mark { line-height: 0; margin-bottom: var(--s3); }
 #sign .emblem { width: 2rem; height: 2rem; stroke-width: 1; }
 @media (max-width: 359px) {
@@ -72,7 +72,14 @@
 #sign.gold .big { font-size: var(--t6); letter-spacing: 0.06em; margin-right: -0.06em; color: inherit; }
 #sign.gold .letters i { animation-name: gilded; animation-duration: 0.8s; }
 @keyframes gilded { 0% { opacity: 0; transform: translateY(0.24em); color: #fff; } 45% { opacity: 1; transform: none; color: #fff6e6; } }
-#sign.gold .cocoon { width: 1.6rem; height: 2.3rem; }
+#sign.gold .cocoon { width: 1.25rem; height: 1.8rem; }
+/* Where there is hardly room under you, its mark stands beside its name. */
+@media (max-width: 359px) {
+  #sign.gold { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: var(--s3); }
+  #sign.gold .big { font-size: var(--t4); }
+  #sign.gold .line { flex-basis: 100%; margin-top: var(--s2); font-size: var(--t2); }
+  #sign.gold :is(.mark, .lamps) { margin: 0; }
+}
 #sign.gold :is(.left, .right) { animation: part 0.7s 0.35s var(--settle) backwards; }
 #sign.gold .light { animation: kindle 0.9s 0.35s backwards; }
 
@@ -87,4 +94,5 @@
   #sign::before { inset: calc(var(--s9) * -1) 0; }
   #sign .mark { margin-bottom: var(--s4); }
   #sign .emblem { width: 2.5rem; height: 2.5rem; }
+  #sign.gold .cocoon { width: 1.6rem; height: 2.3rem; }
 }

@@ -7,8 +7,8 @@
 }
 #card.on { opacity: 1; transition: opacity 0.3s ease-out; }
 /* Its dusk is wide and weak, and goes well past it on every side. */
-#card::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -2) calc(var(--s9) * -1); background: radial-gradient(closest-side, #040508d0, #040508a8 45%, #04050852 72%, transparent); }
-#card > * { text-wrap: balance; text-shadow: 0 0 3px #000a, 0 0 16px #000c, 0 1px 3px #000; }
+#card::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -2) calc(var(--s9) * -1); background: var(--dusk); }
+#card > * { text-wrap: balance; text-shadow: var(--shade); }
 #card .hers { order: -1; font-size: var(--t6); line-height: 1.12; color: var(--pale); }
 #card .mark { line-height: 0; margin-top: var(--s4); }
 #card .line { margin-top: var(--s5); font-size: var(--t3); line-height: 1.4; max-width: 21em; animation: arrive 0.36s 0.16s var(--out) backwards; }

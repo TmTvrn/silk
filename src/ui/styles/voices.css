@@ -5,10 +5,10 @@
 #voices .hers {
   width: max-content; max-width: min(17em, calc(100% - var(--left) - var(--right) - 2 * var(--edge)));
   font-size: var(--t5); line-height: 1.14; text-align: center;
-  color: var(--pale); text-shadow: 0 0 3px #000c, 0 0 12px #000, 0 1px 2px #000; transition: opacity 0.4s 0.25s;
+  color: var(--pale); text-shadow: var(--shade); transition: opacity 0.4s 0.25s;
 }
 /* The thread goes behind what she says, not through it. */
-#voices .hers::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1) calc(var(--s9) * -1.5); background: radial-gradient(closest-side, #04060899, #04060878 40%, #04060838 70%, transparent); transition: opacity 0.4s; animation: arrive 0.5s backwards; --from: 0; }
+#voices .hers::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1) calc(var(--s9) * -1.5); background: var(--dusk); transition: opacity 0.4s; animation: arrive 0.5s backwards; --from: 0; }
 #voices .left { text-align: right; }
 #voices .right { text-align: left; }
 .phrase { display: block; text-wrap: balance; }
@@ -27,6 +27,6 @@
 #voices .freed {
   width: max-content; max-width: calc(100% - var(--left) - var(--right) - 2 * var(--edge)); text-align: center; text-wrap: balance;
   font-size: var(--t3); font-weight: 400; line-height: 1.3; letter-spacing: 0.02em;
-  color: var(--pale); text-shadow: 0 0 3px #000c, 0 0 12px #000, 0 1px 2px #000; opacity: 0;
+  color: var(--pale); text-shadow: var(--shade); opacity: 0;
 }
-#voices .freed::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s7) * -1) calc(var(--s8) * -1); background: radial-gradient(closest-side, #04060899, #04060859 55%, transparent); }
+#voices .freed::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s7) * -1) calc(var(--s8) * -1); background: var(--dusk); }

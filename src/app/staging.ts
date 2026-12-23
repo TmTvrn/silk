@@ -2,13 +2,12 @@
 import type { Camera } from "../render/camera.ts";
 import type { Sim } from "../sim/sim.ts";
 import type { Dir } from "../sim/types.ts";
-import { edge } from "../ui/edge.ts";
 import type { PromptPlace } from "../ui/hud/prompt.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
-import { rem } from "../ui/window.ts";
+import { glass, rem } from "../ui/window.ts";
 
-/** What hangs from the top of the window, past its margin, in rems: the strands, whoever is with you, and the bell-pull. */
-const HANGS = 5;
+/** How far down the strands and the bell-pull hang, and a gap, in rems. */
+const HANGS = 4.75;
 
 /** Yours hang below you in the air, and beside you on a wall, where there is always room. */
 export function besideYou({ act, larva: l }: Sim, camera: Camera): PromptPlace {
@@ -24,13 +23,13 @@ const HER = { ABOVE: 7.7, BELOW: 4.1, HANGING: 9.4 } as const;
 export function besideHer(sim: Sim, camera: Camera, word: number | null): Staging {
   const { act, weaver: w, larva: l } = sim;
   const her = camera.project(w.x, w.y);
-  if (l.state === "dead") clearOfHer(sim, her.x, her.y);
+  if (l.state === "dead") clearOfHer(sim);
   return {
     her,
     above: camera.project(w.x, w.y + HER.ABOVE).y,
     below: camera.project(w.x, w.y - HER.BELOW).y,
     ending: act === "finale" || act === "won" ? camera.project(w.x, w.y - HER.HANGING).y : null,
-    top: edge().top + rem(HANGS),
+    top: glass("top") + rem(HANGS),
     word,
     you: camera.project(l.x, l.y),
     wall: wallEdge(camera)
@@ -44,10 +43,10 @@ let settled: Sim | null = null;
  * top of you: she always goes back up. After that it is left alone, so that no
  * word ever jumps.
  */
-function clearOfHer(sim: Sim, x: number, y: number): void {
+function clearOfHer(sim: Sim): void {
   if (sim.act === "lost" && settled === sim) return;
   settled = sim;
-  document.documentElement.dataset.she = `${x < 0.5 ? "left" : "right"}${y > 0.5 ? " low" : ""}`;
+  document.documentElement.dataset.she = `${sim.weaver.x < 0 ? "left" : "right"}${sim.weaver.y < 0 ? " low" : ""}`;
 }
 
 /** How far across the window the brickwork begins, in pixels from its left. */

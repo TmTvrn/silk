@@ -38,7 +38,7 @@ export interface Staging {
   below: number;
   /** For the last conversation: under where she hangs, whatever the window. */
   ending: number | null;
-  /** How much of the window's top is taken, where the gold word is, and where the brickwork ends, in pixels. */
+  /** How much of the window's top is taken by the strands, where the gold word is, and where the brickwork ends, in pixels. */
   top: number;
   word: number | null;
   wall: number;
@@ -49,6 +49,8 @@ export interface Staging {
 /** Clear space round a line, in rems: between it and her, or the brickwork; and between it and you, or what your hands need to know. */
 const GAP = 1;
 const APART = 2.25;
+/** Whoever is with you hangs under the strands for a moment, this deep, in rems. */
+export const KIN = 3;
 
 export class Subtitles {
   /** Sounds a line as it starts, and stops it if it is cut off. */
@@ -145,7 +147,7 @@ export class Subtitles {
       const under = stage.below * H + gap + n.h / 2;
       // It may have begun as she was on her way somewhere, and she may not leave it room.
       n.over &&= over - n.h / 2 > top - gap;
-      y = Math.max(top + n.h / 2, n.over ? over : under);
+      y = n.over ? over : Math.max(top + rem(KIN) + n.h / 2, under);
       // Whatever she is saying, what your hands need to know comes first, and nobody writes on you either. She goes on past it, not back up over herself.
       const room = n.h / 2 + rem(APART);
       const taken = word === null ? [] : [word];
