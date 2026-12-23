@@ -60,6 +60,8 @@ export class Scene {
   /** What the options leave of screen shake and of flashes, 0 to 1. */
   jolt = 1;
   glare = 1;
+  /** Less rushing about: zoom, streaks and swaying things. */
+  reduced = false;
   /** 0 the word is written, 1 it has been pulled out into the line. */
   unravel = 0;
   private pulled = false;

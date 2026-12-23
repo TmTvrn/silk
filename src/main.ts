@@ -85,6 +85,7 @@ function start(): void {
     const o = save.data.options;
     scene.jolt = o.shake ? 1 : 0;
     scene.glare = o.flashes ? 1 : 0.2;
+    scene.reduced = !o.shake;
     hints.on = o.hints;
     audio.setLevels(o);
   };
