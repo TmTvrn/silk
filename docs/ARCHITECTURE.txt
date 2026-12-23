@@ -214,7 +214,9 @@ Redraw a map or change a pace in sim/floors.ts, or a number in tuning.ts, then:
   npm test                      the rules hold and every climb can be done
   npm run balance               how each floor goes for five levels of skill
   node scripts/routes.ts 4      the best way up floor 4, if there is one
-  node scripts/qa/strip.js      a film strip of any moment, for judging motion
+  node scripts/qa/strip.js      a film strip of any moment, for judging motion.
+                                --look her --zoom 2 follows her, --gray yes shows
+                                only the values
 
 After touching a shader, also run npm run qa:capture: the type checker and the
 linter cannot see inside one, and a broken shader stops the game from starting.
