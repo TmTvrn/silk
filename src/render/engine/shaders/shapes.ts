@@ -1,4 +1,4 @@
-/** Every living or moving thing: one signed-distance shape to a quad, ten kinds of it, shaded as if round. */
+/** Every living or moving thing: one signed-distance shape to a quad, a dozen kinds of it, shaded as if round. */
 export const SHAPE_VERTEX = `
 layout(location=0) in vec2 corner;
 layout(location=1) in vec4 seg;

@@ -23,7 +23,7 @@ import { Thread } from "./line/thread.ts";
 import { drawBarriers } from "./props/barriers.ts";
 import { drawLift } from "./props/lift.ts";
 import { Residents } from "./props/residents.ts";
-import { drawAim, drawBolts, drawSlimePatch } from "./props/slime.ts";
+import { drawBolts } from "./props/slime/spitting.ts";
 import { WeaverRig } from "./weaver/weaverRig.ts";
 
 /**
@@ -130,7 +130,7 @@ export class Scene implements Cast {
     this.hotel.drawNeedles(s, sim, time);
     finale.drawRoof(s, sim, this.lighting.mood.moon);
     s.offsetY = lag;
-    for (const p of sim.patches) drawSlimePatch(s, p);
+    residents.drawSlime(s, sim);
     s.offsetY = 0;
     if (herself) weaver.drawBehind(s, sim);
 
@@ -143,7 +143,7 @@ export class Scene implements Cast {
     residents.drawThorns(s, sim);
     s.offsetY = 0;
 
-    drawAim(s, sim);
+    residents.drawAim(s, sim);
     if (herself) weaver.drawFront(s, sim);
     residents.drawLanterns(s, sim, lag);
     this.fallingThorns.draw(s);
