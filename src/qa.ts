@@ -12,6 +12,8 @@ export interface Rig {
   /** Chooses the floor the next restart begins on. */
   at: (floor: number) => void;
   /** Gives the bot the controls of the running game, if it is running. */
+  /** The landing says its name and she says her piece. */
+  greet: () => void;
   fly: (pilot: (s: Sim) => Dir) => void;
 }
 
@@ -46,11 +48,19 @@ export function attach(rig: Rig): void {
       rig.at(floor);
       rig.restart(false);
       bot = new Bot(SKILLS.expert, 1);
-      if (phase !== "rest") rig.sim().begin(phase);
+      if (phase === "rest") rig.greet();
+      else rig.sim().begin(phase);
     },
     /** Lets time pass on screen (cards, mood, the moth) without drawing it. */
     wait(seconds: number): void {
       for (let t = 0; t < seconds; t += 1 / 60) rig.present(1 / 60, false);
+    },
+    /** Both together, as they are when somebody is playing. */
+    live(seconds: number, dir: Dir): void {
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        for (let i = 0; i < 4; i++) rig.step(dir);
+        rig.present(1 / 30, false);
+      }
     },
     draw(): void {
       rig.present(0, true);

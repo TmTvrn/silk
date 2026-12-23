@@ -50,8 +50,14 @@ function start(): void {
   const input = new Input(canvas);
   const voice = new Voice(el("voices"));
   const hints = new Hints(save.data.learned);
-  voice.onSpeak = (u) => audio.speak(u);
-  voice.onHush = () => audio.hush();
+  voice.onSpeak = (u) => {
+    audio.speak(u);
+    scene.weaver.talk = u.dur;
+  };
+  voice.onHush = () => {
+    audio.hush();
+    scene.weaver.talk = 0;
+  };
   hints.onLearn = () => save.write();
 
   let seed = Number(query.get("seed")) || (Date.now() & 0xffff);
@@ -528,6 +534,7 @@ function start(): void {
         restart(t);
       },
       at: (n) => (climb = newClimb(climb.ease, n)),
+      greet: () => greet(0.2),
       fly: (fn) => (pilot = live ? fn : null)
     }));
     if (!live) return;

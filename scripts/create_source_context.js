@@ -23,7 +23,7 @@ function shouldInclude(filePath) {
     return false;
   }
 
-  const ignoredPaths = ['node_modules', '.git', 'dist', '.vscode', 'SILK_ARCHIVE', 'gauntlet', 'qa-captures'];
+  const ignoredPaths = ['node_modules', '.git', 'dist', '.vscode', 'SILK_ARCHIVE', 'gauntlet', 'qa-captures', '.claude'];
   const segments = relPath.split('/');
   if (segments.some(segment => ignoredPaths.includes(segment))) return false;
   

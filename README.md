@@ -7,7 +7,7 @@ https://itch.io/jam/token-jam-1/rate/4632624
 
 She holds your thread and climbs.
 
-![Twelve moments from the fight, from title to dawn](docs/screens/fight.jpg)
+![Twelve moments on the way up, from title to dawn](docs/screens/fight.jpg)
 
 You are a silkworm on the end of a giant spider's line, being hauled up the lift shaft of the Hotel Mori.
 Hold on to a wall and her own climb stretches the thread. Let go, and it takes you with it.

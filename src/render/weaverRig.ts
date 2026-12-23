@@ -234,7 +234,7 @@ export class WeaverRig {
     else if (now === "weaveWind") this.from = sim.weaver.x > 0 ? 1 : -1;
     if (was === "bitten" && sim.stats.hurts > this.hurts) this.rake = 1;
     this.hurts = sim.stats.hurts;
-    this.talk = ({ wake: 1.6, perch: 5, enter: 2.6, hang: 3.4, kept: 5 } as Partial<Record<WeaverMode, number>>)[now] ?? (now === "drop" ? 0 : this.talk);
+    if (now === "drop") this.talk = 0;
     if (now === "perch") {
       this.nextGroom = 2.2;
       this.nextCock = 0.6;
