@@ -204,9 +204,10 @@ export class WeaverRig {
     drawShield(s, posture, low);
     this.palps.draw(s, posture, low);
     drawJaws(s, sim, posture, temper, t, low);
+    // Under her eyes, or its gold would get into the red of them.
+    drawBead(s, sim, posture, t);
     drawEyes(s, sim, posture, temper, this.attention);
     drawHoods(s, sim, posture, temper, low);
-    drawBead(s, sim, posture, t);
   }
 
   drawSevered(s: ShapeBatch): void {
@@ -232,10 +233,10 @@ export class WeaverRig {
     const leg = this.legs[i] as Leg;
     const side = sideOf(i);
     if ((w.legHp[i] as number) <= 0) {
-      drawStump(s, leg.hip, side, this.posture.roll + stumpSwing(w, i, this.t), this.stumpGlow[i] as number, this.low, BONE);
+      drawStump(s, leg.hip, side, this.posture.roll + stumpSwing(w, i, this.t), this.stumpGlow[i] as number, this.low, BONE, i);
       return;
     }
-    drawLeg(s, leg, { claw: clawOf(sim, this.temper, i), side, size: 0.7 + 0.3 * this.open, low: this.low });
+    drawLeg(s, leg, { claw: clawOf(sim, this.temper, i), side, size: 0.7 + 0.3 * this.open, low: this.low, index: i });
     drawCracks(s, leg, hurtOf(sim, i), this.crackFlash[i] as number, side);
   }
 }

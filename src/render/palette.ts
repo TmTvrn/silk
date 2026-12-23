@@ -9,6 +9,8 @@ import type { Mood } from "./engine/mood.ts";
  *   red  - what will hurt you: her intent, and the tips of quills
  */
 export const INK: Rgb = [0.022, 0.02, 0.03];
+/** The ink itself, dry. shaders/pen.ts has the same. */
+export const NIB: Rgb = [0.0035, 0.0035, 0.006];
 export const BONE: Rgb = [0.84, 0.77, 0.66];
 export const PALE: Rgb = [1.0, 0.94, 0.84];
 export const GOLD: Rgb = [1.0, 0.55, 0.15];

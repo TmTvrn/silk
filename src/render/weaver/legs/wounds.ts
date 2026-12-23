@@ -56,7 +56,7 @@ export function stumpSwing({ mode, modeTime, stride }: Weaver, i: number, t: num
 const BINDING = 6;
 
 /** She has wound the end of it in silk. `glow` is how lately it went. */
-export function drawStump(s: ShapeBatch, [hx, hy]: Pair, side: number, angle: number, glow: number, low: Rgb, silk: Rgb, index = side > 0 ? 4 : 0): void {
+export function drawStump(s: ShapeBatch, [hx, hy]: Pair, side: number, angle: number, glow: number, low: Rgb, silk: Rgb, index: number): void {
   const ux = side * Math.cos(angle) - 0.22 * Math.sin(angle);
   const uy = side * Math.sin(angle) + 0.22 * Math.cos(angle);
   const at = (u: number, v = 0): Pair => [hx + ux * u - uy * v, hy + uy * u + ux * v];
@@ -67,7 +67,7 @@ export function drawStump(s: ShapeBatch, [hx, hy]: Pair, side: number, angle: nu
   if (bound > 0) {
     const [ax, ay] = at(0.24);
     const [bx, by] = at(0.24 + 0.52 * bound);
-    s.shell(ax, ay, bx, by, 0.285, 0.2, silk, BINDING, 0, 0, index + 1);
+    s.carved(BINDING, ax, ay, bx, by, 0.285, 0.2, silk, 0, 0, index + 1);
     // Some of them longer than others, and one or two with none.
     const tail = bound * Math.abs(Math.sin(index * 2.2 + 0.4));
     const [cx, cy] = at(0.6, -0.2 * side);
@@ -76,6 +76,11 @@ export function drawStump(s: ShapeBatch, [hx, hy]: Pair, side: number, angle: nu
     s.line(dx, dy, dx - (0.13 * tail - 0.05) * side, dy - 0.26 * tail, 0.02, 0.006, silk, 0.7 * bound);
   }
   if (glow <= 0) return;
-  s.ball(ex, ey, 0.17, GOLD, 0, 0, glow * 1.4);
+  // Snapped, and not cleanly: splinters, with the light still in them.
+  for (let q = -1; q <= 1; q++) {
+    const [ax, ay] = at(0.5, q * 0.1);
+    const [bx, by] = at(0.76 + 0.16 * Math.sin(index * 3.1 + q * 2.3), q * 0.13);
+    s.line(ax, ay, bx, by, 0.075, 0, GOLD, glow * 1.4, 0.6);
+  }
   s.glow(ex, ey, 0.9, GOLD, glow * 0.5);
 }

@@ -2,11 +2,8 @@ import { lerp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Weaver } from "../../sim/types.ts";
-import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, GOLD, PALE } from "../palette.ts";
-
-const NIB: Rgb = [0.0035, 0.0035, 0.006];
+import { BONE, GOLD, NIB, PALE } from "../palette.ts";
 
 /** Barbed thread, tied off at the wall she started from and still coming out of her. */
 export function drawSpunThread(s: ShapeBatch, w: Weaver, from: -1 | 1, hand: Point, tip: Point, t: number): void {

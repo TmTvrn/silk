@@ -77,7 +77,7 @@ ${cut("lid", LID_EDGE, [-0.06, -0.14], 0.46, 0.5)}
 ${cut("hood", HOOD_EDGE, [0.03, 0.88], 0.56, 0.45)}
 ${cut("brow", BROW_EDGE, [0.5, -0.03], 0.6, 0.2)}
 
-vec2 turned(vec2 q, float a){ float c = cos(a), s = sin(a); return vec2(q.x * c + q.y * s, q.y * c - q.x * s); }
+vec2 swung(vec2 q, float a){ float c = cos(a), s = sin(a); return vec2(q.x * c + q.y * s, q.y * c - q.x * s); }
 
 // One plane of her: the stain, and the strokes laid over it. q is the place, strokes along x; n the way it faces; dark is
 // added to the shadow, and tone to what is left pale.
@@ -86,12 +86,12 @@ vec3 planed(vec2 q, vec3 n, float in1, float dark, float tone, float gap, float 
   float shade = clamp(0.98 - up * 1.05 + dark + (mottle(q * vec2(0.8, 1.5) + seed) - 0.5) * 0.5, 0.0, 1.15);
   float ink = shadowed(q, gap, shade, seed);
   // Finer ones between, and a stray scratch or two even where the light is.
-  ink = max(ink, 0.7 * hatch(turned(q, 0.16), gap * 0.55, 0.42 * smoothstep(0.25, 0.7, shade), seed + 5.0));
-  ink = max(ink, 0.55 * hatch(turned(q, -0.5), gap * 2.3, 0.07, seed + 9.0));
+  ink = max(ink, 0.7 * hatch(swung(q, 0.16), gap * 0.55, 0.42 * smoothstep(0.25, 0.7, shade), seed + 5.0));
+  ink = max(ink, 0.55 * hatch(swung(q, -0.5), gap * 2.3, 0.07, seed + 9.0));
   vec3 alb = mix(vec3(0.035, 0.04, 0.05), vec3(0.34, 0.385, 0.38) * (0.4 + tone), smoothstep(0.0, 0.95, up)) * stain(q, in1, seed);
   // The water was dirty, and ran.
   alb *= mix(vec3(0.7, 0.74, 0.78), vec3(1.28, 1.24, 1.16), smoothstep(0.25, 0.75, mottle(q * 1.7 + seed * 3.0)));
-  vec3 c = lit(alb, n, p, 0.0, 0.0) + low * 0.12 * max(0.0, -n.y);
+  vec3 c = soot(lit(alb, n, p, 0.0, 0.0)) + low * 0.12 * max(0.0, -n.y);
   return mix(c, NIB, ink * 0.95);
 }
 
@@ -146,8 +146,8 @@ vec4 carapace(vec2 q, vec2 X, vec2 Y, float scale, int kind, vec2 p, vec3 low, v
     float w = 0.93 - 0.62 * smoothstep(-0.1, 0.62, b.y) + 0.05 * mottle(vec2(b.y * 5.0, b.x > 0.0 ? 1.0 : 9.0));
     d = min(w - abs(b.x), 0.62 + 0.05 * mottle(vec2(b.x * 6.0, 3.0)) - abs(b.y));
     float cheek = smoothstep(0.32, 0.02, d) * smoothstep(-0.3, 0.3, b.y);
-    float pale = hatch(turned(on, b.x > 0.0 ? 1.1 : 2.0), 0.09, 0.34 * cheek, 4.0);
-    c = mix(NIB, lit(vec3(0.2, 0.23, 0.24), normalize(vec3(sign(b.x) * X * 0.5, 0.6)), p, 0.0, 0.0), pale * 0.6);
+    float pale = hatch(swung(on, b.x > 0.0 ? 1.1 : 2.0), 0.09, 0.34 * cheek, 4.0);
+    c = mix(NIB, soot(lit(vec3(0.2, 0.23, 0.24), normalize(vec3(sign(b.x) * X * 0.5, 0.6)), p, 0.0, 0.0)), pale * 0.6);
   } else if (kind == ${EYE}) {
     // Paper, left bare. y is how open, z how brightly it burns, w which one it is; low is the colour of it.
     float R = scale / U;

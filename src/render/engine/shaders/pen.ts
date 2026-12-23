@@ -10,6 +10,9 @@
 export const PEN = `
 const vec3 NIB = vec3(0.0035, 0.0035, 0.006); // the ink, dry
 
+// Her wash is a dirty grey. It takes how bright the floor is, and only some of the colour.
+vec3 soot(vec3 c){ return mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.5) * vec3(0.98, 1.0, 1.03); }
+
 float mottle(vec2 p){
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);

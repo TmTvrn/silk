@@ -12,7 +12,7 @@ export interface LegLook {
   side: number;
   size: number;
   low: Rgb;
-  index?: number;
+  index: number;
 }
 
 /** The drawings of a leg in shaders/shell.ts, one to a piece. */
@@ -37,7 +37,7 @@ export function castLeg(s: ShapeBatch, l: Leg, size: number): void {
 }
 
 export function drawLeg(s: ShapeBatch, l: Leg, o: LegLook): void {
-  const { claw, side, low, index = side > 0 ? 4 : 0 } = o;
+  const { claw, side, low, index } = o;
   const { hip, knee, ankle } = l;
   // Coming toward you, it is a little bigger.
   const k = o.size * (1.1 - 0.1 * Math.abs(l.bulge));
@@ -45,7 +45,7 @@ export function drawLeg(s: ShapeBatch, l: Leg, o: LegLook): void {
   const [kx, ky] = knee;
   const bone = (kind: number, [ax, ay]: Pair, [bx, by]: Pair, bow: number, glow: Rgb, tone: number): void => {
     const off = bow * side * l.bulge * distance(bx - ax, by - ay);
-    s.shell(ax, ay, bx, by, PAPER * k, PAPER * k, glow, kind, off, Math.abs(off) + 0.1 * k, own, tone);
+    s.carved(kind, ax, ay, bx, by, PAPER * k, PAPER * k, glow, off, Math.abs(off) + 0.1 * k, own, tone);
   };
   bone(SHIN, knee, ankle, BOW.shin, low, 0.5);
   bone(THIGH, hip, knee, BOW.thigh, low, 0.5);
@@ -54,7 +54,7 @@ export function drawLeg(s: ShapeBatch, l: Leg, o: LegLook): void {
   const b = distance(ankle[0] - kx, ankle[1] - ky) || 1;
   const ox = (kx - hip[0]) / a + (kx - ankle[0]) / b;
   const oy = (ky - hip[1]) / a + (ky - ankle[1]) / b;
-  s.shell(kx, ky, kx + ox * 0.01, ky + oy * 0.01, 0.3 * k, 0.3 * k, low, KNUCKLE, 0, 0, own);
+  s.carved(KNUCKLE, kx, ky, kx + ox * 0.01, ky + oy * 0.01, 0.3 * k, 0.3 * k, low, 0, 0, own);
   bone(NEEDLE, ankle, [l.x, l.y], BOW.needle, CLAW, claw);
   if (claw < 0.5) drawFoot(s, l, side, k);
   if (claw > 0.05) s.glowLine(ankle[0], ankle[1], l.x, l.y, 0.62, 0.3, RED, claw * 0.5);

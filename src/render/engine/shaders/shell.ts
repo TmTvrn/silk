@@ -2,13 +2,9 @@
  * Her limbs, and whatever else of her is a rounded link. It uses the pen, and `lit`.
  *
  * A palp or a small plate is a plain `shell` or `plate`. The long bones of a leg are
- * whole drawings, one to a bone: they come by the same road, `rim` saying which bone
- * and `gloss` how far it is bowed (see weaver/legs/drawLeg.ts).
+ * whole drawings, one to a piece: see `ShapeBatch.carved`, and weaver/legs/drawLeg.ts.
  */
 export const SHELL = `
-// Her wash is a dirty grey. It takes how bright the floor is, and only some of the colour.
-vec3 soot(vec3 c){ return mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.5) * vec3(0.98, 1.0, 1.03); }
-
 // The edge of a shadow, as a pen leaves it: strokes let in from the dark side, one beside the next, each as far as it happens to go.
 float combed(float f, float at, float gap, float reach, float seed){
   at += (mottle(vec2(at * 2.0, seed)) - 0.5) * gap * 3.0 + f * f * gap * 1.6;
@@ -32,7 +28,7 @@ vec3 whittled(float f, vec2 g, float r, float tone, float into, float seed, vec2
   // The grain, scratched along the pale of it.
   ink = max(ink, hatch(vec2(g.y, g.x), 0.05, 0.36 * (1.25 - worn), seed + 2.0) * 0.7);
   float face = smoothstep(reach - 0.4, reach + 0.3, f);
-  vec3 alb = mix(vec3(0.05, 0.055, 0.065), vec3(0.33, 0.335, 0.315) * (0.4 + tone * 0.8) * (0.4 + 0.9 * worn) * (0.55 + 0.65 * smoothstep(0.1, 0.8, f)), face);
+  vec3 alb = mix(vec3(0.05, 0.055, 0.065), vec3(0.33, 0.335, 0.315) * (0.4 + tone * 0.8) * (0.4 + 0.9 * worn) * (0.55 + 0.65 * smoothstep(0.1, 0.8, f) + 0.7 * worn * smoothstep(0.45, 0.8, f)), face);
   vec3 n = normalize(vec3(-0.42 * f, 0.75 * f + 0.1, 0.75));
   ink = max(ink, contour(into, g.y, clamp(r * 0.24, 0.028, 0.05), seed));
   return soot(lit(alb * stain(g * 1.6, 0.0, seed), n, p, 0.0, 0.0));
@@ -43,7 +39,7 @@ float swell(float u, float c, float w){ u = (u - c) / w; return exp(-u * u); }
 float lip(float u, float c, float away){ return smoothstep(c - 0.012, c, u) * exp(-max(0.0, u - c) * away); }
 
 // Half as thick as each bone is, from one end to the other, off a lathe with a bad bearing. cuts is where the chisel went in.
-float turned(int kind, float u, vec3 own, out vec3 cuts){
+float lathe(int kind, float u, vec3 own, out vec3 cuts){
   if (kind == 7) { // a hook
     cuts = vec3(-1.0);
     return 0.075 * pow(1.0 - u, 0.7) + 0.004;
@@ -66,7 +62,7 @@ vec4 longBone(vec2 p, vec2 a, vec2 t, float l, float k, float tone, vec3 low, ve
   float s = dot(p - a, t), v = dot(p - a, no), u = clamp(s / l, 0.0, 1.0);
   vec3 own = vec3(hash(vec2(par.w, 1.7)), hash(vec2(par.w, 2.3)), hash(vec2(par.w, 3.1)));
   vec3 cuts;
-  float r = turned(kind, u, own, cuts) * k;
+  float r = lathe(kind, u, own, cuts) * k;
   if (kind == 4) r += 0.055 * tone * k * (1.0 - u); // it is a sickle now
   // Bowed, and then crooked where it was cut, like a twig at the joint.
   float node = kind == 7 ? 0.5 : cuts.y;

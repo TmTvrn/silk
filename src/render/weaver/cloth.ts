@@ -12,5 +12,5 @@ export function drawCloth(s: ShapeBatch, a: Point, b: Point, there: number, t: n
   if (there <= 0.02) return;
   const slack = Math.max(0, 1 - distance(b.x - a.x, b.y - a.y) / 5.4);
   const drop = (2.7 - slack * 1.2) * there;
-  s.shell(a.x, a.y, b.x, b.y, 0.4, 0.4, BONE, LINEN, drop, drop + slack * 0.5, t, slack);
+  s.carved(LINEN, a.x, a.y, b.x, b.y, 0.4, 0.4, BONE, drop, drop + slack * 0.5, t, slack);
 }

@@ -124,6 +124,10 @@ export class ShapeBatch {
   plate(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number, tone = 0.5): void {
     this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, -1e-3, 0, tone);
   }
+  /** A long piece of her drawn whole, from root to tip: a bone, a knuckle, a hook, a binding, a cloth. The kinds are in shaders/shell.ts. `r` is the paper to either side of it, `bow` how far it bends (or how far a cloth hangs), `over` what that adds to the paper, and `own` which of them it is: no two were cut alike. */
+  carved(kind: number, ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, bow: number, over: number, own: number, tone = 0.5): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, kind, bow, Math.max(over, 1e-3), own, tone);
+  }
   /** A piece of her drawn whole. (xx, xy) is half of it across and (yx, yy) half of it toward her head; what `b`, `c` and `d` mean is in shaders/carapace.ts, with the kinds. */
   drawn(kind: number, x: number, y: number, xx: number, xy: number, yx: number, yy: number, low: Rgb, b = 0, c = 0, d = 0): void {
     this.put(x, y, x + xx, y + xy, yx, yy, 15, low, 1, kind, b, c, d);

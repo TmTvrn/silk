@@ -46,7 +46,7 @@ export function drawFoot(s: ShapeBatch, l: Leg, side: number, k: number): void {
     const ry = y - iy * 0.06;
     const across = distance(ex - rx, ey - ry) || 1;
     const bow = ((ex - rx) * (ky - ry) - (ey - ry) * (kx - rx)) / across;
-    s.shell(rx, ry, ex, ey, 0.42 * k, 0.42 * k, NONE, HOOK, bow, Math.abs(bow), q + 3, 1);
+    s.carved(HOOK, rx, ry, ex, ey, 0.42 * k, 0.42 * k, NONE, bow, Math.abs(bow), q + 3, 1);
   }
 }
 

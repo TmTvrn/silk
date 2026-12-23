@@ -76,7 +76,7 @@ vec4 spool(vec2 p, vec2 a, vec2 ba, float r, vec3 tint, vec4 par){
     float ink = shadowed(on, 0.13 * nib, dark, 4.0);
     ink = max(ink, clamp((0.035 * nib - min(abs(bone - off), rib > 0.5 ? 9.0 : abs(band - hoop))) / uPx + 0.5, 0.0, 1.0));
     ink = max(ink, contour(rc - abs(v), u * size.y, 0.05 * nib, 6.0));
-    vec3 wood = lit(vec3(0.3, 0.31, 0.32) * stain(on, 0.0, 3.0), n, p, 0.0, 0.0);
+    vec3 wood = soot(lit(vec3(0.3, 0.31, 0.32) * stain(on, 0.0, 3.0), n, p, 0.0, 0.0));
     // Through the gaps, the far side of it, going the other way.
     float back = (3.1416 - ac + spin) * 1.75;
     float far = clamp((0.15 * wide - abs(fract(back) - 0.5) * wide) / uPx + 0.5, 0.0, 1.0);

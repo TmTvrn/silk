@@ -10,7 +10,7 @@ import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import type { Bead } from "../engine/verlet.ts";
 import { beadAt, coast } from "../engine/verlet.ts";
-import { BONE, PALE } from "../palette.ts";
+import { BONE, NIB, PALE } from "../palette.ts";
 
 /** Above the top of the tallest window. */
 const TOP = 31;
@@ -19,7 +19,6 @@ const PITCH = 0.62;
 const KNOT = 5.2;
 const R = 0.115;
 const GROOVE: Rgb = [0.2, 0.165, 0.145];
-const NIB: Rgb = [0.0035, 0.0035, 0.006];
 /** How far up it she is drawn with a pen. Past that it is only a line. */
 const NEAR = 11;
 const HISTORY = 96;

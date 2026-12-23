@@ -1,13 +1,11 @@
 /** The end of the silk on her back, come undone, and trailing. There is more of it the more legs she has lost. */
 import { clamp } from "../../shared/math.ts";
 import { Spring } from "../../shared/spring.ts";
-import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE } from "../palette.ts";
+import { BONE, NIB } from "../palette.ts";
 
 const LINKS = 9;
 const PIECES = 16;
-const NIB: Rgb = [0.0035, 0.0035, 0.006];
 
 export class LooseEnd {
   /** How far each link of it is swung from hanging straight, each following the one above. */

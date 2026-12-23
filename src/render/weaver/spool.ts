@@ -8,14 +8,13 @@ import type { Sim } from "../../sim/sim.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, GOLD } from "../palette.ts";
+import { BONE, GOLD, NIB } from "../palette.ts";
 import { LEG_COUNT, SPOOL_LENGTH, isHung, isPulling, tiredness, turnBetween } from "./anatomy.ts";
 import type { Dragline } from "./dragline.ts";
 import { LooseEnd } from "./looseEnd.ts";
 import type { Posture } from "./posture.ts";
 
 const RADIUS = 2.3;
-const NIB: Rgb = [0.0035, 0.0035, 0.006];
 const NEEDLE: Rgb = [0.42, 0.42, 0.4];
 const SILK = mix3([0, 0, 0], BONE, 0.8);
 /** Her fingers, across the end of it: where each begins, how long it is, and how thick. No two are a pair. */
