@@ -8,11 +8,12 @@ import { recover, setWeaverMode } from "../weaver/state.ts";
 import { hurt } from "./harm.ts";
 import { bounceOff, setLarvaState } from "./state.ts";
 
-export function sinkTeeth(sim: Sim, nx: number, ny: number, open: boolean): void {
+export function sinkTeeth(sim: Sim, dir: Dir, nx: number, ny: number, open: boolean): void {
   const { larva: l, control } = sim;
   control.biteX = -nx * BITE.REACH;
   control.biteY = -ny * BITE.REACH;
   control.chewTime = 0;
+  control.biteDir = dir;
   l.vx = l.vy = 0;
   setLarvaState(l, "bite");
   sim.mind.chain = 0;
@@ -32,7 +33,8 @@ export function stepBite(sim: Sim, dir: Dir, dt: number): void {
     bounceOff(l, nx, ny, 0.8);
     return;
   }
-  if (dir === 0) {
+  // The other way is away, here as on a wall.
+  if (dir !== control.biteDir) {
     l.invulnerable = Math.max(l.invulnerable, 0.6);
     bounceOff(l, nx, ny, 0.8);
     recover(sim, 0.5);

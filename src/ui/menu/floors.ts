@@ -3,6 +3,7 @@ import { COCOONS_PER_FLOOR, FLOORS, SIBLINGS } from "../../sim/floors.ts";
 import type { Memory } from "../../save/save.ts";
 import { node } from "../dom.ts";
 import { cocoon } from "../marks/creatures.ts";
+import { ending } from "../marks/endings.ts";
 import { emblem } from "../marks/emblems.ts";
 import { clock, floorName } from "../text.ts";
 import type { Menu } from "./menu.ts";
@@ -41,7 +42,15 @@ function floorButton(menu: Menu, f: number): HTMLElement {
   const time = data.floors[f] ?? 0;
   // The ones who sleep there are on every row, so it is they who keep the edge.
   b.append(node("span", "time", time > 0 ? clock(time) : ""), guests);
-  const label = `${name}, ${out.filter(Boolean).length} of ${COCOONS_PER_FLOOR} checked out${time > 0 ? `, best ${clock(time)}` : ""}`;
+  const { let: free, kept } = data.endings;
+  // Once there has been one ending it can be seen that there is room for another.
+  const over = f === TOP && (free || kept);
+  if (over) {
+    const ends = node("span", "ends");
+    ends.append(ending("let", free), ending("kept", kept));
+    b.querySelector(".name")?.append(ends);
+  }
+  const label = `${name}${over ? `, ${free && kept ? "both endings" : "one ending of two"} seen` : ""}, ${out.filter(Boolean).length} of ${COCOONS_PER_FLOOR} checked out${time > 0 ? `, best ${clock(time)}` : ""}`;
   b.setAttribute("aria-label", known ? label : "a floor you have not reached");
   if (f === data.reached) b.dataset.first = "";
   return b;

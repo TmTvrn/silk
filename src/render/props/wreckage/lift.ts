@@ -76,7 +76,7 @@ export class LiftLife {
     const glow: Rgb = real ? [1, 0.74, 0.46] : [1, 0.42, 0.13];
     const { heat, rattle } = this;
     const y = n.y + clamp(this.heave.at, -0.2, 0.2) + Math.sin(this.clock * 47) * 0.03 * rattle * this.now.sway;
-    s.glow(0, y + 1.5, 12, glow, 0.1 + 0.07 * heat);
+    s.glow(0, y + 1.5, 12, glow, real ? 0.04 + 0.03 * heat : 0.1 + 0.07 * heat);
     for (const d of [-1, 1]) s.glowLine(d * 9.3, y - 1, d * 9.3, y + 7, 1.3, 0.3, glow, 0.14 + 0.12 * heat);
     if (y < view.low - 1.6) return;
 

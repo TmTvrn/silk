@@ -227,6 +227,8 @@ FAIRNESS IN THE SHAFT
     drop you are given longer, because there a fling is never what was meant.
   - Whatever hurts you is explained again, in its own words, even if you once
     showed that you knew it (ui/hints/lessons.ts, ui/hud/card.ts).
+  - The gold words never say "hold on" under a beam that is about to reach you,
+    and never send you off a landing while she is still talking.
   - A fall costs the climb or the duel, never both, and never anyone you freed.
 
 

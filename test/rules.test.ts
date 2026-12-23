@@ -233,13 +233,13 @@ test("a lantern: hold the soft side, mind the other, kick off hard to be mended"
 });
 
 test("teeth: hold on as you hit her, and let go before her claws", () => {
-  const bite = (letGoAt: number): Fight => {
+  const bite = (letGoAt: number, out: Dir = 0): Fight => {
     const f = quiet(2);
     f.hold(1, (s) => s.larva.tension >= LINE.FULL);
     f.hold(0, (s) => s.larva.state === "fling");
     f.hold(-1, (s) => s.larva.state === "bite");
     f.hold(-1, (s) => s.weaver.mode !== "bitten" || s.weaver.modeTime > s.weaver.modeLength - letGoAt);
-    f.hold(0, (s) => s.larva.state === "air");
+    f.hold(out, (s) => s.larva.state !== "bite");
     return f;
   };
   const wise = bite(BITE.CLAW_TELL / 2);
@@ -247,6 +247,7 @@ test("teeth: hold on as you hit her, and let go before her claws", () => {
   assert.equal(wise.all("hurt").length, 0);
   assert.equal(wise.all("claws").length, 1, "they are heard once, before they close");
   assert.equal(bite(-1).all("hurt")[0]?.by, "bite", "greed is raked off");
+  assert.equal(bite(BITE.CLAW_TELL / 2, 1).all("hurt").length, 0, "pressing the other way is letting go");
 
   const small = quiet(1);
   small.hold(1, (s) => s.larva.tension >= LINE.FULL);

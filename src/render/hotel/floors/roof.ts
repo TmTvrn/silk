@@ -15,7 +15,7 @@ import type { BackWall, Decor } from "./decor.ts";
 /** Bracing with the weather coming through it. */
 function hang(p: Pad, cx: number): void {
   const g = (a: Pts, w: number): void => {
-    p.line(a, w, { h: 0.6, a: 0.15, t: IRON });
+    p.line(a, w, { h: 0.6, a: 0.34, t: IRON });
     p.line(a.map(([x, y]) => [x, y - w * 0.36] as const), w * 0.18, { h: 1, a: 0.34 });
   };
   g([[cx - 8.8, 3], [cx + 8.8, 9]], 0.5);

@@ -215,7 +215,7 @@ export class Game {
     const { awaited } = this.pause;
     if (awaited !== 0) return touch ? "hold on" : awaited < 0 ? "hold  ←" : "hold  →";
     if (this.title && this.sim.act !== "sleep") return holdEither(touch);
-    return this.hints.update(this.sim, dt, touch);
+    return this.hints.update(this.sim, dt, touch, this.narrator.hers.speaking);
   }
 
   // ── When it is over ─────────────────────────────────────────────────────

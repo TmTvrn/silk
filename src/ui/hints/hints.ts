@@ -19,6 +19,8 @@ const ANSWER: Readonly<Record<Exclude<Attack, "drop">, readonly [string, string]
 };
 /** Seconds before she lets herself fall that you are told which way to go. */
 const SOON = 0.9;
+/** How far over you a beam is when holding on stops being good advice. */
+const BEAM_NEAR = 8;
 
 /** What each skin can do that the one before could not. */
 const SKILLS: readonly (Taught | null)[] = [null, "bite", "zip", "clear"];
@@ -51,9 +53,11 @@ export class Hints {
   }
 
   /** The words for now, or none. */
-  update(sim: Sim, dt: number, touch: boolean): string {
+  update(sim: Sim, dt: number, touch: boolean, speaking: boolean): string {
     const { larva: l } = sim;
-    this.idle = l.state === "air" ? this.idle + dt : 0;
+    // On a landing you are not told to go while she is still talking: to set off is to cut her short.
+    const listening = speaking && sim.phase === "rest";
+    this.idle = l.state === "air" && !listening ? this.idle + dt : 0;
     if (sim.act === "sleep") return this.asleep(sim, touch);
     // The two voices disagree here, and that is the story: no option turns it off.
     if (sim.act === "finale" && sim.weaver.mode === "hang" && sim.weaver.modeTime > 2.2) return this.atTheEnd(sim, touch);
@@ -116,7 +120,12 @@ export class Hints {
   private climbing(sim: Sim, full: boolean): string {
     const { larva: l } = sim;
     if (!this.lessons.needs("beam")) return "";
-    if (!lineBlocked(sim)) return full ? "let go" : "keep holding";
+    const blocked = lineBlocked(sim);
+    if (beamOver(sim, l.x)) {
+      if (!blocked && l.tension >= LINE.TAUT) return "let go";
+      return beamOver(sim, -l.x) ? "find the gap" : leap(l.side);
+    }
+    if (!blocked) return full ? "let go" : "keep holding";
     if (l.strainTime > LINE.GRIP_TIME * 0.45) return leap(l.side);
     return l.tension > LINE.TAUT * 0.7 ? "hold on" : "keep holding";
   }
@@ -145,6 +154,14 @@ const leap = (side: number): string => (side > 0 ? "←  leap" : "leap  →");
 /** Whether her web is coming down on where you are. */
 const webOver = ({ barriers, larva: l }: Sim): boolean =>
   barriers.some((n) => n.kind === "web" && n.y > l.y && n.y < l.y + 8 && l.x > n.x0 - 0.5 && l.x < n.x1 + 0.5);
+
+/** Whether a beam is about to come down on this side of the shaft. */
+const beamOver = ({ barriers, larva: l }: Sim, x: number): boolean =>
+  barriers.some((n) => {
+    const up = n.y - l.y;
+    const [x0, x1] = n.kind === "slide" ? slideSpan(n, 0.5) : [n.x0, n.x1];
+    return n.kind !== "web" && up > -1 && up < BEAM_NEAR && x > x0 - 0.3 && x < x1 + 0.3;
+  });
 
 /** Whether letting go now would carry you into a beam. */
 function lineBlocked({ barriers, larva: l, weaver: w }: Sim): boolean {

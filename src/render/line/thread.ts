@@ -175,7 +175,7 @@ export class Thread {
     const width = 0.047 - 0.007 * ease(tense * 1.6) + 0.03 * beyond;
     const { red, path } = this;
     const anger = coming || mode === "yank" ? 1 : mode === "reel" ? 0.35 + 0.65 * red : red;
-    const glow = 0.03 + 0.09 * gold + (full ? 0.045 : 0) + 0.1 * beyond;
+    const glow = 0.03 + 0.09 * gold + (full ? 0.045 : 0);
     const hot = mix3(colour, RED, anger);
     let far = 0;
     for (let i = 0; i < ROPE - 1; i++) {
@@ -183,11 +183,13 @@ export class Thread {
       const y0 = path[i * 2 + 1] as number;
       const x1 = path[i * 2 + 2] as number;
       const y1 = path[i * 2 + 3] as number;
-      if (taut) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * beyond, 0.2 + 0.25 * beyond, GOLD, glow);
       const k = red > 0.01 && (!coming || i / (ROPE - 1) <= red) ? anger : 0;
+      // Too much light would burn her red out to gold, which says the opposite.
+      const over = beyond * (1 - k);
+      if (taut) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * over, 0.2 + 0.25 * over, GOLD, glow + 0.1 * over);
       const dark = k > 0.5 && Math.floor(i / BAND) % 2 === 0;
       const thick = k > 0.5 ? width * (dark ? 1.9 : 1.5) : width;
-      s.cord(x0, y0, x1, y1, thick, thick, dark ? INK : k > 0 ? hot : colour, 1, dark ? 0 : 0.08 + gold * 0.2 + k * 0.3 + beyond * 0.5, far, TWIST);
+      s.cord(x0, y0, x1, y1, thick, thick, dark ? INK : k > 0 ? hot : colour, 1, dark ? 0 : 0.08 + gold * 0.2 + k * 0.3 + over * 0.5, far, TWIST);
       if (k > 0 && !dark) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, RED, 0.17 * k);
       far += distance(x1 - x0, y1 - y0);
     }

@@ -18,7 +18,7 @@ Eight floors. Eight legs. Twenty-four others who never woke up. She says it is f
 
 Controls:
 
-◀ ▶ - or A / D, or either half of the screen, or a gamepad
+◀ ▶ - or A / D, or either half of the screen, or a gamepad (stick, d-pad or shoulders)
 
   - Hold a direction to swing out and cling to that wall. The thread tightens as she climbs.
   - Let go to be carried along it. The tighter the thread, the further you go and the harder you hit.

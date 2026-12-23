@@ -29,13 +29,15 @@ export interface LarvaControl {
   biteX: number;
   biteY: number;
   chewTime: number;
+  /** The way you were holding as they went in. Any other lets go. */
+  biteDir: Dir;
   wasTaut: boolean;
   wasFull: boolean;
 }
 
 export const createControl = (): LarvaControl => ({
   lastDir: 0, tapDir: 0, tapTime: -9, releaseTime: 0, leapGrace: 0, zipsLeft: 1,
-  biteX: 0, biteY: 0, chewTime: 0, wasTaut: false, wasFull: false
+  biteX: 0, biteY: 0, chewTime: 0, biteDir: 0, wasTaut: false, wasFull: false
 });
 
 export function createLarva(floor: number, difficulty: Difficulty): Larva {

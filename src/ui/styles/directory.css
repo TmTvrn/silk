@@ -33,6 +33,12 @@
 /* Nobody has cleaned the brass up there. */
 #menu .floor:disabled .name { width: 5.75rem; height: 1.5px; padding: 0; background: repeating-linear-gradient(90deg, #5d594f 0 2px, transparent 2px 9px); }
 
+/* How it ended, and room for how else it might. */
+.ends { display: inline-flex; gap: var(--s1); margin-left: var(--s3); vertical-align: -0.1em; }
+.ending { width: 1rem; height: 1rem; fill: none; stroke: var(--dim); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.ending.seen { stroke: var(--gold); }
+.ending .let { fill: var(--gold); stroke: none; }
+
 /* Asleep, or gone home. */
 .guests { display: flex; gap: var(--s3); }
 .cocoon { width: 0.8125rem; height: 1.1875rem; overflow: visible; stroke-linejoin: round; }

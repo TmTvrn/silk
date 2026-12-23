@@ -69,7 +69,7 @@ function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
   damageLeg(sim, damage, counter);
   // Bite only what is still there to be bitten.
   const stillThere = sim.phase === "duel" && sim.act === "fight" && sim.weaver.mode !== "shift";
-  if (l.instar >= 1 && dir !== 0 && stillThere) sinkTeeth(sim, nx, ny, open);
+  if (l.instar >= 1 && dir !== 0 && stillThere) sinkTeeth(sim, dir, nx, ny, open);
 }
 
 /** A slack line does nothing to her, and nothing does anything while she is only passing through. */

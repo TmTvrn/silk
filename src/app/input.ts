@@ -11,7 +11,14 @@ const STEPS: Record<string, readonly [Step, Step]> = {
   ArrowUp: [0, -1], KeyW: [0, -1], KeyZ: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1]
 };
 /** Standard pad buttons. */
-const PAD = { A: 0, B: 1, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 } as const;
+const PAD = { A: 0, B: 1, START: 9, UP: 12, DOWN: 13 } as const;
+/** The d-pad, and either shoulder on that side. */
+const PAD_LEFT = [14, 4, 6];
+const PAD_RIGHT = [15, 5, 7];
+/** How far a stick goes over before it counts, and how far back before it stops counting. */
+const STICK = { ON: 0.4, OFF: 0.25 } as const;
+/** Pixels past the middle of the screen before a finger already down has changed sides. A thumb at rest wanders. */
+const MIDDLE = 24;
 
 export class Input {
   touch = matchMedia("(pointer: coarse)").matches;
@@ -27,7 +34,7 @@ export class Input {
   menu = false;
   private held: { id: string; dir: -1 | 1 }[] = [];
   private padDir: Dir = 0;
-  private padWas: { a: boolean; b: boolean; s: boolean; x: Step; y: Step } = { a: false, b: false, s: false, x: 0, y: 0 };
+  private padWas = { a: false, b: false, s: false, l: false, r: false, x: 0 as Step, y: 0 as Step };
   /** When a direction held in the menu moves again. */
   private padT = 0;
   /** The pad being played on, if that is what is being played on. */
@@ -54,8 +61,7 @@ export class Input {
     });
     surface.addEventListener("pointermove", (e) => {
       const h = this.held.find((p) => p.id === `p${e.pointerId}`);
-      const dir = e.clientX < innerWidth / 2 ? -1 : 1;
-      if (h && h.dir !== dir) this.press(h.id, dir);
+      if (h && (e.clientX - innerWidth / 2) * -h.dir > MIDDLE) this.press(h.id, h.dir > 0 ? -1 : 1);
     });
     for (const n of ["pointerup", "pointercancel"] as const) addEventListener(n, (e) => this.lift(`p${e.pointerId}`));
     surface.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -120,21 +126,33 @@ export class Input {
   }
 
   poll(): void {
-    const now = { a: false, b: false, s: false, x: 0 as Step, y: 0 as Step };
-    for (const pad of navigator.getGamepads?.() ?? []) {
+    const was = this.padWas;
+    const now = { a: false, b: false, s: false, l: false, r: false, x: 0 as Step, y: 0 as Step };
+    const pads = navigator.getGamepads?.() ?? [];
+    const { pad: mine } = this;
+    if (mine && !pads.some((p) => p?.connected && p.index === mine.index)) {
+      // Its battery went, or its lead came out. That is not letting go.
+      this.pad = null;
+      if (!this.menu) this.onPause();
+    }
+    for (const pad of pads) {
       if (!pad?.connected) continue;
       const on = (n: number): boolean => pad.buttons[n]?.pressed ?? false;
       const [ax, ay] = [pad.axes[0] ?? 0, pad.axes[1] ?? 0];
-      const x: Step = ax < -0.4 || on(PAD.LEFT) ? -1 : ax > 0.4 || on(PAD.RIGHT) ? 1 : 0;
+      const l = ax < -(was.l ? STICK.OFF : STICK.ON) || PAD_LEFT.some(on);
+      const r = ax > (was.r ? STICK.OFF : STICK.ON) || PAD_RIGHT.some(on);
       const y: Step = ay < -0.5 || on(PAD.UP) ? -1 : ay > 0.5 || on(PAD.DOWN) ? 1 : 0;
-      if (x || y || on(PAD.A) || on(PAD.B) || on(PAD.START)) this.pad = pad;
-      now.x ||= x;
+      if (l || r || y || on(PAD.A) || on(PAD.B) || on(PAD.START)) this.pad = pad;
+      now.l ||= l;
+      now.r ||= r;
       now.y ||= y;
       now.a ||= on(PAD.A);
       now.b ||= on(PAD.B);
       now.s ||= on(PAD.START);
     }
-    const was = this.padWas;
+    // Both at once: the later one, as with the keys.
+    if (now.l && now.r) now.x = was.l === was.r ? was.x || -1 : was.l ? 1 : -1;
+    else now.x = now.l ? -1 : now.r ? 1 : 0;
     this.padWas = now;
     const [a, b, s] = [now.a && !was.a, now.b && !was.b, now.s && !was.s];
     if (this.menu) {
