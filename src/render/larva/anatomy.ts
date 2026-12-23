@@ -1,4 +1,4 @@
-import { clamp01 } from "../../shared/math.ts";
+import { clamp01, distance } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import { SHAFT, SLIME } from "../../sim/tuning.ts";
 import type { Larva } from "../../sim/types.ts";
@@ -57,6 +57,6 @@ export function acrossAt({ segments }: Pose, i: number): [number, number] {
   const b = segments[Math.min(SEGMENTS - 1, i + 1)] as Point;
   const dx = b.x - a.x;
   const dy = b.y - a.y;
-  const d = Math.hypot(dx, dy) || 1;
+  const d = distance(dx, dy) || 1;
   return [-dy / d, dx / d];
 }

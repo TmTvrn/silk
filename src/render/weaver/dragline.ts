@@ -3,7 +3,7 @@
  * everything on it (its twist, the knots where she has mended it) goes past with
  * the masonry and disappears on to the spool: that is what lifts her.
  */
-import { damp, hash } from "../../shared/math.ts";
+import { damp, distance, hash } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
@@ -87,7 +87,7 @@ export class Dragline {
         const q = this.tail[i] as Bead;
         const dx = q.x - p.x;
         const dy = q.y - p.y;
-        const d = Math.hypot(dx, dy) || 1e-3;
+        const d = distance(dx, dy) || 1e-3;
         const e = (d - LINK) / d;
         const mine = i === 1 ? 1 : 0.5;
         q.x -= dx * e * mine;

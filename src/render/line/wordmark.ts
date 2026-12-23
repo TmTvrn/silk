@@ -2,7 +2,7 @@
  * The title is the line itself: one unbroken thread that leaves her palps,
  * writes the word, and ends at you. Pulling on it unravels the word.
  */
-import { ease, smooth } from "../../shared/math.ts";
+import { distance, ease, smooth } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -50,7 +50,7 @@ export function writeWord(mx: number, my: number, lx: number, ly: number, n: num
   const m = dense.length / 2;
   const dist = new Float32Array(m);
   for (let i = 1; i < m; i++) {
-    dist[i] = (dist[i - 1] as number) + Math.hypot(
+    dist[i] = (dist[i - 1] as number) + distance(
       (dense[i * 2] as number) - (dense[i * 2 - 2] as number), (dense[i * 2 + 1] as number) - (dense[i * 2 - 1] as number)
     );
   }

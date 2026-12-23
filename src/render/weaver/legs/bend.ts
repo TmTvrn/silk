@@ -1,4 +1,4 @@
-import { clamp } from "../../../shared/math.ts";
+import { clamp, distance } from "../../../shared/math.ts";
 import { FEMUR, TARSUS, TIBIA, sideOf } from "../anatomy.ts";
 import type { Leg } from "./leg.ts";
 
@@ -11,7 +11,7 @@ export function bendLeg(l: Leg, i: number, size: number, claw: number, dt: numbe
   const [hx, hy] = l.hip;
   let dx = l.x - hx;
   let dy = l.y - hy;
-  let d = Math.hypot(dx, dy) || 1;
+  let d = distance(dx, dy) || 1;
   // Knees ride high, but a leg reaching straight up throws them outward.
   const steep = Math.atan2(dy, s * dx);
   const want = steep > (l.bulge < 0 ? 0.85 : 1.12) || steep < -2.6 ? -1 : 1;
@@ -24,7 +24,7 @@ export function bendLeg(l: Leg, i: number, size: number, claw: number, dt: numbe
   const ay = l.y + (-(dy / d) * Math.cos(hook) + ny * Math.sin(hook)) * n;
   dx = ax - hx;
   dy = ay - hy;
-  d = Math.hypot(dx, dy) || 1;
+  d = distance(dx, dy) || 1;
   const max = (f + t) * 0.99;
   if (d > max) {
     dx *= max / d;

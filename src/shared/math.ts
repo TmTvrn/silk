@@ -5,6 +5,9 @@ export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo
 export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
+/** How long something this far across and this far up is. `Math.hypot` guards against overflow, at many times the cost. */
+export const distance = (x: number, y: number): number => Math.sqrt(x * x + y * y);
+
 /** Moves `v` toward `target` by at most `step`. */
 export const approach = (v: number, target: number, step: number): number =>
   v < target ? Math.min(target, v + step) : Math.max(target, v - step);

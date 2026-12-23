@@ -1,3 +1,4 @@
+import { distance } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Larva } from "../../sim/types.ts";
@@ -33,7 +34,7 @@ export function drawSlimeCoat(s: ShapeBatch, pose: Pose, l: Larva, t: number): v
     const b = pose.segments[i - 1] as Point;
     const dx = a.x - b.x;
     const dy = a.y - b.y;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = distance(dx, dy) || 1;
     const tilt = j % 2 ? 0.55 : -0.55;
     const nx = -dy / d + (dx / d) * tilt;
     const ny = dx / d + (dy / d) * tilt;

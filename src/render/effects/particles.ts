@@ -1,5 +1,6 @@
 /** Short-lived matter: sparks, silk, chitin, dust. Purely cosmetic. */
 import { retain } from "../../shared/lists.ts";
+import { distance } from "../../shared/math.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -83,7 +84,7 @@ export class Particles {
 const DRAW: Readonly<Record<Matter, (s: ShapeBatch, p: Particle, u: number) => void>> = {
   spark(s, p, u) {
     const k = 0.028;
-    s.line(p.x, p.y, p.x - p.vx * k, p.y - p.vy * k, p.size * u, p.size * 0.2 * u, p.colour, 1.5 * u * Math.min(1, Math.hypot(p.vx, p.vy) / 5), 0.9, 0.1);
+    s.line(p.x, p.y, p.x - p.vx * k, p.y - p.vy * k, p.size * u, p.size * 0.2 * u, p.colour, 1.5 * u * Math.min(1, distance(p.vx, p.vy) / 5), 0.9, 0.1);
   },
   mote(s, p, u) {
     s.glow(p.x, p.y, p.size * (0.6 + u), p.colour, u * 0.8);

@@ -1,5 +1,5 @@
 /** The body as a rope that hangs, clings, whips and curls behind a head the simulation moves. */
-import { clamp, damp } from "../../shared/math.ts";
+import { clamp, damp, distance } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Larva } from "../../sim/types.ts";
@@ -52,7 +52,7 @@ export class Body {
 
     const keep = fast ? 0.9 : 0.965;
     const fall = (l.state === "bite" ? 14 : 42) * dt * dt;
-    const speed = Math.hypot(l.vx, l.vy) || 1;
+    const speed = distance(l.vx, l.vy) || 1;
     for (let i = 1; i < SEGMENTS; i++) {
       const s = this.beads[i] as Bead;
       coast(s, keep, fall);
@@ -73,7 +73,7 @@ export class Body {
       const b = beads[i] as Bead;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy) || 1e-3;
+      const d = distance(dx, dy) || 1e-3;
       const e = (d - gap) / d;
       if (i === 1) {
         b.x -= dx * e;
@@ -90,7 +90,7 @@ export class Body {
       const b = beads[i] as Bead;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy) || 1e-3;
+      const d = distance(dx, dy) || 1e-3;
       const least = gap * 1.76;
       if (d >= least) continue;
       const e = ((d - least) / d) * 0.5;
@@ -106,7 +106,7 @@ export class Body {
       const b = beads[i] as Bead;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy) || 1e-3;
+      const d = distance(dx, dy) || 1e-3;
       const least = gap * 2.35;
       if (d >= least) continue;
       b.x -= (dx * (d - least)) / d;
@@ -138,7 +138,7 @@ function streamBehind(s: Bead, i: number, l: Larva, gap: number, speed: number, 
 function beThrownAbout(s: Bead, i: number, { larva: l, weaver: w }: Sim, t: number): void {
   const dx = l.x - w.x;
   const dy = l.y - w.y;
-  const d = Math.hypot(dx, dy) || 1;
+  const d = distance(dx, dy) || 1;
   const whip = Math.sin(t * 17 - i * 0.75) * 0.022 * i;
   s.x += (dx / d) * 0.012 * i + (-dy / d) * whip;
   s.y += (dy / d) * 0.012 * i + (dx / d) * whip;

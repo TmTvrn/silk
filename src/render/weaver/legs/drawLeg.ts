@@ -1,3 +1,4 @@
+import { distance } from "../../../shared/math.ts";
 import { mix3 } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { GOLD, INK, RED } from "../../palette.ts";
@@ -65,7 +66,7 @@ export function drawLeg(s: ShapeBatch, hip: Pair, knee: Pair, ankle: Pair, fx: n
         // Sparse bristles, longest mid-limb.
         const dx = x - px;
         const dy = y - py;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = distance(dx, dy) || 1;
         for (const q of [1, -1]) {
           const nx = (-dy / d) * q;
           const ny = (dx / d) * q;
@@ -103,7 +104,7 @@ function drawCracks(s: ShapeBatch, kx: number, ky: number, bones: readonly Pair[
   for (const [ox, oy] of bones) {
     const dx = (ox - kx) * reach;
     const dy = (oy - ky) * reach;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = distance(dx, dy) || 1;
     let qx = kx;
     let qy = ky;
     for (let i = 1; i <= 7; i++) {

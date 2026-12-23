@@ -1,5 +1,5 @@
 /** The old skin, once you are out of it: empty, papery, still ringed where you were. */
-import { damp, ease } from "../../shared/math.ts";
+import { damp, distance, ease } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -35,7 +35,7 @@ export class Husk {
     const slide = 1.75 * ease(k) + 0.16 * Math.sin(k * Math.PI * 6) * k;
     const a = body[1] as Point;
     const b = body[SEGMENTS - 2] as Point;
-    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const d = distance(b.x - a.x, b.y - a.y) || 1;
     const ux = (b.x - a.x) / d;
     const uy = (b.y - a.y) / d;
     const gap = 0.24;
@@ -77,7 +77,7 @@ export class Husk {
     for (let i = 1; i < SEGMENTS - 1; i++) {
       const p = this.points[i] as Point;
       const q = this.points[i + 1] as Point;
-      const d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      const d = distance(q.x - p.x, q.y - p.y) || 1;
       const nx = -(q.y - p.y) / d;
       const ny = (q.x - p.x) / d;
       const r = (RADII[i] as number) * this.fat;

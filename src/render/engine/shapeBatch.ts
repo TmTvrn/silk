@@ -13,6 +13,7 @@ import { SHAPE_FRAGMENT, SHAPE_VERTEX } from "./shaders/shapes.ts";
 
 const FLOATS = 16;
 const MAX = 6000;
+const UNIFORMS = ["uView", "uPx", "uSky", "uAmb", "uTime", "uLight", "uLightC"] as const;
 
 export class ShapeBatch {
   private data = new Float32Array(FLOATS * MAX);
@@ -21,11 +22,11 @@ export class ShapeBatch {
   offsetY = 0;
   private vao: WebGLVertexArrayObject;
   private buf: WebGLBuffer;
-  private prog: Program;
+  private prog: Program<(typeof UNIFORMS)[number]>;
   private gl: GL;
   constructor(gl: GL) {
     this.gl = gl;
-    this.prog = program(gl, SHAPE_VERTEX, SHAPE_FRAGMENT);
+    this.prog = program(gl, SHAPE_VERTEX, SHAPE_FRAGMENT, UNIFORMS);
     this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.vao);
     const quad = gl.createBuffer();
@@ -105,11 +106,11 @@ export class ShapeBatch {
     const gl = this.gl;
     const u = this.prog.uniforms;
     gl.useProgram(this.prog.handle);
-    gl.uniform4fv(u.uView as WebGLUniformLocation, view);
-    gl.uniform1f(u.uPx as WebGLUniformLocation, px);
-    gl.uniform3f(u.uSky as WebGLUniformLocation, sky[0], sky[1], sky[2]);
-    gl.uniform3f(u.uAmb as WebGLUniformLocation, amb[0], amb[1], amb[2]);
-    if (u.uTime) gl.uniform1f(u.uTime, time);
+    gl.uniform4fv(u.uView, view);
+    gl.uniform1f(u.uPx, px);
+    gl.uniform3f(u.uSky, sky[0], sky[1], sky[2]);
+    gl.uniform3f(u.uAmb, amb[0], amb[1], amb[2]);
+    gl.uniform1f(u.uTime, time);
     sendLights(gl, this.prog, lights);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

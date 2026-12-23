@@ -1,5 +1,5 @@
 /** The front of her: the shield, the jaws, the eyes, and what they give away. */
-import { ease } from "../../shared/math.ts";
+import { distance, ease } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Rgb } from "../engine/colour.ts";
@@ -89,7 +89,7 @@ function drawEyes(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temper, sta
   const gx = stare.x - posture.x;
   const gy = stare.y - posture.y;
   const a = posture.roll + posture.head;
-  const d = Math.max(6, Math.hypot(gx, gy));
+  const d = Math.max(6, distance(gx, gy));
   const lookX = ((gx * Math.cos(a) + gy * Math.sin(a)) / d) * 0.055;
   const lookY = ((gx * Math.sin(a) - gy * Math.cos(a)) / d) * 0.035;
   const doze = w.mode === "kept" ? ease((w.modeTime - 2.8) / 1.4) : 0;

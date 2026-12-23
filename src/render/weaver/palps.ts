@@ -1,5 +1,5 @@
 /** The two little arms by her mouth. They have your line, and they give her away. */
-import { clamp01, ease, lerp, smooth } from "../../shared/math.ts";
+import { clamp01, distance, ease, lerp, smooth } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { WEAVER } from "../../sim/tuning.ts";
@@ -25,7 +25,7 @@ export class Palps {
     const [mx, my] = posture.onHead(0, WEAVER.MOUTH / BODY_SCALE);
     const dx = l.x - mx;
     const dy = l.y - my;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = distance(dx, dy) || 1;
     const ux = dx / d;
     const uy = dy / d;
     const place = (o: -1 | 1): Point => {
@@ -41,7 +41,7 @@ export class Palps {
       const o = i ? 1 : -1;
       const a = posture.onHead(o * 0.56, 1.2);
       const e = posture.onHead(o * 1.12, 1.82);
-      const far = clamp01((Math.hypot(h.x - a[0], h.y - a[1]) - 1.9) / 2);
+      const far = clamp01((distance(h.x - a[0], h.y - a[1]) - 1.9) / 2);
       const ex = lerp(e[0], (a[0] + h.x) / 2 + (e[0] - a[0]) * 0.35, far);
       const ey = lerp(e[1], (a[1] + h.y) / 2, far);
       s.limb(a[0], a[1], ex, ey, 0.19, 0.15, INK, 1.0, 0.3);

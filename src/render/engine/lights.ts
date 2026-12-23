@@ -18,7 +18,7 @@ const places = new Float32Array(MAX_LIGHTS * 4);
 const colours = new Float32Array(MAX_LIGHTS * 3);
 
 /** Hands a shader its `uLight` and `uLightC`. Empty places are lights with no strength. */
-export function sendLights(gl: GL, shader: Program, lights: readonly Light[]): void {
+export function sendLights(gl: GL, { uniforms: u }: Program<"uLight" | "uLightC">, lights: readonly Light[]): void {
   places.fill(0);
   colours.fill(0);
   for (let i = 0; i < MAX_LIGHTS; i++) {
@@ -34,6 +34,6 @@ export function sendLights(gl: GL, shader: Program, lights: readonly Light[]): v
     places[p + 3] = l.strength;
     colours.set(l.colour, i * 3);
   }
-  gl.uniform4fv(shader.uniforms.uLight as WebGLUniformLocation, places);
-  gl.uniform3fv(shader.uniforms.uLightC as WebGLUniformLocation, colours);
+  gl.uniform4fv(u.uLight, places);
+  gl.uniform3fv(u.uLightC, colours);
 }

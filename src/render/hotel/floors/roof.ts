@@ -1,4 +1,5 @@
 /** Roof: the walls have stopped. Girders, wheels, and the sky getting ready. */
+import { distance } from "../../../shared/math.ts";
 import { wheel } from "../paint/ornaments.ts";
 import type { Ink, Pad, Pts } from "../paint/pad.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
@@ -60,7 +61,7 @@ const back: BackWall = {
     const edge: Ink = { h: 1, a: 0.3, e: 0 };
     const girder = (ax: number, ay: number, bx: number, by: number, w: number): void => {
       p.line([[ax, ay], [bx, by]], w, iron);
-      const d = Math.hypot(bx - ax, by - ay);
+      const d = distance(bx - ax, by - ay);
       const nx = (by - ay) / d;
       const ny = -(bx - ax) / d;
       const o = w * 0.4 * (ny > 0 ? -1 : 1);

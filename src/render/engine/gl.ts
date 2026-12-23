@@ -3,9 +3,10 @@ import type { Job } from "../../shared/job.ts";
 
 export type GL = WebGL2RenderingContext;
 
-export interface Program {
+/** A shader pair, and where each of the uniforms it was asked for is. One the compiler dropped is null, which WebGL ignores. */
+export interface Program<U extends string = string> {
   handle: WebGLProgram;
-  uniforms: Record<string, WebGLUniformLocation>;
+  uniforms: Readonly<Record<U, WebGLUniformLocation | null>>;
 }
 
 export function createContext(canvas: HTMLCanvasElement): GL {
@@ -16,7 +17,7 @@ export function createContext(canvas: HTMLCanvasElement): GL {
   return gl;
 }
 
-export function program(gl: GL, vs: string, fs: string): Program {
+export function program<const U extends string>(gl: GL, vs: string, fs: string, names: readonly U[]): Program<U> {
   const compile = (type: number, src: string): WebGLShader => {
     const sh = gl.createShader(type) as WebGLShader;
     gl.shaderSource(sh, "#version 300 es\nprecision highp float;\nprecision highp int;\n" + src);
@@ -33,15 +34,8 @@ export function program(gl: GL, vs: string, fs: string): Program {
   if (!gl.getProgramParameter(handle, gl.LINK_STATUS) && !gl.isContextLost()) {
     throw new Error(gl.getProgramInfoLog(handle) ?? "link");
   }
-  const u: Program["uniforms"] = {};
-  const n = gl.getProgramParameter(handle, gl.ACTIVE_UNIFORMS) as number;
-  for (let i = 0; i < n; i++) {
-    const info = gl.getActiveUniform(handle, i);
-    if (!info) continue;
-    const loc = gl.getUniformLocation(handle, info.name);
-    if (loc) u[info.name.replace("[0]", "")] = loc;
-  }
-  return { handle, uniforms: u };
+  const uniforms = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(handle, n)])) as Program<U>["uniforms"];
+  return { handle, uniforms };
 }
 
 export interface Target {

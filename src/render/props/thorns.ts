@@ -1,4 +1,4 @@
-import { vary } from "../../shared/math.ts";
+import { distance, vary } from "../../shared/math.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Dir, Thorn } from "../../sim/types.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -47,7 +47,7 @@ export function drawThorn(s: ShapeBatch, x: number, y: number, nx: number, ny: n
 
 export function drawThorns(s: ShapeBatch, thorns: readonly Thorn[], you: { x: number; y: number }): void {
   for (const n of thorns) {
-    const near = Math.max(0, 1 - Math.hypot(n.side * ARENA.HALF_WIDTH - you.x, n.y - you.y) / 8);
+    const near = Math.max(0, 1 - distance(n.side * ARENA.HALF_WIDTH - you.x, n.y - you.y) / 8);
     drawThorn(s, n.side * ARENA.HALF_WIDTH, n.y, -n.side, 0, n.side, n.id, n.age, near);
   }
 }

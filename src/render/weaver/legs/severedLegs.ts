@@ -1,5 +1,6 @@
 /** The ones you have had off her, on their way down the shaft. */
 import { retain } from "../../../shared/lists.ts";
+import { distance } from "../../../shared/math.ts";
 import { ARENA } from "../../../sim/tuning.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import type { Bead } from "../../engine/verlet.ts";
@@ -63,7 +64,7 @@ function step(joints: readonly Bead[]): void {
       const b = joints[j + 1] as Bead;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = distance(dx, dy) || 1;
       const e = ((d - (BONES[j] as number)) / d) * 0.5;
       a.x += dx * e;
       a.y += dy * e;

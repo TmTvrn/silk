@@ -1,4 +1,5 @@
 /** Loom: the shaft is strung from top to bottom, and cloth is coming down it. */
+import { distance } from "../../../shared/math.ts";
 import { motif } from "../paint/ornaments.ts";
 import type { Pad } from "../paint/pad.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
@@ -41,7 +42,7 @@ const picture: Picture = (p) => {
         from = to;
       };
       for (let x = inn; x <= end; x += 0.11) {
-        const d = Math.hypot(x - ex, y - ey);
+        const d = distance(x - ex, y - ey);
         const hem = out - x;
         const tone = d < er * 0.45 ? 0.2 : d < er ? 1 : d < er * 1.35 ? 0.3 : hem < 0.24 ? 0.95 : hem < 0.6 ? 0.42 : hem < 0.76 ? 0.9 : 0.68;
         if (tone === was) continue;

@@ -2,7 +2,7 @@
  * What all of this was for: a silk moth. A heavy furred body that the wings can
  * hardly lift, so it falls a little on every upstroke and is thrown up on the down.
  */
-import { lerp } from "../../shared/math.ts";
+import { distance, lerp } from "../../shared/math.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -80,7 +80,7 @@ export function drawMoth(s: ShapeBatch, x: number, y: number, scale: number, spr
       const qx = x + o * (0.07 + 0.78 * Math.pow(u, 0.85) * lerp(0.55, 1, spread)) * k;
       const qy = hy + (0.17 + 0.62 * u - 0.34 * u * u + quiver * u) * k;
       s.line(px, py, qx, qy, 0.032 * k, 0.022 * k, mix3(CREAM, HEM, 0.8), alpha);
-      const d = Math.hypot(qx - px, qy - py) || 1;
+      const d = distance(qx - px, qy - py) || 1;
       const ux = (qx - px) / d;
       const uy = (qy - py) / d;
       const l = 0.25 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.92 + 0.12) * k * lerp(0.4, 1, spread);

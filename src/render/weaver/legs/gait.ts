@@ -7,7 +7,7 @@
  * while the other lifts, reaches, feels for a hold and grips. A planted foot
  * belongs to whatever it is holding, and moves only as that moves.
  */
-import { clamp, damp, smooth } from "../../../shared/math.ts";
+import { clamp, damp, distance, smooth } from "../../../shared/math.ts";
 import { ARENA } from "../../../sim/tuning.ts";
 import { REACH, pairOf, setOf, sideOf } from "../anatomy.ts";
 import type { Dragline } from "../dragline.ts";
@@ -52,7 +52,7 @@ const HOLDS = [
   { x: 4.1, pace: 0.62 }
 ] as const;
 
-const span = (l: Leg): number => Math.hypot(l.x - l.hip[0], l.y - l.hip[1]);
+const span = (l: Leg): number => distance(l.x - l.hip[0], l.y - l.hip[1]);
 
 function beginStep(l: Leg, i: number, g: Goal, c: Stride): void {
   const fresh = l.state === "free";
@@ -82,7 +82,7 @@ function beginStep(l: Leg, i: number, g: Goal, c: Stride): void {
       l.pace = h.pace;
       l.toX = s * h.x;
       l.alt = c.y + vy * l.stepTime * 0.8 + y + Math.sin(i * 7.3 + c.scroll) * 0.3 + (c.scroll + c.scrollV * l.stepTime) * h.pace;
-      if (Math.hypot(wide, y) < REACH * 0.93) break;
+      if (distance(wide, y) < REACH * 0.93) break;
     }
   }
 }

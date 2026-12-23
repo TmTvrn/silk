@@ -1,4 +1,4 @@
-import { ease } from "../../shared/math.ts";
+import { distance, ease } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Larva } from "../../sim/types.ts";
@@ -32,11 +32,11 @@ function gazeOf(pose: Pose, sim: Sim): [number, number] {
     fx = l.vx;
     fy = l.vy;
   }
-  const fd = Math.hypot(fx, fy) || 1;
+  const fd = distance(fx, fy) || 1;
   const g = pose.glance;
   fx = fx / fd + g * 0.6;
   fy = fy / fd - Math.abs(g) * 0.1;
-  const f2 = Math.hypot(fx, fy) || 1;
+  const f2 = distance(fx, fy) || 1;
   return [fx / f2, fy / f2];
 }
 

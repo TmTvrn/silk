@@ -3,7 +3,7 @@
  * she is about to pull it, when it is more than a grip could hold, and that it
  * is over. Before any of that it is the title.
  */
-import { clamp01, damp } from "../../shared/math.ts";
+import { clamp01, damp, distance } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { LINE, SLIME } from "../../sim/tuning.ts";
@@ -64,12 +64,12 @@ export class Thread {
     this.gold += ((l.state === "cling" ? clamp01((l.tension - 0.2) / 0.66) : 0) - this.gold) * damp(12, dt);
     if (w.mode === "yankWind") this.red = clamp01((w.modeTime / w.modeLength) * 1.04);
     else if (w.mode === "yank") this.red = 1;
-    else if (w.mode === "reel" && l.slime > 0) this.red = 0.25 + 0.75 * clamp01(1 - Math.hypot(sim.mouth.x - l.x, sim.mouth.y - l.y) / LINE.HANG);
+    else if (w.mode === "reel" && l.slime > 0) this.red = 0.25 + 0.75 * clamp01(1 - distance(sim.mouth.x - l.x, sim.mouth.y - l.y) / LINE.HANG);
     else this.red *= Math.exp(-9 * dt);
     this.hum += dt * (30 + 90 * (l.tension + l.overfill));
 
     this.verdict.update(sim, dt);
-    const apart = Math.hypot(hand.x - l.x, hand.y - l.y);
+    const apart = distance(hand.x - l.x, hand.y - l.y);
     const slack = l.state === "cling" ? 1 + 0.035 * (1 - clamp01(l.tension * 2.2)) : l.state === "fling" || l.state === "hauled" ? 1.12 : 1.02;
     this.rope.step(hand, l, Math.max(apart * slack, l.state === "air" ? 7.6 : 0), simDt);
   }
@@ -128,7 +128,7 @@ export class Thread {
     const a = this.rope.beads[0] as Point;
     const dx = l.x - a.x;
     const dy = l.y - a.y;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = distance(dx, dy) || 1;
     const nx = -dy / d;
     const ny = dx / d;
     const straight = clamp01(tense * 3);

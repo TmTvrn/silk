@@ -1,5 +1,5 @@
 /** What she spits, the ring that says where, and what it leaves on the brick. */
-import { clamp01, vary } from "../../shared/math.ts";
+import { clamp01, distance, vary } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Bolt, SlimePatch } from "../../sim/types.ts";
@@ -23,7 +23,7 @@ export function drawAim(s: ShapeBatch, sim: Sim): void {
 
 export function drawBolts(s: ShapeBatch, bolts: readonly Bolt[], t: number): void {
   for (const b of bolts) {
-    const v = Math.hypot(b.vx, b.vy);
+    const v = distance(b.vx, b.vy);
     const ux = b.vx / v;
     const uy = b.vy / v;
     const len = Math.min(3.6, b.age * 26);

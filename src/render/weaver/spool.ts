@@ -3,7 +3,7 @@
  * of shaft is a unit of silk on the spool, so how fast it turns is how fast she
  * climbs.
  */
-import { clamp, damp } from "../../shared/math.ts";
+import { clamp, damp, distance } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -63,7 +63,7 @@ export class Spool {
     const breath = Math.sin(t * (sim.weaver.mode === "sleep" ? 1.3 : 2.6 + tired * 2)) * (0.02 + 0.02 * tired);
     const [bx, by] = posture.onBody(0, -0.9);
     const [tx, ty] = this.tip(posture);
-    const d = Math.hypot(tx - bx, ty - by) || 1;
+    const d = distance(tx - bx, ty - by) || 1;
     const ux = (tx - bx) / d;
     const uy = (ty - by) / d;
     const wear = 1 - sim.legsLeft / LEG_COUNT;

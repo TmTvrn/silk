@@ -1,4 +1,4 @@
-import { clamp01 } from "../shared/math.ts";
+import { clamp01, distance } from "../shared/math.ts";
 import type { SimEvent } from "../sim/events.ts";
 import { dispatch } from "../sim/events.ts";
 import type { Sim } from "../sim/sim.ts";
@@ -139,7 +139,7 @@ export class Scene implements Cast {
     s.offsetY = lag;
     if (sim.lift) drawLift(s, sim.lift, sim.floor, time, camera.y - camera.halfHeight);
     drawBarriers(s, sim.barriers, sim.floor, time);
-    for (const c of sim.cocoons) drawCocoon(s, c, time, clamp01(1 - Math.hypot(c.x - l.x, c.y - l.y) / 9));
+    for (const c of sim.cocoons) drawCocoon(s, c, time, clamp01(1 - distance(c.x - l.x, c.y - l.y) / 9));
     drawBrood(s, sim.brood);
     drawThorns(s, sim.thorns, l);
     s.offsetY = 0;

@@ -1,4 +1,5 @@
 /** The line between her and you, when it is only a rope: it swings, sags and pulls straight. */
+import { distance } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Bead } from "../engine/verlet.ts";
 import { beadAt, coast } from "../engine/verlet.ts";
@@ -57,7 +58,7 @@ export class Rope {
       const q = this.beads[i] as Bead;
       const dx = q.x - p.x;
       const dy = q.y - p.y;
-      const d = Math.hypot(dx, dy) || 1e-4;
+      const d = distance(dx, dy) || 1e-4;
       // A thread pulls and does not push. A little push keeps the slack spread along it.
       const e = ((d - rest) / d) * (d > rest ? 0.5 : 0.04);
       p.x += dx * e;

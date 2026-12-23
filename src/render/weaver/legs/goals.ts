@@ -1,4 +1,4 @@
-import { clamp, smooth } from "../../../shared/math.ts";
+import { clamp, distance, smooth } from "../../../shared/math.ts";
 import type { Point } from "../../../shared/point.ts";
 import type { Sim } from "../../../sim/sim.ts";
 import { ARENA } from "../../../sim/tuning.ts";
@@ -48,7 +48,7 @@ export function goalOf(r: Reach): Goal {
 function haulIn({ side, pair, sim, grip: m, t }: Reach, speed: number): Goal | null {
   if (pair !== 0) return null;
   const l = sim.larva;
-  const d = Math.hypot(l.x - m.x, l.y - m.y) || 1;
+  const d = distance(l.x - m.x, l.y - m.y) || 1;
   const v = (t * speed + (side > 0 ? 0.5 : 0)) % 1;
   const u = v < 0.28 ? smooth(v / 0.28) : 1 - smooth((v - 0.28) / 0.72);
   const r = 0.7 + u * 3.1;
