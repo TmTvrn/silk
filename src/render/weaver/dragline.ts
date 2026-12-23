@@ -19,6 +19,9 @@ const PITCH = 0.62;
 const KNOT = 5.2;
 const R = 0.115;
 const GROOVE: Rgb = [0.2, 0.165, 0.145];
+const NIB: Rgb = [0.0035, 0.0035, 0.006];
+/** How far up it she is drawn with a pen. Past that it is only a line. */
+const NEAR = 11;
 const HISTORY = 96;
 const TAIL = 16;
 const LINK = 0.46;
@@ -135,31 +138,56 @@ export class Dragline {
     const r = R * (1 - 0.3 * this.slack);
     const body = mix3(BONE, PALE, 0.2 + 0.3 * this.load);
     const pts = Array.from({ length: n + 1 }, (_, i) => this.at((h1 * i) / n));
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 1; i <= n; i++) {
-        const p = pts[i - 1] as Point;
-        const q = pts[i] as Point;
-        if (pass === 0) s.line(p.x, p.y, q.x, q.y, r + 0.09, r + 0.09, [0.004, 0.005, 0.008], 0.5);
-        else s.tube(p.x, p.y, q.x, q.y, r, r, body, 0.5, 0.35, 0.16 + 0.1 * this.load);
-      }
-    }
-    // Two plies, laid round each other.
+    const near = (h: number): number => Math.min(1, Math.max(0, (NEAR - h) / 4));
     const base = this.y + scroll;
+    for (let i = 1; i <= n; i++) {
+      const p = pts[i - 1] as Point;
+      const q = pts[i] as Point;
+      const k = near((h1 * i) / n);
+      if (k < 1) s.line(p.x, p.y, q.x, q.y, r + 0.09, r + 0.09, NIB, 0.5 * (1 - k));
+      if (k > 0) s.line(p.x, p.y, q.x, q.y, r + 0.05, r + 0.05, NIB, 0.95 * k);
+    }
+    for (let i = 1; i <= n; i++) {
+      const p = pts[i - 1] as Point;
+      const q = pts[i] as Point;
+      s.tube(p.x, p.y, q.x, q.y, r, r, body, 0.1, 0.05, 0.22 + 0.1 * this.load);
+    }
+    // Two plies, laid round each other: a stroke for each turn, and close to her the bulge of it breaks the outline.
     for (let k = Math.ceil((base + 0.12) / PITCH); k * PITCH < base + h1; k++) {
-      const c = this.at(k * PITCH - base);
-      s.line(c.x - r * 0.92, c.y - 0.15, c.x + r * 0.92, c.y + 0.15, 0.028, 0.028, GROOVE, 0.85);
+      const h = k * PITCH - base;
+      const c = this.at(h);
+      const pen = near(h);
+      const own = hash(k * 91.7 + 1.3);
+      const ink = mix3(GROOVE, NIB, pen);
+      s.line(c.x - r * 1.35, c.y - 0.21, c.x, c.y + 0.01, 0.024 + 0.02 * own * pen, 0.036, ink, 0.9);
+      s.line(c.x, c.y + 0.01, c.x + r * 1.35, c.y + 0.13, 0.036, 0.024 + 0.03 * pen, ink, 0.9);
+      if (pen <= 0) continue;
+      // A fibre along the shaded side of it, not on every turn.
+      if (own > 0.35) s.line(c.x + r * 0.45, c.y - 0.16, c.x + r * 0.62, c.y - 0.42, 0.018, 0.006, NIB, 0.7 * pen);
+      if (own > 0.72) s.line(c.x - r, c.y - 0.05, c.x - r - 0.13, c.y - 0.24, 0.02, 0.006, BONE, 0.85 * pen);
     }
     // Where it has frayed and she has tied it off.
     for (let k = Math.floor(base / KNOT); k * KNOT < base + h1; k++) {
       const h = (k + hash(k * 127.1 + 3.7) * 0.6) * KNOT - base;
       if (h < 0.05 || h > h1) continue;
-      const c = this.at(h);
-      s.limb(c.x, c.y - 0.13, c.x, c.y + 0.13, r + 0.1, r + 0.07, body, 0.7, 0.3, 0.2);
-      // One loose end, stirring.
-      const o = hash(k * 3 * 127.1 + 3.7) > 0.5 ? 1 : -1;
-      const w = Math.sin(this.t * 2.6 + k * 2) * 0.1;
-      s.line(c.x + o * r, c.y + 0.05, c.x + o * 0.38, c.y - 0.06 + w, 0.03, 0.024, BONE, 0.85);
-      s.line(c.x + o * 0.38, c.y - 0.06 + w, c.x + o * 0.5, c.y - 0.42 + w * 2, 0.024, 0.008, BONE, 0.85);
+      this.drawKnot(s, this.at(h), r, k, body);
+    }
+  }
+
+  /** Three turns round it, pulled tight, and the end left. */
+  private drawKnot(s: ShapeBatch, c: Point, r: number, k: number, body: Rgb): void {
+    const o = hash(k * 3 * 127.1 + 3.7) > 0.5 ? 1 : -1;
+    const w = Math.sin(this.t * 2.6 + k * 2) * 0.1;
+    for (const ink of [0.035, 0]) {
+      const colour = ink ? NIB : BONE;
+      s.line(c.x + o * r, c.y + 0.05, c.x + o * 0.4, c.y - 0.06 + w, 0.036 + ink, 0.03 + ink, colour, 1);
+      s.line(c.x + o * 0.4, c.y - 0.06 + w, c.x + o * 0.52, c.y - 0.45 + w * 2, 0.03 + ink, 0.01 + ink * 0.6, colour, 1);
+    }
+    for (const i of [-1, 0, 1]) {
+      const wide = r + (i ? 0.05 : 0.1);
+      const y = c.y + i * 0.135;
+      s.line(c.x - wide, y - 0.05, c.x + wide, y + 0.05, 0.105, 0.095, NIB, 1);
+      s.limb(c.x - wide, y - 0.05, c.x + wide, y + 0.05, 0.07, 0.06, body, 0.1, 0, 0.22);
     }
   }
 
@@ -174,16 +202,23 @@ export class Dragline {
         const u = i / 18;
         const x = this.from.x + Math.sin(u * 9 + t * 22) * 1.5 * (1 - u) * Math.min(1, t * 6);
         const y = y0 + (TOP - y0) * u;
-        s.limb(px, py, x, y, R * 0.8, R * 0.8, BONE, 0.5, 0.3, 0.15);
+        s.line(px, py, x, y, R * 0.8 + 0.05, R * 0.8 + 0.05, NIB, 0.6);
+        s.limb(px, py, x, y, R * 0.8, R * 0.8, BONE, 0.1, 0.05, 0.2);
         px = x;
         py = y;
       }
     }
-    for (let i = 1; i < this.tail.length; i++) {
-      const p = this.tail[i - 1] as Bead;
-      const q = this.tail[i] as Bead;
-      const r = R * (1 - (i / TAIL) * 0.55);
-      s.limb(p.x, p.y, q.x, q.y, r, r * 0.95, BONE, 0.5, 0.3, 0.12);
+    for (const ink of [true, false]) {
+      for (let i = 1; i < this.tail.length; i++) {
+        const p = this.tail[i - 1] as Bead;
+        const q = this.tail[i] as Bead;
+        const r = R * (1 - (i / TAIL) * 0.55);
+        if (ink) s.line(p.x, p.y, q.x, q.y, r + 0.05, r + 0.045, NIB, 0.95);
+        else {
+          s.limb(p.x, p.y, q.x, q.y, r, r * 0.95, BONE, 0.1, 0.05, 0.18);
+          s.line(p.x - r * 0.8, p.y - 0.08, p.x + r * 0.8, p.y + 0.08, 0.018, 0.026, NIB, 0.85);
+        }
+      }
     }
   }
 }
