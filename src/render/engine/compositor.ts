@@ -1,6 +1,5 @@
 /** Lights the painted relief layers and grades the finished frame. */
 import type { Job } from "../../shared/job.ts";
-import type { Rgb } from "./colour.ts";
 import type { GL, Program, Target } from "./gl.ts";
 import { dispose, program, reliefTexture, target } from "./gl.ts";
 import type { Light } from "./lights.ts";
@@ -20,6 +19,8 @@ export interface LayerPlacement {
   lamps: number;
   alpha?: number;
   sway?: number;
+  /** Out of reach of any light but the moon and the lamps. */
+  unlit?: boolean;
   /** The only part of the world it may be drawn in: x from, x to, y from, y to. */
   clip?: readonly [number, number, number, number];
 }
@@ -29,6 +30,15 @@ export interface Danger {
   halfWidth: number;
   strength: number;
   top: number;
+}
+
+/** What is the same for every layer of one frame. */
+export interface Frame {
+  view: Float32Array;
+  mood: Mood;
+  lights: readonly Light[];
+  danger: Danger;
+  time: number;
 }
 
 export interface Layer {
@@ -50,6 +60,7 @@ export class Compositor {
   private scene: Target | null = null;
   private chain: Target[] = [];
   private hdr: boolean;
+  private frame!: Frame;
 
   constructor(gl: GL) {
     this.gl = gl;
@@ -91,19 +102,22 @@ export class Compositor {
     }
   }
 
-  begin(clear: Rgb): void {
+  begin(frame: Frame): void {
     const gl = this.gl;
+    this.frame = frame;
+    const { fog } = frame.mood;
     const s = this.scene as Target;
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.framebuffer);
     gl.viewport(0, 0, s.width, s.height);
-    gl.clearColor(clear[0], clear[1], clear[2], 1);
+    gl.clearColor(fog[0] * 0.2, fog[1] * 0.2, fog[2] * 0.2, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  draw(layer: Layer, view: Float32Array, m: Mood, o: LayerPlacement, lights: readonly Light[], danger: Danger, time: number): void {
+  draw(layer: Layer, o: LayerPlacement): void {
     const gl = this.gl;
+    const { view, mood: m, lights, danger, time } = this.frame;
     if (o.clip) {
       const s = this.scene as Target;
       const [cx, cy, hw, hh] = view as unknown as [number, number, number, number];
@@ -133,7 +147,7 @@ export class Compositor {
     gl.uniform1f(u.uTime as WebGLUniformLocation, time);
     gl.uniform1f(u.uRays as WebGLUniformLocation, m.rays);
     gl.uniform1f(u.uSway as WebGLUniformLocation, o.sway ?? 0);
-    sendLights(gl, this.wall, lights);
+    sendLights(gl, this.wall, o.unlit ? [] : lights);
     gl.bindVertexArray(this.quad);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (o.clip) gl.disable(gl.SCISSOR_TEST);
@@ -153,8 +167,10 @@ export class Compositor {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  finish(w: number, h: number, m: Mood, drain: number, time: number): void {
+  /** Blooms and grades it on to the window. `drain` is how much of the colour has gone. */
+  finish(w: number, h: number, drain: number): void {
     const gl = this.gl;
+    const { mood: m, time } = this.frame;
     const scene = this.scene as Target;
     gl.disable(gl.BLEND);
     let src = scene;

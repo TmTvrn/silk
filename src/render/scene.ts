@@ -108,16 +108,15 @@ export class Scene implements Cast {
     camera.frame(time);
     const { view } = camera;
     const mood = lighting.now(time);
-    const shadow = lighting.shadow(sim);
     const lights = lighting.lights(sim, this.thread.gold, finale.light(sim, mood.moon), hotel.light(sim, mood));
 
-    compositor.begin([mood.fog[0] * 0.2, mood.fog[1] * 0.2, mood.fog[2] * 0.2]);
-    hotel.draw(sim, view, mood, lights, shadow, time, camera.reduced);
+    compositor.begin({ view, mood, lights, danger: lighting.shadow(sim), time });
+    hotel.draw(sim, view, camera.reduced);
     shapes.begin();
     this.drawShapes(shapes, sim, mood.moon);
     shapes.flush(view, camera.pixel, mood.moon, mood.ambient, lights, time);
-    hotel.drawNear(sim, view, mood, shadow, time);
-    compositor.finish(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, mood, lighting.drained * 0.85, time);
+    hotel.drawForeground(sim);
+    compositor.finish(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, lighting.drained * 0.85);
   }
 
   /** Back to front. */
@@ -125,7 +124,7 @@ export class Scene implements Cast {
     const { camera, finale, lag, larva, time, weaver } = this;
     const l = sim.larva;
     const herself = !finale.hidesWeaver(sim);
-    this.hotel.needle(s, sim, time);
+    this.hotel.drawNeedles(s, sim, time);
     finale.drawRoof(s, sim, this.lighting.mood.moon);
     s.offsetY = lag;
     for (const p of sim.patches) drawSlimePatch(s, p);

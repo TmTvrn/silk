@@ -1,18 +1,16 @@
 /**
- * The brushes the hotel is painted with.
+ * What the hotel is painted on: four canvases at once.
  *
- * Nothing here is a finished picture. Each layer is painted as relief data
- * (height, albedo, warm light, coverage) and lit in the shader, so stonework
- * can sit in moonlight, lamplight or dawn, and every flash and fling lights the
- * architecture for real. Painting is done a sliver at a time (`Job`), so the
- * next floor is made while you are busy with this one. What is painted is in
- * dress.ts (the shaft) and landing.ts (the doorways).
+ * Nothing painted here is a finished picture. Each layer is relief data (height,
+ * albedo, warm light, coverage) and is lit in the shader, so stonework can sit in
+ * moonlight, lamplight or dawn, and every flash and fling lights the architecture
+ * for real. Painting is done a sliver at a time (`Job`), so the next floor is
+ * made while you are busy with this one.
  */
-import type { Job } from "../../shared/job.ts";
-import { runJob } from "../../shared/job.ts";
-import { smooth } from "../../shared/math.ts";
-import { Rng } from "../../sim/rng.ts";
-import type { Relief } from "../engine/relief.ts";
+import type { Job } from "../../../shared/job.ts";
+import { smooth } from "../../../shared/math.ts";
+import { Rng } from "../../../sim/rng.ts";
+import type { Relief } from "../../engine/relief.ts";
 
 type Ctx = CanvasRenderingContext2D;
 export type Pts = readonly (readonly [number, number])[];
@@ -226,80 +224,4 @@ function mottle(): Float32Array {
     amp *= 0.5;
   }
   return (mottled = out);
-}
-
-export function masonry(p: Pad, x0: number, x1: number, bw: number, bh: number, base: number, jitter: number): void {
-  const rows = Math.round(p.uh / bh);
-  for (let r = 0; r < rows; r++) {
-    const y = r * bh;
-    const off = (r % 2) * bw * 0.5;
-    for (let x = x0 - bw + off; x < x1; x += bw) {
-      const l = Math.max(x0, x);
-      const e = Math.min(x1, x + bw);
-      if (e - l < 0.05) continue;
-      const h = base + (p.rng.next() - 0.5) * jitter;
-      const a = 0.42 + (p.rng.next() - 0.5) * 0.16;
-      const m = 0.035;
-      const path = new Path2D();
-      path.roundRect(l + m, y + m, e - l - m * 2, bh - m * 2, 0.05);
-      p.fill(path, { h, a });
-      if (p.rng.next() < 0.13) p.fill(path, { h: h - 0.1, a: a * 0.6 }, 0.8);
-    }
-  }
-}
-
-/** Sagging abandoned silk between two points. */
-export function strand(p: Pad, ax: number, ay: number, bx: number, by: number, sag: number, w: number, alpha: number): void {
-  const path = new Path2D();
-  path.moveTo(ax, ay);
-  path.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + sag * 2, bx, by);
-  p.stroke(path, w, { h: 0.95, a: 1 }, alpha);
-}
-
-export function cobweb(p: Pad, x: number, y: number, r: number, from: number, to: number, alpha: number): void {
-  const spokes = 6;
-  const ends: [number, number][] = [];
-  for (let i = 0; i <= spokes; i++) {
-    const a = from + ((to - from) * i) / spokes;
-    const len = r * (0.75 + p.rng.next() * 0.4);
-    ends.push([x + Math.cos(a) * len, y + Math.sin(a) * len]);
-    strand(p, x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, 0.05, 0.035, alpha);
-  }
-  for (let k = 1; k < 5; k++) {
-    const t = k / 5 + p.rng.next() * 0.05;
-    for (let i = 0; i < spokes; i++) {
-      const [ax, ay] = ends[i] as [number, number];
-      const [bx, by] = ends[i + 1] as [number, number];
-      strand(p, x + (ax - x) * t, y + (ay - y) * t, x + (bx - x) * t, y + (by - y) * t, 0.1 * t, 0.026, alpha * 0.8);
-    }
-  }
-}
-
-/** Out-of-focus cables and webbing close to the lens. */
-export function paintNear(px: number): Relief {
-  const p = new Pad(26, 60, px, 53, { h: 0, a: 0, e: 0 }, false);
-  p.line([[1.1, -1], [2.0, 30], [1.1, 61]], 0.5, { h: 0.2, a: 0.05 }, 0.9);
-  p.line([[25.2, -1], [24.2, 26], [25.2, 61]], 0.34, { h: 0.2, a: 0.05 }, 0.8);
-  p.wrap(() => {
-    p.line([[-1, 44], [27, 47.5]], 0.8, { h: 0.2, a: 0.05 }, 0.7);
-    strand(p, -1, 12, 27, 7, 4, 0.12, 0.16);
-  });
-  const r = runJob(p.bake(0));
-  // Cheap separable blur on coverage: these are far inside the focal plane.
-  const { cols: w, rows: h, data } = r;
-  const rad = Math.round(px * 0.22);
-  for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
-    const src = data.slice();
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        let s = 0;
-        for (let k = -rad; k <= rad; k++) {
-          const xx = Math.min(w - 1, Math.max(0, x + dx * k));
-          const yy = (y + dy * k + h) % h;
-          s += src[(yy * w + xx) * 4 + 3] as number;
-        }
-        data[(y * w + x) * 4 + 3] = s / (rad * 2 + 1);
-      }
-  }
-  return r;
 }
