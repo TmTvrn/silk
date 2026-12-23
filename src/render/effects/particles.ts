@@ -61,7 +61,9 @@ export class Particles {
     for (let i = 0; i < count; i++) {
       const a = base + between(-o.spread, o.spread);
       const v = between(o.speed[0], o.speed[1]);
-      this.add(kind, x, y, Math.cos(a) * v, Math.sin(a) * v, { life: o.life * between(0.5, 1.15), size: o.size * between(0.6, 1.3), colour, gravity, drag });
+      // Strung out along the way it is going, so that dust is never a ball.
+      const ahead = kind === "dust" ? between(0, 0.09) * v : 0;
+      this.add(kind, x + Math.cos(a) * ahead, y + Math.sin(a) * ahead, Math.cos(a) * v, Math.sin(a) * v, { life: o.life * between(0.5, 1.15), size: o.size * between(0.6, 1.3), colour, gravity, drag });
     }
   }
 
@@ -110,7 +112,7 @@ const DRAW: Readonly<Record<Matter, (s: ShapeBatch, p: Particle, u: number) => v
     const curl = 0.55 * old * Math.sign(p.spin);
     const mx = p.x - p.hx * long * 0.5;
     const my = p.y - p.hy * long * 0.5;
-    const faint = u * Math.min(1, old * 14) * 0.07;
+    const faint = u * Math.min(1, old * 14) * 0.05;
     s.glowLine(p.x + p.hy * curl * long * 0.5, p.y - p.hx * curl * long * 0.5, mx, my, wide, wide * 0.8, p.colour, faint);
     s.glowLine(mx, my, mx - p.hx * long * 0.6, my - p.hy * long * 0.6, wide * 0.7, wide * 0.25, p.colour, faint * 0.8);
   },
