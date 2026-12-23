@@ -17,7 +17,7 @@ import type { Reach } from "./reach.ts";
 import { free, hold, rope } from "./reach.ts";
 
 /** The last of a windup, when she is quite still but for this. */
-const tremble = (r: Reach, much: number): number => Math.sin(r.t * 33 + r.i * 2.1) * much * ease((r.k - 0.55) * 3);
+const tremble = (r: Reach, much: number): number => r.posture.still ? 0 : Math.sin(r.t * 33 + r.i * 2.1) * much * ease((r.k - 0.55) * 3);
 
 /** With no arms left, one back leg does for one and the other has to keep hold of the building. */
 const isSpare = (r: Reach): boolean => r.arm && !(r.i === 3 && (r.sim.weaver.legHp[7] as number) > 0);
@@ -76,7 +76,8 @@ export function climbBack(r: Reach): Goal | null {
   // Kick off, and let the spool take her: the legs only have to stay out of its way.
   if (r.pair === 3) return rope(3);
   if (r.k > 0.62 - r.pair * 0.08) return null;
-  return r.k < 0.1 ? free(r, 5.4, -6.2, 26, 0.8) : free(r, 2.6 + r.pair, -5.2 + r.pair * 2.2, 11, 0.5);
+  const late = r.side > 0 ? 0.5 : 0;
+  return r.k < 0.1 ? free(r, 3.6 + r.pair * 1.9, -7 + r.pair * 2.7 + late, 26, 0.8) : free(r, 2.4 + r.pair * 1.5 + late, -6 + r.pair * 2.7, 11, 0.5);
 }
 
 /** A point on your line, this far along it from her hands, and this far to one side. */

@@ -52,6 +52,8 @@ export interface Stride {
 /** How long after the back of the set each pair lifts, in turns of the stride. */
 const WAVE = [0.15, 0.075, 0, 0.03] as const;
 const liftsAt = (i: number): number => setOf(i) * 0.5 + (WAVE[pairOf(i)] as number) + hash(i * 3.1) * 0.03;
+/** As near the spinnerets as she will take hold of her line. */
+const ABOVE = 0.8;
 /** Where the parts of a step begin and end: letting go, reaching, feeling about, and the grip. */
 const PEEL = 0.13;
 const THERE = 0.7;
@@ -79,7 +81,9 @@ function beginStep(legs: readonly Leg[], legHp: readonly number[], i: number, g:
   const moving = c.half < 5;
   const time = fresh ? 0.17 + pairOf(i) * 0.045 : moving ? clamp(c.half * (0.72 + 0.14 * c.tired), 0.07, 0.46) : 0.34 + 0.2 * c.tired;
   const stance = moving ? 2 * c.half - time : 0;
-  const vy = clamp(c.vy, -26, 26);
+  // She does not plan on going on falling.
+  const fast = moving ? 26 : 3;
+  const vy = clamp(c.vy, -fast, fast);
   if (!fresh) {
     Object.assign(l.left, l.grip);
     l.peel = l.rope ? 0 : 1;
@@ -181,6 +185,7 @@ function swing(l: Leg, i: number, moved: { x: number; y: number }, c: Stride): b
   const { step } = l;
   l.fromX += moved.x * Math.min(1, step * 2.5);
   l.fromY += moved.y * Math.min(1, step * 2.5);
+  if (l.rope) l.grip.alt = Math.max(l.grip.alt, c.tipY + ABOVE + c.scroll);
   const ty = holdY(l, c.scroll);
   const tx = l.rope ? c.line.at(ty - c.tipY).x : l.grip.x;
   const x = l.x;

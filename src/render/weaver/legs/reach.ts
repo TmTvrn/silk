@@ -25,6 +25,8 @@ export interface Reach {
   k: number;
   /** How worn this leg is, 0 to 1. */
   hurt: number;
+  /** How lately it was hit, 1 to 0. */
+  sting: number;
   t: number;
 }
 

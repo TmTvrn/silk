@@ -23,7 +23,9 @@ export function bendLeg(l: Leg, i: number, size: number, claw: number, dt: numbe
   let dx = l.x - hx;
   let dy = l.y - hy;
   let d = distance(dx, dy) || 1;
-  const steep = Math.atan2(dy, s * dx);
+  // Where it is about to be, if it is in the air: the knee has to be there first.
+  const soon = l.state === "free" ? 0.07 : 0;
+  const steep = Math.atan2(dy + l.vy * soon, s * (dx + l.vx * soon));
   const over = OVER[pairOf(i)] as number;
   // Reaching across under her chin the angle runs out and begins again: that is still "down".
   const want = Math.abs(steep) > 2.2 ? 1 : clamp((over - steep) / 0.16, -1, 1);

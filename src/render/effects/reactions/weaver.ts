@@ -1,4 +1,5 @@
 import { BONE, GOLD, PALE, WET } from "../../palette.ts";
+import { setOf } from "../../weaver/anatomy.ts";
 import { MORTAR } from "../dust.ts";
 import type { Reactions } from "./reactions.ts";
 
@@ -41,7 +42,7 @@ export const WEAVER_REACTIONS: Reactions = {
     if (e.held) {
       lighting.flash(sim.larva.x, sim.larva.y, 5, 1.2, GOLD);
       particles.spray("dust", 8, sim.larva.x, sim.larva.y, -sim.larva.side, 0, { spread: 1, speed: [1, 6], life: 0.8, size: 1.2, colour: [0.6, 0.6, 0.6], gravity: 0 });
-  }
+    }
   },
   half(e, { weaver, lighting, camera, particles }, sim) {
     weaver.temper.noticeLeg(e.index);
@@ -49,13 +50,15 @@ export const WEAVER_REACTIONS: Reactions = {
     camera.shake(0.5);
     particles.spray("silk", 8, sim.weaver.x, sim.weaver.y, 0, 1, { spread: 3.1, speed: [3, 11], life: 1.2, size: 0.14, colour: BONE, gravity: -8 });
   },
-  haul(e, { particles }, sim) {
-    // Mortar out from under the feet that took the weight.
-    if (sim.phase !== "climb") {
-      const o = e.set ? 1 : -1;
-      particles.spray("dust", 2, o * 9.7, sim.weaver.y + 2.5, -o, -0.4, { spread: 0.7, speed: [0.4, 2], life: 1, size: 0.8, colour: MORTAR, gravity: -3 });
-      particles.spray("shard", 1, o * 9.7, sim.weaver.y + 1.5, -o, -0.2, { spread: 0.7, speed: [0.5, 2.5], life: 1.4, size: 0.06, colour: [0.14, 0.14, 0.15], gravity: -24, drag: 0.4 });
-  }
+  haul(e, { particles, weaver }, sim) {
+    if (sim.phase === "climb") return;
+    // One set is letting go. Mortar, out from under the feet of the other as they take the weight.
+    weaver.legs.forEach((leg, i) => {
+      if (setOf(i) === e.set || leg.state !== "plant" || leg.rope || (sim.weaver.legHp[i] as number) <= 0) return;
+      const into = i < 4 ? 1 : -1;
+      particles.spray("dust", 1, leg.x, leg.y - 0.2, into, -0.5, { spread: 0.9, speed: [0.3, 1.6], life: 0.9, size: 0.6, colour: MORTAR, gravity: -3 });
+      particles.spray("shard", 1, leg.x, leg.y, into, -0.2, { spread: 0.9, speed: [0.5, 2.5], life: 1.2, size: 0.05, colour: [0.14, 0.14, 0.15], gravity: -24, drag: 0.4 });
+    });
   },
   weave(e, { particles, camera }) {
     for (const o of [-1, 1]) particles.spray("spark", 6, o * 9.7, e.y, -o, 0.2, { spread: 1, speed: [3, 12], life: 0.4, size: 0.05, colour: PALE, gravity: -8, drag: 2 });

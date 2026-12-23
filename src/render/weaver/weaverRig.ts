@@ -87,7 +87,8 @@ export class WeaverRig {
   }
 
   /** What comes back up from the floor below, with a breath of the lamps in it. Only a breath: gold on her has to mean something. */
-  light({ low, warm, lamps }: Mood): void {
+  light({ low, warm, lamps }: Mood, still: boolean): void {
+    this.posture.still = still;
     const grey = (warm[0] + warm[1] + warm[2]) / 3;
     const k = 0.07 * lamps;
     const c = mix3(warm, [grey, grey, grey], 0.5);
@@ -154,9 +155,12 @@ export class WeaverRig {
       const [hx, hy] = HIPS[pair] as Pair;
       leg.hip = posture.onBody(side * hx, hy);
       if ((w.legHp[i] as number) <= 0) return;
+      const hurt = hurtOf(sim, i);
       if (dt > 0) {
+        // It shakes when there is weight on it.
+        if (!posture.still) leg.give.v += Math.sin(t * 37 + i) * hurt * hurt * leg.load * dt * 110;
         const goal = goalOf({
-          i, side, pair, arm: isArm(w.legHp, i), hip: leg.hip, sim, posture, temper, palm: this.mouthHand, tip, k, hurt: hurtOf(sim, i), t
+          i, side, pair, arm: isArm(w.legHp, i), hip: leg.hip, sim, posture, temper, palm: this.mouthHand, tip, k, hurt, sting: this.crackFlash[i] as number, t
         });
         if (stepLeg(this.legs, w.legHp, i, goal, posture.moved, stride) && !leg.rope) this.footfalls.push({ x: leg.x, y: leg.y, hard });
       }
