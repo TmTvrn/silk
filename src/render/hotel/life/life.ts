@@ -26,6 +26,8 @@ export interface Life {
   wall?: (m: Moment, top: number, f: number, id: number) => void;
   /** In the room behind the doors. `foot` is the sill, `open` how far they have parted, `seen` seconds since they did. */
   room?: (m: Moment, foot: number, open: number, seen: number) => void;
+  /** They are on the far side of something this high, and nothing of them shows below it. */
+  behind?: number;
   /** In the shaft, from the rails. `top` is the top of one tile of them. */
   hung?: (m: Moment, top: number, id: number) => void;
 }

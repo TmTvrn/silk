@@ -10,7 +10,8 @@ import { BLUING, LINEN, SHELL, SILK, SLATE, SOOT, ZINC } from "../paint/pigments
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import { ledge, round } from "../paint/surfaces.ts";
 import { growth, hanger, shoes } from "../paint/traces.ts";
-import { dormitory, shelves } from "../shaft/rooms.ts";
+import { dormitory } from "../rooms/bedrooms.ts";
+import { shelves } from "../rooms/stores.ts";
 import type { BackWall, Decor } from "./decor.ts";
 
 /** A square of quilt for every one of them, and every square sewn by the same hand. */

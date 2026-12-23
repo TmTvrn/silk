@@ -1,9 +1,11 @@
-/** Nursery: the mobiles go round over nobody, the night lights breathe, and somebody has only just got up from the chair. */
+/** Nursery: the mobiles go round over nobody, and the night lights breathe. */
+import { clamp01 } from "../../../shared/math.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { MOON, STAR } from "../../engine/shapeBatch.ts";
 import type { Life } from "./life.ts";
-import { habit } from "./life.ts";
+import { flame, habit } from "./life.ts";
+import { beat, blink, during, little } from "./little.ts";
 
 const TINSEL: Rgb = [0.5, 0.5, 0.58];
 const BLUSH: Rgb = [0.54, 0.42, 0.44];
@@ -70,9 +72,30 @@ export const nursery: Life = {
     });
   },
 
-  room({ s, t, calm, mood }, foot, open, seen) {
-    s.glow(-4.1, foot + 3.1, 1.6, mood.warm, (0.22 + 0.05 * Math.sin(t * 0.8) * calm) * open * mood.lamps);
-    // It was rocking when the doors opened. It is not a draught.
-    rocker(s, -1.7, foot + 0.42, 0.15 * Math.exp(-seen * 0.34) * Math.sin(seen * 2.5 + 1.2) * (0.5 + 0.5 * calm));
+  /** The night nurse: twenty-four asleep, and here is somebody at the door with a light. She sees to the light. */
+  room(m, foot, open, seen) {
+    const { s, t, calm } = m;
+    const OUT = 3.7;
+    const rock = 0.17 * Math.exp(-Math.max(0, seen - 0.9) * 0.5) * Math.sin(Math.min(seen, 0.9) * 2 + Math.max(0, seen - 0.9) * 2.9) * (0.5 + 0.5 * calm);
+    rocker(s, -1.7, foot + 0.42, rock);
+    const lit = 1 - beat(seen, OUT, OUT + 0.16);
+    const puff = during(seen, OUT - 0.35, OUT + 0.1, 0.12);
+    if (lit > 0) flame(m, -4.1 - puff * 0.06, foot + 3.04, 0.13, 6, lit * open * (1 - puff * 0.4));
+    for (let i = 0; i < 3; i++) {
+      const u = clamp01((seen - OUT - i * 0.25) / 2.2);
+      if (u > 0 && u < 1) s.shade(-4.1 + Math.sin(u * 5 + i) * 0.16, foot + 3.2 + u * 2.2, 0.12 + u * 0.4, 0.3 * Math.sin(u * Math.PI), [0.3, 0.3, 0.38]);
+    }
+    // Down off the chair; across, on the tips of all eight; and up on to the table.
+    const down = clamp01((seen - 1.35) / 0.4);
+    const across = beat(seen, 1.85, 2.6);
+    const up = clamp01((seen - 2.7) / 0.42);
+    const seat = foot + 1.5;
+    const x = -1.72 - rock * 3 * (1 - down) - down * 0.75 - across * 0.6 - up * 0.42;
+    const y = down < 1 ? seat - (seat - foot - 0.42) * down * down + Math.sin(down * Math.PI) * 0.35 : foot + 0.42 + up * 1.72 + Math.sin(up * Math.PI) * 0.4;
+    const turned = during(seen, 0.85, 1.3) + beat(seen, OUT + 0.7, OUT + 1);
+    little(s, {
+      x, y, k: 1.15, dir: turned > 0.5 ? 0 : -0.85, walk: across * 0.7, low: during(seen, 1.2, 1.35, 0.1) * 0.5 + during(seen, 1.75, 1.9, 0.1) * 0.6 + during(seen, 2.6, 2.7, 0.08) * 0.6 - during(seen, 1.95, 2.5) * 0.4 - puff * 0.3,
+      tilt: puff * 0.22, wide: blink(t, 6) * (puff > 0.3 ? 0.4 : 1 + during(seen, 0.85, 1.3) * 0.25)
+    });
   }
 };

@@ -5,6 +5,7 @@ import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { WINDER } from "../doorways/roof.ts";
 import type { Life } from "./life.ts";
 import { habit, ring, TAU } from "./life.ts";
+import { beat, blink, during, little } from "./little.ts";
 
 const IRON: Rgb = [0.05, 0.05, 0.064];
 const CLOUD: Rgb = [0.6, 0.55, 0.62];
@@ -39,6 +40,7 @@ export const roof: Life = {
     });
   },
 
+  /** Nobody has told the smallest of them what that is. It would like to know whether it bites. */
   room({ s, t, calm }, foot, open, seen) {
     // One notch at a time, and a little back.
     const every = 2.8;
@@ -52,5 +54,21 @@ export const roof: Life = {
       const u = habit(t, 8 + i, 7, i * 0.37);
       if (u >= 0) s.glow(2.1 - u * 2 + Math.sin(t * 0.5 + i * 2) * 0.5 * calm, foot + 1 + ((i * 3.7) % 7) + u, 0.09, DAWN, 0.8 * Math.sin(u * Math.PI) * open);
     }
+
+    // A hand in; and out again, at once. A look at the hand. And then the rest of it.
+    const tries = during(seen, 1.35, 1.75, 0.22);
+    const again = during(seen, 3, 3.9, 0.45);
+    const fright = during(seen, 1.86, 2, 0.1);
+    const into = beat(seen, 3.7, 5);
+    const bask = beat(seen, 5.3, 6.4);
+    const x = 4.75 - beat(seen, 0.2, 1) * 0.75 + fright * 0.22 - into * 1.5;
+    const y = foot + 0.5 + into * 0.24;
+    const reach = Math.max(tries, again);
+    const checks = during(seen, 2.1, 2.7);
+    little(s, {
+      x, y, k: 1.35, dir: bask > 0.4 ? 0 : -0.85, walk: beat(seen, 0.2, 1) * 0.7 + into * 1.2, heed: checks * -0.6 + bask * 0.8,
+      low: fright * 0.7 - reach * 0.2 + bask * (0.55 + Math.sin(t * 1.3) * 0.08 * calm), tilt: reach * 0.12 - fright * 0.2, wide: blink(t, 8) * (1 + fright * 0.35 - bask * 0.9),
+      hands: into > 0.6 ? undefined : [x - 0.45 - reach * 0.75 + checks * 0.12, y + 0.5 + reach * 0.5 + checks * 0.5, x + 0.5, y + 0.4]
+    });
   }
 };

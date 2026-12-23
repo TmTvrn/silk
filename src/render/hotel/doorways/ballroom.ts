@@ -1,6 +1,7 @@
 import type { Guest } from "../paint/guests.ts";
 import { parcel } from "../paint/guests.ts";
 import { GILT, GLASS, LINEN, MARBLE_ROSE, OAK, SHELL, SILK, SLATE, WALNUT } from "../paint/pigments.ts";
+import type { Pad } from "../paint/pad.ts";
 import type { Picture } from "../paint/stage.ts";
 import { lamp, room, under } from "../paint/stage.ts";
 
@@ -74,4 +75,21 @@ export const dance: Picture = (p) => {
   p.poly([[-3.1, -1.9], [-2.7, -1.96], [-2.1, -0.3], [-3.2, -0.2]], { h: 0.8, a: 0.52, t: OAK });
   for (let i = 0; i < 6; i++) p.line([[-2.95 + i * 0.05, -1.7], [-3.1 + i * 0.18, -0.25]], 0.035, { h: 0.4, a: 0.28 });
   p.line([[-3.1, -1.6], [-2.6, -1.68]], 0.08, { h: 1, a: 0.9, t: SILK });
+};
+
+/** Left at midnight, or a little after. */
+export const slipper = (p: Pad): void => {
+  p.wash("C", -2.2, 0.06, 0.9, 0.2, 0, 0.6);
+  const q = new Path2D();
+  q.moveTo(-2.9, -0.62);
+  q.quadraticCurveTo(-2.5, -0.5, -2.3, -0.24);
+  q.quadraticCurveTo(-1.9, -0.2, -1.5, 0.02);
+  q.lineTo(-2.2, 0.04);
+  q.quadraticCurveTo(-2.5, -0.06, -2.78, -0.26);
+  q.lineTo(-2.84, 0.04);
+  q.lineTo(-2.92, 0.04);
+  q.closePath();
+  p.fill(q, { h: 0.95, a: 0.6, t: SHELL });
+  p.line([[-2.84, -0.58], [-2.46, -0.42], [-2.26, -0.2]], 0.045, { h: 1, a: 0.86 });
+  p.oval(-1.86, -0.17, 0.09, 0.07, { h: 1, a: 0.9, t: SILK });
 };

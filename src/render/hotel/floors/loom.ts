@@ -1,5 +1,5 @@
 /** Loom: the shaft is strung from top to bottom, and cloth is coming down it. */
-import { loomRoom as picture } from "../doorways/loom.ts";
+import { ends as spill, loomRoom as picture } from "../doorways/loom.ts";
 import { loom as life } from "../life/loom.ts";
 import type { Guest } from "../paint/guests.ts";
 import { parcel } from "../paint/guests.ts";
@@ -9,7 +9,8 @@ import type { Pad } from "../paint/pad.ts";
 import { IRON, LINEN, OAK, SHELL, SILK, SLATE, SOOT, WALNUT } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import { coat, hatbox, shoes } from "../paint/traces.ts";
-import { dormitory, spoolStore } from "../shaft/rooms.ts";
+import { dormitory } from "../rooms/bedrooms.ts";
+import { spoolStore } from "../rooms/stores.ts";
 import type { BackWall, Decor } from "./decor.ts";
 
 /** A beam with its upper edge worn bright by thread. */
@@ -132,7 +133,7 @@ const back: BackWall = {
 
 export const loom: Decor = {
   silk: 1, doorSilk: 1, cables: true, parcels: true,
-  picture, hang, back,
+  picture, spill, hang, back,
   rooms: [spoolStore, dormitory, spoolStore],
   course: { of: [OAK, SOOT, WALNUT], rows: 20, bite: 0.4, tone: 0.32, height: 0.6, uneven: 0.2, planks: true },
   iron: IRON,

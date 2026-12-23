@@ -1,5 +1,5 @@
 /** Lobby: cold stone and grandeur, the gates still shut. */
-import { reception as picture } from "../doorways/lobby.ts";
+import { label as spill, reception as picture } from "../doorways/lobby.ts";
 import { lobby as life } from "../life/lobby.ts";
 import { shine } from "../paint/ornaments.ts";
 import { clutch, hole, perch } from "../paint/homes.ts";
@@ -8,7 +8,8 @@ import { BLUING, BRASS, DAMP, IRON, MARBLE, OAK, SHELL, SLATE, VERDIGRIS, WALNUT
 import { BACK_WIDTH, CX, DARK, STOREY } from "../paint/sizes.ts";
 import { ledge, masonry, shoulder, tendril } from "../paint/surfaces.ts";
 import { coat, hanger, hatbox, shoes, suitcase, tally } from "../paint/traces.ts";
-import { bedroom, musicRoom, windowed } from "../shaft/rooms.ts";
+import { bedroom, gallery } from "../rooms/bedrooms.ts";
+import { musicRoom } from "../rooms/parlours.ts";
 import type { BackWall, Decor } from "./decor.ts";
 
 /** One heavy cross-frame, bent out of true, and a brace that gave way. */
@@ -110,8 +111,8 @@ const back: BackWall = {
 
 export const lobby: Decor = {
   silk: 0.12, doorSilk: 0, cables: true, parcels: false,
-  picture, hang, back,
-  rooms: [bedroom, windowed, musicRoom],
+  picture, spill, hang, back,
+  rooms: [bedroom, gallery, musicRoom],
   course: { of: [SLATE, MARBLE, DAMP], rows: 45, bite: 1, tone: 0.4, height: 0.62, uneven: 0.24 },
   iron: IRON,
   frame: [MARBLE, BRASS],

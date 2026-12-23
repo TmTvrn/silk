@@ -1,4 +1,5 @@
 import { shine } from "../paint/ornaments.ts";
+import type { Pad } from "../paint/pad.ts";
 import { BRASS, DAMP, LINEN, MARBLE, OAK, SHELL, SOOT, VERDIGRIS, WALNUT } from "../paint/pigments.ts";
 import type { Picture } from "../paint/stage.ts";
 import { lamp, room, under } from "../paint/stage.ts";
@@ -55,4 +56,14 @@ export const reception: Picture = (p) => {
   p.fill(shade, { h: 0.8, a: 0.5, e: 0.5, t: SHELL });
   shine(p, shade, -4.2, -5, 1, 0.7, 0.6);
   lamp(p, -4.2, -4.6, 3.8, 0.8);
+};
+
+/** The luggage label came off, at last. */
+export const label = (p: Pad): void => {
+  p.at(-2.5, 0.2, () => {
+    p.poly([[-0.5, -0.24], [0.4, -0.24], [0.62, 0], [0.4, 0.24], [-0.5, 0.24]], { h: 1, a: 0.6, t: LINEN });
+    p.oval(0.42, 0, 0.06, 0.06, { h: 0.3, a: 0.1 });
+    for (const v of [-0.08, 0.06]) p.rect(-0.4, v, 0.56, 0.04, { a: 0.24 });
+    p.line([[0.42, 0], [0.8, -0.16], [0.9, 0.3], [1.1, 0.7]], 0.04, { h: 1, a: 0.6 });
+  }, 0.24);
 };

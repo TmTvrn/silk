@@ -4,7 +4,7 @@ import type { Home } from "../paint/homes.ts";
 import type { Pad } from "../paint/pad.ts";
 import type { Pigment } from "../paint/pigments.ts";
 import type { Picture } from "../paint/stage.ts";
-import type { Room } from "../shaft/rooms.ts";
+import type { Room } from "../rooms/room.ts";
 
 /**
  * Everything that makes one floor of the Hotel Mori look like itself. The order

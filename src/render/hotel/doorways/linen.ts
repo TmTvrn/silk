@@ -64,3 +64,13 @@ export const cupboard: Picture = (p) => {
   p.fade("E", -1.5, -11, 3, 9.1, 1, 0.12, 0.2);
   lamp(p, 0.2, -8.6, 3.6, 0.7);
 };
+
+/** One sock. There ought to be five more. */
+export const sock = (p: Pad): void => {
+  p.at(1.9, 0.1, () => {
+    p.line([[-0.8, -0.06], [0, 0], [0.24, 0.12]], 0.34, { h: 0.9, a: 0.4, t: BLUING });
+    p.line([[0.2, 0.06], [0.36, 0.5], [0.44, 0.86]], 0.32, { h: 0.95, a: 0.5, t: SHELL });
+    p.line([[-0.86, -0.2], [-0.84, 0.1]], 0.12, { h: 1, a: 0.66, t: LINEN });
+    p.line([[0.24, 0.3], [0.5, 0.26]], 0.07, { a: 0.36, t: BLUING });
+  });
+};

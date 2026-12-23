@@ -8,7 +8,8 @@ import type { Ink, Pad, Pts } from "../paint/pad.ts";
 import { DAMP, DAY, IRON, RUST, SHELL, SLATE, SOOT, WALNUT, ZINC } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import { suitcase } from "../paint/traces.ts";
-import { loft, spoolStore } from "../shaft/rooms.ts";
+import { loft } from "../rooms/parlours.ts";
+import { spoolStore } from "../rooms/stores.ts";
 import type { BackWall, Decor } from "./decor.ts";
 
 /** Bracing with the weather coming through it. */

@@ -1,5 +1,5 @@
 /** Linen: whitewashed boards and washing, storey after storey of it. */
-import { cupboard as picture } from "../doorways/linen.ts";
+import { cupboard as picture, sock as spill } from "../doorways/linen.ts";
 import { linen as life } from "../life/linen.ts";
 import { sheet } from "../paint/ornaments.ts";
 import { clutch, darn, hole, perch } from "../paint/homes.ts";
@@ -7,7 +7,8 @@ import type { Pad, Pts } from "../paint/pad.ts";
 import { BLUING, IRON, LIME, LINEN, OAK, SHELL, SLATE, SOOT, ZINC } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import { knotted } from "../paint/traces.ts";
-import { bedroom, laundry, shelves } from "../shaft/rooms.ts";
+import { bedroom } from "../rooms/bedrooms.ts";
+import { laundry, shelves } from "../rooms/stores.ts";
 import type { BackWall, Decor } from "./decor.ts";
 
 /** Sheets, pegged right across like sails. */
@@ -98,7 +99,7 @@ const back: BackWall = {
 
 export const linen: Decor = {
   silk: 0.22, doorSilk: 0.1, cables: true, parcels: false,
-  picture, hang, back,
+  picture, spill, hang, back,
   rooms: [laundry, shelves(false), bedroom],
   course: { of: [LIME, BLUING, LIME], rows: 60, bite: 0.7, tone: 0.46, height: 0.6, uneven: 0.1 },
   iron: ZINC,

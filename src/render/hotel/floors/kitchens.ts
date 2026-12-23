@@ -9,7 +9,7 @@ import type { Pad } from "../paint/pad.ts";
 import { COPPER, DAMP, GLAZE, IRON, LIME, LINEN, OAK, RUST, SLATE, SOOT, TERRACOTTA, VERDIGRIS, WALNUT, ZINC } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX, DARK } from "../paint/sizes.ts";
 import { suitcase, tally } from "../paint/traces.ts";
-import { scullery, shelves } from "../shaft/rooms.ts";
+import { scullery, shelves } from "../rooms/stores.ts";
 import type { BackWall, Decor } from "./decor.ts";
 
 /** A duct that has come down at one end, and pans on hooks. */

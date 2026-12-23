@@ -22,7 +22,7 @@ export const cradles: Picture = (p) => {
       p.oval(x, y + 0.04, 0.42 * k, 0.12 * k, { h: 0.9, a: 0.6, t: (r + c) % 3 ? SHELL : BLUING });
     }
   }
-  lamp(p, -4.1, -3, 3.4, 0.7);
+  lamp(p, -4.1, -3, 3.4, 0.3);
   p.rect(-4.22, -3, 0.24, 1, { h: 0.9, a: 0.7, t: LINEN });
   p.rect(-4.7, -2, 1.2, 1.7, { h: 0.7, a: 0.32, t: SHELL });
   p.rect(-4.8, -2.1, 1.4, 0.16, { h: 0.95, a: 0.5 });
@@ -30,9 +30,9 @@ export const cradles: Picture = (p) => {
   // A rug, a ball, and what the one that could crawl was given to play with.
   p.oval(-0.6, -0.62, 2.4, 0.4, { h: 0.5, a: 0.34, t: SHELL });
   p.hoop(-0.6, -0.62, 2.1, 0.32, 0.08, { h: 0.55, a: 0.5, t: BLUING });
-  under(p, 0.9, -0.4, 0.5);
-  p.oval(0.9, -0.62, 0.3, 0.3, { h: 0.9, a: 0.46, t: SHELL });
-  p.line([[0.62, -0.7], [0.9, -0.56], [1.18, -0.7]], 0.06, { h: 1, a: 0.7, t: SLATE });
+  under(p, 0.3, -0.4, 0.5);
+  p.oval(0.3, -0.62, 0.3, 0.3, { h: 0.9, a: 0.46, t: SHELL });
+  p.line([[0.02, -0.7], [0.3, -0.56], [0.58, -0.7]], 0.06, { h: 1, a: 0.7, t: SLATE });
   // Number twenty-five.
   under(p, 2.9, -0.35, 1.9);
   const blanket = new Path2D();

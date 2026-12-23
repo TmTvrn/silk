@@ -1,5 +1,5 @@
 /** Winter Garden: iron and glass, and what the tree did before it died. */
-import { conservatory as picture } from "../doorways/garden.ts";
+import { conservatory as picture, root as spill } from "../doorways/garden.ts";
 import { garden as life } from "../life/garden.ts";
 import { clutch, darn, hole, perch } from "../paint/homes.ts";
 import { branch } from "../paint/ornaments.ts";
@@ -8,7 +8,8 @@ import { BRASS, DAMP, DAY, GLASS, LINEN, MOSS, SHELL, SILK, SLATE, SOOT, TERRACO
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import { strand, tendril } from "../paint/surfaces.ts";
 import { claws, wateringCan } from "../paint/traces.ts";
-import { bedroom, glasshouse } from "../shaft/rooms.ts";
+import { bedroom } from "../rooms/bedrooms.ts";
+import { glasshouse } from "../rooms/stores.ts";
 import type { BackWall, Decor } from "./decor.ts";
 
 /** The tree got this far. */
@@ -101,7 +102,7 @@ const back: BackWall = {
 
 export const garden: Decor = {
   silk: 0.55, doorSilk: 0.5, cables: true, parcels: true,
-  picture, hang, back,
+  picture, spill, hang, back,
   rooms: [glasshouse, bedroom, glasshouse],
   course: { of: [SLATE, MOSS, DAMP], rows: 45, bite: 1, tone: 0.32, height: 0.55, uneven: 0.3 },
   iron: VERDIGRIS,

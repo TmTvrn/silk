@@ -1,5 +1,5 @@
 /** Ballroom: damask, and mirrors with nothing in them. */
-import { dance as picture } from "../doorways/ballroom.ts";
+import { dance as picture, slipper as spill } from "../doorways/ballroom.ts";
 import { ballroom as life, STRINGS } from "../life/ballroom.ts";
 import { flake } from "../paint/age.ts";
 import { parcel } from "../paint/guests.ts";
@@ -9,7 +9,8 @@ import { GILT, GLASS, IRON, LINEN, MARBLE_ROSE, SHELL, SILK, SLATE, SOOT, VERDIG
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import { ledge, round, tendril } from "../paint/surfaces.ts";
 import { fiddle, hatbox, shoes } from "../paint/traces.ts";
-import { musicRoom, windowed } from "../shaft/rooms.ts";
+import { gallery } from "../rooms/bedrooms.ts";
+import { musicRoom } from "../rooms/parlours.ts";
 import type { BackWall, Decor } from "./decor.ts";
 
 /** Velvet, in the folds it was left in. */
@@ -147,8 +148,8 @@ const back: BackWall = {
 
 export const ballroom: Decor = {
   silk: 0.38, doorSilk: 0.3, cables: true, parcels: true,
-  picture, hang, back,
-  rooms: [windowed, musicRoom, windowed],
+  picture, spill, hang, back,
+  rooms: [gallery, musicRoom, gallery],
   course: { of: [MARBLE_ROSE, SLATE, VERDIGRIS], rows: 33, bite: 0.5, tone: 0.4, height: 0.6, uneven: 0.16 },
   iron: IRON,
   frame: [MARBLE_ROSE, GILT],

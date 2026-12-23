@@ -5,8 +5,10 @@ import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { WOVEN } from "../doorways/loom.ts";
 import type { Life } from "./life.ts";
 import { habit, ring } from "./life.ts";
+import { beat, blink, during, little } from "./little.ts";
 
 const WOOD: Rgb = [0.13, 0.1, 0.09];
+const TAPE: Rgb = [0.13, 0.1, 0.1];
 const THREAD: Rgb = [0.62, 0.6, 0.58];
 
 /** How far down each painted storey it goes across. */
@@ -44,20 +46,38 @@ export const loom: Life = {
     }
   },
 
-  room({ s, t, calm }, foot, open) {
+  /** You are hanging where the body goes. It is only sensible to measure. */
+  room({ s, t, calm }, foot, open, seen) {
     const every = 3.4;
-    const x = thrown(t * (0.4 + 0.6 * calm), every);
+    const go = t * (0.4 + 0.6 * calm);
+    const x = thrown(go, every);
     // The batten comes down after every throw, and knocks the thread home.
-    const since = (t * (0.4 + 0.6 * calm)) % every;
-    const beat = Math.max(0, ring(since - 1.5, 5, 2.6)) * 0.5;
+    const since = go % every;
+    const knock = Math.max(0, ring(since - 1.5, 5, 2.6)) * 0.5;
     const y = foot - WOVEN;
     s.line(1.2, y - 0.02, 1.2 + (x + 1) * 1.35, y - 0.02, 0.025, 0.025, THREAD, 0.9);
     shuttle(s, 1.2 + (x + 1) * 1.35, y - 0.12, 0.72, x * 0.3);
-    const by = y - 1.25 + beat;
+    const by = y - 1.25 + knock;
     s.limb(-4.4, by, 4.4, by, 0.12, 0.12, WOOD, 0.8, 0.5, 0, open);
     for (let i = -6; i <= 6; i++) s.line(i * 0.66, by, i * 0.66, by + 0.42, 0.02, 0.02, [0.3, 0.27, 0.26], 0.6);
     // Every other thread up, and then every other one down.
-    const lift = Math.sin((Math.floor((t * (0.4 + 0.6 * calm)) / every) % 2 ? 1 : -1) * ease(since * 2) * 1.57) * 0.12;
+    const lift = Math.sin((Math.floor(go / every) % 2 ? 1 : -1) * ease(since * 2) * 1.57) * 0.12;
     for (const o of [-1, 1]) s.limb(-4.2, foot + 9.9 + o * (0.2 + lift), 4.2, foot + 9.9 + o * (0.2 + lift), 0.07, 0.07, WOOD, 0.7, 0.4);
+
+    // Down on a thread, with a tape: across; and from top to bottom; and back up to say.
+    const drop = beat(seen, 0.35, 1.3) + ring(seen - 1.3, 8, 3.4) * 0.05 - beat(seen, 4.6, 5.6);
+    if (drop <= 0.01) return;
+    const hy = foot + 11.6 - drop * 7;
+    const hx = 1.75 + Math.sin(t * 1.3) * 0.08 * calm;
+    const wide = during(seen, 1.6, 2.6, 0.35);
+    const tall = during(seen, 2.95, 3.8, 0.35);
+    const nod = Math.max(0, Math.sin((seen - 4.05) * 12)) * during(seen, 4.05, 4.5, 0.05);
+    s.line(hx, foot + 11.9, hx, hy + 1, 0.025, 0.025, THREAD, 0.8);
+    if (wide > 0.02) for (const o of [0, 0.09]) s.line(hx - 0.5, hy + 0.7 - o, hx - 0.5 - wide * 2.9, hy + 0.7 - o + Math.sin(t * 5) * 0.02, 0.022, 0.022, TAPE, 0.9);
+    if (tall > 0.02) for (const o of [0, 0.09]) s.line(hx - 0.55 - o, hy + 0.8, hx - 0.55 - o, hy + 0.8 - tall * 2.6, 0.022, 0.022, TAPE, 0.9);
+    little(s, {
+      x: hx, y: hy, k: 1.25, dir: seen < 3.9 ? -0.7 : 0, heed: -tall, low: nod * 0.35, tilt: Math.sin(t * 1.3 - 0.6) * 0.07 * calm, wide: blink(t, 7) * (1 - during(seen, 1.9, 2.5) * 0.4 - during(seen, 3.2, 3.7) * 0.4),
+      hands: [hx - 0.52, hy + 0.72 + tall * 0.1, hx + 0.3, hy + 0.5 + wide * 0.3]
+    });
   }
 };

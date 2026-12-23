@@ -77,3 +77,12 @@ export const loomRoom: Picture = (p) => {
   strand(p, -3.3, -1.3, -2.2, -2.7, 0.3, 0.04, 0.9);
   lamp(p, -4.3, -0.9, 2.2, 0.5);
 };
+
+/** Ends. Nobody has ever needed them. */
+export const ends = (p: Pad): void => {
+  for (let i = 0; i < 9; i++) {
+    const x = 1 + i * 0.27 + p.rng.range(-0.1, 0.1);
+    strand(p, x - 0.3, -0.5, x, 0.04, -0.1, 0.045, 0.8);
+    strand(p, x, 0.02, x + p.rng.range(-0.3, 0.3), p.rng.range(0.6, 1.6), 0.1, 0.045, 0.85);
+  }
+};
