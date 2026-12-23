@@ -84,7 +84,8 @@ export class Sim {
   stats: Stats = { time: 0, flings: 0, hits: 0, counters: 0, hurts: 0, cuts: 0, slips: 0, gums: 0, bursts: 0, chews: 0, zips: 0, hurtBy: {} };
   readonly rng: Rng;
 
-  private queue: Attack[] = [];
+  /** Moves she has already decided on. */
+  queue: Attack[] = [];
   /** The leg is half gone, and she fights differently. */
   half = false;
   private last: Attack | null = null;
