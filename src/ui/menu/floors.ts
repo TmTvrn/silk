@@ -47,6 +47,6 @@ function floorButton(menu: Menu, f: number): HTMLElement {
 }
 
 function wholeClimbs({ best }: Memory): string {
-  const each = ([["", best.true], ["gently ", best.gentle], ["on one strand ", best.bare]] as const).flatMap(([how, t]) => (t ? [how + clock(t)] : []));
+  const each = ([["", best.true], ["gently ", best.gentle], ["on one strand ", best.bare]] as const).flatMap(([how, t]) => (t ? [(how + clock(t)).replaceAll(" ", "\u00a0")] : []));
   return each.length ? `Lobby to roof: ${each.join(", ")}` : "";
 }

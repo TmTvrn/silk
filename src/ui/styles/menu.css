@@ -9,8 +9,12 @@
 #menu .page > :last-child { margin-bottom: auto; }
 #menu .page > .back:last-child { margin-bottom: 0; }
 #menu .wide .page > :has(+ .back) { margin-bottom: auto; }
-/* There is more of it than there is plate. */
+/* There is more of it than there is plate. The way out stays where it is, and the rest goes under it. */
 #menu .long::after { content: ""; position: sticky; bottom: 0; flex: none; height: 30px; margin-top: -30px; background: linear-gradient(transparent, #0b1115 88%); pointer-events: none; }
+#menu .plate:not(.wide) .long:has(> .back) { scroll-padding-bottom: 62px; }
+#menu .plate:not(.wide) .long:has(> .back)::after { display: none; }
+#menu .plate:not(.wide) .long > .back { position: sticky; bottom: 0; z-index: 1; flex: none; background: #0b1115; }
+#menu .plate:not(.wide) .long > .back::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; top: auto; height: 26px; background: linear-gradient(transparent, #0b1115); pointer-events: none; }
 
 /* A line at a time, from below going in and from above coming back. */
 #menu .page > *, #menu .floor { animation: arrive 0.26s var(--out) backwards; animation-delay: calc(var(--i, 0) * 16ms); }
@@ -62,7 +66,7 @@
 #menu .level:focus .laid { stroke: #ffd49a; }
 #menu .level:focus circle.on { fill: var(--gold); }
 
-#menu .toggle:has(small) { padding-block: 10px 7px; }
+#menu .toggle:has(small) { flex: none; padding-block: 10px 9px; row-gap: 5px; }
 #menu .state { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 #menu .off .state { color: #a99f8f; }
 #menu .off:focus .state { color: var(--gold); }
@@ -93,7 +97,9 @@
 #menu .way:disabled { color: #857c6e; }
 #menu .way:disabled .hung { opacity: 0.45; }
 
-@media (max-height: 620px) {
+@media (max-height: 700px) {
   #menu .level, #menu .toggle { min-height: 42px; }
+}
+@media (max-height: 620px) {
   #menu:is([data-page="main"], [data-page="erase"]) button { min-height: 46px; font-size: 21px; }
 }

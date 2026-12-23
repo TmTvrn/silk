@@ -137,8 +137,8 @@ export class Subtitles {
     const room = n.h / 2 + 30;
     if (word !== null && !n.side && Math.abs(y - word) < room) y = word - room < top + n.h / 2 ? word + room : word - room;
     this.place ??= { x, y };
-    // She moves faster than anyone can read, so it only drifts after her.
-    const k = damp(1.8, dt);
+    // She moves faster than anyone can read, so it only drifts after her, unless she is about to walk through it.
+    const k = damp(1.8 + Math.min(5, Math.abs(y - this.place.y) / 40), dt);
     this.place.x += (x - this.place.x) * k;
     this.place.y += (y - this.place.y) * k;
     standAt(n.el, this.place.x, this.place.y);
