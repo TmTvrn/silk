@@ -1,8 +1,11 @@
 /**
  * Mostly still, leaning toward the action. On a climb the action is what is
- * above you, so it looks further up the faster you go.
+ * above you, so it looks further up the faster you go. It has a little weight of
+ * its own: it is late to follow, it gives when it is knocked, and it feels her
+ * step.
  */
-import { clamp, damp } from "../shared/math.ts";
+import { clamp } from "../shared/math.ts";
+import { Spring } from "../shared/spring.ts";
 import type { Sim } from "../sim/sim.ts";
 
 /** Half the least height and width of shaft that are always in the picture. */
@@ -11,11 +14,12 @@ const HALF_WIDTH = 11.4;
 /** Rows come into being at 30: never look as high as that. */
 const CEILING = 27.4;
 const REST_Y = 1.2;
+/** The furthest a knock may push it: past this the walls would leave the picture. */
+const MOST = 0.6;
 
 export class Camera {
   /** Centre x and y, half width, half height: what every shader is given. */
   readonly view = new Float32Array(4);
-  y = 0;
   halfHeight = HALF_HEIGHT;
   /** World units to a pixel. */
   pixel = 0;
@@ -25,21 +29,35 @@ export class Camera {
   reduced = false;
   private width = 1;
   private height = 1;
-  private zoom = 1;
   private trauma = 0;
-  private punch = 0;
-  private punchX = 0;
-  private punchY = 0;
+  private readonly rise = new Spring(2.4);
+  private readonly lean = new Spring(3.2);
+  private readonly zoom = new Spring(2);
+  private readonly punch = new Spring(15);
+  private readonly pushX = new Spring(17);
+  private readonly pushY = new Spring(17);
+  /** Slower than a knock: it is her weight, coming down the walls. */
+  private readonly tread = new Spring(9);
+  private lastStep = 0;
+  /** How much it is only breathing, 0 to 1. */
+  private readonly calm = new Spring(1.4);
+
+  constructor() {
+    this.reset();
+  }
+
+  get y(): number {
+    return this.rise.at;
+  }
 
   resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
   }
   reset(): void {
-    this.y = 0;
-    this.zoom = 1;
+    for (const spring of [this.rise, this.lean, this.punch, this.pushX, this.pushY, this.tread, this.calm]) spring.set(0);
+    this.zoom.set(1);
     this.trauma = 0;
-    this.punch = 0;
   }
 
   shake(k: number): void {
@@ -47,14 +65,20 @@ export class Camera {
   }
   /** A quick lean in toward where something landed. */
   kick(x: number, y: number, k: number): void {
-    this.punch = Math.max(this.punch, k * this.jolt);
-    this.punchX = x;
-    this.punchY = y;
+    const more = Math.max(0, k * this.jolt - this.punch.at);
+    this.punch.knock(more);
+    this.nudge(clamp(x * 0.045, -0.4, 0.4) * more, clamp((y - this.y) * 0.05, -0.5, 0.5) * more);
+  }
+  /** Pushed this far, this way, and let back. */
+  nudge(x: number, y: number): void {
+    this.pushX.knock(x * this.jolt);
+    this.pushY.knock(y * this.jolt);
   }
 
   update(sim: Sim, rush: number, dt: number): void {
-    this.trauma = Math.max(0, this.trauma - dt * 1.5);
-    this.punch *= Math.exp(-7 * dt);
+    this.trauma = Math.max(0, this.trauma - dt * 1.7);
+    for (const spring of [this.punch, this.pushX, this.pushY, this.tread]) spring.to(0, dt);
+    this.feelHerStep(sim);
 
     const l = sim.larva;
     const aspect = this.width / this.height;
@@ -64,27 +88,42 @@ export class Camera {
     const climb = sim.act === "fight" && sim.phase === "climb" && l.state !== "dead";
     // Room to look further up, but only where there is height to spare.
     const zoom = climb && !portrait ? 1.1 + (this.reduced ? 0 : 0.05 * rush) : 1;
-    this.zoom += (zoom - this.zoom) * damp(zoom > this.zoom ? 1.8 : 1.1, dt);
-    const half = Math.max(HALF_HEIGHT * this.zoom, HALF_WIDTH / aspect);
+    this.zoom.rate = zoom > this.zoom.at ? 3.4 : 2.1;
+    this.zoom.to(zoom, dt);
+    const half = Math.max(HALF_HEIGHT * this.zoom.at, HALF_WIDTH / aspect);
+    const flying = l.state === "fling" || l.state === "soar" || l.state === "zip";
+    const ahead = flying && !this.reduced ? clamp(l.vy * 0.014, -0.4, 0.5) : 0;
     const look = finale
       ? 16 - half - rest
       : climb
-        ? Math.min(CEILING - half - rest, 1.7 + 1.5 * rush + clamp((l.y + 5) * 0.12, -1.2, 0.6))
-        : clamp((l.y + sim.weaver.y) * 0.05, -1, 1) * 0.7;
-    this.y += (look + rest - this.y) * damp(finale ? 1.3 : climb ? 1.9 : 2.4, dt);
+        ? Math.min(CEILING - half - rest, 1.7 + 1.5 * rush + clamp((l.y + 5) * 0.12, -1.2, 0.6) + ahead)
+        : clamp((l.y + sim.weaver.y) * 0.05, -1, 1) * 0.7 + ahead;
+    this.rise.rate = finale ? 2.2 : climb ? 3.6 : 4.4;
+    this.rise.to(look + rest, dt);
+    // A little toward where you are, and where you will be.
+    this.lean.to(this.reduced || finale ? 0 : clamp(l.x * 0.022 + (flying ? l.vx * 0.008 : 0), -0.42, 0.42), dt);
+    this.calm.to(sim.act === "sleep" || (sim.act === "fight" && sim.phase === "rest") ? 1 : 0, dt);
   }
 
-  /** Settles what this frame sees. `t` is for the shaking. */
+  /** Every time she takes a new hold and hauls, the whole shaft gives by a finger's width. */
+  private feelHerStep({ weaver: w, act }: Sim): void {
+    const step = Math.floor(w.stride * 2);
+    if (step !== this.lastStep && act === "fight" && !this.reduced) this.tread.knock(-0.085);
+    this.lastStep = step;
+  }
+
+  /** Settles what this frame sees. `t` is for the shaking and the breathing. */
   frame(t: number): void {
     const aspect = this.width / this.height;
-    let hh = HALF_HEIGHT * this.zoom;
+    const breath = this.reduced ? 0 : this.calm.at;
+    let hh = HALF_HEIGHT * this.zoom.at;
     if (hh * aspect < HALF_WIDTH) hh = HALF_WIDTH / aspect;
-    hh *= 1 - this.punch * 0.055;
+    hh *= 1 - clamp(this.punch.at, 0, 1.1) * 0.05 - breath * 0.005 * (1 + Math.sin(t * 0.62));
     const tr = this.trauma * this.trauma;
-    const sx = (Math.sin(t * 71) + Math.sin(t * 43 + 2)) * 0.28 * tr;
-    const sy = (Math.sin(t * 83 + 1) + Math.sin(t * 57)) * 0.28 * tr;
-    this.view[0] = sx + this.punchX * 0.05 * this.punch;
-    this.view[1] = this.y + sy + (this.punchY - this.y) * 0.06 * this.punch;
+    const sx = (Math.sin(t * 71) + Math.sin(t * 43 + 2)) * 0.25 * tr;
+    const sy = (Math.sin(t * 83 + 1) + Math.sin(t * 57)) * 0.25 * tr;
+    this.view[0] = sx + this.lean.at + clamp(this.pushX.at, -MOST, MOST);
+    this.view[1] = this.y + sy + clamp(this.pushY.at, -MOST, MOST) + this.tread.at + breath * 0.1 * Math.sin(t * 0.62 + 0.9);
     this.view[2] = hh * aspect;
     this.view[3] = hh;
     this.halfHeight = hh;
