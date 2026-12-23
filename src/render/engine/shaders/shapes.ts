@@ -1,4 +1,4 @@
-/** Every living or moving thing: one signed-distance shape to a quad, eight kinds of it, shaded as if round. */
+/** Every living or moving thing: one signed-distance shape to a quad, ten kinds of it, shaded as if round. */
 export const SHAPE_VERTEX = `
 layout(location=0) in vec2 corner;
 layout(location=1) in vec4 seg;
@@ -187,6 +187,54 @@ void main(){
     vec3 n = normalize(vec3(nn, 0.9));
     // Light from above comes through as well as off it.
     vec3 c = lit(alb, n, p, 0.0, 0.25 * vPar.y) + alb * uSky * 0.2;
+    float al = cov * vTint.a;
+    o = vec4(c * al, al);
+  } else if (type == 12) { // a paper lantern, with something alive in it
+    float len = sqrt(bb);
+    vec2 ax = ba / len, no = vec2(-ax.y, ax.x);
+    float u = dot(p - a, ax) / len;      // 0 at the foot, 1 at the neck
+    float v = dot(p - a, no), w = u * 2.0 - 1.0;
+    float hoop = sin(u * 31.4);
+    float rr = vDim.x * pow(max(0.0, 1.0 - w * w), 0.4) * (0.985 + 0.015 * hoop);
+    float cov = clamp((rr - abs(v)) / uPx + 0.5, 0.0, 1.0) * step(0.0, u) * step(u, 1.0);
+    if (cov <= 0.0) discard;
+    float s = clamp(v / max(rr, 1e-3), -1.0, 1.0);
+    float cell = (asin(s) + vPar.x) * 1.91; // twelve ribs, and you see six
+    float side = fract(cell) - 0.5;
+    float rib = smoothstep(0.42, 0.5, abs(side));
+    vec3 n = vec3(no * (s * 0.92 + side * 0.3) + ax * (w * 0.62 + 0.1 * hoop), 0.0);
+    n = normalize(vec3(n.xy, sqrt(max(0.05, 1.0 - dot(n.xy, n.xy)))));
+    // Hot where the light sits, amber through the paper, rust where it turns away.
+    vec2 f = vec2(s - vPar.z, w + 0.18);
+    float near = exp(-dot(f, f) * mix(1.9, 1.35, vPar.w)) * vPar.y;
+    float grain = 0.93 + 0.14 * hash(floor(vec2(cell * 9.0, u * 26.0)));
+    vec3 glow = mix(vec3(0.3, 0.075, 0.018), vTint.rgb, smoothstep(0.02, 0.5, near));
+    glow = mix(glow, vec3(1.2, 0.86, 0.48), smoothstep(0.45, 1.1, near));
+    float ink = max(rib * 0.8, smoothstep(0.55, 1.0, -hoop) * 0.16);
+    vec3 c = lit(vTint.rgb * 0.3, n, p, 0.3, 0.12) * (1.0 - 0.7 * ink);
+    c += glow * grain * (0.3 + 0.72 * near) * (1.0 - ink * mix(1.0, 0.6, near)) * (1.0 - 0.3 * abs(side));
+    o = vec4(c * cov, cov);
+  } else if (type == 13) { // somebody wound up in silk
+    float cov = clamp((r - d) / uPx + 0.5, 0.0, 1.0);
+    if (cov <= 0.0) discard;
+    float len = sqrt(bb);
+    vec2 ax = ba / len, no = vec2(-ax.y, ax.x);
+    float along = dot(p - a, ax), past = along - clamp(along, 0.0, len);
+    float s = clamp(dot(p - a, no) / sqrt(max(1e-4, r * r - past * past)), -1.0, 1.0);
+    float th = asin(s) + vPar.y, k = vPar.w;
+    // Laid on in passes that cross, each over the end of the last.
+    float pass = sin(along * 4.6 + th * 1.2 + sin(th * 2.0) * 0.4);
+    float over = smoothstep(-0.3, 0.3, pass);
+    float a1 = (along * k + th * 0.9) * 6.2831, a2 = (along * k * 0.87 - th * 1.1) * 6.2831;
+    float fine = clamp(1.6 - uPx * k * 2.6, 0.0, 1.0); // too far off to count them
+    float wind = mix(sin(a1), sin(a2), over) * fine;
+    vec2 nn = q / max(r, 1e-4) + ax * mix(cos(a1), cos(a2), over) * 0.2 * fine;
+    nn *= min(1.0, 0.98 / max(length(nn), 1e-4));
+    vec3 n = vec3(nn, sqrt(max(0.0, 1.0 - dot(nn, nn))));
+    float seam = 1.0 - 0.34 * exp(-pow(pass * 3.4, 2.0));
+    vec3 alb = vTint.rgb * mix(vec3(0.42, 0.36, 0.34), vec3(1.0), smoothstep(-1.0, 0.8, wind)) * seam;
+    vec3 c = lit(alb, n, p, vPar.x, 0.05);
+    c += vTint.rgb * vec3(1.0, 0.78, 0.5) * vPar.z * (0.35 + 0.65 * n.z * n.z) * (0.7 + 0.3 * wind) * seam;
     float al = cov * vTint.a;
     o = vec4(c * al, al);
   } else { // the spool: a wound spindle of silk

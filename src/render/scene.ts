@@ -22,12 +22,10 @@ import { LarvaRig } from "./larva/larvaRig.ts";
 import { Lighting } from "./lighting.ts";
 import { Thread } from "./line/thread.ts";
 import { drawBarriers } from "./props/barriers.ts";
-import { drawBrood } from "./props/brood.ts";
 import { drawCocoon } from "./props/cocoon.ts";
-import { drawLantern } from "./props/lantern.ts";
 import { drawLift } from "./props/lift.ts";
+import { Residents } from "./props/residents.ts";
 import { drawAim, drawBolts, drawSlimePatch } from "./props/slime.ts";
-import { drawThorns } from "./props/thorns.ts";
 import { WeaverRig } from "./weaver/weaverRig.ts";
 
 /**
@@ -46,6 +44,7 @@ export class Scene implements Cast {
   readonly streaks = new Streaks();
   readonly fallingThorns = new FallingThorns();
   readonly freedMoths = new FreedMoths();
+  readonly residents = new Residents();
   /** How far the drawn shaft is behind the simulated one, between two steps of it. */
   lag = 0;
   private readonly finale = new FinaleView();
@@ -74,7 +73,7 @@ export class Scene implements Cast {
     this.camera.reset();
     this.thread.reset();
     this.finale.reset();
-    for (const effect of [this.particles, this.trail, this.impact, this.fallingThorns, this.freedMoths]) effect.clear();
+    for (const effect of [this.particles, this.trail, this.impact, this.fallingThorns, this.freedMoths, this.residents]) effect.clear();
     this.streaks.stop();
     this.hotel.reset(sim);
     this.lighting.reset(sim);
@@ -82,6 +81,7 @@ export class Scene implements Cast {
 
   on(event: SimEvent, sim: Sim): void {
     dispatch(REACTIONS, event, this, sim);
+    this.residents.on(event);
   }
 
   /** `dt` is time in the room; `simDt` is time in the fight, which stops for a blow. */
@@ -97,6 +97,7 @@ export class Scene implements Cast {
     this.impact.update(dt);
     this.fallingThorns.update(simDt);
     this.freedMoths.update(sim.scrollV, simDt);
+    this.residents.update(sim, camera.reduced, simDt);
     grindLift(sim.lift, particles, camera.y - 17, lighting.mood.warm, dt);
     dustFootfalls(weaver.footfalls, particles, camera);
 
@@ -125,7 +126,8 @@ export class Scene implements Cast {
 
   /** Back to front. */
   private drawShapes(s: ShapeBatch, sim: Sim, moon: Rgb): void {
-    const { camera, finale, lag, larva, time, weaver } = this;
+    const { camera, finale, lag, larva, residents, time, weaver } = this;
+    residents.look(camera);
     const l = sim.larva;
     const herself = !finale.hidesWeaver(sim);
     this.hotel.drawNeedles(s, sim, time);
@@ -140,19 +142,15 @@ export class Scene implements Cast {
     if (sim.lift) drawLift(s, sim.lift, sim.floor, time, camera.y - camera.halfHeight);
     drawBarriers(s, sim.barriers, sim.floor, time);
     for (const c of sim.cocoons) drawCocoon(s, c, time, clamp01(1 - distance(c.x - l.x, c.y - l.y) / 9));
-    drawBrood(s, sim.brood);
-    drawThorns(s, sim.thorns, l);
+    residents.drawBrood(s, sim);
+    residents.drawThorns(s, sim);
     s.offsetY = 0;
 
     drawAim(s, sim);
     if (herself) weaver.drawFront(s, sim);
-    for (const lantern of sim.lanterns) {
-      const held = l.lanternId === lantern.id;
-      s.offsetY = held ? 0 : lag;
-      drawLantern(s, lantern, time, held, held ? l.tension : 0);
-    }
-    s.offsetY = 0;
+    residents.drawLanterns(s, sim, lag);
     this.fallingThorns.draw(s);
+    residents.drawFalling(s);
     this.thread.draw(s, sim, weaver.mouthHand, finale.morning, time);
     this.trail.draw(s);
     this.streaks.draw(s, sim.scroll, camera, this.lighting.mood.moon);
