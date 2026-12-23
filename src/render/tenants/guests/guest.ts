@@ -100,7 +100,7 @@ export class Guest implements Tenant, Bed {
     // Breathing, if you wait.
     const breath = 1 + 0.02 * Math.sin(this.clock * 1.1) * clamp01(this.full * 2 - 0.6);
     const { size } = this;
-    drawWrapped(s, w, this.stay.kind, breath === 1 ? this : { ...this, size: size * breath });
+    drawWrapped(s, w, this.stay.kind, this, 1, size * breath);
     this.nurse?.draw(s, w);
   }
 

@@ -8,13 +8,20 @@ import type { Watch } from "../watch.ts";
 /** How many of them run when they are frightened. */
 const TINIES = 9;
 
+/** One that is out already: which way it sits from the middle, how near in, and how far it bolts. */
+interface Tiny {
+  c: number;
+  n: number;
+  near: number;
+  bolt: number;
+}
+
 /** Next year's staff, painted in a corner (hotel/paint/homes.ts). Now and then one of the eggs turns over; and there are always a few who are out already. */
 export class Clutch implements Tenant {
   private readonly id: number;
   private readonly at: Place;
-  private readonly eggs: readonly Point[];
-  /** Where each of the small ones sits: which way from the middle, how near in, and how far it bolts. */
-  private readonly tinies: readonly (readonly [c: number, n: number, near: number, bolt: number])[];
+  private readonly eggs: readonly (Point & { own: number })[];
+  private readonly tinies: readonly Tiny[];
   /** How far they have scattered, 0 to 1; how much longer they mean to; and how much running that has been. */
   private fled = 0;
   private wary = 0;
@@ -27,10 +34,10 @@ export class Clutch implements Tenant {
     // The same heap as in the painting, or the outside of it.
     const n = Math.round(9 + at.r * 9);
     const shown = whole ? Array.from({ length: n }, (_, i) => n - i) : [n, n - 1, n - 3, n - 4, n - 6];
-    this.eggs = shown.map((i) => ({ x: at.x + Math.cos(i * 2.4) * Math.sqrt(i / n) * at.r, y: at.y - Math.sin(i * 2.4) * Math.sqrt(i / n) * at.r * 0.82 }));
+    this.eggs = shown.map((i, j) => ({ own: vary(id, j + 120), x: at.x + Math.cos(i * 2.4) * Math.sqrt(i / n) * at.r, y: at.y - Math.sin(i * 2.4) * Math.sqrt(i / n) * at.r * 0.82 }));
     this.tinies = Array.from({ length: TINIES }, (_, i) => {
       const a = vary(id, i + 200) * 6.283;
-      return [Math.cos(a), Math.sin(a), at.r * (0.4 + vary(id, i + 210)), 0.7 + vary(id, i + 220) * 1.3];
+      return { c: Math.cos(a), n: Math.sin(a), near: at.r * (0.4 + vary(id, i + 210)), bolt: 0.7 + vary(id, i + 220) * 1.3 };
     });
   }
 
@@ -44,8 +51,8 @@ export class Clutch implements Tenant {
   }
 
   draw(s: ShapeBatch, w: Watch): void {
-    this.eggs.forEach(({ x, y }, i) => {
-      const own = vary(this.id, i + 120);
+    if (!w.shows(this.at.x, this.at.y, this.at.r + 2)) return;
+    this.eggs.forEach(({ x, y, own }, i) => {
       // Mostly still; then all at once it is not.
       const stir = Math.max(0, Math.sin(w.time * (0.5 + own * 0.5) + own * 20) - 0.9) * 10 * w.calm;
       const r = 0.21 * (1 + 0.04 * Math.sin(w.time * 1.3 + own * 6));
@@ -53,10 +60,11 @@ export class Clutch implements Tenant {
       s.ball(ex, y, r, w.silk, 0.6, 0.35);
       s.shade(ex + Math.sin(w.time * 0.7 + own * 9) * r * 0.24, y - r * 0.1 + stir * 0.04, r * 0.7, 0.5 + 0.2 * stir, w.ink);
     });
-    this.tinies.forEach(([c, n, near, bolt], i) => this.drawTiny(s, w, i, c, n, near + this.fled * bolt));
+    this.tinies.forEach((t, i) => this.drawTiny(s, w, i, t));
   }
 
-  private drawTiny(s: ShapeBatch, w: Watch, i: number, c: number, n: number, far: number): void {
+  private drawTiny(s: ShapeBatch, w: Watch, i: number, { c, n, near, bolt }: Tiny): void {
+    const far = near + this.fled * bolt;
     const wander = Math.sin(this.run * 0.6 + i) * 0.12;
     const x = this.at.x + c * far - n * wander;
     const y = this.at.y + n * far + c * wander;

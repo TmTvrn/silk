@@ -22,7 +22,8 @@ export interface Crawl {
 }
 
 /** Where each foot is happiest, from the front pair back, along and across; and which of them step together. */
-const FEET = [[0.86, 0.5], [0.4, 0.92], [-0.22, 0.98], [-0.82, 0.62]] as const;
+const ALONG = [0.86, 0.4, -0.22, -0.82] as const;
+const ACROSS = [0.5, 0.92, 0.98, 0.62] as const;
 const TURN = [0, 0.5, 0.12, 0.62] as const;
 /** The part of each step a foot is down for, and how far the body goes in one. */
 const DOWN = 0.64;
@@ -32,13 +33,14 @@ const at = new Frame();
 
 export function drawCrawler(s: ShapeBatch, w: Watch, c: Crawl, shell: Rgb = w.ink, alpha = 1): void {
   const k = c.size;
-  if (k < 0.03) return;
+  if (k < 0.03 || !w.shows(c.x, c.y, 1.4 * k)) return;
   at.set(c.x, c.y, c.heading, k);
   s.shade(c.x, c.y, 0.95 * k, 0.3 * alpha);
   for (let i = 0; i < 8; i++) {
     const o = i < 4 ? -1 : 1;
-    const p = i % 4;
-    const [along, across] = FEET[p] as readonly [number, number];
+    const p = i & 3;
+    const along = ALONG[p] as number;
+    const across = ACROSS[p] as number;
     // A foot that is down stays where it was put while the rest goes by; then it is picked up and thrown forward.
     const u = (c.walked / STEP + (TURN[p] as number) + (o > 0 ? 0.5 : 0)) % 1;
     const swing = u < DOWN ? 0 : (u - DOWN) / (1 - DOWN);
@@ -57,5 +59,5 @@ export function drawCrawler(s: ShapeBatch, w: Watch, c: Crawl, shell: Rgb = w.in
   }
   at.limb(s, 0, -0.26, 0, -0.52, 0.31 * k, 0.27 * k, shell, 1.1, 0.6, 0, alpha);
   at.ball(s, 0, 0.08, 0.215 * k, shell, 1.05, 0.5, 0, alpha);
-  if (c.size > 0.3) for (const o of [-1, 1]) at.ball(s, o * 0.075, 0.23, 0.035 * k, w.eye, 0, 0, 0.5 * alpha, alpha);
+  if (k > 0.3) for (let o = -1; o < 2; o += 2) at.ball(s, o * 0.075, 0.23, 0.035 * k, w.eye, 0, 0, 0.5 * alpha, alpha);
 }

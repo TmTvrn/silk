@@ -1,10 +1,13 @@
 import { clamp, clamp01, damp, distance, vary } from "../../../shared/math.ts";
+import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import type { Tenant } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
 
 /** Two that look and four that only watch, as she has. */
-const FACE = [[-0.16, 0, 0.115], [0.16, 0, 0.115], [-0.4, 0.11, 0.06], [0.4, 0.11, 0.06], [-0.24, 0.27, 0.05], [0.24, 0.27, 0.05]] as const;
+type Look = readonly [u: number, v: number, r: number];
+const FACE: readonly Look[] = [[-0.16, 0, 0.115], [0.16, 0, 0.115], [-0.4, 0.11, 0.06], [0.4, 0.11, 0.06], [-0.24, 0.27, 0.05], [0.24, 0.27, 0.05]];
+const PUPIL: Rgb = [0.01, 0.01, 0.015];
 
 /** Somebody in a gap in the wall. They look out when you come by, and are not there when you look back. */
 export class Eyes implements Tenant {
@@ -45,19 +48,21 @@ export class Eyes implements Tenant {
 
   draw(s: ShapeBatch, w: Watch): void {
     const { size: k, x, y } = this;
+    if (!w.shows(x, y, 1.3 * k)) return;
     s.shade(x, y + 0.05 * k, 1.15 * k, 0.86);
     const lid = this.open * clamp01(Math.abs(this.blink - 0.04) * 28);
     if (lid < 0.03) return;
-    FACE.forEach(([u, v, r], i) => {
+    for (let i = 0; i < FACE.length; i++) {
+      const [u, v, r] = FACE[i] as Look;
       const lag = i < 2 ? 0.06 : 0.035;
       const ex = x + (u + this.gazeX * lag) * k;
       const ey = y + (v + this.gazeY * lag) * k;
       // It opens the ones that look first.
       const o = clamp01(lid * 1.6 - (i >> 1) * 0.3);
-      if (o < 0.05) return;
+      if (o < 0.05) break;
       const wide = r * k;
       s.limb(ex - wide * 0.35 * (1 - o), ey, ex + wide * 0.35 * (1 - o), ey, wide * o, wide * o, w.eye, 0, 0, 0.5);
-      if (i < 2) s.ball(ex + this.gazeX * wide * 0.4, ey + this.gazeY * wide * 0.4, wide * 0.46 * o, [0.01, 0.01, 0.015], 0, 0.4);
-    });
+      if (i < 2) s.ball(ex + this.gazeX * wide * 0.4, ey + this.gazeY * wide * 0.4, wide * 0.46 * o, PUPIL, 0, 0.4);
+    }
   }
 }
