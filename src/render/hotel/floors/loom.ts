@@ -134,7 +134,7 @@ const back: BackWall = {
 export const loom: Decor = {
   silk: 1, doorSilk: 1, cables: true, parcels: true,
   picture, spill, hang, back,
-  rooms: [spoolStore, dormitory, spoolStore],
+  rooms: [spoolStore(2), dormitory(2), spoolStore(4)],
   course: { of: [OAK, SOOT, WALNUT], rows: 20, bite: 0.4, tone: 0.32, height: 0.6, uneven: 0.2, planks: true },
   iron: IRON,
   frame: [OAK, SILK],
