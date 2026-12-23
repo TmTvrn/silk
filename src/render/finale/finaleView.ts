@@ -46,7 +46,7 @@ export class FinaleView {
 
   light(sim: Sim, moon: Rgb): Light | null {
     if (this.open <= 0.02) return null;
-    const k = sim.kept ? 0.75 - 0.5 * clamp01(this.kept / 5) : bright(sim) ? 1.0 : 0.75;
+    const k = sim.kept ? 0.75 - 0.5 * clamp01(this.kept / 5) : bright(sim) ? 0.55 : 0.75;
     return { x: 0, y: 14, radius: 13, strength: this.open * k, colour: moon };
   }
 

@@ -33,12 +33,12 @@ export function drawSkylight(s: ShapeBatch, open: number, lit: number, won: bool
   for (const [i, lean] of [-0.42, -0.17, 0.05, 0.3].entries()) {
     const w = i % 2 ? 1.5 : 0.9;
     const reach = 19 + (i % 3) * 5;
-    s.ribbon(lean * 2.4, y + 1.2, lean * 2.4 + lean * reach, y + 1.2 - reach, w * 0.6, w * 2.6, light, (0.16 + 0.1 * day) * e * lit, 0);
+    s.ribbon(lean * 2.4, y + 1.2, lean * 2.4 + lean * reach, y + 1.2 - reach, w * 0.6, w * 2.6, light, (0.16 - 0.055 * day) * e * lit, 0);
   }
   s.glow(0, y, 16, light, (0.16 - 0.07 * day) * e * lit);
-  s.glow(0, y + 1, 6, light, (0.36 - 0.12 * day) * e * lit);
+  s.glow(0, y + 1, 6, light, (0.36 - 0.24 * day) * e * lit);
   if (day > 0) {
-    s.glow(0.2, y + 0.9, 3, SUN, 0.42 * day * lit);
+    s.glow(0.2, y + 0.9, 3, SUN, 0.34 * day * lit);
     s.ball(0.2, y + 0.9, 0.86, SUN, 0, 0, 1.6, day * lit);
   }
 
