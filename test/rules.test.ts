@@ -1,0 +1,341 @@
+/** The rules of a duel, stated as tests. Run with `npm test` (Node 22.18 or newer). */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Bot, SKILLS } from "../src/sim/bot.ts";
+import { Sim } from "../src/sim/sim.ts";
+import { BITE, LINE, SLIME, WEB } from "../src/sim/tuning.ts";
+import type { Dir, SimEvent, Start } from "../src/sim/types.ts";
+
+type Of<K extends SimEvent["k"]> = Extract<SimEvent, { k: K }>;
+
+class Fight {
+  readonly sim: Sim;
+  seen: SimEvent[] = [];
+  constructor(seed = 1, start: Start = {}) {
+    this.sim = new Sim(seed, start);
+  }
+  step(dir: Dir): void {
+    this.sim.step(dir);
+    this.seen.push(...this.sim.drain());
+  }
+  hold(dir: Dir, until: (s: Sim) => boolean, max = 6000): void {
+    for (let i = 0; i < max; i++) {
+      if (until(this.sim)) return;
+      this.step(dir);
+    }
+    assert.fail(`condition never held (${this.sim.scene}, ${this.sim.weaver.mode}, ${this.sim.larva.state})`);
+  }
+  all<K extends SimEvent["k"]>(k: K): Of<K>[] {
+    return this.seen.filter((e): e is Of<K> => e.k === k);
+  }
+  /** Charges on the right wall and lets go. */
+  fling(tension: number): void {
+    this.hold(1, (s) => s.larva.state === "cling" && s.larva.tension >= tension);
+    this.hold(0, (s) => s.larva.state !== "cling" && s.larva.state !== "fling");
+  }
+  /** Skips to a chosen moment of the fight, keeping the larva alive, and starts a clean log. */
+  until(dir: Dir, cond: (s: Sim) => boolean): void {
+    this.hold(dir, (s) => {
+      s.larva.hp = s.larva.max;
+      s.larva.over = 0;
+      s.larva.gum = 0;
+      s.thorns = [];
+      s.lanterns = [];
+      return cond(s);
+    });
+    this.seen = [];
+  }
+}
+
+/** A duel on a chosen floor, just as she has settled. */
+const awake = (floor = 0): Fight => {
+  const f = new Fight(1, { floor, duel: true });
+  f.hold(0, (s) => s.weaver.mode === "prowl");
+  f.seen = [];
+  return f;
+};
+/** She has only this attack, on this floor. */
+const only = (floor: number, attack: "spit" | "drop" | "yank" | "weave"): Fight => {
+  const f = awake(floor);
+  f.sim.queue = Array.from({ length: 50 }, () => attack);
+  return f;
+};
+
+test("she sleeps until the first real blow", () => {
+  const f = new Fight();
+  for (let i = 0; i < 1200; i++) f.step(0);
+  assert.equal(f.sim.scene, "sleep");
+  f.fling(0.25);
+  assert.equal(f.sim.scene, "sleep", "a slack fling does nothing");
+  f.fling(0.9);
+  assert.equal(f.sim.scene, "fight");
+  assert.equal(f.all("wake").length, 1);
+});
+
+test("holding the wall fills the line; a tighter line hits harder", () => {
+  const damage = (tension: number): number => {
+    const f = awake();
+    f.sim.weaver.dur = 99;
+    f.fling(tension);
+    return f.all("hit")[0]?.damage ?? -1;
+  };
+  assert.equal(damage(LINE.TAUT + 0.02), 1);
+  assert.equal(damage(LINE.FULL + 0.02), 2);
+});
+
+test("spit is answered by letting go first", () => {
+  const f = only(0, "spit");
+  f.until(1, (s) => s.weaver.mode === "spitWind" && s.weaver.t > 0.3 && s.larva.tension >= LINE.TAUT);
+  f.hold(0, () => f.all("hit").length > 0);
+  assert.equal(f.all("hit")[0]?.counter, true);
+  assert.equal(f.sim.weaver.mode, "stagger");
+  assert.equal(f.all("spit").length, 0);
+});
+
+test("a drop punishes staying and spares leaving", () => {
+  const stay = only(1, "drop");
+  stay.until(1, (s) => s.weaver.mode === "dropWind" && s.larva.state === "cling");
+  stay.hold(1, (s) => {
+    s.larva.over = 0; // not a test of grip
+    return stay.all("land").length > 0;
+  });
+  assert.equal(stay.all("hurt")[0]?.by, "drop");
+  assert.ok(stay.sim.larva.y < -12, "even right at the bottom of the wall");
+
+  const go = only(1, "drop");
+  go.until(1, (s) => s.weaver.mode === "dropWind" && s.larva.state === "cling" && s.weaver.t > 0.25);
+  go.hold(-1, () => go.all("land").length > 0);
+  assert.equal(go.all("hurt").length, 0);
+  assert.equal(go.sim.exposed, true, "and leaves her open at the bottom");
+});
+
+test("flinging into bared claws hurts you, not her", () => {
+  const f = only(1, "drop");
+  f.until(1, (s) => s.weaver.mode === "dropWind" && s.weaver.t > 0.3 && s.larva.tension > 0.3);
+  f.hold(0, () => f.all("hurt").length > 0);
+  assert.equal(f.all("hurt")[0]?.by, "claws");
+});
+
+test("a yank is answered by holding on", () => {
+  const yank = (): Fight => {
+    const f = only(2, "yank");
+    f.until(1, (s) => s.weaver.mode === "yankWind" && s.larva.state === "cling" && s.weaver.t > 0.2);
+    return f;
+  };
+  const held = yank();
+  held.hold(1, () => held.all("yank").length > 0);
+  assert.equal(held.sim.weaver.mode, "stagger");
+  assert.equal(held.all("hurt").length, 0);
+
+  const loose = yank();
+  loose.hold(0, () => loose.all("hurt").length > 0);
+  assert.equal(loose.all("hurt")[0]?.by, "yank");
+});
+
+test("overholding costs your grip, never your life", () => {
+  const f = awake();
+  f.sim.weaver.dur = 99;
+  f.hold(1, () => f.all("slip").length > 0);
+  assert.equal(f.sim.larva.hp, f.sim.larva.max);
+});
+
+/** A quiet fight on the right wall, for trying one thing at a time. */
+const quiet = (floor = 0): Fight => {
+  const f = awake(floor);
+  f.sim.weaver.dur = 99;
+  f.until(1, (s) => s.larva.state === "cling" && s.larva.t > 0.2);
+  return f;
+};
+const wriggle = (f: Fight, until: (s: Sim) => boolean): void => {
+  for (let i = 0; !until(f.sim) && i < 600; i++) f.step(Math.floor(i / 12) % 2 ? 1 : -1);
+  assert.ok(until(f.sim), "wriggling never got there");
+};
+
+test("a thorn owns its wall: leave it, or lose a strand", () => {
+  const meet = (dir: Dir): Fight => {
+    const f = quiet();
+    f.sim.thorns.push({ id: 900, side: 1, y: f.sim.larva.y + 4, t: 0 });
+    for (let i = 0; i < 200; i++) f.step(dir);
+    return f;
+  };
+  assert.equal(meet(1).all("hurt")[0]?.by, "thorn");
+  assert.equal(meet(-1).all("hurt").length, 0, "leaping clears it");
+  assert.equal(meet(0).all("hurt").length, 0, "so does letting go");
+});
+
+test("slime costs nothing by itself, but you must wriggle out before her jaws", () => {
+  const wrapped = (): Fight => {
+    const f = quiet();
+    const l = f.sim.larva;
+    f.sim.bolts.push({ id: 900, x: l.x - 1, y: l.y, vx: 20, vy: 0, t: 0 });
+    f.hold(1, () => f.all("gummed").length > 0);
+    assert.equal(l.hp, l.max);
+    assert.equal(l.state, "air", "the shot takes you off the wall");
+    f.sim.weaver.dur = 0.01;
+    f.hold(0, () => f.all("reel").length > 0);
+    return f;
+  };
+  const still = wrapped();
+  still.hold(0, () => still.all("hurt").length > 0);
+  assert.equal(still.all("hurt")[0]?.by, "reel");
+  const free = wrapped();
+  wriggle(free, (s) => s.larva.gum === 0);
+  assert.equal(free.all("hurt").length, 0);
+  assert.equal(free.all("tore")[0]?.by, "wriggle");
+});
+
+test("glued to a wall the line stretches past full, and tearing loose hits hardest", () => {
+  const f = quiet();
+  f.sim.patches.push({ id: 900, x: 10, y: f.sim.larva.y, side: 1, t: 1 });
+  f.hold(1, (s) => s.larva.gum > 0);
+  for (let i = 0; i < 30; i++) f.step(0);
+  assert.equal(f.sim.larva.state, "cling", "letting go does nothing");
+  f.hold(1, (s) => s.larva.extra >= SLIME.OVERFULL - 1 + 0.1);
+  assert.equal(f.all("slip").length, 0, "and your grip cannot slip");
+  wriggle(f, (s) => s.larva.gum === 0);
+  f.hold(0, () => f.all("hit").length > 0);
+  assert.equal(f.all("hit")[0]?.damage, 3);
+});
+
+test("slime is armour: spikes take it instead of a strand", () => {
+  const f = quiet();
+  f.sim.patches.push({ id: 900, x: 10, y: f.sim.larva.y, side: 1, t: 1 });
+  f.hold(1, (s) => s.larva.gum > 0);
+  f.sim.thorns.push({ id: 901, side: 1, y: f.sim.larva.y + 3, t: 0 });
+  f.hold(1, () => f.all("tore").length > 0);
+  assert.equal(f.all("tore")[0]?.by, "spikes");
+  assert.equal(f.all("shed").length, 1, "and the thorn goes with it");
+  assert.equal(f.sim.larva.hp, f.sim.larva.max);
+});
+
+test("a lantern: hold the soft side, mind the other, kick off hard to be mended", () => {
+  const swingInto = (spike: Dir): Fight => {
+    const f = quiet();
+    f.sim.weaver.x = f.sim.weaver.vx = 0;
+    f.hold(-1, (s) => s.larva.state === "air");
+    const l = f.sim.larva;
+    f.sim.lanterns.push({ id: 900, x: l.x - 4, y: l.y + 0.5, vy: 0, hover: l.y + 0.5, spike, t: 0, sway: 0, shy: 0, roost: false });
+    f.hold(-1, (s) => s.larva.on === 900 || f.all("hurt").length > 0);
+    return f;
+  };
+  assert.equal(swingInto(1).all("hurt")[0]?.by, "thorn", "spikes toward you");
+  const f = swingInto(-1);
+  assert.equal(f.all("latch").length, 1, "spikes the far side");
+  f.sim.larva.hp = 2;
+  const from = f.sim.larva.t;
+  f.hold(-1, (s) => s.larva.tension >= LINE.FULL);
+  assert.ok(f.sim.larva.t - from < 1.6, "it sinks, so the line fills fast");
+  f.hold(0, () => f.all("burst").length > 0);
+  assert.equal(f.sim.larva.hp, 3);
+});
+
+test("teeth: hold on as you hit her, and let go before her claws", () => {
+  const bite = (letGoAt: number): Fight => {
+    const f = quiet(2);
+    f.hold(1, (s) => s.larva.tension >= LINE.FULL);
+    f.hold(0, (s) => s.larva.state === "fling");
+    f.hold(-1, (s) => s.larva.state === "bite");
+    f.hold(-1, (s) => s.weaver.mode !== "bitten" || s.weaver.t > s.weaver.dur - letGoAt);
+    f.hold(0, (s) => s.larva.state === "air");
+    return f;
+  };
+  const wise = bite(BITE.TELL / 2);
+  assert.ok(wise.all("chew").length >= 3, "each moment longer does more");
+  assert.equal(wise.all("hurt").length, 0);
+  assert.equal(bite(-1).all("hurt")[0]?.by, "claws", "greed is raked off");
+
+  const small = quiet(1);
+  small.hold(1, (s) => s.larva.tension >= LINE.FULL);
+  small.hold(0, (s) => s.larva.state === "fling");
+  small.hold(-1, () => small.all("hit").length > 0);
+  assert.equal(small.sim.larva.state, "air", "no teeth before the first moult");
+});
+
+test("a thread of your own crosses the shaft at once, once a leap", () => {
+  const tapTwice = (floor: number): Fight => {
+    const f = quiet(floor);
+    f.hold(0, (s) => s.larva.state === "air");
+    f.sim.larva.x = 6;
+    f.seen = [];
+    for (const d of [-1, 0, -1] as Dir[]) for (let i = 0; i < 8; i++) f.step(d);
+    return f;
+  };
+  assert.equal(tapTwice(2).all("zip").length, 0);
+  const f = tapTwice(4);
+  assert.equal(f.all("zip").length, 1);
+  f.hold(-1, (s) => s.larva.state === "cling");
+  assert.equal(f.sim.larva.side, -1);
+});
+
+test("clear skin: a full line held goes on filling, until it slips", () => {
+  const f = quiet(6);
+  f.hold(1, (s) => s.larva.extra >= SLIME.OVERFULL - 1 + 0.05);
+  assert.equal(f.all("slip").length, 0);
+  f.hold(0, () => f.all("hit").length > 0);
+  assert.equal(f.all("hit")[0]?.damage, 3);
+  const greedy = quiet(6);
+  greedy.hold(1, () => greedy.all("slip").length > 0);
+});
+
+test("her web leaves a way through, and a hard fling tears it at a price", () => {
+  const f = only(6, "weave");
+  f.until(1, () => f.all("weave").length > 0);
+  const web = f.sim.spars.filter((n) => n.kind === "web");
+  assert.ok(web.length > 0);
+  const open = 20 - web.reduce((n, b) => n + b.x1 - b.x0, 0);
+  assert.ok(Math.abs(open - WEB.GAP) < 0.01);
+
+  const caught = only(6, "weave");
+  caught.until(1, (s) => s.weaver.mode === "weaveWind" && s.weaver.t > 0.4 && s.larva.tension >= LINE.TAUT);
+  caught.hold(0, () => caught.all("hit").length > 0);
+  assert.equal(caught.all("hit")[0]?.counter, true, "she is open while she strings it");
+
+  const through = quiet(6);
+  through.hold(1, (s) => s.larva.tension >= LINE.FULL);
+  through.sim.spars.push({ id: 900, kind: "web", t: 1, x0: -10, x1: 10, y: through.sim.larva.y + 7 });
+  through.hold(0, () => through.all("hit").length > 0);
+  assert.equal(through.all("tear").length, 1);
+  assert.equal(through.all("hurt").length, 0);
+  assert.equal(through.all("hit")[0]?.damage, 1, "a full hit has become a slight one");
+});
+
+test("nothing of hers takes the gap in her web away from you", () => {
+  for (const floor of [6, 7]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const sim = new Sim(seed, { floor, duel: true });
+      const bot = new Bot(SKILLS.good, seed);
+      for (let i = 0; i < 120 * 50 && sim.floor === floor && sim.scene === "fight"; i++) {
+        sim.step(bot.decide(sim));
+        const near = sim.spars.some((n) => n.y > sim.larva.y);
+        for (const e of sim.drain()) if (near && e.k === "wind") assert.equal(e.attack, "spit", `floor ${floor}, seed ${seed}`);
+      }
+    }
+  }
+});
+
+test("half a leg gone, she changes her mind", () => {
+  const f = awake(1);
+  const leg = f.sim.leg;
+  f.sim.weaver.dur = 99;
+  f.sim.weaver.legs[leg] = f.sim.here.leg / 2 + 1;
+  f.fling(LINE.TAUT + 0.02);
+  assert.equal(f.all("half").length, 1);
+  assert.equal(f.sim.half, true);
+});
+
+test("she never says hold on when a thorn says leave", () => {
+  for (const floor of [3, 4, 6, 7]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const sim = new Sim(seed, { floor, duel: true });
+      const bot = new Bot(SKILLS.learning, seed);
+      for (let i = 0; i < 120 * 60 && sim.floor === floor && sim.scene === "fight"; i++) {
+        sim.step(bot.decide(sim));
+        const l = sim.larva;
+        const yanked = sim.drain().some((e) => e.k === "wind" && e.attack === "yank");
+        if (!yanked || l.state !== "cling" || l.on) continue;
+        const near = sim.thorns.filter((n) => n.side === l.side && n.y > l.y - 1.5 && n.y < l.y + 8);
+        assert.equal(near.length, 0, `floor ${floor}, seed ${seed} at ${sim.t.toFixed(1)}s`);
+      }
+    }
+  }
+});

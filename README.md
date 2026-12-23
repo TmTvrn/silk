@@ -5,51 +5,88 @@ https://itch.io/jam/token-jam-1/rate/4632624
 
 ---
 
-Suspended in a narrowing vertical elevator shaft, you are tethered to
+She holds your thread and climbs.
 
-the Weaver—an aggressive boss with a mind of its own. Your thread is your
+![Twelve moments on the way up, from title to dawn](docs/screens/fight.jpg)
 
-lifeline, your anchor, and, when stretched to its limit, your only weapon.
+You are a silkworm on the end of a giant spider's line, being hauled up the lift shaft of the Hotel Mori.
+Hold on to a wall and her own climb stretches the thread. Let go, and it takes you with it.
 
-Swing, slide, and sling to charge elastic tension, flinging yourself at the boss
-
-while dodging web-traps and wall hazards.
+Eight floors. Eight legs. Twenty-four others who never woke up. She says it is for your own good, and she means it.
 
 ---
 
 Controls:
 
-Unreel tether by pressing against the wall until tightening enough tension to fling toward and damage Weaver.
+◀ ▶ - or A / D, or either half of the screen, or a gamepad
 
-◀ - Steer Left
+  - Hold a direction to swing out and cling to that wall. The thread tightens as she climbs.
+  - Let go to be carried along it. The tighter the thread, the further you go and the harder you hit.
+  - Press away from the wall to leap across.
 
-▶ - Steer Right
+The rest you grow into, one skin at a time. The game tells you when.
 
-▲ - Reel In Tether
+Esc - Menu, M - Sound
+
+---
+
+How it works:
+
+One line, one verb: *let go*.
+
+Every floor has three parts.
+
+  - A landing. She hangs above you and talks. Nothing starts until you take hold of a wall.
+  - A climb. She is out of sight, so letting go carries you up the shaft along your own thread. She goes through the gaps
+    in the wreckage, so your line shows you the way. Wait until it is clear. Some of it moves.
+  - A duel. She turns round. Take the leg off, and she runs for the next floor.
+
+Each of her attacks asks whether this is the moment to let go.
+
+  - She takes aim: let go first. Hit her mid-aim and she staggers.
+  - The stone turns red: get out from under her, then punish her at the bottom.
+  - Red runs down your thread: hold on. Her own pull unbalances her.
+  - Higher up, she weaves. Hit her while her back legs are busy, or find the gap she left.
+
+What lives in the shaft asks, too.
+
+  - Brood hang on threads. A tight line cuts them down.
+  - Thorns crawl down the walls. Red quills mean leave: leap across, or let go.
+  - Lanterns are something to hold in mid-air. They sink under you, so the thread fills fast. Kick off hard and one
+    bursts and mends a strand. Mind the armoured side.
+  - Slime holds you. If a shot wraps you, wriggle left and right before she reels you in. If a wall has you, the thread
+    stretches further than your grip ever could, so tearing loose hits hardest of all.
+  - The wrapped are the ones who came before you. Touch one to free it. It leaves you its thread, which mends a strand,
+    and it will be waiting outside.
+
+If you fall you go on from the same landing, or from the duel if she beat you there. There is a gentler way to climb for
+anyone who wants one, and an unkind one for afterwards. There are two ways it can end.
 
 ---
 
 My Stack:
-  - Framework: React
-  - Language: TypeScript
-  - State Management: Zustand
-  - UI Animations: Framer Motion
-  - Styling & Layout: Tailwind
-  - Icons: Lucide
-  - 3D Render & Physics Engine: Babylon.js & Havok
-  - Audio Engine: Tone.js
-  - Special Effects: Canvas Confetti
+  - Language: TypeScript, with no runtime dependencies
+  - Rendering: hand-written WebGL 2 (signed-distance creatures over relief-lit painted walls)
+  - Audio: Web Audio (a synthesised score, strings and voices) with recorded effects
+  - Simulation: deterministic, 120 steps a second, playable without a browser
   - Dev Server & Bundler: Vite
   - Code Quality & Formatting: ESLint & Prettier
   - Runtime Environment: Node.js
+  - Typefaces: Josefin Sans, by Santiago Orozco, and IM Fell English, by Igino Marini (SIL Open Font License)
 
 ---
 
 Custom Tooling:
 
+  - `npm test` checks the rules, and proves that every climb can be done without a scratch (Node 22.18 or newer).
+
+  - `npm run balance` has bots of five skill levels play every floor and reports how it went.
+
+  - Floors are drawn as text in `src/sim/floors.ts`. What you see there is what you climb.
+
+  - `npm run qa:capture` photographs the running game at set moments.
+
   - create_source_context.js script to programmatically bundle code into a single .txt file for LLM chat interfaces.
- 
-  - ProceduralTextureGenerator.ts to  programmatically generate PBR texture maps.
 
 ---
 

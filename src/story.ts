@@ -1,0 +1,162 @@
+/**
+ * Every word spoken in the Hotel Mori.
+ *
+ * Two voices. Hers, the Weaver's: patient, dry, tired, fond. She believes every
+ * word. And the thread's: the plain gold words that tell you what to do (ui.ts).
+ * For seven floors they say the same things and mean different ones. At the top
+ * they disagree, and you choose.
+ *
+ * What is true: you hatched here, one of a brood of silkworms, with twenty-four
+ * others. A silk moth lives about six days, does not eat, and never comes back
+ * from the light. The Weaver has seen that happen to everyone she raised, and
+ * decided that nobody else would be let go. She was very small once, and
+ * somebody was holding her thread.
+ */
+
+export interface FloorStory {
+  /** On the landing, one after another, while you hang there. Any of them can be interrupted. */
+  arrive: readonly string[];
+  /** As she turns round to face you. */
+  duel: string;
+  /** When the leg is half gone and she stops being patient. */
+  half: string;
+  /** As something starts up the shaft after you, on the floors where it does. */
+  lift?: string;
+  /** As the leg goes. */
+  leg: string;
+  /** What to paint in the doorway behind the landing. */
+  door: string;
+}
+
+export const WAKE = ["Oh.", "You're awake."] as const;
+
+export const FLOOR_STORY: readonly FloorStory[] = [
+  {
+    arrive: ["The others slept the whole way up.", "You'll want to hold on to something."],
+    duel: "Stay on the line, little one.",
+    half: "That's quite enough.",
+    leg: "I had that one the longest.",
+    door: "A reception desk with a brass bell, a wall of room keys, one hook empty. A guest book under a web."
+  },
+  {
+    arrive: ["I change the sheets myself.", "Nobody has slept in them for years. That isn't the sheets' fault."],
+    duel: "You're letting the draught in.",
+    half: "You'll tear something.",
+    leg: "Six. Six is plenty.",
+    door: "Linen shelves, all silk, folded to the ceiling. An ironing board. One small shape tucked into a drawer."
+  },
+  {
+    arrive: ["Look at you. You've outgrown yourself.", "Are you eating? You look thin."],
+    duel: "I keep lamps lit for the ones who can't sleep.",
+    half: "Finish what's on your plate.",
+    lift: "Mind the dumbwaiter.",
+    leg: "You bit me.",
+    door: "A kitchen laid for one. Mulberry leaves, long dry, under a silver dish cover."
+  },
+  {
+    arrive: ["There used to be music on this floor.", "They danced until their wings came off. I swept up."],
+    duel: "I never learned. Too many feet.",
+    half: "One, two, three. One, two, three.",
+    leg: "Better. I could dance on four.",
+    door: "A ballroom chandelier hung with wrapped shapes instead of glass. Discarded wings swept into a neat pile, and a broom."
+  },
+  {
+    arrive: ["You've grown again. Slow down.", "The mulberry died the year they locked the doors. You hatched on it. I don't suppose you remember."],
+    duel: "I do.",
+    half: "You were such a quiet egg.",
+    leg: "I carried you all in on that one.",
+    door: "A glasshouse with one dead mulberry tree, every twig tied up with silk to keep it standing."
+  },
+  {
+    arrive: ["Quiet, now. They're sleeping.", "I count them every night."],
+    duel: "Tonight I'm short.",
+    half: "You'll wake them.",
+    leg: "Two. People manage on two.",
+    door: "Twenty-five tiny cradles made of thread. One is turned over, and its blanket trails out of the door."
+  },
+  {
+    arrive: ["You're going clear. I can see the wings in you.", "This is what I made of them. It never frayed. Not one of them ever frayed."],
+    duel: "Do you know what's up there? I do. I've swept it up.",
+    half: "Do you know how long this takes?",
+    leg: "Please stop.",
+    door: "A loom the height of the room, and on it, half finished, a picture of a moth."
+  },
+  {
+    arrive: ["Six days.", "That's how long wings last. I've counted that, too."],
+    duel: "I could keep you for ever.",
+    half: "It's cold out there, little one.",
+    lift: "That's only the lift. It misses them.",
+    leg: "Oh.",
+    door: "The lift's winding wheel, stopped, and past it a crack of real daylight."
+  }
+];
+
+/** After the last leg, hanging from you. The gold word on screen here is "let go". */
+export const HANGING = ["Hold on.", "Little one. Hold on."] as const;
+/** If you do. */
+export const KEPT = ["There.", "There we are."] as const;
+
+/** When you fall. One at a time, never the same twice running. */
+export const LOST = [
+  "Shh. There you are.",
+  "Still warm.",
+  "Again, then.",
+  "I have all night.",
+  "You were nearly comfortable.",
+  "I'll just mend this.",
+  "Everyone wants to be held.",
+  "You're only tiring yourself."
+] as const;
+
+/** When you let one of the others out and she notices. Not every time. */
+export const TAKEN = [
+  "Put that back.",
+  "That one was finished.",
+  "She had only just settled.",
+  "I'll have to start that one again.",
+  "You don't know which are friends.",
+  "Leave them. They like it.",
+  "That was a very good one.",
+  "Go on, then. See if I mind."
+] as const;
+
+/** What a new skin is for, in the thread's voice. By instar. */
+export const MOULT = [
+  null,
+  { name: "Teeth", how: "Hold on as you hit her. Let go before her claws." },
+  { name: "A thread of your own", how: "In the air, tap twice toward a wall." },
+  { name: "Clear skin", how: "Hold a full line and it goes on filling. Not for ever." }
+] as const;
+
+/** The other twenty-four, as they go. Three to a floor, from the bottom up. */
+export const FREED = [
+  "Is it morning?",
+  "I dreamed I was a curtain.",
+  "Did I miss breakfast?",
+  "I was very well folded.",
+  "Tell no one I snored.",
+  "It was warmer in there.",
+  "Something smells burnt. Is it me?",
+  "I'd like a word with the chef.",
+  "I was only on the menu a little.",
+  "Save me a dance.",
+  "The band never stopped. She just couldn't hear it.",
+  "My feet. All sixteen.",
+  "Leaves. I remember leaves.",
+  "You were the loud one. In the egg.",
+  "I was the one who liked the rain.",
+  "She sang to us, you know.",
+  "Don't wake the little one. Oh. It's you.",
+  "I counted her, too.",
+  "Nine hundred metres. I was one long thread.",
+  "I was the hem.",
+  "It was good work. I hated it.",
+  "I can hear birds. Is that bad?",
+  "Go on. I'll be right behind you.",
+  "Let go, when it's time. It's nice."
+] as const;
+
+export const ENDINGS = {
+  let: { big: "You had six days.", line: "All of them were morning." },
+  kept: { big: "You held on.", line: "Nothing was ever lost again." }
+} as const;

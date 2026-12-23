@@ -23,7 +23,7 @@ function shouldInclude(filePath) {
     return false;
   }
 
-  const ignoredPaths = ['node_modules', '.git', 'dist', '.vscode', 'SILK_ARCHIVE'];
+  const ignoredPaths = ['node_modules', '.git', 'dist', '.vscode', 'SILK_ARCHIVE', 'gauntlet', 'qa-captures', '.claude'];
   const segments = relPath.split('/');
   if (segments.some(segment => ignoredPaths.includes(segment))) return false;
   
@@ -63,7 +63,9 @@ function generateTree(dir, prefix = '') {
       let isDir = false;
       try {
         isDir = fs.statSync(filePath).isDirectory();
-      } catch (e) {}
+      } catch {
+        // Broken link: list it as a file.
+      }
       return { name: file, isDir, path: filePath };
     })
     .filter(item => {
@@ -100,7 +102,7 @@ function generateTree(dir, prefix = '') {
 function closeTerminalWindow() {
   try {
     execSync(`osascript -e 'tell application "Terminal" to close front window'`);
-  } catch (e) {
+  } catch {
     process.exit(0);
   }
 }
@@ -114,10 +116,10 @@ async function main() {
     const now = new Date().toLocaleString();
     let content = '┌──────────────────────────────────────────────────┐\n';
     content += '│                    PROJECT SILK                  │\n';
-    content += '│               Vite + React + Babylon             │\n';
+    content += '│              TypeScript + WebGL 2                │\n';
     content += '└──────────────────────────────────────────────────┘\n';
     content += ` [SYSTEM] Generated: ${now}\n`;
-    content += ` [BASELINE]: React 19, TypeScript 6, Babylon.js, Rapier 3D, Tone.js\n\n`;
+    content += ` [BASELINE]: TypeScript 6, WebGL 2, Web Audio, Vite 8. No runtime dependencies.\n\n`;
     
     content += '─── ABRIDGED DIRECTORY STRUCTURE ───────────────────\n';
     content += '.\n';
@@ -175,6 +177,8 @@ async function main() {
     }
 
     const audioProcess = spawn('afplay', ['/System/Library/Sounds/Pop.aiff'], { detached: true, stdio: 'ignore' });
+    // Only a Mac has this sound; anywhere else the file is written all the same.
+    audioProcess.on('error', () => {});
     audioProcess.unref();
     exec('open -g docs');
 

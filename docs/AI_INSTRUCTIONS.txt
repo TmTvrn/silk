@@ -121,7 +121,7 @@ protocol based on scope:
 3.1  Quick Inline Checks (node -e)
      For single-purpose evaluations (verifying file contents, counting pattern 
      instances, checking directory listings):
-       node -e "console.log(require('fs').readFileSync('src/App.tsx','utf8').includes('useGameStore'))"
+       node -e "console.log(require('fs').readFileSync('src/main.ts','utf8').includes('new Sim'))"
 
 3.2  Multi-Line Analysis Scripts (Heredoc + Self-Delete)
      For complex log analysis, directory traversal, or file verification:
@@ -134,7 +134,7 @@ protocol based on scope:
 
 3.3  File Modification by Full Overwrite
      For small to medium files, overwrite the target path directly:
-       cat << 'EOF' > src/components/ui/MyNewComponent.tsx
+       cat << 'EOF' > src/render/myNewRig.ts
        // Complete implementation...
        EOF
 
@@ -142,9 +142,9 @@ protocol based on scope:
      For large files where only specific lines need adjustment:
        cat << 'ENDOFSCRIPT' > ./patch.js
        import fs from 'fs';
-       let content = fs.readFileSync('src/components/GameArena.tsx', 'utf8');
+       let content = fs.readFileSync('src/render/scene.ts', 'utf8');
        content = content.replace('old code block', 'new code block');
-       fs.writeFileSync('src/components/GameArena.tsx', content);
+       fs.writeFileSync('src/render/scene.ts', content);
        ENDOFSCRIPT
        node ./patch.js && rm ./patch.js
 

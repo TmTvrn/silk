@@ -1,1348 +1,204 @@
-
-╔══════════════════════════════════════════════════════════════════════════════════╗
-║                                                                                  ║
-║   P R O J E C T   S I L K                                                        ║
-║   Systems Architecture & Technical Specification                                 ║
-║                                                                                  ║
-║   Version  :  6.0                                                                ║
-║   Runtime  :  React 19 · TypeScript 6 · Babylon.js 7 · Havok V2 · Tone.js 15     ║
-║   Build    :  Vite 8 · ESBuild · GitHub Actions → GitHub Pages / Itch.io         ║
-║                                                                                  ║
-╚══════════════════════════════════════════════════════════════════════════════════╝
-
-This document is the authoritative architectural reference for Project Silk. It maps
-physical formulas, rendering equations, system phases, data topologies, and design
-decisions directly to the production source code. It is intended as an AI handoff
-document, onboarding reference, and design record.
-
-───────────────────────────────────────────────────────────────────────────────────
-
-  TABLE OF CONTENTS
-
-    1.  Runtime Stack & Configuration
-    2.  Bootstrap Pipeline
-    3.  ECS Data Topology
-    4.  Engine Loop & Timestep Model
-    5.  System Execution Pipeline (Full Phase Table)
-    6.  Physics Architecture & Coplanar Sandwiching
-    7.  Player State Machine & Traversal Kinematics
-    8.  Tether Mechanics: Tension, Reeling & Snap-Back
-    9.  Weaver Boss AI
-   10.  Combat & Damage Pipeline
-   11.  Vertical Scroll & Altitude System
-   12.  Visual Pipeline
-        12a. Render System & Post-Processing
-        12b. Camera System
-        12c. Lighting Architecture
-        12d. Procedural Shader Plugins (SilkMaterialPlugin)
-        12e. Procedural Texture Generation
-        12f. Tether Rope Geometry
-        12g. Fauna Visual Factories & IK Leg Animation
-        12h. Visual State Dressing & Entity Interpolation
-   13.  Juice, Impact Deformation & Shatter
-   14.  Enemy Hazard Systems
-   15.  Audio Pipeline
-   16.  UI Architecture & React–ECS Bridge
-   17.  Event System & Command Bus
-   18.  Deployment Pipeline
-   19.  Debug & Development Utilities
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  1.  RUNTIME STACK & CONFIGURATION
-═══════════════════════════════════════════════════════════════════════════════════
-
-  All tuning values live in a single configuration module:
-  src/core/engine/ArenaConfig.ts
-
-  This file exports five immutable const objects (all typed as const):
-
-    CANONICAL_UNITS          Physical constants and unit-space mappings.
-    ARENA_CONFIG             Geometric and spawn positions.
-    GAMEPLAY_TUNING          Player, combat, and reel mechanics.
-    WEAVER_AI_TUNING         Boss behavioral parameters.
-    VISUAL_JUICE_CONFIG      Material, particle, tether, and emissive values.
-    CAMERA_TUNING            Comfort zone bounds and scroll limits.
-    POST_PROCESSING_PRESETS  Bloom, ACES, vignette, lighting, and camera presets.
-
-  Dependency stack:
-
-    Babylon.js 7.47.0          WebGL2 renderer with WebGPU preset support.
-    @babylonjs/havok           Havok Physics V2 (WebAssembly C++ solver).
-    Tone.js 15.1.22            Web Audio API wrapper with sample scheduling.
-    Zustand 5.0.13             ECS-to-React state bridge.
-    Framer Motion              HUD and overlay animation.
-    canvas-confetti            Victory screen particle burst.
-    Vite 8 + TypeScript 6      Build system. Strict mode; no explicit `any`.
-
-  TypeScript compiler constraints enforced:
-    - noUnusedLocals, noUnusedParameters
-    - no explicit `any` types anywhere
-    - All dynamically resolved types cast through `unknown` + type guards
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  2.  BOOTSTRAP PIPELINE
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Entry points:  src/app/bootstrap.ts  →  src/app/compositionRoot.ts
-
-  InitPhase enum (src/contracts/SystemPhase.ts) controls async initialization
-  order. Systems declare their initPhase; the CompositionRoot respects ordering.
-
-  ┌─────────────────────────────────────────────────────────────────────┐
-  │  Phase 0 : InitPhase.Bootstrap                                      │
-  │                                                                     │
-  │  · Spawns RafScheduler (requestAnimationFrame loop wrapper).        │
-  │  · Mounts PerformanceClock (high-precision timer).                  │
-  │  · Instantiates EventBroker and CommandBus.                         │
-  │  · Loads HavokPhysics.wasm with a 3000ms timeout race.              │
-  │    Fallback: local directory → Cloudflare CDN.                      │
-  │  · Configures global gravity vector: G = [0, -9.81, 0] m/s².        │
-  └─────────────────────────────────────────────────────────────────────┘
-  ┌─────────────────────────────────────────────────────────────────────┐
-  │  Phase 1 : InitPhase.World                                          │
-  │                                                                     │
-  │  · RenderSystem creates the Babylon.js Engine and Scene.            │
-  │  · CameraSystem acquires the active FreeCamera.                     │
-  │  · Loads prefiltered environment specular map from BabylonJS CDN.   │
-  │  · Builds all static elevator shaft geometry (ArenaGeometry.ts).    │
-  │  · Compiles PBR materials; generates procedural textures            │
-  │    (ProceduralTextureGenerator.ts) on HTML5 Canvas contexts.        │
-  │  · Configures DefaultRenderingPipeline (bloom, FXAA, ACES, etc.).   │
-  │  · Sets up directional + point + spot lights and shadow generator.  │
-  │  · Force-compiles all shaders via forceCompilationAsync().          │
-  └─────────────────────────────────────────────────────────────────────┘
-  ┌─────────────────────────────────────────────────────────────────────┐
-  │  Phase 2 : InitPhase.Gameplay                                       │
-  │                                                                     │
-  │  · EntitySpawnerSystem spawns Player and Weaver entities.           │
-  │  · EntityAssembler constructs all ECS component stores.             │
-  │  · VisualRegistry registers shadow casters.                         │
-  │  · ProjectilePool and HealthBugPool pre-allocated at capacity.      │
-  └─────────────────────────────────────────────────────────────────────┘
-  ┌─────────────────────────────────────────────────────────────────────┐
-  │  Phase 3 : InitPhase.UI                                             │
-  │                                                                     │
-  │  · HudOverlay.tsx mounts in React; ErrorBoundary wraps it.          │
-  │  · PlayerInputSystem binds keyboard and pointer event listeners.    │
-  │  · AudioSystem preloads all Web Audio buffers into Tone.js Players. │
-  │  · ProceduralAmbienceEngine constructs the wind synthesis graph.    │
-  │  · GAME_INITIALIZED event published; loader dismissed on gesture.   │
-  └─────────────────────────────────────────────────────────────────────┘
-
-  Boot progress is exposed to the HUD via GameEvent.GAME_BOOT_PROGRESS events
-  with a status string. The loading screen in HudOverlay.tsx maps to four
-  labeled steps (Core Engine / World Data / Game Entities / Render Pipeline)
-  and reflects InitPhase numerically via hudStore.bootPhase.
-
-  Web Audio requires a user gesture before the AudioContext can be resumed.
-  The loader overlay persists until the user clicks or taps (awaitingGesture
-  flag). On gesture, USER_GESTURE_REGISTERED is published and audio starts.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  3.  ECS DATA TOPOLOGY
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Files:  src/core/ecs/
-
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │  EntityId                                                            │
-  │  32-bit unsigned integer key (EntityId = number).                    │
-  │  EcsWorld.ts manages the active entity set via ES6 Set.              │
-  │  EntityRefs.ts holds named aliases: player / weaver.                 │
-  └──────────────────────────────────────────────────────────────────────┘
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │  ComponentStore<T>                                                   │
-  │  Typed key-value map from EntityId → component data struct.          │
-  │  Zero logic inside components; all behavior lives in systems.        │
-  │  StoreContainer.ts aggregates all stores under one accessor.         │
-  └──────────────────────────────────────────────────────────────────────┘
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │  SystemContext                                                       │
-  │  Dependency-injection bag passed to every system. Contains:          │
-  │    .world        EcsWorld                                            │
-  │    .stores       StoreContainer                                      │
-  │    .refs         EntityRefs (player / weaver aliases)                │
-  │    .broker       EventBroker                                         │
-  │    .commands     CommandBus                                          │
-  │    .runtime      RuntimeState                                        │
-  │    .visualQuery  IVisualRegistry (mesh/node lookups)                 │
-  └──────────────────────────────────────────────────────────────────────┘
-
-  Component files:
-
-    ActorComponents.ts      TraversalStateComponent, WeaverAIComponent,
-                            ActorCosmeticComponent, HitStopComponent,
-                            InvulnerabilityComponent
-
-    CombatComponents.ts     HealthComponent, DamageComponent,
-                            CollisionResponseComponent
-
-    KinematicComponents.ts  KinematicVelocityComponent
-
-    PhysicsComponents.ts    PhysicsBodyComponent, BoundaryConstraintComponent,
-                            ProjectileComponent
-
-    TransformComponents.ts  TransformComponent (x, y, z, qx, qy, qz, qw,
-                            scaleX/Y/Z, prev* variants for interpolation)
-
-    VisualComponents.ts     ParticleRequestComponent
-
-  RuntimeState (src/core/engine/RuntimeState.ts) holds mutable per-frame
-  game state that does not belong in the ECS:
-
-    timeScale                   Global simulation speed multiplier (slomo/adrenaline).
-    currentScrollSpeed          Live scroll speed for use by all systems.
-    altitude                    Accumulated upward travel distance.
-    tetherDamagePauseTimer      Scroll-pause timer after snap damage.
-    hitLagTimer / hitLagScale   Procedural lag freeze on landing.
-    gameFinished / gameStarted  Match lifecycle flags.
-    weaverDamageCount           Hit counter; used for berserk trigger.
-    wallBugsSpawningAllowed / healthBugsSpawningAllowed      Debug overrides.
-    activeProfile               Scroll speed and difficulty profile object.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  4.  ENGINE LOOP & TIMESTEP MODEL
-═══════════════════════════════════════════════════════════════════════════════════
-
-  File:  src/core/loop/GameLoop.ts
-
-  Silk uses a semi-fixed timestep integration model to decouple physics updates
-  from variable display refresh rates.
-
-  Constants:
-    Fixed update step     dt = 1/60 s (16.67 ms)
-    Accumulator ceiling   100 ms — prevents "spiral of death" on slow devices
-
-  Each tick:
-    1. Advance accumulator by real elapsed time.
-    2. While accumulator >= fixedStep:
-         · Apply timeScale from RuntimeState (slomo / adrenaline).
-         · Run all update-phase systems with scaled dt.
-         · Decrement accumulator by fixedStep.
-    3. Compute interpolation alpha:
-         alpha = accumulator / fixedStep
-    4. Run all render-phase systems with alpha (sub-frame interpolation).
-
-  The alpha value is passed to EntityInterpolationSystem and ParallaxScrollSystem
-  so entity positions and scroll offsets render smoothly between physics frames.
-
-  Scheduler:  RafScheduler.ts wraps requestAnimationFrame with clamped delta.
-  Clock:      PerformanceClock.ts uses performance.now() for sub-millisecond accuracy.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  5.  SYSTEM EXECUTION PIPELINE
-═══════════════════════════════════════════════════════════════════════════════════
-
-  File:  src/core/systems/SystemManager.ts
-
-  Systems register a SystemPhase enum value. The SystemManager calls update()
-  and render() in strict chronological order each frame.
-
-  ┌──────┬────────────────────────────────┬────────────────────────────────────────┐
-  │ Phase│ System                         │ Responsibility                         │
-  ├──────┼────────────────────────────────┼────────────────────────────────────────┤
-  │  0   │ PlayerInputSystem              │ Poll keyboard/touch; write             │
-  │      │                                │ InputIntentComponent.                  │
-  ├──────┼────────────────────────────────┼────────────────────────────────────────┤
-  │  1   │ WeaverBrainSystem              │ Tick active Weaver behavioral state.   │
-  │      │ EntitySpawnerSystem            │ Spawn hazards at HP thresholds.        │
-  │      │ TutorialSystem                 │ Track wall-stick calibration step.     │
-  ├──────┼────────────────────────────────┼────────────────────────────────────────┤
-  │  2   │ PlayerKinematicsSystem         │ Integrate player velocity; pendulum.   │
-  │      │ TetherReelingSystem            │ Update rope length limits and offsets. │
-  │      │ WeaverTraversalSystem          │ Weaver horizontal sweep integration.   │
-  ├──────┼────────────────────────────────┼────────────────────────────────────────┤
-  │  3   │ VerticalBoundarySystem         │ Clamp player to viewport; squash.      │
-  │      │ TetherStrainSystem             │ Evaluate cable stress; snap-back.      │
-  │      │ WallBugSystem                  │ Step wall-crawling hazards; gait.      │
-  │      │ SpikeBugSystem                 │ Step spike variants; hazard bounds.    │
-  │      │ HealthBugSystem                │ Coordinate flying health pickups.      │
-  ├──────┼────────────────────────────────┼────────────────────────────────────────┤
-  │  4   │ HavokPhysicsSystem             │ Sync ECS transforms with Havok.        │
-  │      │ CollisionResolutionSystem      │ Resolve broadphase overlap callbacks.  │
-  │      │ KinematicIntegrationSystem     │ Push positions into physics bodies.    │
-  │      │ EnvironmentClampingSystem      │ Clamp entities to arena boundaries.    │
-  ├──────┼────────────────────────────────┼────────────────────────────────────────┤
-  │  5   │ CombatSystem                   │ Player–Weaver proximity; fling damage. │
-  │      │ HealthSystem                   │ Damage pipeline; iframes; death.       │
-  │      │ ProjectileSystem               │ Step projectile trajectories; impacts. │
-  │      │ GameDirectorSystem             │ Match lifecycle; cinematic slomo.      │
-  ├──────┼────────────────────────────────┼────────────────────────────────────────┤
-  │  6   │ CameraSystem                   │ Comfort-zone pan; shake integration.   │
-  │      │ TetherVisualizerSystem         │ Re-triangulate Bezier tube mesh.       │
-  │      │ LightingSystem                 │ Animate point lights; flash/damage.    │
-  │      │ HudSyncSystem                  │ Write Zustand stores from ECS state.   │
-  │      │ VisualStateDressingSystem      │ Emissive, squash-stretch, shear FX.    │
-  │      │ LegJointAnimationSystem        │ IK leg gait for Weaver and WallBugs.   │
-  │      │ JuiceSystem                    │ Step particle lifetimes; debris.       │
-  │      │ WeaverShatterSystem            │ Step shatter shard physics on death.   │
-  │      │ WebShatterSystem               │ Step web-break splat shards.           │
-  │      │ AudioSystem                    │ Trigger/schedule SFX from game events. │
-  │      │ HapticFeedbackSystem           │ Vibration on mobile devices.           │
-  ├──────┼────────────────────────────────┼────────────────────────────────────────┤
-  │  7   │ ProfilePersistenceSystem       │ Commit match metrics to LocalStorage.  │
-  ├──────┼────────────────────────────────┼────────────────────────────────────────┤
-  │  R   │ ParallaxScrollSystem           │ Scroll arena geometry; wrap offset.    │
-  │      │ EntityInterpolationSystem      │ Sub-frame visual position smoothing.   │
-  │      │ TransformHistorySystem         │ Copy current transforms to prev*.      │
-  │      │ RenderSystem                   │ Babylon scene.render() call.           │
-  └──────┴────────────────────────────────┴────────────────────────────────────────┘
-
-  Phase R = SystemPhase.RenderSync — runs after all update phases; receives alpha.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  6.  PHYSICS ARCHITECTURE & COPLANAR SANDWICHING
-═══════════════════════════════════════════════════════════════════════════════════
-
-  File:  src/physics/havok/HavokPhysicsSystem.ts
-         src/physics/systems/
-
-  Project Silk runs 2D gameplay logic inside a 3D rigid-body solver using a
-  technique called "Coplanar Physics Sandwiching."
-
-  6.1  Rigid Body Configuration
-  ─────────────────────────────
-  The player capsule and Weaver icosphere are both ANIMATED-type rigid bodies
-  (BABYLON.PhysicsMotionType.ANIMATED). Their positions are driven by the ECS
-  kinematics systems, not by solver forces. Each frame, the ECS writes target
-  coordinates and orientations to the physics body via body.setTargetTransform().
-  This lets game code own the motion math while the Havok solver handles collision
-  geometry detection and event broadcasting.
-
-  6.2  Coplanar Sandwiching Geometry
-  ───────────────────────────────────
-  To prevent Z-axis drift or rotational torque from explosive forces, five static
-  box colliders sandwich the play area:
-
-    Name         Dimensions [W, H, D]       Center [X, Y, Z]    Friction  Restitution
-    ─────────────────────────────────────────────────────────────────────────────────
-    physFloor    [32.4, 1.0, 16.0]          [0.0, -9.0, 0.0]    0.50      0.25
-    physLeft     [1.0, 140.0, 16.0]         [-14.7, 14.0, 0.0]  0.30      0.40
-    physRight    [1.0, 140.0, 16.0]         [14.7, 14.0, 0.0]   0.30      0.40
-    physFront    [32.4, 140.0, 1.0]         [0.0, 14.0, -3.5]   0.10      0.50
-    physBack     [32.4, 140.0, 1.0]         [0.0, 14.0, 3.5]    0.10      0.50
-
-  All Z-motion is constrained to Z ∈ [-3.5, 3.5]. Residual depth forces are
-  absorbed into physFront/physBack wall friction, maintaining coplanar stability.
-
-  6.3  Spatial Query Service
-  ──────────────────────────
-  File:  src/physics/systems/SpatialQueryService.ts
-
-  Provides raycasting and broadphase overlap queries against the Havok solver.
-  Used by PlayerKinematicsSystem (wall-cling raycasts at length 0.15m),
-  CombatSystem (player–Weaver proximity), and ProjectileSystem.
-
-  6.4  Environment Clamping
-  ─────────────────────────
-  File:  src/physics/systems/EnvironmentClampingSystem.ts
-
-  Runs post-physics as a hard-override guard. Clamps entity X positions to
-  ARENA_CONFIG.HORIZONTAL.WALL_LIMIT_X (±14.2) and Y positions to floor bounds.
-  Ensures the solver cannot produce positions outside the visual arena geometry
-  even under extreme impulses.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  7.  PLAYER STATE MACHINE & TRAVERSAL KINEMATICS
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Files:  src/gameplay/player/PlayerKinematicsSystem.ts
-          src/gameplay/player/states/
-
-  The player has three concrete states implementing IPlayerState.ts:
-  AIRBORNE · WALL_STICKING · LAUNCHING
-
-  ┌──────────────────────────┐
-  │         AIRBORNE         │◄─────────────────────────┐
-  └────────────┬─────────────┘                          │
-               │ Wall contact +                         │
-               │ lateral input toward wall              │ Launch timer expires
-               ▼                                        │ (0.7 s) or control
-  ┌──────────────────────────┐                          │ returns
-  │      WALL_STICKING       │                          │
-  └────────────┬─────────────┘                          │
-               │ Tension ≥ 0.427 +                      │
-               │ charge input released                  │
-               ▼                                        │
-  ┌──────────────────────────┐                          │
-  │        LAUNCHING         ├──────────────────────────┘
-  └──────────────────────────┘
-
-  7.1  Airborne State  (PlayerAirborneState.ts)
-  ─────────────────────────────────────────────
-  Gravity:     G_kinematic = -24.0 m/s²
-  Swing force: F_swing = 36.0 m/s²
-  Drag:        V(t) = V(t) * (0.99)^(dt * 60)
-
-  Velocity integration:
-    V_y(t) = V_y(t-1) + G_kinematic * dt
-    V_x(t) = V_x(t-1) + Input_x * F_swing * dt
-
-  Wall-cling evaluation: Horizontal raycasts of length 0.15m. If the player
-  position.x exceeds ±13.6 (WALL_CLING_THRESHOLD_X) and input steers toward that
-  wall, the player transitions to WALL_STICKING.
-
-  7.2  Wall Sticking State  (PlayerWallStickingState.ts)
-  ───────────────────────────────────────────────────────
-  Lateral velocity is zeroed. Vertical slide:
-    V_y = -(V_slide + V_hazard_speed)
-
-  Where V_slide = 5.0 m/s base, and V_hazard_speed is non-zero when sticking
-  to a moving WallBug or SpikeBug (conforms the slide to the hazard's velocity).
-
-  Charge phase begins when the player holds the wall. chargeTimer begins
-  accumulating once tension exceeds 0.427 (TETHER_UI.THRESHOLD_YELLOW). The
-  charge ratio clamps to a normalized [0, 1] value used to scale fling power.
-
-  7.3  Launching State  (PlayerLaunchingState.ts)
-  ─────────────────────────────────────────────────
-  Gravity is scaled during launch to enable linear trajectories:
-    G_launch = G_kinematic * 0.22 = -5.28 m/s²
-
-  Lateral steering during launch:
-    V_x(t) = V_x(t-1) + Input_x * 16.0 * dt
-
-  Auto-exits to AIRBORNE after 0.7 s (GAMEPLAY_TUNING.PLAYER.LAUNCH_DURATION).
-
-  7.4  Fling Launch Vector (3 Tension Stages)
-  ────────────────────────────────────────────
-  File:  src/gameplay/player/states/PlayerStateUtils.ts
-
-  Stage 1 — Slack Zone (T < 0.427):
-    Player drops with a gentle nudge away from the wall.
-    V_launch = [N_wall * 5.5,  max(V_y, -3.0),  0]
-
-  Stage 2 — Taut Zone (0.427 ≤ T < 0.8):
-    Launches toward the Weaver anchor tip.
-    V_launch = D_anchor * I_fling * 0.55 * S_length * R_charge * B_bonus
-    Where:
-      I_fling  = 76.0 m/s (FLING_IMPULSE)
-      S_length = length scalar based on current rope extension
-      R_charge = charge timer ratio [0, 1]
-      B_bonus  = 1.15 (web-struggle bonus multiplier)
-
-  Stage 3 — Overloaded Zone (T ≥ 0.8):
-    Maximum kinetic release. Base power ratio = 0.90.
-    Triggers chromatic aberration pulse and hitstop time-dilation.
-
-  7.5  Squash-Stretch on Launch
-  ──────────────────────────────
-  File:  src/gameplay/player/PlayerAnimationSystem.ts
-
-  On fling:
-    Sweet-spot launch:   ScaleVel_Y = +22.0, ScaleVel_X = -11.0
-    Overloaded launch:   ScaleVel_Y = +36.0, ScaleVel_X = -18.0
-
-  On wall landing:
-    ScaleX = 0.72, ScaleY = 1.22 (squash toward wall)
-  On floor landing (V_y < -1.0):
-    ScaleX = 1.22, ScaleY = 0.72 (squash downward)
-
-  All scale deformations are spring-damper resolved each frame (see Section 13).
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  8.  TETHER MECHANICS: TENSION, REELING & SNAP-BACK
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Files:  src/gameplay/player/TetherReelingSystem.ts
-          src/gameplay/player/TetherStrainSystem.ts
-
-  The tether is the primary game mechanic. Its length can be reeled in/out
-  manually and is punished by the Weaver's attacks.
-
-  8.1  Rope Length Solver  (TetherReelingSystem.ts)
-  ──────────────────────────────────────────────────
-  Manual reel-in speed (UP key): -16.0 m/s (REEL.MANUAL_IN_SPEED)
-  Min length: 5.4 m     Max length: 38.0 m
-
-  The maximum allowed length (L_max) is spring-damper interpolated toward
-  the desired length (L_desired) to produce smooth reeling dynamics:
-
-    [L_max, V_reel] = solveSpringDamper(L_max, L_desired, V_reel, dt,
-                                        K=180.0, D=15.0)
-
-  8.2  Tautness Ratio
-  ────────────────────
-    R_taut = L_current / L_max
-
-  8.3  Elastic Tension Formula
-  ─────────────────────────────
-  Tension is zero inside the slack zone (R_taut < 0.85):
-
-    T = clamp(0, T_max,  (R_taut - 0.85) / 0.15)
-
-  Dynamic tension ceiling (prevents instant snaps when reeled short):
-
-    T_max = clamp(0.15, 1.0,  (L_max - 5.4) / (38.0 - 5.4))
-
-  8.4  Tension HUD Color Thresholds
-  ───────────────────────────────────
-    Green   : T < 0.427
-    Yellow  : 0.427 ≤ T < 0.8      (threshold to enter LAUNCHING)
-    Red     : T ≥ 0.8              (overload zone; max fling power)
-
-  The HUD tension bar bypasses React state entirely for performance-critical
-  updates. HudSyncSystem writes width, color, and glow CSS box-shadow directly
-  to DOM element refs via a custom `silk-tension-render-tick` event.
-
-  8.5  Violent Snap-Back Recoil  (TetherStrainSystem.ts)
-  ────────────────────────────────────────────────────────
-  Triggered when T reaches 1.0 (SNAP_LIMIT). Sequence:
-
-    1. Forces player into AIRBORNE with a 0.5 s control stun.
-    2. Halves the max tether capacity: L_max *= 0.5.
-    3. Whips the player toward the Weaver at 55.0 m/s:
-         V_snap = D_anchor_unit * 55.0
-    4. Applies hard squash to the Weaver: ScaleVel = [-28.0, 18.0, 0].
-    5. On the 3rd consecutive snap hit, the thread is fully cut → instant death.
-    6. A scroll pause is applied for visual weight (tetherDamagePauseTimer).
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  9.  WEAVER BOSS AI
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Files:  src/gameplay/weaver/
-          src/gameplay/weaver/states/
-
-  The Weaver is a state machine with five concrete states implementing IWeaverState.
-
-  Berserk threshold:  HP < 50% of maximum (WEAVER_AI_TUNING.BERSERK_HP_THRESHOLD).
-  In berserk mode, patrol speed doubles and dash speed increases by ~29%.
-
-  ┌──────────────────────┐
-  │      PATROLLING      │◄─────────────────────────────────────────┐
-  └──────────┬───────────┘                                          │
-             │ Player lands a fling hit  ──or──                     │
-             │ player physically contacts Weaver                    │
-             │                                                      │
-             ▼                                                      │
-  ┌──────────────────────┐  player contact          ┌───────────────┤
-  │       STRIKING       │─────────────────────────►│   SHOCKWAVE   │
-  └──────────┬───────────┘  (shockwave branch)      └───────┬───────┘
-             │ Dash/recover complete                        │ Blast resolved
-             │                                              │
-             └──────────────────►┌──────────────────────┐◄──┘
-                                 │      ASCENDING       │
-                                 └──────────┬───────────┘
-                                            │ Ceiling reached
-                                            │ (Y = 34.0)
-                                            └──────────────► PATROLLING
-
-  9.1  Patrolling State  (WeaverPatrollingState.ts)
-  ──────────────────────────────────────────────────
-  Ceiling Y: 34.0. Patrol X range: ±14.2.
-  Speed:     4.5 m/s normal  |  9.0 m/s berserk
-
-  On wall reversal: pause 0.22 s → reverse direction → 2.0× velocity burst.
-
-  Web Projectile Telegraph:
-    - Weaver halts and glows yellow (emissiveHue → #dffe00).
-    - Telegraph duration: 1.4 s (TELEGRAPH_TIME).
-    - On expiry: fires a homing web projectile toward the player's position.
-    - Reload cooldown after firing: 2.4 s (RELOAD_TIME).
-
-  9.2  Striking State  (WeaverStrikingState.ts)
-  ───────────────────────────────────────────────
-  Triggered when the player lands a valid fling hit on the Weaver.
-
-  Prep phase (0.6 s):  Body squash: ScaleY=0.82, ScaleX=1.15. Body shivers.
-  Thrust phase:        Lunges at player's last coordinates.
-                         Speed: 28.0 m/s normal  |  36.0 m/s berserk
-  Recover phase (0.5 s):  Stretch on impact.
-                           Contracts player tether capacity by 25%.
-                           Fires a secondary web projectile.
-
-  9.3  Shockwave State  (WeaverShockwaveState.ts)
-  ─────────────────────────────────────────────────
-  Triggered when the player physically collides with the Weaver during patrol.
-
-  Telegraph (0.85 s):   Glow gold; shiver; expand scale to 1.25.
-  Blast:                Spawns 3 concentric expanding torus meshes (radius 6.8 m,
-                        expanding at 22.0 m/s). On contact: 1 HP damage + heavy
-                        knockback + tether reeled back to 5.4 m baseline.
-
-  9.4  Ascending State  (WeaverAscendingState.ts)
-  ─────────────────────────────────────────────────
-  Climbs back to ceiling Y=34.0 at 12.0 m/s (RETURN.SPEED).
-  Continuously reels the player's tether back to 5.4 m at 22.0 m/s.
-
-  9.5  Defeated State  (WeaverDefeatedState.ts)
-  ───────────────────────────────────────────────
-  Body scale collapses to 0.2. Legs tuck (gaitTuck → 0.82). Boss drops under
-  gravity. Triggers WeaverShatterSystem shard explosion (see Section 13.2).
-
-  9.6  Brain & Sweep System
-  ──────────────────────────
-  WeaverBrainSystem.ts:     Per-frame state tick dispatcher. Routes to the
-                            correct state's update() method.
-  WeaverTraversalSystem.ts: Integrates Weaver horizontal position each frame.
-  WeaverSweepHelper.ts:     Shared utility for wall-bounce reversal logic.
-  WeaverActionSystem.ts:    Handles combat action triggers (shoot, charge, etc.)
-                            from within active behavioral states.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  10.  COMBAT & DAMAGE PIPELINE
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Files:  src/gameplay/combat/
-
-  10.1  Combat System  (CombatSystem.ts)
-  ───────────────────────────────────────
-  Evaluates broadphase proximity between the player and the Weaver each frame.
-  Collision margin: BROADPHASE_MARGIN = 0.4 m added to sum of radii.
-
-  Fling damage:  Player must be in LAUNCHING state with tension ≥ 0.72 at contact.
-    PLAYER_FLING_DAMAGE = 35 HP.
-    Knockback applied to Weaver: [16.0, 16.0] m/s + REBOUND_FORCE = 22.0 m/s.
-    BOUNCE_ELASTICITY_MULT = 1.3.
-
-  Contact damage (Weaver to Player): WEAVER_CONTACT_DAMAGE = 1 HP.
-
-  10.2  Health System  (HealthSystem.ts)
-  ───────────────────────────────────────
-  Manages damage pipelines and invulnerability frames.
-
-  Player max HP: 5 (GAMEPLAY_TUNING.PLAYER.MAX_INTEGRITY).
-  Weaver max HP: Assembled by EntityAssembler.ts at spawn (200 in dev).
-
-  Player iframe duration: 1.2 s (PLAYER_IFRAME_DURATION) after taking damage.
-  Published events: PLAYER_DAMAGED, PLAYER_HEALTH_CHANGED, PLAYER_DIED,
-                    WEAVER_DAMAGED, WEAVER_HEALTH_CHANGED, WEAVER_DIED.
-
-  10.3  Projectile System  (ProjectileSystem.ts + ProjectilePool.ts)
-  ──────────────────────────────────────────────────────────────────
-  Pool size: 16 web-sphere projectiles (WEAVER_AI_TUNING.SHOOT.POOL_SIZE).
-  All instances created at boot and hidden below the arena floor (Y = -999).
-  Allocation via next-index cycling; no runtime GC allocations.
-
-  Projectile stats:
-    Diameter: 1.8 m.  Speed: 15.0 m/s.  Max lifespan: 8.0 s.
-  
-  Visual state variants (via ProjectilePool material slots):
-    webMatActive        — white, noise-displaced, in flight.
-    webMatActiveRed     — red variant (spiked/berserk shots).
-    webMatStuck         — static; projectile landed on wall.
-    webMatTrapped       — wrapping cocoon appearance when player is caught.
-
-  Wall bounce: On hitting left or right wall, the projectile X-velocity reverses
-  and the visual material swaps to webMatStuck.
-
-  Player trapping:  Hit player increments web mass (W_mass += 1).
-    Escape threshold:  Inputs_required = 5 + (W_mass - 1) * 3
-    Player must alternate directional inputs (A/D/W/S). Each direction change
-    advances escape progress. Cocoon scales visually with W_mass.
-    Web impact applies knockback and increases rope slack by 6.0 m.
-
-  10.4  Game Director System  (GameDirectorSystem.ts)
-  ─────────────────────────────────────────────────────
-  Manages match lifecycle and cinematic time-dilation events.
-
-  Cinematic slomo on death:
-    Player death:  timeScale → 0.20 for 0.6 s, then GAME_OVER published.
-    Weaver death:  timeScale → 0.25 for 0.875 s, then GAME_WIN published.
-
-  Adrenaline Surge:  When player HP drops to 1, timeScale ramps to 0.45
-  and then lerps back to 1.0 over 1.2 s (_adrenalineSurgeDuration).
-
-  Hitstop:
-    PLAYER hit:  HitStopComponent.timeRemaining = 0.08 s.
-    WEAVER hit:  HitStopComponent.timeRemaining = 0.15 s.
-    Landing:     hitLagTimer = 0.18 s, hitLagScale = 0.2.
-
-  Hazard spawning (via EntitySpawnerSystem):
-    Wall bugs:    Spawned when Weaver HP drops below 80% of max.
-    Health bugs:  Spawned when Weaver HP drops below 60% of max.
-    Thresholds are checked via GAMEPLAY_TUNING.SPAWN_THRESHOLDS.
-
-  Debug cheat key:  K — instantly kills the Weaver (dev/testing only).
-
-  10.5  Hazard Summary  (Damage Sources)
-  ───────────────────────────────────────
-    Weaver contact:     1 HP, knockback [16, 16] m/s.
-    Weaver dash thrust: 1 HP, knockback + tether reduction.
-    Weaver shockwave:   1 HP, heavy knockback + tether reel.
-    Weaver projectile:  Web-trap + knockback; no direct HP on first hit.
-    Snap-back recoil:   1 HP per snap; 3rd consecutive snap = instant death.
-    Spike bug:          1 HP, SPIKE_KNOCKBACK [20.0, 8.0] m/s.
-    Vertical boundary:  Handled by VerticalBoundarySystem; triggers squash.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  11.  VERTICAL SCROLL & ALTITUDE SYSTEM
-═══════════════════════════════════════════════════════════════════════════════════
-
-  File:  src/visual/systems/ParallaxScrollSystem.ts
-
-  The entire arena scrolls upward continuously during active gameplay, creating
-  the illusion of a vertical elevator shaft. The player is not scrolled — instead
-  all world geometry moves downward relative to the static camera viewport.
-
-  Scroll speed (base): 6.75 m/s      (ARENA_CONFIG.SCROLL_SPEED.BASE)
-  Scroll speed (berserk): 11.25 m/s  (SCROLL_SPEED.BERSERK, i.e. BASE * 1.5)
-  Scroll speed (dash):     0.0 m/s   — scroll paused during Weaver strike/shockwave.
-
-  The current scroll speed is lerped toward the target each frame (factor 0.15),
-  preventing jarring speed changes. It is also zeroed during hitstop and tether
-  damage pause timers.
-
-  Altitude accumulation:
-    runtime.altitude += scrollSpeed * dt  (only when scrollSpeed > 0)
-  This value is used by ProfilePersistenceSystem at match end.
-
-  Geometry wrapping:
-    Arena scrollable meshes (tagged metadata.type = "scrolling_*") are tracked in
-    a cached array. Each frame their Y positions are recalculated:
-
-      wrappedOffset = currentScrollOffset % TOTAL_RANGE (140.0 m)
-      element.Y = initialY - wrappedOffset
-      while Y < BOTTOM_BOUNDARY (-56.0): Y += 140.0
-      while Y > TOP_BOUNDARY   (+84.0): Y -= 140.0
-
-    This creates seamless infinite-loop scrolling across the 140 m scroll domain.
-
-  Camera Y offset compensation: Wall and backdrop meshes are additionally offset
-  by the camera's Y pan (from CameraSystem) to track the viewport during boss
-  engagement scrolling.
-
-  InterpolatedOffset = prevOffset + (currentOffset - prevOffset) * alpha
-  ensures sub-frame smooth rendering without judder.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  12.  VISUAL PIPELINE
-═══════════════════════════════════════════════════════════════════════════════════
-
-  ─────────────────────────────────────
-  12a.  Render System & Post-Processing
-  ─────────────────────────────────────
-  File:  src/visual/scene/RenderSystem.ts
-
-  Babylon.js Engine is created with preserveDrawingBuffer and stencil enabled.
-  Scene clear color: RGBA(0.015, 0.005, 0.025, 1.0) — deep violet-black.
-
-  DefaultRenderingPipeline settings:
-
-    FXAA:              Enabled.
-    Bloom threshold:   0.45
-    Bloom weight:      1.35
-    Bloom kernel:      64
-    Vignette weight:   3.2    (vignetteColor: near-black violet)
-    Exposure:          1.05
-    Contrast:          1.45
-    Tone mapping:      ACES (TONEMAPPING_ACES)
-    Samples (MSAA):    4
-
-  Chromatic aberration:
-    aberrationAmount decays at 110.0/s each frame toward 0.
-    Triggered by: PLAYER_DAMAGED (+45.0), WEAVER_DAMAGED (+25.0),
-    and PLAYER_STATE_CHANGE LAUNCHING with launchPower ≥ 0.72 (×20 × power).
-
-  Camera default position: [0, 14, -38]. Target: [0, 14, 0].
-  Camera FOV mode: FOVMODE_HORIZONTAL_FIXED.
-
-  Environment texture: BabylonJS CDN environmentSpecular.env (PBR IBL).
-  Environment intensity: 1.45. All light specular channels are zeroed to
-  prevent double-specular on PBR materials (IBL handles specular).
-
-  Shadow generator: PCF (Percentage Closer Filtering), QUALITY_MEDIUM.
-  Shadow map size: 1024. Shadow darkness: 0.65.
- 
-  ─────────────────────────────────
-  12b.  Camera System
-  ─────────────────────────────────
-  File:  src/visual/cameras/CameraSystem.ts
-
-  The camera is a static observational viewport with two dynamic behaviors:
-  comfort-zone tracking and noise-based shake.
-
-  Comfort zone scroll:
-    LOWER_COMFORT_Y = -11.5  (relative to base Y=14)
-    UPPER_COMFORT_Y = +8.0
-
-    When the boss is in STRIKING/SHOCKWAVE/ASCENDING and the player falls
-    below LOWER_COMFORT_Y, the camera smoothly pans down to keep the player
-    in frame. Recovery lerp rate: exp(-dt * 5.0).
-
-  Camera shake:
-    Triggered by CAMERA_SHAKE_TRIGGERED events (amplitude + duration).
-    Decay: quadratic falloff over duration.
-    Noise function: sin-sum (3 octaves at 17.1, 31.7, 7.3 Hz).
-    Directional shake supported (dirX, dirY payload): the shake is projected
-    85% parallel and 15% perpendicular to the specified direction vector.
-
-  Continuous strain tremor:
-    When tension ≥ 0.8, the camera applies a low-amplitude continuous noise
-    offset scaled by (tension - 0.8) / 0.2. This communicates overload state
-    visually without needing a discrete event.
-
-  ─────────────────────────────────
-  12c.  Lighting Architecture
-  ─────────────────────────────────
-  File:  src/visual/scene/RenderSystem.ts + LightingSystem.ts
-
-  Static lights (initialized in RenderSystem):
-
-    ambientLight    Hemispheric, intensity 0.08, direction Y+.
-    dirLight        Directional [-0.35, -0.75,  0.55], intensity 1.65.
-    dirFillLight    Directional [+0.35, -0.75,  0.55], intensity 1.35.
-    leftPointLight  Point at [-13.5, 14, -1], range 34, yellow-green (0.87, 0.99, 0).
-    rightPointLight Point at [+13.5, 14, -1], range 34, white.
-    shaftLowerBackUplight  SpotLight pointing up at [0, -8.5, -7.5]; purple (0.1, 0, 0.25),
-                           intensity 3.8, range 58, cone angle π*0.42.
-    leftShaftUplight   Point at [-10.5, -9, -4.2], intensity 1.95, range 32, white.
-    rightShaftUplight  Point at [+10.5, -9, -4.2], intensity 1.95, range 32, white.
-
-  Dynamic lights (managed by LightingSystem.ts):
-    Tracks player and Weaver positions to reposition point lights each frame.
-    Responds to PLAYER_DAMAGED and WEAVER_DAMAGED for flash effects.
-
-  ─────────────────────────────────────────────────────────
-  12d.  Procedural Shader Plugins  (SilkMaterialPlugin.ts)
-  ─────────────────────────────────────────────────────────
-  File:  src/visual/lighting/SilkMaterialPlugin.ts
-
-  A Babylon.js MaterialPlugin injected onto PBR materials at runtime.
-  Supports two independent shader modes, both using vertex-displacement
-  and custom normal reconstruction.
-
-  Mode 1 — Damage Shear Displacement (Weaver body on hit):
-
-    Quantized tile sin-wave applied horizontally to vertex Y slices:
-
-      D_shear = floor(P_y / 0.16) * 0.16
-              * sin(floor(P_y / 0.16) * 0.16 * 20 + t * 75)
-              * E(y, t)
-              * I_damage
-
-    Gaussian shiver envelope:
-      E(y, t) = max(0, 1 - |P_y - (2.5 - t * 10.0)| / 1.8)
-
-    Normal reconstruction via finite-difference (ε = 0.02):
-      N_sheared = normalize(N - [(D_shear(P + ε_y) - D_shear(P)) / ε, 0, 0] * 0.35)
-
-  Mode 2 — Noise Displacement (Projectile / Cocoon web shading):
-
-    Trig-noise sine product displaced along mesh normals:
-      D_noise = (sin(Px*2 + t*5) * cos(Py*2.3 + t*6.3) * sin(Pz*2.6 + t*4.1)
-               + sin(Py*5 - t*11) * 0.35) * 0.24
-
-    P_new = P + N * D_noise
-
-    3D finite-difference gradient for normal update:
-      G = (1/ε) * [D(P+εx)-D(P), D(P+εy)-D(P), D(P+εz)-D(P)]
-      N_new = normalize(N - G * 0.5)
-
-  Abdomen Under-Glow (fragment shader — Weaver):
-
-    Bioluminescent emission along the Weaver's lower abdomen:
-      F_glow = smoothstep(0, 3.4, -P_y_local)^2.5
-      C_final = C_base + C_emissive * F_glow
-
-  ─────────────────────────────────────────────
-  12e.  Procedural Texture Generation
-  ─────────────────────────────────────────────
-  File:  src/visual/scene/ProceduralTextureGenerator.ts
-
-  All arena surface textures are generated at boot via HTML5 Canvas 2D contexts.
-  No external texture files loaded for arena geometry. Mobile devices receive
-  reduced resolution (256–512 px) vs. desktop (512–1024 px).
-
-  fBm noise (4 octaves):
-    f(x, y) = Σ_{i=0}^{3} A_i * noise(x * F_i, y * F_i)
-    A_0 = 0.5, A_{i+1} = A_i * 0.5
-    F_0 = 1.0, F_{i+1} = F_i * 2.0
-
-  Output textures per material set:
-
-    Albedo map:    fBm-perturbed color with colorVariation parameter.
-    Normal map:    Horizontal (dx) and vertical (dy) gradients packed into RGB.
-                   Color_normal = [(dx*0.5+0.5), (dy*0.5+0.5), dz] * 255
-    ORM map:       Packed AO / Roughness / Metalness per-pixel:
-                     R: AO = 1 - (1 - height) * 0.3
-                     G: Roughness = R_min + (1-height) * (R_max - R_min)
-                     B: Metalness = 0.95 * 255 (constant)
-    Ridge detail:  Optional ridge-variation pass for concrete backwall.
-
-  Texture cache:  ProceduralTextureGenerator.clearCache() is called on
-  RenderSystem.dispose() to release VRAM.
-
-  ─────────────────────────────────────────────
-  12f.  Tether Rope Geometry
-  ─────────────────────────────────────────────
-  File:  src/gameplay/juice/TetherVisualizerSystem.ts
-
-  The tether is rendered as a dynamic cylinder tube re-triangulated every frame.
-  24 segments (TETHER_ROPE.SEGMENTS).
-
-  Quadratic Bezier curve:
-    B(t) = (1-t)² * A  +  2(1-t)t * C  +  t² * P
-    t ∈ [0, 1], 24 steps. A = anchor point, P = player attachment, C = control.
-
-  Control point (sag calculation):
-    C = midpoint(A, P) - [0, S_sag, -0.35]
-    S_sag = S_max * (1 - T_tension) + Osc_vibe
-    S_max = 3.8 m
-
-  Cable vibration at high tension:
-    If T > 0.7:
-      Osc_vibe = sin(time * 0.025) * (T - 0.7) * 0.35
-    If T > 0.95:
-      Amplitude *= 2.5, frequency *= 3.5
-
-  Tube radius varies by tension state:
-    Slack:         BASE_RADIUS * 0.85  = ~0.06 m
-    Sweet spot:    MAX_RADIUS * 1.1    = ~0.14 m
-    Plus a slow pulse: sin(time * 0.03) * 0.015 to simulate strand life.
-
-  Wind wave depth disturbance:
-    P_z += sin(segIndex * 2.5 + time * 0.005 + φ_reel) * 0.12
-    φ_reel = phase offset proportional to current reeling speed.
-
-  Double-strand snap model (on tether break, 1.5 s decay):
-    Anchor strand (first 12 segs):
-      Free end whips:  Whip = sin(t_snap * 5π) * (1 - t_snap) * 1.8 m
-    Player strand (remaining 12 segs):
-      Free end falls:  Fall = t_snap² * G_gravity * 0.8
-
-  ──────────────────────────────────────────────────────────────────────────
-  12g.  Fauna Visual Factories & IK Leg Animation
-  ──────────────────────────────────────────────────────────────────────────
-  Files:  src/visual/mesh/WeaverVisualFactory.ts
-          src/visual/mesh/FaunaVisualFactory.ts
-          src/visual/mesh/PlayerSilkVisualFactory.ts
-          src/visual/systems/LegJointAnimationSystem.ts
-
-  Weaver mesh:  Procedurally assembled icosphere body (subdivisions=5, radius=4.4m)
-  with child transform nodes: weaver_abdomen, weaver_cephalothorax, weaver_head.
-  Leg hierarchy: leg_root_N → coxa_N → tibia_N (cached in mesh.metadata.cachedParts).
-
-  Player mesh:  Capsule-shaped geometry with inner/outer shell components
-  (playerInnerMat, playerBandMat, playerKnotMat). Trail mesh child node
-  (trailMesh) fades in to alpha 0.85 during LAUNCHING state.
-
-  WallBug / SpikeBug:  Generated by FaunaVisualFactory.ts.
-  Leg joints: leg_joint_left_N → tibia_joint_left_N (simple sine gait, no IK).
-
-  IK Leg Animation (LegJointAnimationSystem.ts):
-
-    Weaver gait cycle:  Driven by gaitClock (accumulated dt * gaitFreq).
-    gaitFreq is derived from Weaver's relative speed vs. scroll speed.
-    Diagonal alternating phase offset per leg pair for natural gait.
-
-    Two-level solver:
-      Level 1 — Fallback (no base foot data):  Pure trigonometric sine/cosine
-        sweep applied to coxa and tibia rotation.z.
-      Level 2 — Full IK (with base foot data):  Analytic 2-bone IK resolves
-        foot placement in Weaver-local space after world transform inversion.
-        Foot targets are clamped to arena bounds (±15m X, -8 to 38 Y) before
-        being projected back to local space.
-
-    2-Bone IK solver:
-      Input: target local position, coxa length L1, tibia length L2, side sign.
-      Output: coxaZ rotation angle, tibiaZ rotation angle.
-
-        d = length(target_local.xy), clamped to [|L1-L2|+ε, L1+L2-ε]
-        β = acos((L1² + d² - L2²) / (2*L1*d))   [elbow bend angle]
-        γ = acos((L1² + L2² - d²) / (2*L1*L2))  [knee angle]
-        coxaZ  = atan2(-x, y) ± β  (sign by side)
-        tibiaZ = ±(π - γ)
-
-  Body sway (VisualStateDressingSystem.ts):
-    abdomen, cephalothorax, and head nodes undergo idle sway each frame:
-      bodySway = sin(clock * 4.0) * 0.05 * 0.16
-      bodyBob  = cos(clock * 8.0) * 1.5 * 0.008
-    Each part receives a scaled fraction with position and rotation offsets
-    stored in node.metadata.baseX/Y/Z on first execution.
-
-  ─────────────────────────────────────────────────────
-  12h.  Visual State Dressing & Entity Interpolation
-  ─────────────────────────────────────────────────────
-  Files:  src/visual/systems/VisualStateDressingSystem.ts
-          src/visual/systems/EntityInterpolationSystem.ts
-          src/visual/systems/TransformHistorySystem.ts
-
-  VisualStateDressingSystem manages per-frame emissive color updates on all
-  PBR materials. Uses ColorCache (EngineUtils.ts) to avoid re-allocating
-  Color3 objects on hot paths.
-
-  Player emissive states:
-    Default:    (0.1, 0.0, 0.2)  — dim purple.
-    Wall-stick: Lerps toward (0.9+slide_ratio, 0.0, slide_ratio * 0.5) — hot pink.
-    Launching:  (0.95, 0.95, 0.95) — near-white bloom burst.
-    Hit flash:  Emissive forced to (4.0, 4.0, 4.0) for hitFlashTimer duration.
-    Web trap:   Albedo lerped toward near-black; emissive suppressed.
-    Launch trail: trailMesh alpha lerped toward 0.85 during LAUNCHING.
-
-  Weaver emissive states (keyed on VISUAL_JUICE_CONFIG.WEAVER_COLORS):
-    Sweeping:    #121212 (near-black)
-    Dash prep:   #dffe00 (yellow — telegraph signal)
-    Dash thrust: #ff007f (magenta)
-    Recovering:  #ff007f
-    Ascending:   #ff007f
-    Defeated:    #000000
-
-  Weaver eye material ("weaverEyeMat") and leg material ("legMat") receive
-  separate scale overrides — eyes glow pure red at full intensity; legs at 0.24×.
-
-  EntityInterpolationSystem.ts reads prev*/current transform pairs from
-  TransformComponent and applies alpha-weighted interpolation to all
-  Babylon TransformNode positions/scales each render frame.
-
-  TransformHistorySystem.ts copies current to prev each update tick.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  13.  JUICE, IMPACT DEFORMATION & SHATTER
-═══════════════════════════════════════════════════════════════════════════════════
-
-  13.1  Spring-Damper Squash & Stretch
-  ──────────────────────────────────────
-  File:  src/core/utils/EngineUtils.ts  (solveSpringDamper, solveScaleSpring)
-
-  All mesh scale deformations are analytically spring-damper resolved:
-    [value, velocity] = solveSpringDamper(x, x_target, v, dt, K, D)
-
-  Player constants:   K=220.0, D=14.0
-  Weaver constants:   K=120.0, D=22.0
-
-  13.2  Weaver Death Shatter  (WeaverShatterSystem.ts)
-  ──────────────────────────────────────────────────────
-  On WEAVER_DIED: Procedurally shatters the icosphere mesh at runtime.
-
-  20 triangle centroids from icosphere surface → spawns individual tri meshes.
-  8 inner triangular pyramids (4-vertex) from core coordinates.
-
-  Shard physics (integrated manually, no Havok):
-    V_shard = D_outward * V_speed + V_variance
-    V_speed ∈ [5.0, 19.0] m/s.  Air drag D=0.95.  Gravity G_y=-38.4 m/s².
-  Wall bounce: X-velocity reversed on ±15m boundary.
-  Shard-shard separation:
-    P_offset = D_normal * ((R1+R2) - distance) * 0.5
-
-  13.3  Web Splat Shatter  (WebShatterSystem.ts)
-  ────────────────────────────────────────────────
-  On cocoon break: 12 shards (alternating spheres and boxes) recoil from
-  player position with randomized angular velocities (±6.0 rad/s).
-  Scale decays to zero over 1.2 seconds.
-
-  13.4  Particle System  (JuiceSystem.ts + ParticleStrategies.ts)
-  ────────────────────────────────────────────────────────────────
-  Strategies (defined in ParticleStrategies.ts) are plain data objects
-  describing burst behavior for each event type. JuiceSystem.ts interprets
-  them and manages particle lifetime, physics, and mesh pooling.
-
-  Strategy catalog:
-    PLAYER_SPARK_STRATEGY     White sparks on player damage.
-    WEAVER_SPARK_STRATEGY     Hot-pink sparks on Weaver damage.
-    LANDING_DUST_STRATEGY     Yellow-green dust puff on floor landing.
-    WALL_SPARK_STRATEGY       Hot-pink sparks on wall collision.
-    PROJECTILE_SPLAT_STRATEGY White burst on web impact.
-
-  Particle drag: VISUAL_JUICE_CONFIG.PARTICLES.DRAG = 0.92 per frame.
-  Debris physics: mass=3, friction=0.5, restitution=0.2, life=5.0 s,
-  Z-force clamped to 0.01 to maintain near-coplanar motion.
-
-  13.5  Object Pools
-  ────────────────────
-  All dynamic hazards and projectiles use pre-allocated pools to prevent GC.
-
-    Projectiles:        16 (ProjectilePool.ts)
-    Flying health bugs: 2  (HealthBugPool.ts)
-    Spike bugs:         4  (SpikeBugSystem.ts internal)
-    Wall bugs:          2  (WallBugSystem.ts internal)
-
-  All instances created at boot, parked off-screen, and recycled via index.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  14.  ENEMY HAZARD SYSTEMS
-═══════════════════════════════════════════════════════════════════════════════════
-
-  14.1  Wall Bugs  (WallBugSystem.ts)
-  ─────────────────────────────────────
-  Spawned at 80% Weaver HP. Wall bugs crawl vertically on arena walls.
-  Pool size: 2. Base variant: BLUE_STRIPE (0.027, 0.431, 0.749).
-  Damage on player contact: SPIKE_DAMAGE = 1 HP.
-  Knockback: [20.0, 8.0] m/s.
-
-  Gait phase per bug: gaitPhase accumulates dt * gaitFrequency.
-  Leg animation driven by LegJointAnimationSystem (simple sinusoidal, no IK).
-
-  14.2  Spike Bugs  (SpikeBugSystem.ts)
-  ───────────────────────────────────────
-  Spiked variant of WallBug with higher collision radius.
-  Normal collision radius: 2.4 m. Spiked collision radius: 3.4 m.
-  Visual: SPIKE_RED color (0.95, 0.12, 0.12).
-  Damage identical to Wall Bug but collision area is ~41% larger.
-
-  14.3  Health Bugs  (HealthBugSystem.ts + HealthBugPool.ts)
-  ─────────────────────────────────────────────────────────────
-  Spawned at 60% Weaver HP. Fly slowly downward from the upper arena.
-  Pool size: 2.
-
-  When the player contacts a health bug, it ruptures and grants +1 HP recovery
-  (capped at player MAX_INTEGRITY). Publishes HEALTH_BUG_RUPTURED event.
-  SFX: health_bug_rupture.mp3.
-
-  Health bugs can also be destroyed by spiked hazards (HEALTH_BUG_RUPTURED
-  with bySpikes=true payload) — they break without granting HP.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  15.  AUDIO PIPELINE
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Files:  src/gameplay/juice/AudioSystem.ts
-          src/gameplay/juice/ProceduralAmbienceEngine.ts
-
-  15.1  Sound Effect System  (AudioSystem.ts)
-  ─────────────────────────────────────────────
-  All SFX are pre-loaded Tone.js Player instances pointed at /public/sfx/*.mp3.
-  Playback is triggered by subscribing to GameEvents.
-
-  SFX roster:
-    boss_annoyed.mp3            boss_boing.mp3         
-    boss_hit.mp3                boss_hit_spider_sounds.mp3
-    crowd_defeat.mp3            crowd_victory.mp3
-    health_bug_fly_1/2/3.mp3    health_bug_rupture.mp3
-    player_death_rumble.mp3     player_death_slowmo.mp3
-    player_fling.mp3            boss_death.mp3
-    stage1-3_tether_stretch.mp3 stage3_tether_stretch.mp3
-    stuck-in-web-shot_stick-to-surface.mp3
-    tether_ratchet.mp3         touched_spike.mp3
-    web_break.mp3              web_hit_player.mp3
-    web_shot.mp3               web_splat.mp3
-
-  Auditory fatigue mitigation (pitch + gain variance per trigger):
-
-    Detune (cents):  Rate_playback = 2^(Δ_cents / 1200)
-    Δ_cents ∈ ±50 to ±250 cents (random per play).
-    Gain offset:  ±2.5 dB random per play.
-
-  15.2  Procedural Wind Synthesis  (ProceduralAmbienceEngine.ts)
-  ──────────────────────────────────────────────────────────────
-  Generates atmospheric background wind without audio files.
-
-  Web Audio graph:
-
-    [White Noise]
-         ↓
-    [Lowpass Filter 1 — 800 Hz cutoff]
-         ↓
-    [Lowpass Filter 2 — 300 Hz base cutoff]
-         ↓                          ↑ modulated by
-    [Gain]                    [LFO 0.2 Hz × LFO Gain 10]
-         ↓
-    [AudioContext Destination]
-
-  LFO modulates Filter 2 cutoff frequency, creating natural wind gust rhythm.
-  Gain smoothed over 2.0 s on startup via linearRampToValueAtTime.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  16.  UI ARCHITECTURE & REACT–ECS BRIDGE
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Files:  src/ui/hud/
-          src/ui/cursor/
-
-  16.1  Zustand Store Topology
-  ──────────────────────────────
-  File:  src/ui/hud/hudStore.ts
-
-  Four stores maintained:
-
-    usePlayerStore     playerHp, currentState, isWebTrapped, escapeProgress,
-                       escapeRequired, webMass, tetherDamage.
-
-    useWeaverStore     weaverHp, weaverMaxHp, weaverState, weaverHue.
-
-    useOverlayStore    Boot progress (phase, status, logs, loadingProgress),
-                       traversalHint (text/color/opacity), match overlays
-                       (title/color/subtitle), isPaused, awaitingGesture,
-                       wins/losses counters, calibrationStep, publishEvent bridge.
-
-    useInputStore      keysPressed: Record<string, boolean> (for calibration UI).
-
-  All setters include referential equality guards — returns {} if unchanged —
-  preventing unnecessary React renders on high-frequency ECS updates.
-
-  resetAllStores() resets all four stores to initial state; called by
-  GameDirectorSystem on GAME_RESET. wins/losses persist across resets.
-
-  16.2  HudSyncSystem  (ECS → React Bridge)
-  ───────────────────────────────────────────
-  File:  src/ui/hud/HudSyncSystem.ts
-
-  Runs in Phase 6 (RenderSync). Reads ECS component stores each frame and
-  calls Zustand store setters. Only updates that produce actual state changes
-  propagate into React.
-
-  High-frequency exception — tension bar bypass:
-    Rather than route the tension value through Zustand → React → DOM,
-    HudSyncSystem writes the tension bar width, background-color, and
-    box-shadow directly to DOM refs via a custom `silk-tension-render-tick`
-    CustomEvent, avoiding React reconciliation on every frame.
-
-  16.3  HUD Overlay  (HudOverlay.tsx)
-  ─────────────────────────────────────
-  File:  src/ui/hud/HudOverlay.tsx
-
-  React component tree (all animated via Framer Motion + AnimatePresence):
-
-    Boot sequence:   4-step loading screen with phase-locked step icons.
-    Gesture gate:    Locked overlay released on first user interaction.
-    Gameplay HUD:    HP pips (5 hearts), Weaver HP bar, tension bar, traversal hint.
-    Web trap UI:     Cocoon scale indicator + directional struggle prompt.
-    Pause overlay:   Pause state display.
-    End screens:     VICTORY (emerald) / DEFEATED (red) with MenuButton options
-                     (Replay / Clear Data), animated stagger reveal.
-    Win/loss ticker: Persistent per-session counter.
-    Calibration:     Step 0 — "Stick to Wall" tutorial prompt with animated keycap UI.
-                     Step 1 — fling instruction displayed on first successful stick.
-
-  Custom cursor system (src/ui/cursor/):
-    CursorLayer.tsx provides a canvas-based software cursor.
-    useCursorStore.ts (Zustand) tracks cursor type.
-    CursorVariants.ts defines cursor appearance per interaction state.
-
-  Error boundary (ErrorBoundary.tsx) wraps HudOverlay to prevent HUD crashes
-  from propagating to the Babylon.js engine.
-
-  16.4  Tutorial System  (TutorialSystem.ts)
-  ─────────────────────────────────────────────
-  Tracks wall-stick calibration. Two steps:
-    Step 0:  Player successfully sticks to a wall with tension ≥ 0.555.
-             Publishes UI_CALIBRATION_STEP_CHANGED {step: 1} + UI_SFX_DING.
-    Step 1:  Displayed after step 0 success. Not yet gated by an additional action.
-
-  Resets to step 0 on GAME_RESET.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  17.  EVENT SYSTEM & COMMAND BUS
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Files:  src/core/events/EventBroker.ts
-          src/core/events/GameEvents.ts
-          src/core/commands/CommandBus.ts
-          src/core/utils/EngineUtils.ts  (SubscriptionTracker)
-
-  17.1  Event Broker
-  ──────────────────
-  Typed publish/subscribe model. All events are defined in GameEvent enum with
-  corresponding GameEventMap interface for payload type safety.
-
-  Full event catalog:
-
-    Lifecycle:         GAME_INITIALIZED, GAME_BOOT_PROGRESS, GAME_STARTED,
-                       USER_GESTURE_REGISTERED, GAME_OVER, GAME_WIN, GAME_RESET,
-                       GAME_PAUSED.
-
-    Player:            PLAYER_HEALTH_CHANGED, PLAYER_DAMAGED, PLAYER_DIED,
-                       PLAYER_STATE_CHANGE, PLAYER_LANDED, PLAYER_WALL_HIT.
-
-    Tether:            TETHER_TENSION_CHANGE, TETHER_LENGTH_CHANGE.
-
-    Weaver:            WEAVER_STATE_CHANGE, WEAVER_DAMAGED, WEAVER_HEALTH_CHANGED,
-                       WEAVER_DIED, WEAVER_SHOOT, WEAVER_WALL_HIT, WEAVER_BOUNCED.
-
-    Projectile:        PROJECTILE_IMPACT.
-
-    Camera:            CAMERA_SHAKE_TRIGGERED.
-
-    Input:             PLAYER_INPUT_KEY_STATE_CHANGED.
-
-    Hazards:           HEALTH_BUG_RUPTURED.
-
-    UI:                UI_CALIBRATION_STEP_CHANGED, UI_SFX_TICK, UI_SFX_CONFIRM,
-                       UI_SFX_REVEAL, UI_SFX_DING.
-
-  EventTrafficTracker.ts provides optional per-event frequency monitoring
-  (debug/profiling use only).
-
-  17.2  SubscriptionTracker
-  ──────────────────────────
-  Utility class (EngineUtils.ts) that accumulates subscription unsubscribe
-  callbacks and releases them all in a single tracker.clear() call.
-  Used in every system that subscribes to events to ensure leak-free disposal.
-
-  17.3  Command Bus  (CommandBus.ts)
-  ────────────────────────────────────
-  Separate channel for imperative one-way commands (e.g. PhysicsCommands.ts).
-  Used where a system needs to issue a side-effecting operation (like applying
-  an impulse to a physics body) without routing through the event pub/sub graph.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  18.  DEPLOYMENT PIPELINE
-═══════════════════════════════════════════════════════════════════════════════════
-
-  File:  .github/workflows/deploy.yml
-
-  Trigger: push to `main` or `master` branch.
-
-  Steps:
-    1. Checkout repository.
-    2. Setup Node 20 with npm cache.
-    3. `npm ci` — clean install.
-    4. `npm run build` — Vite production build → /dist.
-    5. Configure GitHub Pages artifact.
-    6. Upload /dist as Pages artifact.
-    7. Deploy to GitHub Pages (id-token write permission).
-    8. Setup Butler (remarkablegames/setup-butler@v3).
-    9. `butler push dist stevencasteel/silk:html5`
-       Deploys to itch.io via BUTLER_API_KEY secret.
-
-  Both deployment targets receive the same /dist build artifact simultaneously.
-  Vite base path should be configured correctly for GitHub Pages subdirectory
-  routing if needed.
-
-
-═══════════════════════════════════════════════════════════════════════════════════
-  19.  DEBUG & DEVELOPMENT UTILITIES
-═══════════════════════════════════════════════════════════════════════════════════
-
-  Profiler  (src/core/diagnostics/Profiler.ts + IProfiler.ts)
-    Per-system timing measurement. Wraps system update() calls with
-    performance.now() brackets. Used to identify frame time hotspots.
-
-  PauseHandler  (src/core/engine/PauseHandler.ts)
-    Responds to GAME_PAUSED events and the Page Visibility API (tab blur).
-    Publishes GAME_PAUSED {isPaused: true/false} to pause/resume the game loop.
-
-  ProfilePersistenceSystem  (src/core/systems/ProfilePersistenceSystem.ts)
-    On match end, writes altitude, kill count, and time-to-kill to localStorage.
-    Visible on the end screen.
-
-  Runtime debug console API (exposed on window by GameDirectorSystem.init()):
-    window.silkSetWallBugsAllowed(boolean)    — enable/disable wall bug spawns.
-    window.silkSetHealthBugsAllowed(boolean)  — enable/disable health bug spawns.
-
-  Cheat key (K): Instantly kills the Weaver during active play for testing.
-
-  Source context script:
-    scripts/create_source_context.js / .command
-    Generates /docs/silk_source_code.txt — a compiled single-file codebase
-    context for AI-assisted development sessions. Also produces
-    /public/source_code_manifest.json for manifest tracking.
-
-  AI_INSTRUCTIONS.txt  (docs/AI_INSTRUCTIONS.txt)
-    Terminal workflow conventions for AI-assisted development including:
-    heredoc quoting rules, ESM-only Node scripts, surgical patch scripts,
-    Zsh shell escaping rules, TypeScript strict compliance requirements,
-    and step-by-step phase-based workflow protocols.
-
-───────────────────────────────────────────────────────────────────────────────────
-  End of Document — Project Silk Systems Architecture v6.0
-───────────────────────────────────────────────────────────────────────────────────
+===========================================================================
+  SILK // SYSTEMS ARCHITECTURE                                 Version 3.0
+===========================================================================
+
+1. THE IDEA
+-----------
+One line, one verb. She holds your thread and climbs; clinging to a wall
+stretches it; letting go sends you along it. Every system hangs off that, and
+so does the story: she will not let go of you, and at the end you are asked
+whether you will let go of her.
+
+  - The thread is the charge meter (slack, taut, full) in colour and in pitch.
+  - Eight floors, eight legs. Each floor is a landing (rest), a climb and a duel
+    (Sim.phase). The legs are the only progress bar there is.
+
+  CLIMB. She is out of sight above, so a release carries you up the shaft
+  (state "soar"). Your screen height is capped and the shaft takes the rest of
+  the speed. She aims for the gaps in the beams, so the line itself shows the
+  way; the skill is waiting until it is clear.
+        beam     fixed, with a gap of three columns or more
+        slide    the same on a runner, from wall to wall
+        cocoon   one of twenty-four siblings; touch to free, mends a strand
+
+  DUEL. Her attacks are four answers to "do I let go now?"
+        spit   yes, first      (a taut hit while she aims staggers her;
+                                too late and you are wrapped and reeled in)
+        drop   not here        (leap clear, then punish her at the bottom)
+        yank   no              (hold on, and her own pull staggers her)
+        weave  yes, or wait    (she is open while she strings the shaft; after
+                                that there is one gap, or tear through at a cost)
+  Each floor has an opening deck and a second one from when the leg is half gone.
+
+  WHAT LIVES THERE asks the same question in smaller ways:
+        brood    hangs on threads. A taut line cuts it.
+        thorn    crawls down a wall and owns that stretch of it. Leap, or let go.
+        lantern  a hold in mid-air. It sinks under you, so the line fills about
+                 twice as fast; kick off a taut line and it bursts and mends a
+                 strand. Higher up it is armoured down one side.
+        slime    does not hurt, it holds. A shot that hits you wraps you, and
+                 she reels you in until you wriggle free. A patch on a wall
+                 glues you there: your grip cannot slip, and the line stretches
+                 past full. Spikes and brood take the slime, not a strand.
+
+  GROWING. A silkworm moults. Three landings shed a skin (larva.instar), and
+  each finds one more use for the two buttons:
+        1 teeth       hold a direction as you hit her; let go before her claws
+        2 thread      tap the same way twice in the air to cross to that wall
+        3 clear skin  hold a full line and it goes on filling, until it slips
+
+  ENDINGS. The last leg gone, she hangs from you. Take hold, then let go; or
+  hold on for KEEP seconds and never let go at all.
+
+Colour carries meaning and nothing else gets to use it (render/palette.ts):
+ink is her and the shaft, bone is silk, gold is an opening, red will hurt you.
+
+
+THE STORY (src/story.ts holds every word)
+  She was small once and somebody held her thread. Silk moths live about six
+  days and never come back from the light, so she stopped letting anyone go.
+  Two voices speak: hers, and the plain gold words that teach the game. For
+  seven floors they agree. At the top they do not.
+  What is in each doorway tells the rest without words.
+
+
+2. LAYOUT
+---------
+  src/sim/       The whole game. No DOM, no rendering, no wall clock.
+    floors.ts      the eight floors, drawn as text, and the pace of each
+    tuning.ts      every other number that shapes the feel
+    sim.ts         class Sim: step(dir), drain() -> events
+    types.ts       state and event shapes
+    bot.ts         scripted players of five skill levels
+    rng.ts         seeded random numbers
+  src/render/    Turns a Sim into a picture. Never writes to it.
+    gl.ts          context, programs, targets, textures
+    stage.ts       lit relief layers, light shafts, bloom, grade
+    painter.ts     paints the shaft into height / albedo / light maps
+    dress.ts       what each floor of the hotel is made of
+    hotel.ts       which floors are painted, and when: always the next one early
+    landing.ts     the room behind each doorway
+    hazards.ts     beams, slides, webs and the lift
+    ending.ts      both of them
+    shapes.ts      instanced signed-distance capsules: everything alive
+    weaverRig.ts   how she acts and how she is drawn
+    weaverLegs.ts  how she climbs: holds, gait, two-bone legs
+    dragline.ts    the line she hangs from
+    larvaRig.ts    the silkworm, its skins, and the slime around it
+    moth.ts        what is in the cocoons, and what you turn into
+    fauna.ts       brood, thorns, lanterns, cocoons, slime on the walls
+    fx.ts          sparks, shell, silk, dust
+    wordmark.ts    the title, written as one continuous thread
+    palette.ts     every colour, and the mood of every floor
+    scene.ts       composition, camera, the line, reactions to events
+  src/story.ts   Every written line in the game
+  src/speech.ts  When each word of a line begins, for the page and the throat
+  src/voice.ts   Sets the lines in the world, beside whoever says them
+  src/throat.ts  Says them, without words
+  src/hints.ts   The few gold words that teach
+  src/score.ts   The music, played live
+  src/synth.ts   Its instruments and mixing desk
+  src/audio.ts   Effects, and which event makes which
+  src/input.ts   Keys, touch halves, gamepad -> -1 | 0 | 1, and the menu's keys
+  src/menu.ts    Floors, options, starting again, credits
+  src/save.ts    What is remembered between visits
+  src/ui.ts      The rest of the words on screen
+  src/main.ts    Loop, pause, checkpoints, endings
+  src/qa.ts      Loaded only with ?qa=1
+
+3. LOOP
+-------
+The simulation always advances in steps of 1/120 s. main.ts accumulates real
+time, runs whole steps, and blends positions between the last two for drawing,
+so the fight is identical at any refresh rate. Hit-stop and slow motion live
+inside the simulation (freeze, slow), which keeps them deterministic too.
+If frames run long, the drawing resolution drops; the simulation does not.
+
+Sim emits events (hit, leg, wind, cut, ...). Rendering, audio and interface
+react to those events and never to each other.
+
+
+4. RENDERING
+------------
+Background to foreground: painted landings, rig of rails and cables, brick
+walls with the hotel rooms behind them, creatures, blurred foreground.
+
+Each painted layer is a pair of textures drawn once with Canvas 2D (height in
+one channel, colour, own light, coverage) and lit in the shader from the sky
+above, from up to four moving lights, and by the red "danger" column that marks
+where she is about to drop.
+
+Creatures are batches of capsules drawn in painter's order in one instanced
+call. The fragment shader finds the surface normal from the signed distance and
+lights it with the same lights as the walls. Nothing uses a mesh or an image.
+
+
+5. THE WEAVER
+-------------
+Why she goes up: she hangs head down from a line fixed to the top of the
+building, and winds herself up it. The line runs down into her spinnerets and
+on to her abdomen, which is the spool. As it turns, she rises.
+
+How she does it: the last pair of legs feeds the line hand over hand. The other
+three pairs brace across the shaft in two sets that take turns. One set is
+planted and hauls while the other lifts, reaches, finds a hold and grips. Both
+are locked to sim.weaver.stride, so the heave you see is the heave that
+stretches your thread and the beat of the music.
+
+What she holds: only things that are there. weaverLegs.ts lists them (the wall,
+the guide rail, the pilaster, the jamb) with the pace each goes past at. A
+planted foot belongs to what it is holding and moves only as that moves. If a
+layer is repainted with its columns elsewhere, change HOLDS to match.
+
+What it costs her: each leg you take is a hold she no longer has. The spool
+does more of the work, she swings more heavily, and less and less silk is left
+on the core. With none left there is nothing to climb with, and she hangs from
+you instead.
+
+
+FAIRNESS IN THE SHAFT
+  - Every climb can be done unhurt while freeing everyone on it. That is a test,
+    not a hope: scripts/routes.ts searches for the way.
+  - She never starts a yank ("hold on") with a thorn about to reach you.
+  - Nothing of hers takes away the gap in her own web: until it has gone by she
+    only aims, which is an opening for you.
+  - Her landing shakes every thorn off the walls; her scream as a leg goes
+    clears the shaft.
+  - A fall costs the climb or the duel, never both, and never anyone you freed.
+
+
+6. SOUND
+--------
+The score is one lullaby in D minor, eight bars long. Each floor has its own
+instruments and its own way of getting it wrong, and only the last morning
+plays it in the major and to the end. It leans on her heaves, so when your
+weight slows her down, it slows down too.
+
+The line is bowed from D3 upward and reaches the octave exactly when it is
+full, so a release can be timed by ear. Each attack has its own warning.
+
+She is voiced by a reed and three formants that sing the vowels of the line on
+the page in its own rhythm. The freed have the same throat, a tenth the size.
+
+
+7. CHANGING THE GAME
+--------------------
+Redraw a map or change a pace in src/sim/floors.ts, or a number in tuning.ts, then:
+
+  npm test                      the rules hold and every climb can be done
+  npm run balance               how each floor goes for five levels of skill
+  node scripts/routes.ts 4      the best way up floor 4, if there is one
+  node scripts/qa/strip.cjs     a film strip of any moment, for judging motion
+
+After touching a shader, also run npm run qa:capture: the type checker and the
+linter cannot see inside one, and a broken shader stops the game from starting.
+
+Healthy numbers: a novice bot falls eight or so times over the whole hotel, a
+practised one twice, an expert hardly ever. Climbs take 15 to 30 seconds, duels
+15 to 40. The floors should get harder in order, more or less.
+
+
+8. DEPLOYMENT
+-------------
+.github/workflows/deploy.yml builds main and publishes dist/ to GitHub Pages
+and itch.io. Asset paths are relative, so the build runs from any folder.

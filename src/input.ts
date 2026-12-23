@@ -1,0 +1,165 @@
+/** Two directions, however you hold them: keys, either half of the screen, or a pad. */
+import type { Dir } from "./sim/types.ts";
+
+const KEYS: Record<string, -1 | 1> = {
+  ArrowLeft: -1, KeyA: -1, KeyQ: -1, ArrowRight: 1, KeyD: 1
+};
+type Step = -1 | 0 | 1;
+/** In the menu there is also up and down. */
+const STEPS: Record<string, readonly [Step, Step]> = {
+  ArrowLeft: [-1, 0], KeyA: [-1, 0], KeyQ: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
+  ArrowUp: [0, -1], KeyW: [0, -1], KeyZ: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1]
+};
+/** Standard pad buttons. */
+const PAD = { A: 0, B: 1, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 } as const;
+
+export class Input {
+  touch = matchMedia("(pointer: coarse)").matches;
+  /** Any deliberate press; used to dismiss cards and unlock sound. */
+  onPress: () => void = () => undefined;
+  onPause: () => void = () => undefined;
+  onMute: () => void = () => undefined;
+  /** While the menu is open: sideways, down. */
+  onStep: (x: Step, y: Step) => void = () => undefined;
+  onConfirm: () => void = () => undefined;
+  onBack: () => void = () => undefined;
+  /** The menu has the controls. */
+  menu = false;
+  private held: { id: string; dir: -1 | 1 }[] = [];
+  private padDir: Dir = 0;
+  private padWas: { a: boolean; b: boolean; s: boolean; x: Step; y: Step } = { a: false, b: false, s: false, x: 0, y: 0 };
+  /** When a direction held in the menu moves again. */
+  private padT = 0;
+  /** The pad being played on, if that is what is being played on. */
+  private pad: Gamepad | null = null;
+  /** A press too short to have been seen by any step still counts for one. */
+  private tap: Dir = 0;
+
+  constructor(surface: HTMLElement) {
+    addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      this.pad = null;
+      if (this.menu) this.menuKey(e);
+      else this.playKey(e);
+    });
+    addEventListener("keyup", (e) => this.lift(e.code));
+    addEventListener("blur", () => this.clear());
+    surface.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (this.menu || e.button > 0) return;
+      this.pad = null;
+      this.touch = e.pointerType !== "mouse";
+      this.press(`p${e.pointerId}`, e.clientX < innerWidth / 2 ? -1 : 1);
+      this.onPress();
+    });
+    surface.addEventListener("pointermove", (e) => {
+      const h = this.held.find((p) => p.id === `p${e.pointerId}`);
+      const dir = e.clientX < innerWidth / 2 ? -1 : 1;
+      if (h && h.dir !== dir) this.press(h.id, dir);
+    });
+    for (const n of ["pointerup", "pointercancel"] as const) addEventListener(n, (e) => this.lift(`p${e.pointerId}`));
+    surface.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+
+  private playKey(e: KeyboardEvent): void {
+    const dir = KEYS[e.code];
+    if (dir) {
+      e.preventDefault();
+      this.touch = false;
+      if (e.repeat) return;
+      this.press(e.code, dir);
+      this.onPress();
+    } else if (e.repeat) return;
+    else if (e.code === "Escape" || e.code === "KeyP") this.onPause();
+    else if (e.code === "KeyM") this.onMute();
+    else if (e.code === "Space" || e.code === "Enter") {
+      // Leave the footer buttons usable from the keyboard.
+      if (e.target instanceof HTMLElement && e.target.closest("a,button")) return;
+      e.preventDefault();
+      this.onPress();
+    }
+  }
+
+  private menuKey(e: KeyboardEvent): void {
+    const step = STEPS[e.code];
+    if (step) {
+      e.preventDefault();
+      this.onStep(...step);
+    } else if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault();
+      if (!e.repeat) this.onConfirm();
+    } else if (e.repeat) return;
+    else if (e.code === "Escape" || e.code === "Backspace" || e.code === "KeyP") {
+      e.preventDefault();
+      this.onBack();
+    } else if (e.code === "KeyM") this.onMute();
+  }
+
+  private press(id: string, dir: -1 | 1): void {
+    this.lift(id);
+    this.held.push({ id, dir });
+    this.tap = dir;
+  }
+  private lift(id: string): void {
+    this.held = this.held.filter((h) => h.id !== id);
+  }
+  clear(): void {
+    this.held = [];
+    this.tap = 0;
+  }
+
+  /** The most recent press wins, so you can roll from one side to the other. */
+  get dir(): Dir {
+    return this.held[this.held.length - 1]?.dir ?? this.padDir;
+  }
+  /** The direction for the next step of the game. */
+  take(): Dir {
+    const t = this.tap;
+    this.tap = 0;
+    return this.dir || t;
+  }
+
+  poll(): void {
+    const now = { a: false, b: false, s: false, x: 0 as Step, y: 0 as Step };
+    for (const pad of navigator.getGamepads?.() ?? []) {
+      if (!pad?.connected) continue;
+      const on = (n: number): boolean => pad.buttons[n]?.pressed ?? false;
+      const [ax, ay] = [pad.axes[0] ?? 0, pad.axes[1] ?? 0];
+      const x: Step = ax < -0.4 || on(PAD.LEFT) ? -1 : ax > 0.4 || on(PAD.RIGHT) ? 1 : 0;
+      const y: Step = ay < -0.5 || on(PAD.UP) ? -1 : ay > 0.5 || on(PAD.DOWN) ? 1 : 0;
+      if (x || y || on(PAD.A) || on(PAD.B) || on(PAD.START)) this.pad = pad;
+      now.x ||= x;
+      now.y ||= y;
+      now.a ||= on(PAD.A);
+      now.b ||= on(PAD.B);
+      now.s ||= on(PAD.START);
+    }
+    const was = this.padWas;
+    this.padWas = now;
+    const [a, b, s] = [now.a && !was.a, now.b && !was.b, now.s && !was.s];
+    if (this.menu) {
+      this.padDir = 0;
+      const t = performance.now();
+      const turned = now.x !== was.x || now.y !== was.y;
+      if ((now.x || now.y) && (turned || t > this.padT)) {
+        this.padT = t + (turned ? 380 : 130);
+        // A stick is never pushed quite straight: up and down win.
+        this.onStep(now.y ? 0 : now.x, now.y);
+      }
+      if (a) this.onConfirm();
+      else if (b || s) this.onBack();
+      return;
+    }
+    const pushed = now.x !== 0 && was.x !== now.x;
+    this.padDir = now.x;
+    if (s) this.onPause();
+    else if (a || b || pushed) this.onPress();
+  }
+
+  /** Felt through a pad, if you are holding one that can. */
+  rumble(strong: number, weak: number, ms: number): void {
+    const motor = this.pad?.vibrationActuator;
+    if (!motor) return;
+    void motor.playEffect("dual-rumble", { startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => undefined);
+  }
+}

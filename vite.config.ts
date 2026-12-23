@@ -1,36 +1,12 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-import path from 'path'
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // Relative paths, so the same build runs on GitHub Pages and inside itch.io's iframe.
   base: "./",
-  resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
-  },
   server: {
     port: 5114,
     strictPort: true,
-  },
-  build: {
-    chunkSizeWarningLimit: 12000,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('@babylonjs/core')) {
-            return 'babylon-core';
-          }
-          if (id.includes('@babylonjs/havok')) {
-            return 'babylon-havok';
-          }
-          if (id.includes('node_modules')) {
-            return 'vendor';
-          }
-        }
-      }
-    }
+    // QA_NO_HMR=1 keeps headless capture runs stable while files change underneath them.
+    hmr: process.env.QA_NO_HMR ? false : undefined
   }
-})
+});
