@@ -2,7 +2,9 @@
 import type { Job } from "../../../shared/job.ts";
 import type { Relief } from "../../engine/relief.ts";
 import { decorOf } from "../floors/index.ts";
-import { parcel } from "../paint/ornaments.ts";
+import type { Guest } from "../paint/guests.ts";
+import { parcel } from "../paint/guests.ts";
+import { bake } from "../paint/bake.ts";
 import { Pad } from "../paint/pad.ts";
 import { cobweb, strand } from "../paint/surfaces.ts";
 
@@ -15,7 +17,7 @@ const CLEAR = 21;
 /** Rails and cables of the lift itself, and what has been hung from them. */
 export function* paintRails(floor: number, px: number): Job<Relief> {
   const decor = decorOf(floor);
-  const p = new Pad(WIDTH, HEIGHT, px, 23 + floor * 13, { h: 0, a: 0, e: 0 }, false);
+  const p = new Pad(WIDTH, HEIGHT, px, 23 + floor * 13, { h: 0, a: 0, e: 0, t: decor.iron }, false);
   yield;
   const cx = WIDTH / 2;
   for (const s of [-1, 1]) {
@@ -39,17 +41,17 @@ export function* paintRails(floor: number, px: number): Job<Relief> {
   for (let i = 0; i < 2 + Math.round(k * 9); i++) {
     const s = i % 2 ? 1 : -1;
     const y = p.rng.range(2, HEIGHT - CLEAR);
-    strand(p, cx + s * 8.5, y, cx - s * p.rng.range(-4, 8), y + p.rng.range(-2, 5), p.rng.range(0.4, 1.6), 0.035, 0.42);
+    strand(p, cx + s * 8.5, y, cx - s * p.rng.range(-4, 8), y + p.rng.range(-2, 5), p.rng.range(0.4, 1.6), 0.035, 0.32);
   }
   for (let i = 0; i < 2 + Math.round(k * 3); i++) {
     const s = i % 2 ? 1 : -1;
     cobweb(p, cx + s * 8.4, p.rng.range(1, HEIGHT - CLEAR), p.rng.range(2.4, 3.8), s > 0 ? 1.7 : 0.05, s > 0 ? 3.1 : 1.5, 0.4);
   }
-  if (decor.parcels) for (const [x, y, r] of [[-7, 24, 0.9], [7.2, 30, 0.8], [-6.6, 34, 0.7]] as const) {
+  if (decor.parcels) for (const [x, y, r, who] of [[-7, 24, 0.9, "beetle"], [7.2, 30, 0.8, "moth"], [-6.6, 34, 0.7, "old"]] as const satisfies readonly (readonly [number, number, number, Guest])[]) {
     // Some of them were never lucky enough to be on your way.
     p.line([[cx + x, y - 9], [cx + x, y - r]], 0.035, { h: 0.9, a: 0.7 }, 0.6);
-    parcel(p, cx + x, y, r, 0.42);
+    parcel(p, cx + x, y, r, 0.42, who);
   }
   yield;
-  return yield* p.bake(5);
+  return yield* bake(p, 5);
 }

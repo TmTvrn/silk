@@ -10,11 +10,22 @@ export const SPOOL_LENGTH = 4.8;
 /** Where each pair of legs leaves the body, +y toward her head. */
 export const HIPS: readonly Pair[] = [[0.86, 0.62], [1.12, 0.2], [1.14, -0.3], [0.86, -0.74]];
 
-export const FEMUR = 5.1;
-export const TIBIA = 4.9;
-export const TARSUS = 2.6;
-/** The farthest a foot can be from its hip and still hold on. */
-export const REACH = (FEMUR + TIBIA) * 0.98 + TARSUS * 0.86;
+/** The three long bones of a leg. */
+export interface Bones {
+  femur: number;
+  tibia: number;
+  tarsus: number;
+}
+/** Front to back. The first pair feels the way and is the longest; the third is always the shortest. */
+const BONES: readonly Bones[] = [
+  { femur: 5.3, tibia: 5.0, tarsus: 2.7 },
+  { femur: 5.0, tibia: 4.7, tarsus: 2.5 },
+  { femur: 4.5, tibia: 4.2, tarsus: 2.3 },
+  { femur: 5.1, tibia: 4.9, tarsus: 2.6 }
+];
+export const bonesOf = (i: number): Bones => BONES[pairOf(i)] as Bones;
+/** The farthest a foot can be from its hip and still hold on, by pair. */
+export const REACH: readonly number[] = BONES.map((b) => (b.femur + b.tibia) * 0.975 + b.tarsus * 0.84);
 
 /** x and y, for what is worked out and used at once. */
 export type Pair = readonly [number, number];

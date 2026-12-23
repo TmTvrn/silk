@@ -1,0 +1,61 @@
+/* ── Your life ──────────────────────────────────────────────────────── */
+#strands {
+  position: fixed; top: var(--top); left: max(calc(var(--left) + var(--edge)), calc(var(--wall, 0px) + var(--s1)));
+  display: flex; pointer-events: none; transform-origin: 0 -20px;
+  opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s;
+}
+#strands.on { opacity: 1; visibility: visible; transition-delay: 0s; }
+.strand {
+  width: var(--strand); height: var(--strand-long); overflow: visible; fill: none; stroke-linecap: round; transform-origin: 50% 0;
+  animation: sway calc(3.1s + var(--n) * 0.43s) calc(var(--n) * -1.7s) ease-in-out infinite alternate;
+}
+@keyframes sway { from { transform: rotate(-1.7deg); } to { transform: rotate(1.7deg); } }
+/* A dark line round each, so that they show on a lit wall. They are never as light as what you are told to do. */
+.strand .ply { stroke: #e6dac6; stroke-width: 1.1; paint-order: stroke; }
+.strand .ply, .strand .drop, .strand .frayed { filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 2px #000a); }
+.strand .drop ellipse { fill: #f4e7d0; stroke: #7d705f; stroke-width: 0.5; }
+.strand .drop .wet { fill: #fff; stroke: none; }
+.strand .frayed { stroke: #d9cdb8; stroke-width: 0.8; opacity: 0; }
+.strand .whole { transform-origin: 8px 12px; animation: knit 0.5s calc(var(--n) * 60ms) var(--out) backwards; }
+.strand .drop { transform-origin: 8px 40px; animation: bead-on 0.4s calc(0.36s + var(--n) * 60ms) var(--settle) backwards; }
+@keyframes knit { 0% { transform: scale(0.6, 0); } 70% { transform: scale(1, 1.09); } }
+@keyframes bead-on { from { transform: scale(0); } }
+
+/* Cut: for a moment it is the lightest thing up there. The end of it falls, turning over, and what is left springs up and frays. */
+.strand.cut .whole { animation: none; opacity: 0; transform: translate(3px, 70px) rotate(38deg); transition: transform 0.7s cubic-bezier(0.5, 0, 0.9, 0.7), opacity 0.3s 0.42s; }
+.strand.cut .drop { animation: none; }
+.strand.cut .frayed { opacity: 0.9; transition: opacity 0.12s; }
+.strand.cut > .ply { stroke: #b9ae9c; animation: recoil 0.6s ease-out; }
+@keyframes recoil { 0% { stroke: #fff; stroke-width: 2; } 12% { transform: translateY(-7px); } 40% { transform: translateY(2.5px); } 65% { transform: translateY(-1px); } }
+/* The last of them has to hold all of you. */
+#strands.last .strand:first-child { animation: hum 2.6s ease-in-out infinite; }
+#strands.last .strand:first-child .drop ellipse { fill: #fff; }
+@keyframes hum { 0%, 62%, 100% { transform: none; } 66%, 74%, 82% { transform: rotate(-1.3deg); } 70%, 78%, 86% { transform: rotate(1.3deg); } }
+
+/* ── Those with you on this floor ── */
+#kin {
+  position: fixed; top: calc(var(--top) + var(--strand-long) + var(--s5)); left: max(calc(var(--left) + var(--edge)), calc(var(--wall, 0px) + var(--s1)));
+  display: flex; gap: var(--s3); pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity 0.35s ease-in, transform 0.35s ease-in;
+}
+#kin.on { opacity: 1; transform: none; transition: opacity 0.18s ease-out, transform 0.3s var(--out); }
+#kin .cocoon { width: var(--strand); height: calc(var(--strand) * 10 / 7); filter: drop-shadow(0 0 3px #000c); }
+#kin .now :is(.left, .right) { animation: part 0.55s 0.3s var(--settle) backwards; }
+#kin .now .light { animation: kindle 0.8s 0.3s backwards; }
+
+/* ── A bell-pull for the menu, out of the way of both thumbs ── */
+#handle {
+  /* The tassel is in the middle of what you can press, and it is the tassel that is as far from the edge as your strands are. */
+  position: fixed; top: var(--top); right: calc(var(--right) + var(--edge) - 1rem); width: 3.25rem; height: 3.75rem;
+  opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s;
+}
+#handle.on { opacity: 0.72; visibility: visible; transition-delay: 0s; }
+#handle svg { width: 3.25rem; height: 3.75rem; pointer-events: none; overflow: visible; fill: none; stroke-linecap: round; transform-origin: 26px -30px; transition: transform 0.35s var(--settle); }
+#handle .shadow { stroke: #000b; stroke-width: 4; }
+#handle .cord { stroke: #eadfcd; stroke-width: 1.8; }
+#handle .tassel { stroke: #d9cdb8; stroke-width: 1; }
+#handle .knot { fill: var(--brass); stroke: #14100a; stroke-width: 0.8; }
+#handle:is(:hover, :focus-visible) { opacity: 1; }
+#handle:is(:hover, :focus-visible) svg { transform: translateY(0.25rem); }
+#handle:focus-visible { --brass: var(--gold); }
+#handle:focus-visible :is(.cord, .tassel) { stroke: var(--gold); }
+#handle:active svg { transform: translateY(0.625rem); transition-duration: 0.06s; }

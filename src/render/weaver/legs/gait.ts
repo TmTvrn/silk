@@ -4,134 +4,220 @@
  * She hangs head down from her own line. The last pair works that line hand over
  * hand, feeding the spool; the other three brace across the shaft and haul. Two
  * sets take turns, locked to `sim.weaver.stride`: one is planted and pulling
- * while the other lifts, reaches, feels for a hold and grips. A planted foot
- * belongs to whatever it is holding, and moves only as that moves.
+ * while the other lets go, reaches past, feels for a hold and grips. Within a set
+ * the step runs forward from the back of her, so no two feet ever land together.
+ * A planted foot belongs to whatever it is holding, and moves only as that moves.
  */
-import { clamp, damp, distance, smooth } from "../../../shared/math.ts";
-import { ARENA } from "../../../sim/tuning.ts";
-import { REACH, pairOf, setOf, sideOf } from "../anatomy.ts";
+import { clamp, distance, hash, smooth, wrap } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
+import { pairOf, setOf, sideOf } from "../anatomy.ts";
 import type { Dragline } from "../dragline.ts";
+import { drift, tether, tuck } from "./air.ts";
+import type { Footing } from "./footing.ts";
+import { angleOf } from "./footing.ts";
 import type { Leg } from "./leg.ts";
+import { reachOf, spanOf } from "./leg.ts";
 
 /** What a leg has been asked to do. */
 export type Goal =
-  | { kind: "free"; x: number; y: number; rate: number }
-  /** Grip the side of the shaft, about this far above her middle. */
-  | { kind: "wall"; y: number }
-  /** Grip her own line, about this far above the spinnerets. */
-  | { kind: "rope"; h: number };
+  /** Be here, in the air. `damping` under 1 lets it swing past and come back. */
+  | { kind: "free"; x: number; y: number; rate: number; damping?: number }
+  /** Take hold of whatever there is about here. `within` is how far off it may drift before it has to move. */
+  | { kind: "hold"; x: number; y: number; within: number }
+  /** Grip her own line, about this far above the spinnerets. `slides` if she lets it run through her claws rather than climb it. */
+  | { kind: "rope"; h: number; slides?: boolean };
 
 export interface Stride {
   dt: number;
-  /** Her middle, and how it is moving on screen. */
-  x: number;
-  y: number;
+  footing: Footing;
+  /** How she is moving on screen. */
   vx: number;
   vy: number;
   scroll: number;
   scrollV: number;
   /** Seconds in half a turn of the stride; large when she is not climbing. */
   half: number;
-  /** The set told to reach on this frame, or -1. */
-  turn: number;
+  /** Where the stride was, and is, or -1 when she is not climbing. */
+  from: number;
+  to: number;
   line: Dragline;
+  tipX: number;
   tipY: number;
   /** Tiredness, 0 to 1: she takes longer to find each hold. */
   tired: number;
+  /** Nothing on her mind: a foot may shift for no reason. */
+  idle: boolean;
 }
 
-/**
- * What there is to hold, nearest the wall first: the wall itself, the lift's
- * guide rail, the pilaster, the jamb of the doorway. Each goes past at the pace
- * of the layer it is painted on (hotel.ts). Never the dark of the doorway.
- */
-const HOLDS = [
-  { x: ARENA.HALF_WIDTH - 0.06, pace: 1 },
-  { x: 8.55, pace: 0.86 },
-  { x: 6.5, pace: 0.62 },
-  { x: 4.1, pace: 0.62 }
-] as const;
+/** How long after the back of the set each pair lifts, in turns of the stride. */
+const WAVE = [0.15, 0.075, 0, 0.03] as const;
+const liftsAt = (i: number): number => setOf(i) * 0.5 + (WAVE[pairOf(i)] as number) + hash(i * 3.1) * 0.03;
+/** As near the spinnerets as she will take hold of her line. */
+const ABOVE = 0.8;
+/** Where the parts of a step begin and end: letting go, reaching, feeling about, and the grip. */
+const PEEL = 0.13;
+const THERE = 0.7;
+const SURE = 0.88;
 
-const span = (l: Leg): number => distance(l.x - l.hip[0], l.y - l.hip[1]);
+export const holdY = (l: Leg, scroll: number): number => l.grip.alt - scroll * l.grip.pace;
+const alive = (legHp: readonly number[], i: number): boolean => (legHp[i] as number) > 0;
 
-function beginStep(l: Leg, i: number, g: Goal, c: Stride): void {
+/** The angle of the leg in front of this one or behind it, or past anything if there is none. */
+function neighbour(legs: readonly Leg[], legHp: readonly number[], i: number, step: -1 | 1, scroll: number): number {
+  const base = i < 4 ? 0 : 4;
+  for (let q = pairOf(i) + step; q >= 0 && q < 3; q += step) {
+    if (!alive(legHp, base + q)) continue;
+    const l = legs[base + q] as Leg;
+    if (l.state === "free") continue;
+    return angleOf(sideOf(i), l.grip.x - l.hip[0], holdY(l, scroll) - l.hip[1]);
+  }
+  return step * 9;
+}
+
+/** Sets out for a new hold. Returns false if there is nothing there to be had. */
+function beginStep(legs: readonly Leg[], legHp: readonly number[], i: number, g: Goal, c: Stride): boolean {
+  const l = legs[i] as Leg;
   const fresh = l.state === "free";
   const moving = c.half < 5;
+  const time = fresh ? 0.17 + pairOf(i) * 0.045 : moving ? clamp(c.half * (0.72 + 0.14 * c.tired), 0.07, 0.46) : 0.34 + 0.2 * c.tired;
+  const stance = moving ? 2 * c.half - time : 0;
+  // She does not plan on going on falling.
+  const fast = moving ? 26 : 3;
+  const vy = clamp(c.vy, -fast, fast);
+  if (!fresh) {
+    Object.assign(l.left, l.grip);
+    l.peel = l.rope ? 0 : 1;
+  }
+  if (g.kind === "rope") {
+    const y = c.tipY + g.h + vy * time * 0.8 + clamp((c.scrollV + vy) * stance * 0.5, -1.3, 1.35);
+    Object.assign(l.grip, { x: c.tipX, alt: y + c.scroll + c.scrollV * time, pace: 1, tx: 0, ty: 1 });
+  } else if (g.kind === "hold") {
+    const ahead = time * 0.8;
+    const drift = c.scrollV * (time + stance * 0.92) + vy * stance * 0.5;
+    const found = c.footing.find({
+      hipX: l.hip[0] + c.vx * ahead, hipY: l.hip[1] + vy * ahead, pair: pairOf(i), side: sideOf(i),
+      x: g.x + c.vx * ahead, y: g.y + vy * ahead + drift * 0.42, drift,
+      front: neighbour(legs, legHp, i, -1, c.scroll), back: neighbour(legs, legHp, i, 1, c.scroll)
+    });
+    if (!found) return false;
+    // Nothing better than where it is.
+    if (!fresh && !l.rope && distance(found.x - l.x, found.y - l.y) < 0.7) return false;
+    Object.assign(l.grip, { x: found.x, alt: found.y + c.scroll * found.pace, pace: found.pace, tx: found.tx, ty: found.ty });
+  }
+  l.rope = g.kind === "rope";
   l.fromX = l.x;
   l.fromY = l.y;
-  l.stepTime = fresh ? 0.13 + pairOf(i) * 0.03 : moving ? clamp(c.half * (0.66 + 0.16 * c.tired), 0.07, 0.42) : 0.2;
+  l.stepTime = time;
   l.step = 0;
   l.state = "swing";
-  const s = sideOf(i);
-  const vy = clamp(c.vy, -26, 26);
-  const stance = moving ? 2 * c.half - l.stepTime : 0.2;
+  return true;
+}
+
+/** Whether a planted foot ought to be somewhere else: 0 it is well, 1 it will have to move, 2 it cannot stay. */
+function strayed(l: Leg, i: number, g: Goal, c: Stride): 0 | 1 | 2 {
   if (g.kind === "rope") {
-    l.rope = true;
-    l.pace = 1;
-    l.alt = c.tipY + vy * l.stepTime * 0.8 + g.h + clamp((c.scrollV + vy) * stance * 0.5, -1.3, 1.35) + c.scroll + c.scrollV * l.stepTime;
-    l.toX = c.x;
-  } else if (g.kind === "wall") {
-    l.rope = false;
-    const x = c.x + c.vx * 0.3;
-    for (const h of HOLDS) {
-      let y = g.y + clamp((c.scrollV * h.pace + vy) * stance * 0.5, -3.2, 3.2);
-      const wide = Math.max(0, h.x - s * x - 1.1);
-      // Close to a wall she reaches along it rather than folding up.
-      const want = REACH * 0.64;
-      if (wide < want && Math.abs(g.y) > 2) y += Math.sign(g.y) * Math.max(0, Math.sqrt(want * want - wide * wide) - Math.abs(g.y)) * 0.75;
-      l.pace = h.pace;
-      l.toX = s * h.x;
-      l.alt = c.y + vy * l.stepTime * 0.8 + y + Math.sin(i * 7.3 + c.scroll) * 0.3 + (c.scroll + c.scrollV * l.stepTime) * h.pace;
-      if (distance(wide, y) < REACH * 0.93) break;
-    }
+    const h = l.y - c.tipY;
+    return h < 0.12 || h > g.h + 3.4 ? 2 : 0;
   }
+  const span = spanOf(l) / reachOf(i);
+  if (span > 0.985) return 2;
+  if (g.kind !== "hold") return 0;
+  return span > 0.95 || span < 0.34 || distance(l.x - g.x, l.y - g.y) > g.within ? 1 : 0;
 }
 
 /** Moves one leg. Returns true on the frame its foot takes hold. */
-export function stepLeg(legs: readonly Leg[], alive: readonly number[], i: number, g: Goal, moved: { x: number; y: number }, c: Stride): boolean {
+export function stepLeg(legs: readonly Leg[], legHp: readonly number[], i: number, g: Goal, moved: { x: number; y: number }, c: Stride): boolean {
   const l = legs[i] as Leg;
+  const { dt } = c;
+  l.peel = Math.max(0, l.peel - dt * 5);
   if (g.kind === "free") {
-    // A foot in the air travels with her, then finds its place.
-    const k = damp(g.rate, c.dt);
-    const cx = l.x + moved.x;
-    const cy = l.y + moved.y;
-    l.x = cx + (g.x - cx) * k;
-    l.y = cy + (g.y - cy) * k;
-    l.state = "free";
-    l.load += (0 - l.load) * Math.min(1, c.dt * 12);
+    drift(l, i, g.x, g.y, g.rate, g.damping ?? 0.75, moved, dt);
     return false;
   }
-  if (l.state === "free" || l.rope !== (g.kind === "rope")) beginStep(l, i, g, c);
-  if (l.state === "plant") {
-    l.y = l.alt - c.scroll * l.pace;
-    const h = l.y - c.tipY;
-    if (l.rope) l.x = c.line.at(h).x;
-    l.load += (1 - l.load) * Math.min(1, c.dt * 14);
-    const far = span(l);
-    const astray = l.rope ? h < 0.12 || h > 4.8 : far > REACH || Math.abs(l.y - c.y - (g.kind === "wall" ? g.y : 0)) > 6.4;
-    const p = pairOf(i);
-    const b = i < 4 ? 0 : 4;
-    // Neighbours take turns, unless this one cannot wait.
-    const busy = [p - 1, p + 1].some((q) => q >= 0 && q < 4 && (alive[b + q] as number) > 0 && (legs[b + q] as Leg).state === "swing");
-    if (c.turn !== setOf(i) && !(astray && (!busy || l.rope || far > REACH * 1.05))) return false;
-    beginStep(l, i, g, c);
+  if (l.state === "free" || l.rope !== (g.kind === "rope")) {
+    if (!beginStep(legs, legHp, i, g, c)) {
+      tuck(l, i, moved, dt);
+      return false;
+    }
   }
-  // Lift, reach past it, feel, grip.
-  l.step = Math.min(1, l.step + c.dt / l.stepTime);
-  l.load += (0 - l.load) * Math.min(1, c.dt * 16);
-  l.fromX += moved.x * 0.5;
-  l.fromY += moved.y * 0.5;
-  const ty = l.alt - c.scroll * l.pace;
-  if (l.rope) l.toX = c.line.at(ty - c.tipY).x;
+  if (l.state === "plant" && !stand(legs, legHp, i, g, c)) return false;
+  if (l.state !== "swing") {
+    tuck(l, i, moved, dt);
+    return false;
+  }
+  return swing(l, i, moved, c);
+}
+
+/** Holds on, until it is this foot's turn. Returns true when it lets go. */
+function stand(legs: readonly Leg[], legHp: readonly number[], i: number, g: Goal, c: Stride): boolean {
+  const l = legs[i] as Leg;
+  const { dt } = c;
+  const slides = g.kind === "rope" && g.slides === true;
+  if (slides) l.grip.alt = Spring.from(l.grip.alt - c.scroll).to(c.tipY + g.h, dt, 9) + c.scroll;
+  l.x = l.grip.x;
+  l.y = holdY(l, c.scroll);
+  if (l.rope) l.x = c.line.at(l.y - c.tipY).x;
+  l.load += (1 - l.load) * Math.min(1, dt * 14);
+  l.give.to(0.35 * l.load, dt, 26, 0.35);
+  const stray = strayed(l, i, g, c);
+  const p = pairOf(i);
+  const b = i < 4 ? 0 : 4;
+  // Neighbours take turns, unless this one cannot wait.
+  const busy = [p - 1, p + 1].some((q) => q >= 0 && q < 4 && alive(legHp, b + q) && (legs[b + q] as Leg).state === "swing");
+  const turn = !slides && c.to >= 0 && wrap(liftsAt(i) - c.from, 1) < wrap(c.to - c.from, 1);
+  l.restless -= dt;
+  const bored = c.idle && l.restless < 0 && !busy && !l.rope;
+  if (!turn && !bored && stray < 2 && !(stray === 1 && !busy)) {
+    tether(l, i);
+    return false;
+  }
+  if (bored) l.restless = 4 + Math.random() * 7;
+  if (!beginStep(legs, legHp, i, g, c)) l.state = stray === 2 ? "free" : "plant";
+  return l.state !== "plant";
+}
+
+/** Let go, reach past it, feel for it, grip. */
+function swing(l: Leg, i: number, moved: { x: number; y: number }, c: Stride): boolean {
   const s = sideOf(i);
-  const k = smooth(Math.min(1, l.step / 0.74));
-  const off = Math.sin(Math.min(1, l.step / 0.8) * Math.PI);
-  const feel = l.step > 0.7 && l.step < 1 ? Math.abs(Math.sin((l.step - 0.7) * 21)) * 0.3 * (1 - (l.step - 0.7) / 0.3) : 0;
-  l.x = l.fromX + (l.toX - l.fromX) * k + (l.rope ? s * (off * 1.5 + feel) : -s * (off * 1.7 + feel));
-  l.y = l.fromY + (ty - l.fromY) * k + off * 0.35 + Math.sin(k * Math.PI * 0.5) * 0.4 * (1 - l.step);
-  if (l.step < 1) return false;
+  l.step = Math.min(1, l.step + c.dt / l.stepTime);
+  l.load += (0 - l.load) * Math.min(1, c.dt * 20);
+  l.give.to(0, c.dt, 20, 0.7);
+  const { step } = l;
+  l.fromX += moved.x * Math.min(1, step * 2.5);
+  l.fromY += moved.y * Math.min(1, step * 2.5);
+  if (l.rope) l.grip.alt = Math.max(l.grip.alt, c.tipY + ABOVE + c.scroll);
+  const ty = holdY(l, c.scroll);
+  const tx = l.rope ? c.line.at(ty - c.tipY).x : l.grip.x;
+  const x = l.x;
+  const y = l.y;
+  // It sticks for a moment, and then comes away all at once.
+  const reach = clamp((step - PEEL) / (THERE - PEEL), 0, 1);
+  const k = 0.04 * Math.min(1, step / PEEL) + 0.96 * smooth(reach);
+  const dx = tx - l.fromX;
+  const dy = ty - l.fromY;
+  const d = distance(dx, dy) || 1;
+  // Always round the outside of her, and higher the farther it has to go.
+  const high = Math.sin(Math.PI * Math.pow(reach, 0.8)) * (0.75 + 0.17 * d);
+  const o = l.rope ? s : dx * -s > 0 ? -s : s;
+  const nx = l.rope ? s * 0.95 : (-dy / d) * o * 0.8 - s * 0.45;
+  const ny = l.rope ? 0.3 : (dx / d) * o * 0.8 + 0.35;
+  // Two small taps, further off each time she is tired, before she trusts it.
+  const feel = step > THERE && step < SURE ? (step - THERE) / (SURE - THERE) : 0;
+  const tap = Math.abs(Math.sin(feel * Math.PI * 2)) * (0.42 + 0.3 * c.tired);
+  const stray = Math.sin(feel * Math.PI) * (0.35 + 0.5 * c.tired) * (hash(i + Math.floor(l.grip.alt * 3)) > 0.5 ? 1 : -1);
+  const off = l.rope ? s : -s;
+  l.x = l.fromX + dx * k + nx * high + tap * off * Math.abs(l.grip.ty) + stray * l.grip.tx;
+  l.y = l.fromY + dy * k + ny * high + tap * Math.abs(l.grip.tx) + stray * l.grip.ty;
+  tether(l, i);
+  if (c.dt > 0) {
+    l.vx = (l.x - x) / c.dt;
+    l.vy = (l.y - y) / c.dt;
+  }
+  if (step < 1) return false;
   l.state = "plant";
-  l.x = l.toX;
+  l.x = tx;
   l.y = ty;
+  l.give.speed = 9;
+  tether(l, i);
   return true;
 }

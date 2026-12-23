@@ -1,0 +1,32 @@
+/* ── Hers, and theirs ───────────────────────────────────────────────── */
+#voices { position: fixed; inset: 0; pointer-events: none; }
+#voices p { position: absolute; top: 0; left: 0; }
+.hers { font-family: var(--hers); font-style: italic; font-weight: 400; letter-spacing: 0; }
+#voices .hers {
+  width: max-content; max-width: min(17em, calc(100% - var(--left) - var(--right) - 2 * var(--edge)));
+  font-size: var(--t5); line-height: 1.14; text-align: center;
+  color: var(--pale); text-shadow: var(--shade); transition: opacity 0.4s 0.25s;
+}
+/* The thread goes behind what she says, not through it. */
+#voices .hers::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1) calc(var(--s9) * -1.5); background: var(--dusk); transition: opacity 0.4s; animation: arrive 0.5s backwards; --from: 0; }
+#voices .left { text-align: right; }
+#voices .right { text-align: left; }
+.phrase { display: block; text-wrap: balance; }
+.phrase + .phrase { margin-top: 0.06em; }
+#voices.end .hers { font-size: var(--t6); }
+@media (max-height: 479px) {
+  #voices .hers:is(.left, .right) { font-size: var(--t4); }
+}
+/* A word at a time, like breath on a window; and gone the same way, in the order they came. */
+.said { opacity: 0; filter: blur(5px); transition: opacity 0.3s ease-out, filter 0.36s ease-out; }
+.said.on { opacity: 1; filter: none; }
+#voices .gone::before { opacity: 0; }
+#voices .gone { opacity: 0; }
+#voices .gone .said { opacity: 0; filter: blur(6px); transition-delay: calc(var(--n) * 28ms); }
+/* The freed. The same old hand, because it is somebody speaking; but small, and only once. */
+#voices .freed {
+  width: max-content; max-width: calc(100% - var(--left) - var(--right) - 2 * var(--edge)); text-align: center; text-wrap: balance;
+  font: italic 400 var(--t4)/1.2 var(--hers); letter-spacing: 0.01em;
+  color: var(--pale); text-shadow: var(--shade); opacity: 0;
+}
+#voices .freed::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s7) * -1) calc(var(--s8) * -1); background: var(--dusk); }

@@ -18,7 +18,10 @@ export const CHALK: Rgb = [0.6, 0.6, 0.62];
 export function dustFootfalls(footfalls: Footfall[], particles: Particles, camera: Camera): void {
   for (const f of footfalls) {
     if (Math.abs(f.x) <= ARENA.HALF_WIDTH - 0.5) continue;
-    particles.spray("dust", f.hard ? 5 : 1, f.x, f.y, -Math.sign(f.x), 0, { spread: 1, speed: [0.5, f.hard ? 6 : 2], life: 0.6, size: f.hard ? 1.2 : 0.6, colour: MORTAR, gravity: 0 });
+    // Pressed out from under the claw, along the wall.
+    for (const o of f.hard ? [-1, 1] : [-1]) {
+      particles.spray("dust", f.hard ? 2 : 1, f.x, f.y + o * 0.2, -Math.sign(f.x) * 0.5, o, { spread: 0.35, speed: [1, f.hard ? 7 : 2.5], life: 0.6, size: f.hard ? 0.9 : 0.5, colour: MORTAR, gravity: -1, drag: 4 });
+    }
     if (f.hard) camera.shake(0.12);
   }
   footfalls.length = 0;
@@ -28,8 +31,10 @@ export function dustFootfalls(footfalls: Footfall[], particles: Particles, camer
 export function grindLift(lift: Lift | null, particles: Particles, floor: number, warm: Rgb, dt: number): void {
   if (!lift || Math.random() >= dt * (lift.speed > 0.5 ? 26 : 5)) return;
   const o = Math.random() < 0.5 ? -1 : 1;
+  // Lit by the floor, but never so warm that it could be a lamp.
+  const dust = mix3([0, 0, 0], mix3(warm, MORTAR, 0.7), 0.6);
   particles.spray("spark", 3, o * 9.7, lift.y - 1, -o * 0.5, 1, { spread: 0.5, speed: [9, 30], life: 0.8, size: 0.06, colour: mix3(GOLD, PALE, 0.3), gravity: -16, drag: 0.6 });
-  particles.spray("dust", 1, o * 9, Math.max(lift.y, floor), -o * 0.2, 1, { spread: 0.5, speed: [3, 11], life: 1.8, size: 1.7, colour: warm, gravity: 3, drag: 0.8 });
+  particles.spray("dust", 1, o * 9, Math.max(lift.y, floor), -o * 0.2, 1, { spread: 0.5, speed: [3, 11], life: 1.8, size: 1.7, colour: dust, gravity: 3, drag: 0.8 });
 }
 
 /** Dust in the light, drifting past as she climbs, and drawn out into streaks when it goes by fast. */

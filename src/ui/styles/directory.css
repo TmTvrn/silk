@@ -1,0 +1,71 @@
+/* ── Which floor ────────────────────────────────────────────────────── */
+#menu .list:has(.board) { flex: 1 1 auto; margin-block: 0; }
+#menu .board { flex: 1 0 auto; max-height: 30rem; margin-block: auto; display: grid; grid-auto-rows: minmax(var(--thumb), 1fr); }
+/* A name on the left; and on the right the three who sleep there, one under another all the way down. */
+#menu .board .floor {
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0 var(--s4); padding: 0 var(--s5) 0 var(--s6); white-space: nowrap; font-size: var(--t3);
+  box-shadow: 0 1px 0 #000, 0 2px 0 #ffffff0f;
+}
+#menu .board .floor:last-child { box-shadow: none; }
+#menu .floor :is(.name, .time) { padding-top: var(--s2); }
+#menu .floor .name { justify-self: start; }
+#menu .floor .time { font-size: var(--t2); color: var(--dim); font-variant-numeric: tabular-nums; }
+
+/* The button is the lamp: it comes on as you reach it, and goes out slowly. */
+.push {
+  position: relative; display: grid; place-items: center; width: 2.125rem; height: 2.125rem; border-radius: 50%; border: 0.15625rem solid transparent;
+  background: radial-gradient(circle at 50% 30%, #2b343a, #0a0d10 72%) padding-box, linear-gradient(155deg, #dccfae, #7d6f55 42%, #2a2318 80%) border-box;
+  box-shadow: 0 2px 4px #000c, 0 0 0 1px #0c0a07;
+}
+.push::before, .push::after { content: ""; position: absolute; border-radius: 50%; opacity: 0; transition: opacity 0.9s; }
+.push::before { inset: 0; background: radial-gradient(circle at 50% 40%, #ffe9c4, #f0aa5a 55%, #8a4f1c); }
+.push::after { inset: -0.875rem; background: radial-gradient(closest-side, #ffbf7352, transparent); }
+.emblem { position: relative; width: 1.25rem; height: 1.25rem; fill: none; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.emblem .cut { stroke: #d8ccb6; transition: stroke 0.7s; }
+.emblem .lip { stroke: #0009; }
+#menu .floor:focus .push::before, #menu .floor:focus .push::after { opacity: 1; transition-duration: 0.09s; }
+#menu .floor:focus .cut { stroke: #2b1606; transition-duration: 0.09s; }
+#menu .floor:focus .lip { stroke: #fff3; }
+#menu .floor:active .push { transform: scale(0.94); }
+#menu .floor:disabled { opacity: 1; }
+#menu .floor:disabled .push { filter: brightness(0.62) saturate(0.6); }
+#menu .floor:disabled .cut { stroke: #6b6b68; opacity: 0.5; }
+/* Nobody has cleaned the brass up there. */
+#menu .floor:disabled .name { width: 5.75rem; height: 1.5px; padding: 0; background: repeating-linear-gradient(90deg, #5d594f 0 2px, transparent 2px 9px); }
+
+/* Asleep, or gone home. */
+.guests { display: flex; gap: var(--s3); }
+.cocoon { width: 0.8125rem; height: 1.1875rem; overflow: visible; stroke-linejoin: round; }
+.cocoon path { fill: #1c2226; stroke: #a59c8c; stroke-width: 1; }
+.cocoon .wraps { fill: none; stroke-width: 0.8; }
+.cocoon .light { fill: var(--gold); opacity: 0; }
+.cocoon.free .wraps { display: none; }
+.cocoon.free path { fill: #3a2a17; stroke: #c99b62; }
+.cocoon :is(.left, .right) { transform-origin: 7px 18.6px; }
+.cocoon.free .left { transform: rotate(-19deg); }
+.cocoon.free .right { transform: rotate(19deg); }
+.cocoon.free .light { opacity: 1; }
+#menu .free .left, #menu .free .right { animation: part 0.42s var(--settle) backwards; }
+#menu .free .light { animation: kindle 0.5s ease-out backwards; }
+#menu .free :is(.left, .right, .light) { animation-delay: calc(140ms + var(--n, 0) * 22ms); }
+@keyframes part { from { transform: none; } }
+@keyframes kindle { from { opacity: 0; } 40% { opacity: 1; fill: #fff6e6; } }
+#menu .floor:disabled .cocoon { opacity: 0.32; }
+
+#menu .lying .list:has(.board) { align-self: stretch; }
+@container (min-width: 24rem) {
+  #menu .board .floor { font-size: var(--t4); }
+}
+@container (max-width: 18rem) {
+  #menu .board .floor { font-size: var(--t2); gap: 0 var(--s3); padding: 0 var(--s4) 0 var(--s5); }
+  #menu .board .time { font-size: var(--t1); letter-spacing: 0; }
+  #menu .guests { gap: var(--s2); }
+}
+/* Large letters on a small plate: the name has a line to itself, and the rest goes under it. */
+@container (max-width: 15rem) {
+  #menu .board .floor { grid-template-columns: auto 1fr auto; gap: var(--s1) var(--s3); padding-block: var(--s3); }
+  #menu .board .push { grid-row: 1 / 3; }
+  #menu .board .name { grid-column: 2 / 4; }
+  #menu .board .time { grid-column: 2; }
+  #menu .board .guests { grid-column: 3; }
+}

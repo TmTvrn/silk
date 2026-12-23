@@ -22,7 +22,7 @@ const views = opt("views", "desktop,portrait").split(",");
 
 /** Each moment starts from a fresh game. Conditions run in the page. */
 const SHOTS = {
-  title: (s) => { s.run(90, 0); },
+  title: (s) => { for (let i = 0; i < 24; i++) { s.wait(0.15); s.draw(); } },
   charge: (s) => { s.run(1, 1); until(s, 1, () => s.sim.larva.tension > 0.93); },
   wake: (s) => { s.play((g) => g.weaver.mode === "wake"); s.run(26, 0); },
   ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((f) => [`landing${f}`, `(s) => { s.go(${f}); s.live(3.4, 0); }`])),

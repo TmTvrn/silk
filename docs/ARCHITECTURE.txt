@@ -50,6 +50,7 @@ whether you will let go of her.
   ENDINGS. The last leg gone, she hangs from you. Take hold, then let go; or
   hold on for KEEP seconds and never let go at all.
 
+Where things go, how large and with how much room: docs/DESIGN.md.
 Colour carries meaning and nothing else gets to use it (render/palette.ts):
 ink is her and the shaft, bone is silk, gold is an opening, red will hurt you.
 
@@ -69,7 +70,7 @@ shared. eslint.config.js holds the same list and refuses anything else.
 
   src/sim/       The whole game: no DOM, no picture, no clock.      (nothing)
   src/story/     Every written line, and when each word begins.     (nothing)
-  src/shared/    Small sums, lists and jobs. Knows of no game.      (nothing)
+  src/shared/    Small sums, springs and lists. Knows of no game.   (nothing)
   src/bot/       Players of five skill levels.                      (sim)
   src/render/    Turns a Sim into a picture. Never writes to it.    (sim)
   src/audio/     Turns a Sim into sound.                            (sim story)
@@ -92,9 +93,16 @@ Where to look first:
   render/palette.ts       every colour, and the mood of every floor
   render/engine/          WebGL: programs, layers, capsules, bloom
   render/hotel/floors/    what each floor of the hotel is made of
-  render/hotel/shaft/     the walls, rails, rooms and landings they share
+  render/hotel/shaft/     the walls, rails, doors, dials and landings they share
+  render/hotel/doorways/  the picture behind each lift door
+  render/hotel/rooms/     the rooms either side, in a wide window, and who is in
+  render/hotel/life/      what moves by itself on each floor; little.ts is the
+                          smallest of the staff
   render/hotel/paint/     the brushes
-  render/props/           what lives in the shaft, a file each
+  render/props/           what lives in the shaft: residents.ts runs them all,
+                          with a folder for each kind and its temperament
+  render/tenants/         who lives in the walls: household.ts says who is on
+                          which floor; staff/, guests/ and the traveller/
   render/weaver/          posture, temper, spool, palps, line; legs/ is the climb
   render/larva/           body, face, husk, slime
   render/line/            the thread between you: rope, bow, title
@@ -102,7 +110,7 @@ Where to look first:
 
   audio/cues/             what each event sounds like
   audio/music/            the lullaby; floorStyles.ts is how each floor plays it
-  audio/sounds/           recordings, the bow on your line, the air
+  audio/sounds/           recordings, the bow on your line, the air, the walls
   audio/desk.ts           the mixing desk; instruments.ts is what is plugged in
   audio/voiceSynth.ts     says her lines, without words
 
@@ -110,6 +118,10 @@ Where to look first:
   ui/hints/               the gold words; lessons.ts is what you have learned
   ui/subtitles/           her lines, and those of the freed
   ui/menu/                pages.ts is what is in it, menu.ts how you get about
+  ui/plate/               the brass plate the menu is engraved on
+  ui/marks/               small drawings: emblems, moths, suns, threads
+  ui/styles/              a stylesheet for each part of the page; base.css has the scale
+  ui/window.ts            the shape of the window, for whoever has to ask
 
   app/game.ts             where they all meet
   app/loop.ts             real time in, steps out
@@ -149,14 +161,24 @@ audio/music/floorStyles.ts and its lines in story/story.ts.
 Background to foreground: painted landings, rig of rails and cables, brick
 walls with the hotel rooms behind them, creatures, blurred foreground.
 
-Each painted layer is a pair of textures drawn once with Canvas 2D (height in
-one channel, colour, own light, coverage) and lit in the shader from the sky
-above, from up to four moving lights, and by the red "danger" column that marks
-where she is about to drop.
+Each painted layer is a pair of textures drawn once with Canvas 2D: height,
+value, its own light and coverage in the first, and at half the size what it is
+made of (hue and shine) and how loosely it hangs in the second. Hue never
+changes value, so a floor can be recoloured without losing its shapes. They are
+lit in the shader from the sky above and the air below (render/palette.ts), from
+up to four moving lights, and by the red "danger" column that marks where she
+is about to drop. What moves by itself in the building is drawn among the layers
+with compositor.alive(), in the same light and behind the same air.
 
 Creatures are batches of capsules drawn in painter's order in one instanced
 call. The fragment shader finds the surface normal from the signed distance and
 lights it with the same lights as the walls. Nothing uses a mesh or an image.
+
+The people in the walls are the same capsules, drawn a storey at a time between
+the painted wall and the landings, and seen through the same air as the wall.
+They know nothing the Sim does not tell everyone, and the Sim does not know that
+they are there. A storey of them is made when it comes into view, always the
+same for the same floor, and forgotten when it goes.
 
 
 5. THE WEAVER
@@ -171,15 +193,22 @@ planted and hauls while the other lifts, reaches, finds a hold and grips. Both
 are locked to sim.weaver.stride, so the heave you see is the heave that
 stretches your thread and the beat of the music.
 
-What she holds: only things that are there. render/weaver/legs/gait.ts lists
-them (the wall, the guide rail, the pilaster, the jamb) with the pace each goes
-past at. A planted foot belongs to what it is holding and moves only as that
-moves. If a layer is repainted with its columns elsewhere, change HOLDS to match.
+What she holds: only things that are there. HOLDS in
+render/weaver/legs/holds.ts lists them with the pace each goes past at. A planted
+foot belongs to what it is holding and moves only as that moves. Whoever moves a
+painted column, pipe or ledge must move it there too, or she will stand on air.
 
 What it costs her: each leg you take is a hold she no longer has. The spool
 does more of the work, she swings more heavily, and less and less silk is left
 on the core. With none left there is nothing to climb with, and she hangs from
 you instead.
+
+How she is drawn: with a pen, and nobody else is. render/engine/shaders/pen.ts
+has the nib, the strokes and the stain; carapace.ts, shell.ts and spool.ts next
+to it are what is drawn with them: her body and face, her legs, her silk. Places
+are measured on her, not on the screen, so the strokes go with her as she moves.
+What each drawing needs to know comes from render/weaver/, through carved(),
+drawn() and spool() in shapeBatch.ts.
 
 
 FAIRNESS IN THE SHAFT
@@ -214,7 +243,9 @@ Redraw a map or change a pace in sim/floors.ts, or a number in tuning.ts, then:
   npm test                      the rules hold and every climb can be done
   npm run balance               how each floor goes for five levels of skill
   node scripts/routes.ts 4      the best way up floor 4, if there is one
-  node scripts/qa/strip.js      a film strip of any moment, for judging motion
+  node scripts/qa/strip.js      a film strip of any moment, for judging motion.
+                                --look her --zoom 2 follows her, --gray yes shows
+                                only the values
 
 After touching a shader, also run npm run qa:capture: the type checker and the
 linter cannot see inside one, and a broken shader stops the game from starting.

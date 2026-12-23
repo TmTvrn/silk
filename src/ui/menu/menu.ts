@@ -1,21 +1,23 @@
-import { LOUD } from "../../audio/levels.ts";
-import type { Options, Save } from "../../save/save.ts";
-import { clamp } from "../../shared/math.ts";
+import type { Climb, Options, Save } from "../../save/save.ts";
 import type { Difficulty } from "../../sim/types.ts";
 import { el, node } from "../dom.ts";
+import { refuse } from "../motion.ts";
+import { Plate } from "../plate/plate.ts";
 import type { Page } from "./pages.ts";
-import { PAGES, PARENT } from "./pages.ts";
+import { DEPTH, PAGES, PARENT } from "./pages.ts";
 
 /**
  * Everything that is not the climb: the hotel's board of floors, how you like
  * things, starting again, and who made it. Two directions and a confirm reach
  * all of it; up, down and a pointer are quicker. What is on each page is in
- * pages.ts; this is how you get about.
+ * pages.ts; this is how you get about. What it is written on is in plate/.
  */
 export interface MenuHost {
   save: Save;
   /** Whether a climb is under way behind the menu, rather than the title. */
   playing: () => boolean;
+  /** The climb you are on, or would go on with. */
+  climb: () => Climb;
   ease: () => Difficulty;
   resume: () => void;
   floor: (n: number) => void;
@@ -30,10 +32,12 @@ export interface MenuHost {
 
 export class Menu {
   readonly host: MenuHost;
+  /** What an item with a value does when pushed sideways. */
+  readonly slides = new Map<Element, (d: -1 | 1) => void>();
+  readonly plate: Plate;
   private readonly box = el("menu");
   private page: Page = "main";
-  /** What an item with a value does when pushed sideways. */
-  private readonly slides = new Map<Element, (d: -1 | 1) => void>();
+  private body: HTMLElement = this.box;
   /** Someone with an up and a down has no need of sideways to get about. */
   private four = false;
   /** Where the light was on each page, for coming back to it. */
@@ -43,12 +47,23 @@ export class Menu {
 
   constructor(host: MenuHost) {
     this.host = host;
+    this.plate = new Plate(this.box);
     this.box.addEventListener("pointerdown", (e) => {
+      const at = e.target instanceof Element ? e.target : null;
+      // A door that will not open says so.
+      const shut = at?.closest(".board")?.querySelectorAll<HTMLElement>("button:disabled") ?? [];
+      for (const n of shut) {
+        const { top, bottom } = n.getBoundingClientRect();
+        if (e.clientY >= top && e.clientY < bottom) refuse(n);
+      }
       // A tap on nothing should not take the light away from where it was.
-      if (!(e.target instanceof Element && e.target.closest("a,button"))) e.preventDefault();
+      if (!at?.closest("a,button")) e.preventDefault();
     });
     document.addEventListener("fullscreenchange", () => {
       if (this.open && this.page === "options") this.go("options");
+    });
+    addEventListener("resize", () => {
+      if (this.open) this.plate.fit();
     });
   }
 
@@ -61,13 +76,15 @@ export class Menu {
     this.ending = false;
     this.box.classList.add("on");
     this.box.inert = false;
+    this.plate.fit();
+    this.plate.unroll();
     this.go(page);
   }
   /** After the last card. */
   roll(): void {
+    this.box.classList.add("over");
     this.show("credits");
     this.ending = true;
-    this.box.classList.add("over");
   }
   close(): void {
     this.box.classList.remove("on", "over");
@@ -110,83 +127,29 @@ export class Menu {
   go(page: Page): void {
     const old = document.activeElement;
     if (old instanceof HTMLElement && this.box.contains(old) && old.dataset.id) this.from.set(this.page, old.dataset.id);
+    const further = DEPTH[page] >= DEPTH[this.page];
     this.page = page;
     this.slides.clear();
     this.box.dataset.page = page;
-    const body = node("div", "page");
-    this.box.replaceChildren(body);
-    this.box.scrollTop = 0;
-    PAGES[page](body, this);
+    this.body = node("div", "page");
+    PAGES[page](this.body, this);
+    this.plate.turn(this.body, further);
+    [...this.body.querySelectorAll<HTMLElement>("button, a, .note, .drift")].forEach((n, i) => n.style.setProperty("--i", String(i)));
+
     const mark = this.from.get(page);
     const items = this.items();
     const first = items.find((n) => mark !== undefined && n.dataset.id === mark) ?? items.find((n) => "first" in n.dataset) ?? items[0];
     first?.focus({ preventScroll: true });
-    if (first !== items[0]) first?.scrollIntoView({ block: "nearest" });
+    first?.scrollIntoView({ block: "nearest" });
+  }
+
+  /** What the dial shows while you are on this. From 0 to 1. */
+  reading(n: HTMLElement, k: number): void {
+    n.dataset.reads = String(k);
+    this.plate.read(n);
   }
 
   private items(): HTMLElement[] {
-    return [...this.box.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]")];
-  }
-
-  // ── What pages are made of ──────────────────────────────────────────────
-
-  item(id: string, label: string, act: () => void, note = "", cls = ""): HTMLButtonElement {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.dataset.id = id;
-    b.className = cls;
-    b.append(node("span", "name", label));
-    if (note) b.append(node("small", "", note));
-    b.addEventListener("click", () => {
-      this.host.tick("pick");
-      act();
-    });
-    // One light, wherever it comes from.
-    b.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "mouse" && document.activeElement !== b) b.focus({ preventScroll: true });
-    });
-    return b;
-  }
-  leave(): HTMLButtonElement {
-    return this.item("back", "back", () => this.back(), "", "back");
-  }
-
-  /** Something from 0 to `LOUD`. */
-  level(id: string, label: string, get: () => number, set: (v: number) => void): HTMLElement {
-    const change = (v: number): void => {
-      set(clamp(v, 0, LOUD));
-      paint();
-    };
-    const b = this.item(id, label, () => change(get() >= LOUD ? 0 : get() + 1), "", "level");
-    const threads = node("span", "threads");
-    for (let i = 0; i < LOUD; i++) threads.append(node("i"));
-    b.append(threads);
-    const paint = (): void => {
-      [...threads.children].forEach((n, i) => n.classList.toggle("on", i < get()));
-      b.setAttribute("aria-label", `${label}, ${get()} of ${LOUD}`);
-    };
-    this.slides.set(b, (d) => change(get() + d));
-    paint();
-    return b;
-  }
-
-  /** Something on or off. */
-  toggle(id: string, label: string, get: () => boolean, set: (v: boolean) => void, note = ""): HTMLElement {
-    const flip = (v: boolean): void => {
-      if (v === get()) return;
-      set(v);
-      paint();
-    };
-    const b = this.item(id, label, () => flip(!get()), note, "toggle");
-    const state = node("span", "state");
-    b.querySelector(".name")?.after(state);
-    const paint = (): void => {
-      state.textContent = get() ? "on" : "off";
-      b.classList.toggle("off", !get());
-      b.setAttribute("aria-pressed", String(get()));
-    };
-    this.slides.set(b, (d) => flip(d > 0));
-    paint();
-    return b;
+    return [...this.body.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]")];
   }
 }

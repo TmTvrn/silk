@@ -3,14 +3,18 @@ import type { Job } from "../../../shared/job.ts";
 import { Rng } from "../../../sim/rng.ts";
 import type { Relief } from "../../engine/relief.ts";
 import { decorOf } from "../floors/index.ts";
+import { age } from "../paint/age.ts";
+import { bake } from "../paint/bake.ts";
+import { hush } from "../paint/hush.ts";
+import { paintHomes } from "../paint/homes.ts";
 import { Pad } from "../paint/pad.ts";
 import { BACK_WIDTH, STOREY, TILE } from "../paint/sizes.ts";
-import { age, silkOver } from "../paint/surfaces.ts";
+import { silkOver } from "../paint/surfaces.ts";
 
 export function* paintBackWall(floor: number, px: number): Job<Relief> {
   const p = new Pad(BACK_WIDTH, TILE, px, 11 + floor * 17, { h: 0.34, a: 0.36, e: 0 }, true);
   yield;
-  const { back, silk } = decorOf(floor);
+  const { back, homes, quiet, silk } = decorOf(floor);
   back.ground(p);
   yield;
   for (let f = 0; f < 3; f++) {
@@ -21,7 +25,9 @@ export function* paintBackWall(floor: number, px: number): Job<Relief> {
       yield;
     }
   }
-  yield* age(p, back.stains, back.cracks);
+  yield* age(p, back.weather, floor * 53 + 7);
+  yield* paintHomes(p, homes, floor * 41 + 3);
   yield* silkOver(p, silk * 0.8, BACK_WIDTH);
-  return yield* p.bake(9);
+  yield* hush(p, quiet);
+  return yield* bake(p, 9);
 }

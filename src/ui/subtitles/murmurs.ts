@@ -3,6 +3,9 @@ import { retain } from "../../shared/lists.ts";
 import { confine } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import { node, standAt } from "../dom.ts";
+import { edge } from "../edge.ts";
+import { rem } from "../window.ts";
+import { KIN } from "./subtitles.ts";
 
 interface Murmur {
   el: HTMLElement;
@@ -33,8 +36,9 @@ export class Murmurs {
     const el = node("p", "freed", text);
     this.box.append(el);
     let { y } = at;
+    const row = rem(2);
     for (const m of [...this.items].sort((a, b) => heightOf(a) - heightOf(b))) {
-      if (Math.abs(heightOf(m) - y) * innerHeight < 30) y = heightOf(m) + 30 / innerHeight;
+      if (Math.abs(heightOf(m) - y) * innerHeight < row) y = heightOf(m) + row / innerHeight;
     }
     this.items.push({ el, t: 0, x: at.x, y, w: el.offsetWidth, phase: at.x * 9 });
   }
@@ -44,15 +48,16 @@ export class Murmurs {
     this.items.length = 0;
   }
 
-  /** `top` is how much of the window's top is taken, in pixels. */
+  /** `top` is how much of the window's top is taken by the strands, in pixels. */
   update(dt: number, top: number): void {
     const W = innerWidth;
     const H = innerHeight;
+    const { left, right } = edge();
     for (const m of this.items) {
       m.t += dt;
-      const x = confine(m.x * W + Math.sin(m.t * 1.3 + m.phase) * 7, m.w / 2 + 14, W - m.w / 2 - 14);
-      const y = m.y * H - 26 - m.t * H * RISE;
-      standAt(m.el, x, Math.max(top + 12, y));
+      const x = confine(m.x * W + Math.sin(m.t * 1.3 + m.phase) * 7, left + m.w / 2, W - right - m.w / 2);
+      const y = m.y * H - rem(1.5) - m.t * H * RISE;
+      standAt(m.el, x, Math.max(top + rem(KIN + 0.75), y));
       m.el.style.opacity = String(Math.min(1, m.t * 4) * Math.min(1, Math.max(0, (LIFE - m.t) / 1.1)));
       if (m.t > LIFE) m.el.remove();
     }

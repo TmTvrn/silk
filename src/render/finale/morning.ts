@@ -4,7 +4,7 @@ import { FINALE } from "../../sim/tuning.ts";
 import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { PALE } from "../palette.ts";
-import { drawMoth } from "../props/moth.ts";
+import { SUNLIT, drawMoth } from "../props/moth.ts";
 
 /** Everyone who got out before you, going round and round in the light. `t` counts from the moment she falls. */
 export function drawFlock(s: ShapeBatch, freed: readonly number[], t: number, front: boolean): void {
@@ -23,7 +23,7 @@ export function drawFlock(s: ShapeBatch, freed: readonly number[], t: number, fr
     const beat = t * (15 + vary(id, 8) * 7) + id;
     const size = front ? 0.2 + deep * 0.24 : 0.1 + deep * 0.24;
     s.glow(x, y, size * 1.7, PALE, 0.09 * come);
-    drawMoth(s, x, y, size, 1, beat, come * (front ? 1 : 0.75));
+    drawMoth(s, x, y, size, 1, beat, come * (front ? 1 : 0.75), 0, SUNLIT);
   }
 }
 
@@ -42,5 +42,5 @@ export function drawFirstFlight(s: ShapeBatch, t: number, light: Rgb): void {
   // A few slow tries at it first.
   const beat = fly > 0 ? fly * 7.5 : Math.max(0, t - 2.6) * 2.857 * 2;
   s.glow(x, y, 5 * spread, light, 0.1 * spread);
-  drawMoth(s, x, y, 1.12 * (0.55 + 0.45 * born), spread, beat, born);
+  drawMoth(s, x, y, 1.12 * (0.55 + 0.45 * born), spread, beat, born, 0, SUNLIT);
 }

@@ -1,0 +1,111 @@
+/* ── The plate the menu is on ───────────────────────────────────────── */
+#menu {
+  position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  background: radial-gradient(ellipse 90% 80% at 50% 45%, #05070ab8, #030406f2);
+  opacity: 0; visibility: hidden; transition: opacity 0.18s ease-in, visibility 0s 0.18s;
+}
+#menu.on { opacity: 1; visibility: visible; transition: opacity 0.16s ease-out, visibility 0s; }
+/* Nothing else speaks while the menu does. */
+body:has(#menu.on) :is(#say, #foot, #sign, #strands, #kin, #voices, #handle) { visibility: hidden; transition: none; }
+
+/* Let down on her thread, a hair too far; and hauled up again. */
+#menu .plate {
+  /* One of the plate's own pixels: what is drawn on it is counted in these, and what is written on it is not. */
+  --u: calc(var(--k, 1) * 1px);
+  position: relative; isolation: isolate; display: grid; width: var(--w); height: var(--h);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  padding: calc(var(--cy) + var(--u) * 21) calc(var(--rim) + var(--u) * 7) calc(var(--rim) + var(--u) * 36);
+  transform-origin: 50% -60vh; transform: translateY(-5vh); transition: transform 0.18s ease-in;
+}
+#menu.on .plate { transform: none; animation: let-down 0.5s; }
+@keyframes let-down {
+  0% { transform: translateY(-9vh) rotate(-0.35deg); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  45% { transform: translateY(7px) rotate(0.22deg); animation-timing-function: ease-in-out; }
+  72% { transform: translateY(-2.5px) rotate(-0.09deg); animation-timing-function: ease-in-out; }
+}
+#menu .cord {
+  position: absolute; left: calc(var(--cx) - var(--u) * 1.5); bottom: calc(100% - var(--u) * 5); width: calc(var(--u) * 3); height: 60vh; border-radius: 2px;
+  background: repeating-linear-gradient(160deg, #f2e7d3 0 calc(var(--u) * 2), #9f9381 calc(var(--u) * 2.6) calc(var(--u) * 4)); box-shadow: 1px 0 1px #0009, 0 0 9px #eadfcd38;
+}
+#menu .cord::after {
+  content: ""; position: absolute; left: calc(var(--u) * -3); bottom: calc(var(--u) * -4); width: calc(var(--u) * 9); height: calc(var(--u) * 8); border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #fff6e6, #a89a85 70%); box-shadow: 0 2px 3px #000c;
+}
+#menu :is(.metal, .sheen, .dial, .silk) { position: absolute; z-index: -1; top: 0; left: 0; width: 100%; pointer-events: none; }
+#menu :is(.metal, .silk) { height: 100%; }
+#menu .sheen { width: calc(var(--w) / var(--k)); height: calc(var(--h) / var(--k)); transform: scale(var(--k)); transform-origin: 0 0; }
+#menu .metal { filter: drop-shadow(0 18px 26px #000c) drop-shadow(0 3px 5px #000a); }
+/* A light goes down the brass as you do. */
+#menu .sheen { mix-blend-mode: screen; }
+#menu .sheen i {
+  position: absolute; left: -20%; right: -20%; top: -110px; height: 220px;
+  background: radial-gradient(closest-side, #ffd9a08c, #d2a46a3d 45%, transparent); transition: transform 0.42s var(--settle);
+}
+
+/* ── The dial ── */
+#menu .dial { overflow: visible; fill: none; stroke-linecap: round; }
+.dial .web { stroke: #d9d3c4; stroke-width: 0.7; opacity: 0.34; }
+.dial .sill { stroke: var(--brass); stroke-width: 1; opacity: 0.5; }
+.dial .arch { fill: #cdbf9f; stroke: none; font-size: 10px; letter-spacing: 0.46em; text-anchor: middle; text-transform: uppercase; font-weight: 400; }
+.dial .needle { transition: transform 0.5s var(--settle); }
+.dial .needle path { fill: #dccfae; stroke: #14100a; stroke-width: 0.8; }
+.dial .hub { fill: #8d7e60; stroke: #14100a; stroke-width: 0.8; }
+.dial .ring { fill: #0b0d0f; stroke: #a89878; stroke-width: 1.5; }
+.dial .glass { fill: #20262a; transition: fill 0.9s; }
+.dial .known .glass { fill: #7a5b36; }
+.dial .halo { fill: #ffbf7326; opacity: 0; transition: opacity 0.9s; }
+.dial .lit .glass { fill: #ffdba8; transition-duration: 0.12s; }
+.dial .lit .halo { opacity: 1; transition-duration: 0.12s; }
+
+/* The name is as far under the dial on every page. Whatever else there is goes under the name. */
+#menu .crest { grid-area: 1 / 1; text-align: center; }
+#menu h2 { font-size: var(--t5); line-height: 1.2; letter-spacing: 0.12em; margin-right: -0.12em; text-wrap: balance; color: var(--pale); text-shadow: 0 -1px 0 #000c, 0 1px 0 #ffffff14; }
+/* Whose key this is. It closes what is said about where you are, and the list begins after it. */
+#menu .mark { display: flex; justify-content: center; align-items: center; gap: var(--s4); margin-top: var(--s4); color: var(--brass); }
+#menu .mark::before, #menu .mark::after { content: ""; width: 4rem; height: 1px; background: linear-gradient(90deg, transparent, currentColor); opacity: 0.6; }
+#menu .mark::after { transform: scaleX(-1); }
+#menu .mark .emblem { width: 1.75rem; height: 1.75rem; }
+#menu .mark .cut { stroke: #d6c8a8; }
+
+/* ── Her thread ── */
+#menu .silk { overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.silk .shadow { stroke: #000a; stroke-width: 2.6; transform: translate(2px, 3.5px); }
+.silk .thread { stroke: #cfc3ae; stroke-width: 1.9; }
+.silk .twist { stroke: #6f6454; stroke-width: 1.1; stroke-dasharray: 1.4 3; }
+.silk .glow { stroke: #ffbf7322; stroke-width: 9; }
+.silk .lit { stroke: #ffd49a; stroke-width: 1.8; }
+
+/* Now and then one of the staff goes along the foot of it, stops because you are there, and thinks better of it. */
+#menu .staff { position: absolute; left: 0; bottom: calc(var(--rim) - var(--u) * 3); width: calc(var(--u) * 17); height: calc(var(--u) * 10.4); overflow: visible; pointer-events: none; opacity: 0; filter: drop-shadow(0 1px 1px #000a); }
+.staff { fill: #0a0b0d; stroke: #7d705a; stroke-width: 0.5; }
+.staff .legs { fill: none; stroke: #4f4738; stroke-width: 0.8; stroke-linecap: round; stroke-linejoin: round; }
+.staff .eye { fill: #efe6d2; stroke: none; }
+#menu.on .staff { animation: errand 52s 9s linear infinite; }
+#menu.on .staff .legs { animation: scuttle 0.13s steps(2, jump-none) infinite alternate; transform-origin: 50% 60%; }
+@keyframes scuttle { from { transform: skewX(-7deg); } to { transform: skewX(7deg); } }
+@keyframes errand {
+  0% { opacity: 0; transform: translateX(calc(var(--u) * 26)); }
+  0.8% { opacity: 1; transform: translateX(calc(var(--u) * 34)); }
+  4% { transform: translateX(calc(var(--w) * 0.36)); animation-timing-function: steps(1, end); }
+  7.5% { transform: translateX(calc(var(--w) * 0.36)) scaleX(-1); animation-timing-function: steps(1, end); }
+  9% { transform: translateX(calc(var(--w) * 0.36)); }
+  9.8% { transform: translateX(calc(var(--w) * 0.43)); animation-timing-function: steps(1, end); }
+  12% { transform: translateX(calc(var(--w) * 0.43)); }
+  16% { opacity: 1; transform: translateX(calc(var(--w) - var(--u) * 52)); }
+  16.8%, 100% { opacity: 0; transform: translateX(calc(var(--w) - var(--u) * 44)); }
+}
+
+/* On its side, the dial stands beside the list. */
+#menu .lying {
+  --side: calc(var(--gutter) - var(--rim) - var(--u) * 21);
+  grid-template: minmax(0, 1fr) / var(--side) minmax(0, 1fr); padding-block: calc(var(--rim) + var(--u) * 9);
+}
+#menu .lying .crest { padding-top: calc(var(--cy) - var(--rim) + var(--u) * 12); }
+@media (max-height: 479px), (max-width: 359px) {
+  #menu h2 { font-size: var(--t4); letter-spacing: 0.1em; margin-right: -0.1em; }
+}
+
+@media (forced-colors: active) {
+  #menu :is(button, a):focus { outline: 2px solid Highlight; }
+}

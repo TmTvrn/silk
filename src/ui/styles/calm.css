@@ -1,0 +1,12 @@
+/* ── For whoever asked for things to keep still ─────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition-property: opacity, visibility, color, fill, stroke !important; transition-duration: 0.2s !important; transition-delay: 0s !important; }
+  #menu .drift { overflow: hidden auto; touch-action: pan-y; }
+  #menu .roll { padding-block: var(--s9); }
+}
+/* ── For whoever has chosen their own few colours ───────────────────── */
+@media (forced-colors: active) {
+  :is(#foot button, #handle):focus-visible { background: Canvas; outline: 2px solid Highlight; }
+  #foot button::after { background: Highlight; box-shadow: none; }
+  .strand, #kin .cocoon, #handle svg { forced-color-adjust: none; }
+}

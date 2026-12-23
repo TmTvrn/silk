@@ -3,19 +3,29 @@ import type { Point } from "../../shared/point.ts";
 import { FLOORS, LEG_ORDER } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { WeaverMode } from "../../sim/types.ts";
+import type { Rgb } from "../engine/colour.ts";
+import { mix3 } from "../engine/colour.ts";
+import type { Mood } from "../engine/mood.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { BONE } from "../palette.ts";
 import type { Pair } from "./anatomy.ts";
 import { HIPS, LEG_COUNT, isArm, isHung, isPulling, pairOf, sideOf, tiredness } from "./anatomy.ts";
+import { Attention } from "./attention.ts";
+import { drawCloth } from "./cloth.ts";
 import { Dragline } from "./dragline.ts";
-import { drawHead, drawHips, drawShield } from "./head.ts";
+import { drawEyes } from "./eyes.ts";
+import { drawBead, drawHips, drawHoods, drawJaws, drawShield } from "./head.ts";
 import { bendLeg } from "./legs/bend.ts";
-import { drawLeg, drawStump } from "./legs/drawLeg.ts";
+import { castLeg, drawLeg } from "./legs/drawLeg.ts";
+import { drawContact, drawPeel } from "./legs/foot.ts";
+import { Footing } from "./legs/footing.ts";
 import type { Stride } from "./legs/gait.ts";
 import { stepLeg } from "./legs/gait.ts";
 import { clawOf, goalOf } from "./legs/goals.ts";
 import type { Leg } from "./legs/leg.ts";
 import { newLeg } from "./legs/leg.ts";
 import { SeveredLegs } from "./legs/severedLegs.ts";
+import { drawCracks, drawStump, stumpSwing } from "./legs/wounds.ts";
 import { Palps } from "./palps.ts";
 import { Posture } from "./posture.ts";
 import { drawSpunThread } from "./spinning.ts";
@@ -29,8 +39,8 @@ import { Temper } from "./temper.ts";
  * legs go, the spool does more of the work and the body swings more heavily.
  *
  * This is only the order she moves and is drawn in. Her weight is in posture.ts,
- * her mind in temper.ts, how she walks in legs/, what she hangs from in
- * dragline.ts, and her face in head.ts.
+ * her mind in temper.ts and attention.ts, how she walks in legs/, what she hangs
+ * from in dragline.ts, and her face in head.ts and eyes.ts.
  */
 export interface Footfall {
   x: number;
@@ -44,6 +54,8 @@ export class WeaverRig {
   /** Feet that have taken hold since somebody last asked. */
   readonly footfalls: Footfall[] = [];
   private readonly posture = new Posture();
+  private readonly attention = new Attention();
+  private readonly footing = new Footing();
   private readonly spool = new Spool();
   private readonly palps = new Palps();
   private readonly line = new Dragline();
@@ -53,6 +65,8 @@ export class WeaverRig {
   private t = 0;
   private mode: WeaverMode | null = null;
   private lastStride = 0;
+  /** What the lamps put along the underside of her. */
+  private low: Rgb = [0, 0, 0];
   /** How lately each leg went, and how lately it was cracked, 1 to 0. */
   private readonly stumpGlow: number[] = new Array<number>(LEG_COUNT).fill(0);
   private readonly crackFlash: number[] = new Array<number>(LEG_COUNT).fill(0);
@@ -66,16 +80,24 @@ export class WeaverRig {
     this.crackFlash[i] = 1;
   }
   sever(i: number, dx: number): void {
-    const out = sideOf(i);
-    this.severed.add(this.legs[i] as Leg, out, dx);
+    this.severed.add(this.legs[i] as Leg, i, dx);
     this.stumpGlow[i] = 1;
     this.line.ring = 1;
-    this.posture.jolt(7, out * 9);
+    this.posture.jolt(7, sideOf(i) * 9);
+  }
+
+  /** What comes back up from the floor below, with a breath of the lamps in it. Only a breath: gold on her has to mean something. */
+  light({ low, warm, lamps }: Mood, still: boolean): void {
+    this.posture.still = still;
+    const grey = (warm[0] + warm[1] + warm[2]) / 3;
+    const k = 0.07 * lamps;
+    const c = mix3(warm, [grey, grey, grey], 0.5);
+    this.low = [c[0] * k + low[0] * 0.9, c[1] * k + low[1] * 0.9, c[2] * k + low[2] * 0.9];
   }
 
   update(sim: Sim, dt: number): void {
     const w = sim.weaver;
-    const { posture, temper, spool, line } = this;
+    const { attention, posture, temper, spool, line } = this;
     this.t += dt;
     const { t } = this;
     const fresh = posture.track(w, dt);
@@ -84,8 +106,8 @@ export class WeaverRig {
     this.open += ((w.mode !== "sleep" ? 1 : 0) - this.open) * damp(w.mode === "wake" ? 7 : 4, dt);
 
     temper.update(sim, dt);
-    temper.turnHead(posture, sim, t, dt);
-    posture.update(sim, t, dt);
+    attention.update(sim, posture, temper, this.legs, t, dt);
+    posture.update(sim, t, temper.manner?.lean?.(temper.mannerTime) ?? 0, dt);
     spool.update(sim, posture, line, t, dt);
 
     const [x, y] = spool.tip(posture);
@@ -115,16 +137,16 @@ export class WeaverRig {
     const w = sim.weaver;
     const { posture, temper, t } = this;
     const pulling = isPulling(sim);
-    const crossed = Math.floor(this.lastStride * 2) !== Math.floor(w.stride * 2);
-    this.lastStride = w.stride;
+    this.footing.update(sim);
     const stride: Stride = {
-      dt, x: posture.x, y: posture.y, vx: w.vx, vy: posture.vy, scroll: sim.scroll, scrollV: sim.scrollV,
-      half: pulling ? 0.5 / (0.35 + sim.scrollV * 0.095) : 9,
-      turn: pulling && crossed ? (w.stride < 0.5 ? 1 : 0) : -1,
-      line: this.line, tipY: tip.y, tired: tiredness(sim)
+      dt, footing: this.footing, vx: w.vx, vy: posture.vy, scroll: sim.scroll, scrollV: sim.scrollV,
+      half: pulling ? 0.5 / (0.35 + sim.scrollV * 0.095) : 9, from: this.lastStride, to: pulling ? w.stride : -1,
+      line: this.line, tipX: tip.x, tipY: tip.y, tired: tiredness(sim), idle: w.mode === "perch" && !temper.manner
     };
+    this.lastStride = w.stride;
     const size = 0.4 + 0.6 * this.open;
     const hard = w.mode === "wake" || w.mode === "dropped";
+    const k = w.modeLength > 0 ? w.modeTime / w.modeLength : 0;
     this.legs.forEach((leg, i) => {
       this.stumpGlow[i] = Math.max(0, (this.stumpGlow[i] as number) - dt * 0.25);
       this.crackFlash[i] = Math.max(0, (this.crackFlash[i] as number) - dt * 2.2);
@@ -133,40 +155,63 @@ export class WeaverRig {
       const [hx, hy] = HIPS[pair] as Pair;
       leg.hip = posture.onBody(side * hx, hy);
       if ((w.legHp[i] as number) <= 0) return;
+      const hurt = hurtOf(sim, i);
       if (dt > 0) {
-        const goal = goalOf({ i, side, pair, arm: isArm(w.legHp, i), sim, posture, temper, grip: this.mouthHand, tip, t });
+        // It shakes when there is weight on it.
+        if (!posture.still) leg.give.speed += Math.sin(t * 37 + i) * hurt * hurt * leg.load * dt * 110;
+        const goal = goalOf({
+          i, side, pair, arm: isArm(w.legHp, i), hip: leg.hip, sim, posture, temper, palm: this.mouthHand, tip, k, hurt, sting: this.crackFlash[i] as number, t
+        });
         if (stepLeg(this.legs, w.legHp, i, goal, posture.moved, stride) && !leg.rope) this.footfalls.push({ x: leg.x, y: leg.y, hard });
       }
+      if (pair === 3) this.pinch(leg, side, tip);
       bendLeg(leg, i, size, clawOf(sim, temper, i), dt);
     });
+  }
+
+  /** Her line gives a little toward the foot that has hold of it. */
+  private pinch(leg: Leg, side: -1 | 1, tip: Point): void {
+    const p = this.line.pinches[side < 0 ? 0 : 1];
+    if (leg.rope) p.h = leg.y - tip.y;
+    p.aside = side * 0.3 * (leg.rope || leg.load < 0.5 ? leg.load : 0);
   }
 
   // ── Drawing ─────────────────────────────────────────────────────────────
 
   drawBehind(s: ShapeBatch, sim: Sim): void {
-    const { posture, spool, line, t } = this;
+    const { legs, line, posture, spool, t } = this;
+    const alive = legs.filter((_, i) => (sim.weaver.legHp[i] as number) > 0);
+    // What she keeps the light off, under everything.
+    for (const leg of alive) {
+      castLeg(s, leg, 0.7 + 0.3 * this.open);
+      drawContact(s, leg);
+      drawPeel(s, leg, sim.scroll);
+    }
     line.draw(s, sim.scroll);
     if (sim.weaver.mode === "weaveWindup") this.drawSpinning(s, sim);
     // Nothing crosses in front of the spool: it is what is doing the lifting.
     for (const i of [3, 7, 2, 6, 1, 5]) this.drawLimb(s, sim, i);
-    spool.draw(s, sim, posture, this.open, this.temper.gold, line.parted < 0, t);
+    spool.draw(s, sim, posture, this.open, this.temper.gold, line.parted < 0, this.low, t);
   }
 
   drawFront(s: ShapeBatch, sim: Sim): void {
-    const { posture, temper, t } = this;
+    const { low, posture, temper, t } = this;
     s.shade(posture.x, posture.y, 2.6, 0.5);
-    drawHips(s, posture);
+    drawHips(s, posture, low);
     // The forelegs come out from under the shield and over everything else.
     for (const i of [0, 4]) this.drawLimb(s, sim, i);
-    drawShield(s, posture);
-    this.palps.draw(s, posture);
-    // Watching you; or the leg she has just felt go.
-    const knee = temper.staringAt === null ? null : (this.legs[temper.staringAt] as Leg).knee;
-    drawHead(s, sim, posture, temper, knee ? { x: knee[0], y: knee[1] } : sim.larva, t);
+    drawCloth(s, this.legs[0] as Leg, this.legs[4] as Leg, temper.manner?.cloth?.(temper.mannerTime) ?? 0, t);
+    drawShield(s, posture, low);
+    this.palps.draw(s, posture, low);
+    drawJaws(s, sim, posture, temper, t, low);
+    // Under her eyes, or its gold would get into the red of them.
+    drawBead(s, sim, posture, t);
+    drawEyes(s, sim, posture, temper, this.attention);
+    drawHoods(s, sim, posture, temper, low);
   }
 
   drawSevered(s: ShapeBatch): void {
-    this.severed.draw(s);
+    this.severed.draw(s, this.low);
   }
 
   private drawSpinning(s: ShapeBatch, sim: Sim): void {
@@ -185,18 +230,19 @@ export class WeaverRig {
 
   private drawLimb(s: ShapeBatch, sim: Sim, i: number): void {
     const w = sim.weaver;
-    const hp = w.legHp[i] as number;
     const leg = this.legs[i] as Leg;
-    if (hp <= 0) {
-      // It still tries to walk.
-      const swing = isHung(w.mode) ? 0 : 0.35 * Math.sin(w.stride * Math.PI * 2 + i);
-      drawStump(s, leg.hip, sideOf(i), this.posture.roll + swing, this.stumpGlow[i] as number);
+    const side = sideOf(i);
+    if ((w.legHp[i] as number) <= 0) {
+      drawStump(s, leg.hip, side, this.posture.roll + stumpSwing(w, i, this.t), this.stumpGlow[i] as number, this.low, BONE, i);
       return;
     }
-    const full = FLOORS[LEG_ORDER.findIndex((n) => n === i)]?.legHp ?? 1;
-    drawLeg(s, leg.hip, leg.knee, leg.ankle, leg.x, leg.y, {
-      hurt: 1 - hp / full, flash: this.crackFlash[i] as number, claw: clawOf(sim, this.temper, i), side: sideOf(i),
-      size: 0.7 + 0.3 * this.open, grip: leg.load, rope: leg.rope
-    });
+    drawLeg(s, leg, { claw: clawOf(sim, this.temper, i), side, size: 0.7 + 0.3 * this.open, low: this.low, index: i });
+    drawCracks(s, leg, hurtOf(sim, i), this.crackFlash[i] as number, side);
   }
+}
+
+/** How worn a leg is: 0 whole, 1 all but gone. */
+function hurtOf(sim: Sim, i: number): number {
+  const full = FLOORS[LEG_ORDER.findIndex((n) => n === i)]?.legHp ?? 1;
+  return Math.max(0, 1 - (sim.weaver.legHp[i] as number) / full);
 }

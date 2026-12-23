@@ -5,21 +5,20 @@ import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, GOLD, PALE } from "../palette.ts";
 import type { Pose } from "./anatomy.ts";
-import { CREASE, OPENS, SEGMENTS, acrossAt, radiusAt } from "./anatomy.ts";
+import { CREASE, OPENS, SEGMENTS, aside, facing, radiusAt } from "./anatomy.ts";
 
-/** Creases, breathing holes, and later the silk itself. */
+/** Breathing holes, and later the silk itself. */
 export function drawMarks(s: ShapeBatch, pose: Pose, charge: number, strain: number, clear: number, t: number): void {
   const light = 1 - pose.dark;
-  for (let i = 1; i < SEGMENTS - 1; i++) {
+  // The row of breathing holes every silkworm has down each side.
+  if (pose.instar >= 1) for (let i = 2; i < SEGMENTS - 1; i++) {
     const a = pose.segments[i] as Point;
-    const p = pose.segments[i - 1] as Point;
-    const [nx, ny] = acrossAt(pose, i);
-    const r = radiusAt(pose, i) * 0.7;
-    const mx = (a.x + p.x) / 2;
-    const my = (a.y + p.y) / 2;
-    s.line(mx - nx * r, my - ny * r, mx + nx * r, my + ny * r, 0.022, 0.022, CREASE, (0.5 - clear * 0.2) * light);
-    // The row of breathing holes every silkworm has.
-    if (pose.instar >= 1) for (const o of [-1, 1]) s.ball(a.x + nx * r * 0.92 * o, a.y + ny * r * 0.92 * o, 0.032, CREASE, 0, 0, 0, 0.75 * light);
+    for (const o of [-1.5, 1.5]) {
+      const seen = facing(pose, o);
+      if (seen < 0.05) continue;
+      const r = radiusAt(pose, i) * aside(pose, o) * 0.94;
+      s.ball(a.x + (pose.across[i * 2] as number) * r, a.y + (pose.across[i * 2 + 1] as number) * r, 0.034, CREASE, 0, 0, 0, 0.75 * light * Math.min(1, seen * 3));
+    }
   }
   if (pose.instar < 2 || clear > 0.6) return;
   // Two glands of raw silk run the length of you, and something is moving in them.
@@ -28,13 +27,14 @@ export function drawMarks(s: ShapeBatch, pose: Pose, charge: number, strain: num
     let py = 0;
     for (let i = 1; i < SEGMENTS - 1; i++) {
       const a = pose.segments[i] as Point;
-      const [nx, ny] = acrossAt(pose, i);
+      const nx = pose.across[i * 2] as number;
+      const ny = pose.across[i * 2 + 1] as number;
       const w = radiusAt(pose, i) * (0.36 + 0.09 * Math.sin(i * 1.9)) * o;
       const x = a.x + nx * w;
       const y = a.y + ny * w;
       const glint = Math.pow(Math.max(0, Math.sin(t * 2.2 - i * 0.8 + o * 0.6)), 6);
       if (i > 1) s.line(px, py, x, y, 0.034, 0.034, mix3(GOLD, PALE, 0.45), (0.5 + 0.5 * glint + strain) * light, 0.25 + glint * 0.5);
-      if (glint > 0.3) s.glow(x, y, 0.28, mix3(PALE, GOLD, 0.5), glint * 0.3 * (1 + charge));
+      if (glint > 0.3) s.glow(x, y, 0.28, mix3(PALE, GOLD, 0.5), glint * 0.3 * (1 + charge) * light);
       px = x;
       py = y;
     }
@@ -54,7 +54,8 @@ export function drawBuds(s: ShapeBatch, pose: Pose, k: number, t: number): void 
   const a = pose.segments[1] as Point;
   const b = pose.segments[5] as Point;
   const m = pose.segments[3] as Point;
-  const [nx, ny] = acrossAt(pose, 3);
+  const nx = pose.across[6] as number;
+  const ny = pose.across[7] as number;
   const breathe = 0.94 + 0.05 * Math.sin(t * 1.6);
   for (const o of [-1, 1]) {
     const w = radiusAt(pose, 3) * 0.92 * breathe * o;

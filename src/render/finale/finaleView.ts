@@ -3,9 +3,11 @@ import type { Sim } from "../../sim/sim.ts";
 import type { Rgb } from "../engine/colour.ts";
 import type { Light } from "../engine/lights.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { drawKept, wrapped } from "./keeping.ts";
+import { drawKept } from "./keeping.ts";
+import { LastGuest } from "./lastGuest.ts";
 import { drawFirstFlight, drawFlock } from "./morning.ts";
-import { drawSkylight, roofAt } from "./skylight.ts";
+import { shrouded } from "./shroud.ts";
+import { beamAt, drawSkylight, roofAt } from "./skylight.ts";
 
 /** The roof, and the two ways it can end up there. */
 export class FinaleView {
@@ -15,21 +17,27 @@ export class FinaleView {
   private kept = 0;
   /** Seconds of morning. */
   morning = 0;
+  private readonly guest = new LastGuest();
+  /** How much anything may sway. */
+  private calm = 1;
 
   reset(): void {
     this.open = this.kept = this.morning = 0;
+    this.guest.reset();
   }
 
-  update(sim: Sim, dt: number): void {
+  update(sim: Sim, reduced: boolean, dt: number): void {
     const there = sim.act === "finale" || sim.act === "won";
     if (sim.kept) this.kept += dt;
     this.open += ((there ? 1 : 0) - this.open) * damp(1.9, dt);
     if (sim.act === "won" && !sim.kept) this.morning += dt;
+    this.calm = reduced ? 0.3 : 1;
+    if (this.open > 0.6) this.guest.update(this.kept, this.morning, this.calm, dt);
   }
 
   /** She is all silk by now, and there is nothing of her left to draw. */
   hidesWeaver(sim: Sim): boolean {
-    return sim.kept && wrapped(this.kept);
+    return sim.kept && shrouded(this.kept);
   }
   /** You have come out of your skin for the last time. */
   hidesLarva(sim: Sim): boolean {
@@ -38,18 +46,19 @@ export class FinaleView {
 
   light(sim: Sim, moon: Rgb): Light | null {
     if (this.open <= 0.02) return null;
-    const k = sim.kept ? 0.75 - 0.5 * clamp01(this.kept / 5) : bright(sim) ? 1.0 : 0.75;
+    const k = sim.kept ? 0.75 - 0.5 * clamp01(this.kept / 5) : bright(sim) ? 0.55 : 0.75;
     return { x: 0, y: 14, radius: 13, strength: this.open * k, colour: moon };
   }
 
   drawRoof(s: ShapeBatch, sim: Sim, moon: Rgb): void {
     const lit = sim.kept ? 1 - 0.88 * clamp01((this.kept - 1) / 4.5) : 1;
     drawSkylight(s, this.open, lit, bright(sim) && !sim.kept, moon);
+    if (this.open > 0.6) this.guest.draw(s, beamAt(this.open));
   }
 
   /** What you did, if you held on. */
   drawKeeping(s: ShapeBatch, sim: Sim, moon: Rgb, t: number): void {
-    if (sim.kept) drawKept(s, this.kept, roofAt(this.open), moon, t, sim.weaver.x, sim.weaver.y);
+    if (sim.kept) drawKept(s, this.kept, roofAt(this.open), moon, t, sim.weaver.x, sim.weaver.y, this.calm);
   }
 
   /** What you did, if you let go. */
