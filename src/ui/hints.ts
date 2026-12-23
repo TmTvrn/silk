@@ -4,10 +4,10 @@
  * not again unless it catches you out.
  */
 import type { Taught } from "../app/save.ts";
+import type { SimEvent } from "../sim/events.ts";
 import { slideSpan } from "../sim/hazards/barriers.ts";
 import type { Sim } from "../sim/sim.ts";
 import { ARENA, DROP, FLING, LINE, SLIME } from "../sim/tuning.ts";
-import type { SimEvent } from "../sim/events.ts";
 import type { Attack, Hurt } from "../sim/types.ts";
 
 /** What to do about each attack: [on a wall, in the air]. */

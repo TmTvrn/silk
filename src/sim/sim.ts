@@ -33,10 +33,10 @@
  */
 import { clamp } from "../shared/math.ts";
 import type { SimEvent } from "./events.ts";
-import { createFinale, stepFinale } from "./finale.ts";
 import type { FinaleState } from "./finale.ts";
-import { FLOORS, LEG_ORDER, ROW_HEIGHT } from "./floors.ts";
+import { createFinale, stepFinale } from "./finale.ts";
 import type { FloorPlan } from "./floors.ts";
+import { FLOORS, LEG_ORDER, ROW_HEIGHT } from "./floors.ts";
 import { stepBarriers } from "./hazards/barriers.ts";
 import { stepBolts } from "./hazards/bolts.ts";
 import { stepBrood } from "./hazards/brood.ts";
@@ -45,17 +45,15 @@ import { stepLanterns } from "./hazards/lanterns.ts";
 import { stepLift } from "./hazards/lift.ts";
 import { stepSlimePatches } from "./hazards/slimePatches.ts";
 import { stepThorns } from "./hazards/thorns.ts";
-import { createControl, createLarva, stepLarva } from "./larva/larva.ts";
 import type { LarvaControl } from "./larva/larva.ts";
+import { createControl, createLarva, stepLarva } from "./larva/larva.ts";
 import { Rng } from "./rng.ts";
-import { beginPhase, createShaft, startOnLanding, stepShaft } from "./shaft.ts";
 import type { ShaftState } from "./shaft.ts";
+import { beginPhase, createShaft, startOnLanding, stepShaft } from "./shaft.ts";
 import { BITE, DT, SHAFT, WEAVER } from "./tuning.ts";
-import type {
-  Act, Attack, Barrier, Bolt, Brood, Cocoon, Difficulty, Dir, Lantern, Larva, Lift, Phase, RunStart, SlimePatch, Stats, Thorn, Weaver
-} from "./types.ts";
-import { createMind, createWeaver, stepWeaver } from "./weaver/weaver.ts";
+import type { Act, Attack, Barrier, Bolt, Brood, Cocoon, Difficulty, Dir, Lantern, Larva, Lift, Phase, RunStart, SlimePatch, Stats, Thorn, Weaver } from "./types.ts";
 import type { WeaverMind } from "./weaver/weaver.ts";
+import { createMind, createWeaver, stepWeaver } from "./weaver/weaver.ts";
 
 const WINDUPS: Partial<Record<Weaver["mode"], Attack>> = {
   spitWind: "spit", dropWind: "drop", yankWind: "yank", weaveWind: "weave"

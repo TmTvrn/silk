@@ -1,6 +1,6 @@
 /** Beams, slides and her webs: spikes across the shaft with a gap in them. */
-import { clamp } from "../../shared/math.ts";
 import { retain } from "../../shared/lists.ts";
+import { clamp } from "../../shared/math.ts";
 import { struckBy } from "../larva/harm.ts";
 import { setLarvaState } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";

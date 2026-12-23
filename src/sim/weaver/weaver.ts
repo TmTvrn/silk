@@ -3,9 +3,9 @@ import { approach, clamp, damp } from "../../shared/math.ts";
 import { FLOORS, LEG_ORDER } from "../floors.ts";
 import type { Sim } from "../sim.ts";
 import { DROP, WEAVER } from "../tuning.ts";
-import type { Attack, Dir, Weaver } from "../types.ts";
-import { BEHAVIOURS, LUNGES } from "./behaviours.ts";
+import type { Attack, Weaver } from "../types.ts";
 import type { Steering } from "./behaviours.ts";
+import { BEHAVIOURS, LUNGES } from "./behaviours.ts";
 
 /** What she has in mind. Nobody draws any of this. */
 export interface WeaverMind {
@@ -18,7 +18,7 @@ export interface WeaverMind {
   enraged: boolean;
   /** Where she has chosen to stand, and which wall she is stringing a web from. */
   post: number;
-  weaveFrom: Dir;
+  weaveFrom: -1 | 1;
   /** On a climb, seconds since she last spat at you. */
   snipeTime: number;
   /** How far this heave has lifted her. */

@@ -1,0 +1,83 @@
+/** The two little arms by her mouth. They have your line, and they give her away. */
+import { clamp01, ease, lerp, smooth } from "../../shared/math.ts";
+import type { Sim } from "../../sim/sim.ts";
+import { WEAVER } from "../../sim/tuning.ts";
+import type { Weaver } from "../../sim/types.ts";
+import type { Point } from "../engine/point.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { INK } from "../palette.ts";
+import { BODY_SCALE } from "./anatomy.ts";
+import type { Posture } from "./posture.ts";
+
+/** How far along your line each hand is, and how far off it to the side. */
+type Hold = [along: number, aside: number];
+
+export class Palps {
+  private hands: [Point, Point] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+
+  /** Where your line is held. */
+  get grip(): Point {
+    return this.hands[1];
+  }
+
+  update(sim: Sim, posture: Posture, talking: number, t: number): void {
+    const l = sim.larva;
+    const [mx, my] = posture.onHead(0, WEAVER.MOUTH / BODY_SCALE);
+    const dx = l.x - mx;
+    const dy = l.y - my;
+    const d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d;
+    const uy = dy / d;
+    const place = (o: -1 | 1): Point => {
+      const [r, out] = holdFor(sim.weaver, o, 0.3 + talking * 0.16 * o, d, t);
+      return { x: mx + ux * r - uy * out, y: my + uy * r + ux * out };
+    };
+    this.hands = [place(-1), place(1)];
+  }
+
+  /** Hand over hand when she hauls. */
+  draw(s: ShapeBatch, posture: Posture): void {
+    this.hands.forEach((h, i) => {
+      const o = i ? 1 : -1;
+      const a = posture.onHead(o * 0.56, 1.2);
+      const e = posture.onHead(o * 1.12, 1.82);
+      const far = clamp01((Math.hypot(h.x - a[0], h.y - a[1]) - 1.9) / 2);
+      const ex = lerp(e[0], (a[0] + h.x) / 2 + (e[0] - a[0]) * 0.35, far);
+      const ey = lerp(e[1], (a[1] + h.y) / 2, far);
+      s.limb(a[0], a[1], ex, ey, 0.19, 0.15, INK, 1.0, 0.3);
+      s.limb(ex, ey, h.x, h.y, 0.15, 0.055, INK, 1.0, 0.3);
+    });
+  }
+}
+
+/** `o` is which hand, `rest` where it would be with nothing to do, `d` how far away you are. */
+function holdFor(w: Weaver, o: -1 | 1, rest: number, d: number, t: number): Hold {
+  switch (w.mode) {
+    case "yankWind":
+    case "yank":
+      return [rest + o * Math.sin(t * 15) * 0.42, 0];
+    case "reel":
+      return [rest + o * Math.sin(t * 9) * 0.42, 0];
+    case "perch":
+      // Working your line between them, the way anyone would a loose thread.
+      return [rest + o * Math.sin(t * 2.3) * 0.26, o * Math.max(0, Math.sin(t * 2.3 + 1)) * 0.16];
+    case "hang": {
+      // One holds on. The other reaches.
+      if (o > 0) return [rest, 0];
+      const k = ease(w.modeTime * 0.8);
+      return [0.3 + k * (1.7 + 0.5 * Math.sin(t * 1.7)), -0.5 * k];
+    }
+    case "fall": {
+      const k = ease(w.modeTime * 2);
+      return [0.4 + k * 1.6, o * k * 0.7];
+    }
+    case "kept": {
+      const v = (t * 0.75 + (o > 0 ? 0.5 : 0)) % 1;
+      const near = ease((w.modeTime - 2.6) / 1.2);
+      const u = v < 0.35 ? smooth(v / 0.35) : 1 - (v - 0.35) / 0.65;
+      return [lerp(0.3 + u * 2.0, Math.min(2.6, d - 0.3), near), o * (v < 0.35 ? 0.3 : 0) * (1 - near) + o * 0.34 * near];
+    }
+    default:
+      return [rest, 0];
+  }
+}

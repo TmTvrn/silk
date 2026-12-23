@@ -5,8 +5,8 @@
  * freed have the same throat, a tenth of the size.
  */
 import type { Utterance, Vowel } from "../story/speech.ts";
-import { hz } from "./synth.ts";
 import type { Synth } from "./synth.ts";
+import { hz } from "./synth.ts";
 
 const FORMANTS: Record<Vowel, readonly [number, number, number]> = {
   a: [700, 1120, 2450], e: [500, 1750, 2500], i: [310, 2150, 2900], o: [470, 860, 2400], u: [330, 780, 2250]

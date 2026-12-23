@@ -1,6 +1,6 @@
 /** Winged grubs with something warm in them. A hold in mid-air that sinks, and mends you if you kick off it hard. */
-import { clamp, damp } from "../../shared/math.ts";
 import { remove } from "../../shared/lists.ts";
+import { clamp, damp } from "../../shared/math.ts";
 import { hurt, mendStrand, shieldedBySlime } from "../larva/harm.ts";
 import { knockAway, takeHold } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";

@@ -1,6 +1,6 @@
 /** The lift: it starts up after you on two of the climbs, and it does not get tired. */
-import { approach } from "../../shared/math.ts";
 import { retain } from "../../shared/lists.ts";
+import { approach } from "../../shared/math.ts";
 import { struckBy } from "../larva/harm.ts";
 import { setLarvaState } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";

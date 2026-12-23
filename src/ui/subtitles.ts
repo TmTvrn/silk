@@ -3,8 +3,8 @@
  * her, one line after another, and give way the moment you have something better
  * to do. The freed say theirs once, small, on the way up.
  */
-import { utter } from "../story/speech.ts";
 import type { Utterance } from "../story/speech.ts";
+import { utter } from "../story/speech.ts";
 
 export interface Spot {
   x: number;

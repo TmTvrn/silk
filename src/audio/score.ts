@@ -7,8 +7,8 @@
  * heaves, so when your weight slows her down it slows down too.
  */
 import type { Sim } from "../sim/sim.ts";
-import { hz } from "./synth.ts";
 import type { Synth } from "./synth.ts";
+import { hz } from "./synth.ts";
 import type { Throat } from "./throat.ts";
 
 type Bar = readonly (readonly [beat: number, semi: number])[];

@@ -3,20 +3,14 @@
  * everything on it (its twist, the knots where she has mended it) goes past with
  * the masonry and disappears on to the spool: that is what lifts her.
  */
-import { hash } from "../../shared/math.ts";
+import { damp, hash } from "../../shared/math.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
+import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import type { Bead } from "../engine/verlet.ts";
+import { beadAt, coast } from "../engine/verlet.ts";
 import { BONE, PALE } from "../palette.ts";
-
-export interface Pt {
-  x: number;
-  y: number;
-}
-interface Bead extends Pt {
-  px: number;
-  py: number;
-}
 
 /** Above the top of the tallest window. */
 const TOP = 31;
@@ -44,7 +38,7 @@ export class Dragline {
   private was = new Float32Array(HISTORY);
   private head = 0;
   private acc = 0;
-  private from: Pt = { x: 0, y: 0 };
+  private from: Point = { x: 0, y: 0 };
   private tail: Bead[] = [];
 
   place(x: number, y: number): void {
@@ -58,19 +52,19 @@ export class Dragline {
   part(): void {
     if (this.parted >= 0) return;
     this.tail = Array.from({ length: TAIL }, (_, i) => {
-      const p = this.at(i * LINK);
-      return { ...p, px: p.x, py: p.y };
+      const { x, y } = this.at(i * LINK);
+      return beadAt(x, y);
     });
     this.from = this.at(TAIL * LINK);
     this.parted = 0;
   }
 
-  update(dt: number, tip: Pt, load: number): void {
+  update(dt: number, tip: Point, load: number): void {
     this.t += dt;
     this.x = tip.x;
     this.y = tip.y;
-    this.load += (load - this.load) * (1 - Math.exp(-8 * dt));
-    this.top += (tip.x * 0.45 - this.top) * (1 - Math.exp(-0.7 * dt));
+    this.load += (load - this.load) * damp(8, dt);
+    this.top += (tip.x * 0.45 - this.top) * damp(0.7, dt);
     this.ring *= Math.exp(-3.4 * dt);
     this.acc = Math.min(this.acc + dt, 0.1);
     while (this.acc >= 1 / 120) {
@@ -82,15 +76,8 @@ export class Dragline {
     if (this.parted >= 0) this.parted += dt;
   }
 
-  private stepTail(tip: Pt): void {
-    for (const b of this.tail) {
-      const vx = (b.x - b.px) * 0.985;
-      const vy = (b.y - b.py) * 0.985;
-      b.px = b.x;
-      b.py = b.y;
-      b.x += vx;
-      b.y += vy - 30 / 14400;
-    }
+  private stepTail(tip: Point): void {
+    for (const b of this.tail) coast(b, 0.985, 30 / 14400);
     for (let k = 0; k < 8; k++) {
       const a = this.tail[0] as Bead;
       a.x = tip.x;
@@ -114,7 +101,7 @@ export class Dragline {
   }
 
   /** The line at this height above her spinnerets. */
-  at(h: number): Pt {
+  at(h: number): Point {
     const up = Math.max(0, h);
     // A sideways move runs up it as a bow, not all at once.
     const ago = Math.min(HISTORY - 1, Math.round((up / 46) * 120));
@@ -141,8 +128,8 @@ export class Dragline {
     const pts = Array.from({ length: n + 1 }, (_, i) => this.at((h1 * i) / n));
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 1; i <= n; i++) {
-        const p = pts[i - 1] as Pt;
-        const q = pts[i] as Pt;
+        const p = pts[i - 1] as Point;
+        const q = pts[i] as Point;
         if (pass === 0) s.line(p.x, p.y, q.x, q.y, r + 0.09, r + 0.09, [0.004, 0.005, 0.008], 0.5);
         else s.tube(p.x, p.y, q.x, q.y, r, r, body, 0.5, 0.35, 0.16 + 0.1 * this.load);
       }

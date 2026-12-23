@@ -3,23 +3,23 @@ import "@fontsource/josefin-sans/latin-300.css";
 import "@fontsource/josefin-sans/latin-400.css";
 import "./ui/style.css";
 import { Audio } from "./audio/audio.ts";
-import { Hints } from "./ui/hints.ts";
 import { Input } from "./app/input.ts";
-import { Menu } from "./ui/menu.ts";
+import type { Taught } from "./app/save.ts";
+import { Save, newClimb } from "./app/save.ts";
+import { stock } from "./audio/synth.ts";
 import { createContext } from "./render/engine/gl.ts";
 import { Scene } from "./render/scene.ts";
-import { Save, newClimb } from "./app/save.ts";
-import type { Taught } from "./app/save.ts";
-import { FLOORS, COCOONS_PER_FLOOR, instarAt } from "./sim/floors.ts";
+import type { SimEvent } from "./sim/events.ts";
+import { COCOONS_PER_FLOOR, FLOORS, instarAt } from "./sim/floors.ts";
 import { Sim } from "./sim/sim.ts";
 import { DT } from "./sim/tuning.ts";
-import type { SimEvent } from "./sim/events.ts";
-import type { Dir, Difficulty, Hurt } from "./sim/types.ts";
+import type { Difficulty, Dir, Hurt } from "./sim/types.ts";
 import { utter } from "./story/speech.ts";
-import { stock } from "./audio/synth.ts";
 import { ENDINGS, FLOOR_STORY, FREED, HANGING, KEPT, LOST, MOULT, TAKEN, WAKE } from "./story/story.ts";
-import { Ui, clock, el } from "./ui/hud.ts";
+import { Hints } from "./ui/hints.ts";
 import type { Moult } from "./ui/hud.ts";
+import { Ui, clock, el } from "./ui/hud.ts";
+import { Menu } from "./ui/menu.ts";
 import { Voice } from "./ui/subtitles.ts";
 
 /** Lines from a list, in a shuffled order that never says one twice running. */
@@ -53,11 +53,11 @@ function start(): void {
   const hints = new Hints(save.data.learned);
   voice.onSpeak = (u) => {
     audio.speak(u);
-    scene.weaver.talk = u.dur;
+    scene.weaver.temper.talk = u.dur;
   };
   voice.onHush = () => {
     audio.hush();
-    scene.weaver.talk = 0;
+    scene.weaver.temper.talk = 0;
   };
   hints.onLearn = () => save.write();
 

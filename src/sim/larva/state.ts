@@ -1,7 +1,7 @@
 /** Changes of state that several of the rules make: what the larva is doing, and what that resets. */
-import { ARENA, LARVA, LINE } from "../tuning.ts";
 import { STRANDS_BY_INSTAR } from "../floors.ts";
 import type { Sim } from "../sim.ts";
+import { ARENA, LARVA, LINE } from "../tuning.ts";
 import type { Difficulty, Dir, Larva, LarvaState } from "../types.ts";
 
 export function setLarvaState(larva: Larva, state: LarvaState): void {

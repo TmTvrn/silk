@@ -1,6 +1,6 @@
 /** Her young, letting themselves down on threads. A taut line cuts them, and so do you at speed. */
-import { clamp } from "../../shared/math.ts";
 import { retain } from "../../shared/lists.ts";
+import { clamp } from "../../shared/math.ts";
 import { struckBy } from "../larva/harm.ts";
 import type { Sim } from "../sim.ts";
 import { ARENA, BROOD, LARVA, LINE } from "../tuning.ts";

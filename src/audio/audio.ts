@@ -3,14 +3,14 @@
  * exactly on the octave when it is full, so the fight can be played by ear.
  * Everything else (drone, plucked ostinato, heartbeat) is in D minor around it.
  */
-import type { Sim } from "../sim/sim.ts";
-import type { SimEvent } from "../sim/events.ts";
-import type { Attack } from "../sim/types.ts";
 import { LOUD } from "../app/save.ts";
+import type { SimEvent } from "../sim/events.ts";
+import type { Sim } from "../sim/sim.ts";
 import { LINE, SLIME } from "../sim/tuning.ts";
-import { Score, TUNE_NOTES, liftNear } from "./score.ts";
-import { utter } from "../story/speech.ts";
+import type { Attack } from "../sim/types.ts";
 import type { Utterance } from "../story/speech.ts";
+import { utter } from "../story/speech.ts";
+import { Score, TUNE_NOTES, liftNear } from "./score.ts";
 import { Synth, hz } from "./synth.ts";
 import { Throat } from "./throat.ts";
 

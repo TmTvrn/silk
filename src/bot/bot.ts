@@ -3,11 +3,11 @@
  * late and misreads a tell with probability `slip`, so it can stand in for
  * anyone from a first-timer to an expert.
  */
-import { ARENA, DROP, DT, LANTERN, LARVA, LINE, SLIME, SOAR, BARRIER, THORN } from "../sim/tuning.ts";
-import { Rng } from "../sim/rng.ts";
 import { gapNear, slideSpan } from "../sim/hazards/barriers.ts";
+import { Rng } from "../sim/rng.ts";
 import type { Sim } from "../sim/sim.ts";
-import type { Dir, LarvaState, Barrier, WeaverMode } from "../sim/types.ts";
+import { ARENA, BARRIER, DROP, DT, LANTERN, LARVA, LINE, SLIME, SOAR, THORN } from "../sim/tuning.ts";
+import type { Barrier, Dir, LarvaState, WeaverMode } from "../sim/types.ts";
 
 export interface BotSkill {
   delay: number;

@@ -44,7 +44,7 @@ export const WEAVER_REACTIONS: Reactions = {
   }
   },
   half(e, { weaver, lighting, camera, particles }, sim) {
-    weaver.half(e.index);
+    weaver.temper.noticeLeg(e.index);
     lighting.gutter();
     camera.shake(0.5);
     particles.spray("silk", 8, sim.weaver.x, sim.weaver.y, 0, 1, { spread: 3.1, speed: [3, 11], life: 1.2, size: 0.14, colour: BONE, gravity: -8 });

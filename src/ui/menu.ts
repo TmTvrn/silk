@@ -3,9 +3,9 @@
  * things, starting again, and who made it. Two directions and a confirm reach
  * all of it; up, down and a pointer are quicker.
  */
-import { LOUD, SIBLINGS } from "../app/save.ts";
 import type { Options, Save } from "../app/save.ts";
-import { FLOORS, COCOONS_PER_FLOOR } from "../sim/floors.ts";
+import { LOUD, SIBLINGS } from "../app/save.ts";
+import { COCOONS_PER_FLOOR, FLOORS } from "../sim/floors.ts";
 import type { Difficulty } from "../sim/types.ts";
 import { FREED } from "../story/story.ts";
 import { clock, el } from "./hud.ts";

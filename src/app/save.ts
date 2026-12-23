@@ -3,7 +3,7 @@
  * Anything missing, foreign or damaged is replaced by its default, field by
  * field, so an old or broken record costs you as little as possible.
  */
-import { FLOORS, COCOONS_PER_FLOOR } from "../sim/floors.ts";
+import { COCOONS_PER_FLOOR, FLOORS } from "../sim/floors.ts";
 import type { Difficulty } from "../sim/types.ts";
 
 export const SIBLINGS = FLOORS.length * COCOONS_PER_FLOOR;
