@@ -393,7 +393,7 @@ export class WeaverRig {
         break;
       }
       case "bitten": {
-        if (sim.clawing && (arm || p === 1)) return free(p === 1 ? 6.6 : 5.0, (p === 1 ? 2.6 : p === 3 ? 0.4 : 0.2) + Math.sin(t * 60 + i) * 0.12, 24);
+        if (sim.clawing && (arm || p === 1)) return free(p === 1 ? 6.8 : 4.5, (p === 1 ? 0.6 : -1.5) + Math.sin(t * 60 + i) * 0.12, 24);
         // Batting at something she cannot quite reach.
         if (arm && p === 0) return free(3.2 + Math.sin(t * 13 + i) * 1.6, -3.4 + Math.cos(t * 17 + i * 2) * 1.9, 18);
         break;
