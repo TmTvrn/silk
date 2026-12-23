@@ -20,6 +20,7 @@ import { FinaleView } from "./finale/finaleView.ts";
 import { Hotel } from "./hotel/hotel.ts";
 import { LarvaRig } from "./larva/larvaRig.ts";
 import { Lighting } from "./lighting.ts";
+import { PLUCKS } from "./line/plucks.ts";
 import { Thread } from "./line/thread.ts";
 import { drawBarriers } from "./props/barriers.ts";
 import { drawBrood } from "./props/brood.ts";
@@ -82,6 +83,7 @@ export class Scene implements Cast {
 
   on(event: SimEvent, sim: Sim): void {
     dispatch(REACTIONS, event, this, sim);
+    dispatch(PLUCKS, event, this.thread, sim);
   }
 
   /** `dt` is time in the room; `simDt` is time in the fight, which stops for a blow. */
@@ -89,7 +91,7 @@ export class Scene implements Cast {
     const { camera, lighting, particles, streaks, weaver } = this;
     this.time += dt;
     weaver.update(sim, simDt);
-    this.larva.update(sim, simDt);
+    this.larva.update(sim, this.thread.lead, simDt);
 
     particles.update(simDt, sim.scrollV);
     streaks.update(sim.scrollV, dt);
@@ -104,7 +106,7 @@ export class Scene implements Cast {
     lighting.update(sim, dt);
     this.finale.update(sim, dt);
     camera.update(sim, streaks.rush, dt);
-    this.thread.update(sim, weaver.mouthHand, dt, simDt);
+    this.thread.update(sim, weaver.mouthHand, this.larva.hold, dt, simDt);
   }
 
   render(sim: Sim): void {

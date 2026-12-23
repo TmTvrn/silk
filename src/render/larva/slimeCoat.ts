@@ -25,7 +25,7 @@ export function drawSlimeCoat(s: ShapeBatch, pose: Pose, l: Larva, t: number): v
   }
   for (let i = SEGMENTS - 1; i >= 0; i--) {
     const a = pose.segments[i] as Point;
-    const wob = 1 + 0.07 * Math.sin(t * 6 + i * 1.3) + pose.squash * 0.25;
+    const wob = 1 + 0.07 * Math.sin(t * 6 + i * 1.3);
     s.ball(a.x, a.y, (radiusAt(pose, i) + 0.2) * wob, WET, 0.8, 1.5, 0, i ? 0.24 : 0.14);
   }
   for (let j = 0; j < l.slime; j++) {
