@@ -1082,7 +1082,9 @@ export class Sim {
         if (done) this.rest(0.9);
         break;
       case "prowl":
-        tx = this.post;
+        // Gather, go there quickly, and be still before she does anything about you.
+        tx = w.t < 0.14 ? w.x : this.post;
+        speed *= 1.7;
         if (done && l.state !== "dead") {
           if (l.gum > 0 && l.state === "air") this.reel();
           else this.wind(this.nextAttack());
@@ -1177,6 +1179,7 @@ export class Sim {
         w.y = w.fromY + (WEAVER.HOME_Y - w.fromY) * (1 - Math.pow(1 - k, 2.2));
         w.vy = 0;
         w.vx *= 0.96;
+        w.stride = (w.stride + dt * 2.6 * (1 - k)) % 1;
         if (done) {
           if (this.chain > 0) {
             this.chain--;

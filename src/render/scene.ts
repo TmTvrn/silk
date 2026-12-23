@@ -179,6 +179,9 @@ export class Scene {
       case "crack":
         this.weaver.crack(e.index);
         break;
+      case "half":
+        this.weaver.half(e.index);
+        break;
       case "leg": {
         const leg = this.weaver.legs[e.index];
         if (leg) {
@@ -389,7 +392,7 @@ export class Scene {
 
   private stepRope(sim: Sim, dt: number): void {
     const l = sim.larva;
-    const a = sim.scene === "finale" || sim.scene === "won" ? sim.mouth : this.weaver.mouthHand;
+    const a = this.weaver.mouthHand;
     if (this.rope.length === 0) {
       this.rope = Array.from({ length: ROPE }, (_, i) => {
         const u = i / (ROPE - 1);
@@ -469,7 +472,7 @@ export class Scene {
     const wind = sim.winding;
     const m = sim.mouth;
     if (wind === "spit") lights.push({ x: m.x, y: m.y, r: 3.5, k: (w.t / w.dur) * 0.8, c: GOLD });
-    else if (wind || w.mode === "drop") lights.push({ x: m.x, y: m.y, r: 4, k: 0.5, c: RED });
+    else if ((wind && wind !== "weave") || w.mode === "drop" || sim.clawing) lights.push({ x: m.x, y: m.y, r: 4, k: 0.5, c: RED });
     const lamp = sim.lanterns[0];
     if (lamp && lights.length < 4) lights.push({ x: lamp.x, y: lamp.y, r: 4, k: 0.5 + (l.on === lamp.id ? 0.5 * l.tension : 0), c: GOLD });
     if (this.skylight > 0.02) lights.push({ x: 0, y: 14, r: 13, k: this.skylight * (sim.scene === "won" || w.mode === "fall" ? 1.0 : 0.75), c: mood.moon });
@@ -643,7 +646,7 @@ export class Scene {
 
   private drawSnapped(s: Shapes, sim: Sim): void {
     // Two loose ends recoil from where it parted.
-    const m = sim.mouth;
+    const m = this.weaver.mouthHand;
     const l = sim.larva;
     const age = 1 - this.snapped;
     for (const [x, y, dir] of [[m.x, m.y, sim.weaver.mode === "fall" ? 1 : -1], [l.x, l.y, sim.scene === "lost" || l.state === "dead" ? 1 : -1]] as const) {

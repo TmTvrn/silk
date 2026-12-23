@@ -157,17 +157,17 @@ void main(){
     float ang = asin(s);
     float spin = vPar.x, gold = vPar.y, wear = vPar.z, tens = vPar.w;
     // Two crossed helices of thread, thinning as she loses it.
-    float k = 21.0;
-    float p1 = u * k + ang * 1.15 + spin, p2 = u * k * 0.86 - ang * 1.3 - spin;
+    float k = 21.0, th = ang + spin; // it turns about its own length
+    float p1 = u * k + th * 1.15, p2 = u * k * 0.86 - th * 1.3;
     float w1 = sin(p1 * 6.2831), w2 = sin(p2 * 6.2831);
     // Broad passes laid over one another, as on a real bobbin.
-    float over = smoothstep(-0.25, 0.25, sin((u * 2.6 + ang * 0.22 + spin * 0.12) * 6.2831));
+    float over = smoothstep(-0.25, 0.25, sin((u * 2.6 + th * 0.22) * 6.2831));
     float wind = mix(w1, w2, over);
-    float seam = 1.0 - 0.45 * exp(-pow(sin((u * 2.6 + ang * 0.22 + spin * 0.12) * 6.2831) * 3.2, 2.0));
+    float seam = 1.0 - 0.45 * exp(-pow(sin((u * 2.6 + th * 0.22) * 6.2831) * 3.2, 2.0));
     float soft = smoothstep(0.0, 0.9, abs(s));
     float fine = mix(smoothstep(-0.9, 1.0, wind), 0.62, soft * 0.5) * seam;
-    float wound = smoothstep(0.13, 0.17, u + 0.02 * sin(ang * 9.0)) * smoothstep(0.9, 0.86, u + 0.02 * sin(ang * 7.0));
-    float lay = u * 5.0 + ang * 0.34;
+    float wound = smoothstep(0.13, 0.17, u + 0.02 * sin(th * 9.0)) * smoothstep(0.9, 0.86, u + 0.02 * sin(th * 7.0));
+    float lay = u * 5.0 + 0.3 * sin(th + 0.6) + 0.1 * sin(th * 3.0);
     float cell = floor(lay), into = fract(lay);
     float keep0 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell, 3.0)));
     float keep1 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell + 1.0, 3.0)));
@@ -178,6 +178,7 @@ void main(){
     n3.z = sqrt(max(0.02, 1.0 - min(0.98, dot(n3.xy, n3.xy))));
     n3 = normalize(n3);
     vec3 silk = mix(vec3(0.17, 0.145, 0.135), vTint.rgb * 0.92, fine);
+    silk *= 1.0 - 0.42 * smoothstep(0.35, 0.95, sin(th * 2.0 + u * 2.2)); // uneven, so you can see it turn
     vec3 alb = mix(vec3(0.018, 0.016, 0.024), silk, wound);
     vec3 c = lit(alb, n3, p, mix(0.9, 0.35, wound), mix(0.5, 0.05, wound));
     // Light held inside the winding.
