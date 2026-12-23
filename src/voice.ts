@@ -57,6 +57,12 @@ export class Voice {
     this.drop();
   }
 
+  /** You have set off. She finishes what she is saying, or says the first of it, and leaves it there. */
+  trail(): void {
+    this.queue.length = this.now ? 0 : Math.min(1, this.queue.length);
+    this.gap = Math.min(this.gap, 0.35);
+  }
+
   /** Everything goes at once: a new start. */
   clear(): void {
     this.hush(false);

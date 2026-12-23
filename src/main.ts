@@ -15,6 +15,7 @@ import { Sim } from "./sim/sim.ts";
 import { DT } from "./sim/tuning.ts";
 import type { Dir, Ease, Hurt, SimEvent } from "./sim/types.ts";
 import { utter } from "./speech.ts";
+import { stock } from "./synth.ts";
 import { ENDINGS, FLOOR_STORY, FREED, HANGING, KEPT, LOST, MOULT, TAKEN, WAKE } from "./story.ts";
 import { Ui, clock, el } from "./ui.ts";
 import type { Moult } from "./ui.ts";
@@ -250,6 +251,7 @@ function start(): void {
       const was = climb.ease;
       climb.ease = on ? "gentle" : "true";
       if (was === climb.ease) return;
+      if (!visit) save.data.climb = climb;
       // At once: whoever asks for this needs it now, not at the next landing.
       Object.assign(sim, { ease: climb.ease });
       l.max += on ? 2 : -2;
@@ -323,12 +325,12 @@ function start(): void {
         climb.floor = e.floor;
         climb.duel = false;
         keep();
-        greet(1.5);
+        greet(1.2);
         break;
       case "climb":
         bank();
         climb.since = climb.time;
-        voice.hush();
+        voice.trail();
         ui.depart();
         break;
       case "duel":
@@ -526,6 +528,7 @@ function start(): void {
     if (!live) return;
   }
 
+  setTimeout(stock, 700);
   let last = performance.now();
   let acc = 0;
   // If the machine cannot keep up, trade sharpness for smoothness, but only while that

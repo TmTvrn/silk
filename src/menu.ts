@@ -269,7 +269,7 @@ export class Menu {
 
   private ways(to: HTMLElement): void {
     const { save, fresh } = this.host;
-    if (save.data.climb) to.append(node("p", "note ask", "This gives up the climb you are on. The floors you have reached stay open."));
+    if (save.data.climb && save.data.climb.time > 0) to.append(node("p", "note ask", "This gives up the climb you are on. The floors you have reached stay open."));
     const way = (e: Ease, label: string, note: string): HTMLButtonElement => this.item(e, label, () => fresh(e), note);
     const as = way("true", "as intended", "Three strands, and more as you grow.");
     as.dataset.first = "";

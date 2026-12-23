@@ -195,6 +195,10 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #voices, #handle) {
 #menu .links button::before { display: none; }
 #menu .links :is(a, button):focus { border-color: var(--gold); }
 
+@media (max-width: 420px) {
+  #menu .floor { grid-template-columns: 1fr auto 3.9em; gap: 8px; font-size: 19px; padding: 6px 4px 4px 38px; }
+  #menu .floor .time { font-size: 16px; }
+}
 @media (max-height: 560px) {
   #menu button, #menu .links a, #menu .floor { min-height: 44px; font-size: 19px; padding-block: 3px; }
   #sign { bottom: 7vh; }
