@@ -133,7 +133,7 @@ export class Score {
     if (part === "dawn") return 1.45;
     // She winds it, and it runs down.
     if (part === "kept") return Math.max(0.6, 1.1 - this.tick * 0.001);
-    return heat === 0 ? style.beat * 0.62 : style.beat;
+    return heat === 0 ? style.beat * 0.7 : style.beat;
   }
 
   /** Called every frame, playing or not: keeps the notes a little ahead of the clock. */
@@ -227,7 +227,7 @@ export class Score {
       style.play(s, { t, six, tick: at, bar, heat: this.heat, half: sim.half && this.heat === 2, thin, tune, chord, root });
       // The lift does not get tired, and neither does this.
       const near = liftNear(sim);
-      if (near > 0.15 && (near > 0.6 || tick % 2 === 0)) s.pluck(tick % 8 < 6 ? -12 : -11, 0.14 + near * 0.26, t, 500 + near * 1300, "music", 0.15);
+      if (near > 0.15 && (near > 0.6 || tick % 2 === 0)) s.pluck(tick % 8 < 6 ? -12 : -11, 0.12 + near * 0.18, t, 500 + near * 1300, "music", 0.15);
     } else if (part === "hang") {
       // The first line of it, asked over and over, by almost nobody.
       if (tune !== null && bar < 4) s.glass(tune + 12, t, six * 9, 0.17);
@@ -239,7 +239,7 @@ export class Score {
       // She winds it up again and again, and it never gets to its last note.
       if (tune !== null) {
         s.strike("box", tune + 24, 0.3, t, 5200, "music", 0.8);
-        if (pass % 2 === 0) this.throat.sing(tune, t, six * (bar === 3 ? 11 : 7), 0.9);
+        if (pass % 2 === 0) this.throat.sing(tune, t, six * (bar === 3 ? 11 : 7), 0.42);
       }
       if (at === 0) s.bass(root, t, 0.16, six * 12);
       if (at % 4 === 2) s.strike("box", (chord[(at >> 2) % 3] as number) + 12, 0.1, t, 2600, "music", 0.7);
@@ -252,20 +252,20 @@ export class Score {
     const { t, six, tick, bar, tune, chord, root } = n;
     const full = pass % 3 === 1;
     if (tune !== null) {
-      s.strike("celeste", tune + 24, full ? 0.26 : 0.34, t, 6000, "music", 0.9);
+      s.strike("celeste", tune + 24, full ? 0.4 : 0.48, t, 6000, "music", 0.9);
       if (full) {
-        s.bowed(tune + 12, t, six * (tick === 0 && bar % 4 !== 3 ? 8 : 5), 0.05, 2600, "music", 0.16, 0.8);
+        s.bowed(tune + 12, t, six * (tick === 0 && bar % 4 !== 3 ? 8 : 5), 0.085, 2600, "music", 0.16, 0.8);
         const friends = Math.min(5, Math.ceil(this.company / 5));
         for (let i = 0; i < friends; i++) this.throat.sing(tune + (i % 2 ? 24 : 12), t + Math.random() * 0.05, six * 6, 0.12, 1.4 + i * 0.06);
       }
     }
     if (tick % 2 === 0 && (pass > 0 || bar > 3)) {
       const i = [0, 1, 2, 1, 2, 1][tick / 2] as number;
-      s.pluck((chord[i] as number) + (i === 0 ? 0 : 12), tick === 0 ? 0.3 : 0.17, t, 3000, "music", 0.7);
+      s.pluck((chord[i] as number) + (i === 0 ? 0 : 12), tick === 0 ? 0.42 : 0.26, t, 3000, "music", 0.7);
     }
     if (tick === 0) {
       s.bass(root, t, 0.18, six * 11);
-      chord.forEach((c, i) => s.bowed(c, t, six * 12, full ? 0.03 : 0.02, 1100, "music", 0.5, 0.8, i * 0.4 - 0.4));
+      chord.forEach((c, i) => s.bowed(c, t, six * 12, full ? 0.045 : 0.032, 1100, "music", 0.5, 0.8, i * 0.4 - 0.4));
       if (bar === 7 && full) s.strike("bell", 24, 0.2, t, 5000, "music", 1);
     }
   }
@@ -283,8 +283,9 @@ const FLOOR_STYLES: readonly Style[] = [
     // Lobby. A celeste that has been playing to nobody, and the lift.
     meter: 4, beat: 1.65, drone: 0.07, wind: 0.02,
     play: (d, { t, six, tick, bar, heat, half, thin, tune, chord, root }) => {
-      if (tune !== null && (heat !== 1 || bar < 4)) d.strike("celeste", tune + 24, heat === 0 ? 0.3 : 0.24 - thin * 0.08, t, 5200, "music", 0.8);
+      if (tune !== null && (heat !== 1 || bar < 4)) d.strike("celeste", tune + 24, heat === 0 ? 0.42 : 0.24 - thin * 0.08, t, 5200, "music", 0.8);
       if (heat === 0) {
+        if (tick % 8 === 4) d.pluck(chord[tick > 4 ? 2 : 1], 0.24, t, 1500, "music", 0.9);
         if (tick === 0 && bar % 4 === 3) d.strike("bell", 19, 0.12, t, 3600, "music", 1);
         return;
       }
@@ -319,7 +320,7 @@ const FLOOR_STYLES: readonly Style[] = [
     meter: 4, beat: 1.72, drone: 0.065, wind: 0.02,
     play: (d, { t, six, tick, bar, heat, half, thin, tune, chord, root }) => {
       if (tick % 4 === 0) clack(d, t, heat === 0 ? 0.13 : 0.16, tick % 8 === 0 ? 1500 : 1150, 0.35, 14);
-      if (tune !== null) d.pluck(tune + 12, 0.32, t, heat === 0 ? 1100 : 1700, "music", 0.35);
+      if (tune !== null) d.pluck(tune + 12, heat === 0 ? 0.5 : 0.34, t, 1900, "music", heat === 0 ? 0.7 : 0.35);
       if (heat === 0) return;
       // Three, three, two.
       const skip = [0, 3, 6, 8, 11, 14].indexOf(tick);

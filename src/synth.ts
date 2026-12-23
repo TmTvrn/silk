@@ -253,12 +253,18 @@ export class Synth {
   }
 
   bass(semi: number, t: number, peak: number, dur: number): void {
-    const o = this.ctx.createOscillator();
-    o.type = "triangle";
-    o.frequency.value = hz(semi);
-    o.connect(this.env(t, peak, 0.012, dur, 0, "music"));
-    o.start(t);
-    o.stop(t + dur + 0.1);
+    const g = this.env(t, peak, 0.012, dur, 0, "music");
+    // The octave is what a small speaker lets you hear of it.
+    for (const [up, k] of [[0, 0.75], [12, 0.45]] as const) {
+      const o = this.ctx.createOscillator();
+      o.type = "triangle";
+      o.frequency.value = hz(semi + up);
+      const v = this.ctx.createGain();
+      v.gain.value = k;
+      o.connect(v).connect(g);
+      o.start(t);
+      o.stop(t + dur + 0.1);
+    }
   }
   thump(t: number, peak: number, from = 92): void {
     const o = this.ctx.createOscillator();

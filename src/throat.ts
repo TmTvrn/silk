@@ -37,7 +37,7 @@ export class Throat {
 
   hers(u: Utterance, broken: number): void {
     this.hush();
-    const g = this.say(u, this.s.ctx.currentTime + 0.03, { pitch: 112, size: 0.88, gain: 1.75 - broken * 0.7, breath: 0.1 + broken * 0.2, broken });
+    const g = this.say(u, this.s.ctx.currentTime + 0.03, { pitch: 124, size: 0.9, gain: 1.55 - broken * 0.55, breath: 0.1 + broken * 0.2, broken });
     this.now = { g, ends: this.s.ctx.currentTime + u.dur };
   }
   /** One of the freed. Each has a voice of its own. */
@@ -94,10 +94,10 @@ export class Throat {
     gate.gain.setValueAtTime(0, t);
     const out = c.createGain();
     out.gain.value = m.gain;
-    const bank = [1, 0.42, 0.2].map((k, i) => {
+    const bank = [0.8, 1.5, 1.5].map((k, i) => {
       const f = c.createBiquadFilter();
       f.type = "bandpass";
-      f.Q.value = [5, 8, 9][i] as number;
+      f.Q.value = [4, 6, 6][i] as number;
       const g = c.createGain();
       g.gain.value = k;
       gate.connect(f).connect(g).connect(out);
@@ -108,7 +108,7 @@ export class Throat {
     chest.type = "lowpass";
     chest.frequency.value = 330 * m.size;
     const low = c.createGain();
-    low.gain.value = 0.34;
+    low.gain.value = 0.13;
     gate.connect(chest).connect(low).connect(out);
     this.s.send(out, "voice", 0.35);
 

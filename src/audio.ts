@@ -84,7 +84,7 @@ export class Audio {
     const s = this.s;
     if (!s) return;
     const now = s.ctx.currentTime;
-    for (const [bus, v, k] of [["music", l.music, 0.62], ["sfx", l.sound, 0.9], ["voice", l.voice, 0.9]] as const) {
+    for (const [bus, v, k] of [["music", l.music, 0.62], ["sfx", l.sound, 0.9], ["voice", l.voice, 1.15]] as const) {
       s.bus[bus].dry.gain.setTargetAtTime(level(v) * k, now, 0.03);
       s.bus[bus].wet.gain.setTargetAtTime(level(v) * 0.5, now, 0.03);
     }
@@ -158,7 +158,7 @@ export class Audio {
     chain.type = "sawtooth";
     chain.frequency.value = 46;
     const cg = c.createGain();
-    cg.gain.value = 0.35;
+    cg.gain.value = 0.13;
     chain.connect(cg).connect(w.f);
     chain.start();
     this.winch = { o: chain, ...w };
@@ -519,20 +519,20 @@ export class Audio {
     this.rush.f.frequency.setTargetAtTime(420 + fast * 2100, now, 0.05);
 
     const near = liftNear(sim);
-    this.winch.g.gain.setTargetAtTime(sim.car ? 0.12 + near * near * 0.75 : 0, now, 0.12);
+    this.winch.g.gain.setTargetAtTime(sim.car ? 0.12 + near * near * 0.26 : 0, now, 0.12);
     this.winch.f.frequency.setTargetAtTime(150 + near * 260, now, 0.1);
     this.winch.o.frequency.setTargetAtTime(38 + near * 14, now, 0.2);
     // Links of chain going over a wheel.
     if (sim.car && !menu && now > this.links) {
       this.links = now + 0.17 - near * 0.05;
-      this.hiss("bandpass", 1500 + Math.random() * 500, 900, 9, 0.05, 0.12 + near * 0.4, 0.002, 0, 0.35, Math.random() - 0.5);
+      this.hiss("bandpass", 1500 + Math.random() * 500, 900, 9, 0.05, 0.1 + near * 0.26, 0.002, 0, 0.35, Math.random() - 0.5);
     }
 
     const lamp = sim.scene === "fight" ? sim.lanterns.find((n) => n.id === l.on || !n.roost) : undefined;
     const carried = lamp !== undefined && l.on === lamp.id;
     this.setBed("wings", lamp ? (carried ? 0.95 : 0.4) : 0, carried ? 1.15 + 0.35 * l.tension : 1, now);
     this.setBed("strain", held && l.gum > 0 && l.tension > 0.9 ? 0.5 + l.extra : 0, 0.8 + l.extra * 1.4, now);
-    this.setBed("ratchet", w.mode === "reel" && l.gum > 0 ? 0.9 : near * 0.35, w.mode === "reel" ? 1.25 : 0.7, now);
+    this.setBed("ratchet", w.mode === "reel" && l.gum > 0 ? 0.9 : near * 0.2, w.mode === "reel" ? 1.25 : 0.7, now);
 
     this.score.frame(sim, title, menu, this.company);
   }
