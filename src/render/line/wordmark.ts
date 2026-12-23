@@ -1,10 +1,10 @@
 /**
  * The title is the line itself: one unbroken thread that leaves her palps,
- * writes the word, and ends at you. Pulling on it unravels the word.
+ * writes the word, and ends at you. It winds itself into the word each time you
+ * come to it, heavier where a pen would lean, and pulling on it unravels it.
  */
-import { distance, ease, smooth } from "../../shared/math.ts";
+import { clamp01, distance, ease, lerp, smooth } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
-import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, PALE } from "../palette.ts";
 
@@ -33,6 +33,11 @@ const WORD = LETTERS.map(([x, y]): Pt => [(x + OX) * SCALE, y * SCALE + BASELINE
 const catmull = (a: number, b: number, c: number, d: number, t: number): number =>
   0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 
+/** Steps between one point of the pen and the next, and room for all of them. */
+const FINE = 18;
+const dense = new Float64Array((LETTERS.length + 16) * FINE * 2);
+const dist = new Float64Array((LETTERS.length + 16) * FINE);
+
 /** Resamples the word, from her mouth to the larva, into `n` evenly spaced points. */
 export function writeWord(mx: number, my: number, lx: number, ly: number, n: number): Float32Array {
   const pts: Pt[] = [
@@ -41,14 +46,18 @@ export function writeWord(mx: number, my: number, lx: number, ly: number, n: num
     [-5.65, BASELINE - 0.5], [-5.75, BASELINE - 1.05], [-4.7, BASELINE - 1.35], [-2.4, BASELINE - 1.12], [-0.7, BASELINE - 1.18],
     [lx - 0.06, ly + 0.8], [lx, ly], [lx, ly - 0.6]
   ];
-  const dense: number[] = [];
+  let m = 0;
   for (let i = 1; i < pts.length - 2; i++) {
     const [a, b, c, d] = [pts[i - 1], pts[i], pts[i + 1], pts[i + 2]] as [Pt, Pt, Pt, Pt];
-    for (let k = 0; k < 18; k++) dense.push(catmull(a[0], b[0], c[0], d[0], k / 18), catmull(a[1], b[1], c[1], d[1], k / 18));
+    for (let k = 0; k < FINE; k++, m++) {
+      dense[m * 2] = catmull(a[0], b[0], c[0], d[0], k / FINE);
+      dense[m * 2 + 1] = catmull(a[1], b[1], c[1], d[1], k / FINE);
+    }
   }
-  dense.push(lx, ly);
-  const m = dense.length / 2;
-  const dist = new Float32Array(m);
+  dense[m * 2] = lx;
+  dense[m * 2 + 1] = ly;
+  m++;
+  dist[0] = 0;
   for (let i = 1; i < m; i++) {
     dist[i] = (dist[i - 1] as number) + distance(
       (dense[i * 2] as number) - (dense[i * 2 - 2] as number), (dense[i * 2 + 1] as number) - (dense[i * 2 - 1] as number)
@@ -69,14 +78,48 @@ export function writeWord(mx: number, my: number, lx: number, ly: number, n: num
 }
 
 const POINTS = 380;
+/** Seconds it takes to wind itself into the word, and how long it has to be out of sight to do it again. */
+const WRITES = 0.95;
+const AWAY = 0.3;
+/** Where dew has gathered: under the turns. */
+const DEW = [0.235, 0.372, 0.52, 0.655, 0.742] as const;
+/** Down and to the right of it, on whatever it hangs before. */
+const [CAST_X, CAST_Y] = [0.17, -0.24];
+
+let began = 0;
+let seen = -AWAY;
+let still = false;
+
+/** How far through being written it is, 0 to 1. */
+function written(t: number): number {
+  if (t < seen || t - seen > AWAY) {
+    began = t;
+    still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  seen = t;
+  return still ? 1 : clamp01((t - began) / WRITES);
+}
+
+/** Into its place, a little past it, and back. */
+const settle = (k: number): number => 1 + (k - 1) * (k - 1) * (2.1 * (k - 1) + 1.1);
+
+/** How hard the pen leans at a point, 0 to 1: hardly at all going up, with all its weight coming down. */
+function weight(at: Float32Array, i: number): number {
+  const [a, b] = [Math.max(0, i - 3) * 2, Math.min(POINTS - 1, i + 3) * 2];
+  const dy = (at[b + 1] as number) - (at[a + 1] as number);
+  return ease(0.5 + (0.55 * dy) / (distance((at[b] as number) - (at[a] as number), dy) || 1));
+}
+
+/** Where all of it is this frame, x and y in turn. */
+const now = new Float32Array(POINTS * 2);
+const tint: [number, number, number] = [0, 0, 0];
 
 /** The word, coming undone into the rope behind it as `unravelled` goes from 0 to 1. */
 export function drawWord(s: ShapeBatch, her: Point, you: Point, rope: readonly Point[], unravelled: number, t: number): void {
   const word = writeWord(her.x, her.y, you.x, you.y, POINTS);
+  const w = written(t);
   const k = smooth(unravelled);
   const last = rope.length - 1;
-  let px = 0;
-  let py = 0;
   for (let i = 0; i < POINTS; i++) {
     const v = i / (POINTS - 1);
     const r = v * last;
@@ -84,26 +127,55 @@ export function drawWord(s: ShapeBatch, her: Point, you: Point, rope: readonly P
     const p = rope[j] as Point;
     const q = rope[j + 1] as Point;
     const sway = Math.sin(t * 1.1 + v * 9) * 0.03;
-    // It pulls out from your end first.
-    const e = ease(k * 1.6 - (1 - v) * 0.6);
-    const wx = (word[i * 2] as number) + sway;
-    const wy = (word[i * 2 + 1] as number) + sway * 0.6;
-    const x = wx + (p.x + (q.x - p.x) * (r - j) - wx) * e;
-    const y = wy + (p.y + (q.y - p.y) * (r - j) - wy) * e;
-    if (i > 0) {
-      const glint = glintAt(v, t);
-      const wide = 0.066 - 0.024 * e;
-      s.line(px, py, x, y, wide, wide, mix3(BONE, PALE, glint), 0.92, glint * 0.3 * (1 - e));
-      s.glowLine(px, py, x, y, 0.2, 0.2, PALE, (0.02 + glint * 0.1) * (1 - e));
-    }
-    px = x;
-    py = y;
+    // It is written from the s, and it pulls out from there first.
+    const e = Math.max(1 - settle(clamp01(w * 1.7 - (1 - v) * 0.7)), unravelled > 0 ? ease(k * 1.6 - (1 - v) * 0.6) : -1);
+    now[i * 2] = lerp((word[i * 2] as number) + sway, p.x + (q.x - p.x) * (r - j), e);
+    now[i * 2 + 1] = lerp((word[i * 2 + 1] as number) + sway * 0.6, p.y + (q.y - p.y) * (r - j), e);
   }
-  if (unravelled < 0.5) {
-    const f = 1 - unravelled * 2;
-    s.glow(DOT[0], DOT[1], 0.8, PALE, 0.2 * f);
-    s.ball(DOT[0], DOT[1], 0.17 * f, BONE, 0.8, 0.9, 0.35);
+  const there = w * (1 - k);
+  s.shade(0.1, BASELINE + 1.7, 6.4, 0.34 * there);
+  for (let i = 0; i < POINTS; i += 2) s.shade((now[i * 2] as number) + CAST_X, (now[i * 2 + 1] as number) + CAST_Y, 0.34, 0.5 * there);
+  for (let i = 3; i < POINTS; i += 3) {
+    const [x0, y0, x1, y1] = [now[i * 2 - 6], now[i * 2 - 5], now[i * 2], now[i * 2 + 1]] as [number, number, number, number];
+    const lit = glintAt(i / POINTS, t);
+    s.glowLine(x0, y0, x1, y1, 0.22, 0.22, PALE, (0.03 + lit * 0.13) * (1 - k));
   }
+  let wide = 0.05;
+  for (let i = 1; i < POINTS; i++) {
+    const lit = glintAt(i / POINTS, t);
+    const lean = weight(now, i);
+    const next = lerp(0.046 + 0.05 * lean, 0.042, k);
+    // Two plies, one of them always a little further from the light.
+    const shine = clamp01(0.4 + 0.46 * Math.sin(i * 1.35) + 0.16 * lean + lit);
+    for (let c = 0; c < 3; c++) tint[c] = lerp((BONE[c] as number) * 0.68, PALE[c] as number, shine);
+    s.line(now[i * 2 - 2] as number, now[i * 2 - 1] as number, now[i * 2] as number, now[i * 2 + 1] as number, wide, next, tint, 0.97, lit * 0.3 * (1 - k));
+    wide = next;
+  }
+  drawBeads(s, w, unravelled, t);
+}
+
+/** The dot, the dew, and the light at the end of the pen. */
+function drawBeads(s: ShapeBatch, w: number, unravelled: number, t: number): void {
+  const at = (v: number): [number, number] => {
+    const i = Math.min(POINTS - 1, Math.round(v * POINTS)) * 2;
+    return [now[i] as number, now[i + 1] as number];
+  };
+  if (w < 1) s.glow(...at(1 - clamp01((w * 1.7 - 0.35) / 0.7)), 0.9, PALE, 0.5 * (1 - w));
+  const f = 1 - unravelled * 2;
+  if (f <= 0) return;
+  DEW.forEach((v, i) => {
+    const r = (0.125 + 0.03 * Math.sin(i * 2.4)) * ease(w * 4 - 3) * f;
+    if (r < 0.01) return;
+    const [x, y] = at(v);
+    s.ball(x, y - 0.08, r, PALE, 0.5, 1, 0.3);
+    s.glow(x, y - 0.08, 0.34, PALE, (0.1 + 0.16 * Math.max(0, Math.sin(t * 0.9 + i * 1.9))) * f);
+  });
+  // The dot is not on the thread. It comes last, and when the word goes it simply drops.
+  const dot = settle(clamp01(w * 3 - 2)) * f;
+  const y = DOT[1] - (1 - f) * (1 - f) * 1.8;
+  s.shade(DOT[0] + CAST_X, y + CAST_Y, 0.42, 0.6 * clamp01(dot));
+  s.glow(DOT[0], y, 0.85, PALE, 0.2 * clamp01(dot));
+  if (dot > 0) s.ball(DOT[0], y, 0.18 * dot, BONE, 0.8, 0.9, 0.35);
 }
 
 /** The light that runs along it now and then. */
