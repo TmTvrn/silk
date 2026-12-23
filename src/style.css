@@ -44,6 +44,7 @@ p, h2 { margin: 0; font-weight: inherit; }
   color: #f3e9d9; text-shadow: 0 0 22px #000, 0 0 8px #000, 0 1px 2px #000;
   transition: opacity 0.5s, filter 0.5s;
 }
+#voices.end .hers { font-size: clamp(30px, 5vh, 50px); }
 #voices .hers.gone { opacity: 0; filter: blur(5px); }
 #voices .hers span { opacity: 0; filter: blur(4px); transition: opacity 0.32s ease-out, filter 0.32s ease-out; }
 #voices .hers span.on { opacity: 1; filter: none; }
@@ -140,7 +141,7 @@ button, #menu a { all: unset; box-sizing: border-box; cursor: pointer; -webkit-t
 #menu {
   position: fixed; inset: 0; display: grid; justify-items: center; align-items: safe center; overflow: hidden auto;
   padding: max(20px, var(--top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: linear-gradient(#050609e0, #050609c4 50%, #050609e0);
+  background: #050609ea;
   opacity: 0; visibility: hidden; transition: opacity 0.22s, visibility 0s 0.22s;
   touch-action: pan-y; scrollbar-width: none;
 }
@@ -150,6 +151,9 @@ button, #menu a { all: unset; box-sizing: border-box; cursor: pointer; -webkit-t
 #menu h2 { text-align: center; font-size: 26px; letter-spacing: 0.24em; margin: 0 -0.24em 0.5em 0; }
 #menu .note { font-size: 15px; line-height: 1.45; opacity: 0.75; text-align: center; text-wrap: balance; padding: 12px 8px; }
 #menu .ask { font-size: 18px; opacity: 0.9; padding-bottom: 20px; }
+
+/* Nothing else speaks while the menu does. */
+body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #voices, #handle) { visibility: hidden; transition: none; }
 
 /* The item you are on hangs from a thread. */
 #menu button, #menu .links a { position: relative; min-height: 46px; font-size: 21px; line-height: 1.25; transition: color 0.12s; }

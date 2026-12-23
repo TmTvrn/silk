@@ -73,6 +73,7 @@ export class Score {
   /** Beats of silence still to keep. */
   private hold = 0;
   private heat = 0;
+  private company = 0;
   private drone: { g: GainNode; f: BiquadFilterNode }[] = [];
   private windG: GainNode;
   private windF: BiquadFilterNode;
@@ -92,7 +93,7 @@ export class Score {
       g.gain.value = 0;
       const p = c.createStereoPanner();
       p.pan.value = pan;
-      o.connect(f).connect(g).connect(p).connect(s.bus.music.dry);
+      o.connect(f).connect(g).connect(p).connect(s.bus.music.in);
       o.start();
       this.drone.push({ g, f });
     }
@@ -105,7 +106,7 @@ export class Score {
     this.windF.Q.value = 1.4;
     this.windG = c.createGain();
     this.windG.gain.value = 0.02;
-    wind.connect(this.windF).connect(this.windG).connect(s.bus.music.dry);
+    wind.connect(this.windF).connect(this.windG).connect(s.bus.music.in);
     wind.start();
     this.next = c.currentTime + 0.1;
   }
@@ -136,7 +137,8 @@ export class Score {
   }
 
   /** Called every frame, playing or not: keeps the notes a little ahead of the clock. */
-  frame(sim: Sim, title: boolean, menu: boolean): void {
+  frame(sim: Sim, title: boolean, menu: boolean, company: number): void {
+    this.company = company;
     const now = this.s.ctx.currentTime;
     const part = this.wants(sim);
     const style = FLOOR_STYLES[sim.floor] as Style;
@@ -232,7 +234,7 @@ export class Score {
       if (at === 0 && bar % 2 === 0) s.bass(-12, t, 0.2, six * 10);
       if (at === 0) s.thump(t, 0.36, 82);
       if (at === 2) s.thump(t, 0.22, 74);
-    } else if (part === "dawn") this.dawn(sim, { t, six, tick: at, bar, heat: 0, half: false, thin: 0, tune, chord, root }, pass);
+    } else if (part === "dawn") this.dawn({ t, six, tick: at, bar, heat: 0, half: false, thin: 0, tune, chord, root }, pass);
     else if (part === "kept" && bar < 7) {
       // She winds it up again and again, and it never gets to its last note.
       if (tune !== null) {
@@ -245,7 +247,7 @@ export class Score {
   }
 
   /** All the way to the end, in the major, with whoever you brought with you. */
-  private dawn(sim: Sim, n: Now, pass: number): void {
+  private dawn(n: Now, pass: number): void {
     const { s } = this;
     const { t, six, tick, bar, tune, chord, root } = n;
     const full = pass % 3 === 1;
@@ -253,7 +255,7 @@ export class Score {
       s.strike("celeste", tune + 24, full ? 0.26 : 0.34, t, 6000, "music", 0.9);
       if (full) {
         s.bowed(tune + 12, t, six * (tick === 0 && bar % 4 !== 3 ? 8 : 5), 0.05, 2600, "music", 0.16, 0.8);
-        const friends = Math.min(5, Math.ceil(sim.freed.length / 5));
+        const friends = Math.min(5, Math.ceil(this.company / 5));
         for (let i = 0; i < friends; i++) this.throat.sing(tune + (i % 2 ? 24 : 12), t + Math.random() * 0.05, six * 6, 0.12, 1.4 + i * 0.06);
       }
     }

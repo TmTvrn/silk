@@ -5,7 +5,13 @@
  */
 import type { Sim } from "./sim/sim.ts";
 import type { Attack, SimEvent } from "./sim/types.ts";
+import { LOUD } from "./save.ts";
 import { LINE, SLIME } from "./sim/tuning.ts";
+import { Score, TUNE_NOTES, liftNear } from "./score.ts";
+import { utter } from "./speech.ts";
+import type { Utterance } from "./speech.ts";
+import { Synth, hz } from "./synth.ts";
+import { Throat } from "./throat.ts";
 
 const CLIPS = {
   fling: "player_fling",
@@ -29,152 +35,107 @@ const CLIPS = {
 const BEDS = ["wings", "strain", "ratchet"] as const;
 type Clip = keyof typeof CLIPS;
 
-const hz = (semi: number): number => 146.832 * Math.pow(2, semi / 12);
-/** Semitones from D3. */
-const RIFF: readonly (readonly (number | null)[])[] = [
-  // asleep: a few drops of water
-  [12, null, null, null, null, null, null, null, 19, null, null, null, null, null, 15, null],
-  // the climb
-  [0, null, null, 7, null, null, 3, null, 2, null, null, 7, null, null, -2, null],
-  // the brood
-  [0, 7, 12, 7, 3, 7, 12, 7, 2, 7, 10, 7, -2, 5, 10, 5],
-  // the frenzy
-  [0, 12, 1, 12, 3, 12, 1, 12, 0, 13, 1, 13, 6, 12, 3, 12]
-];
-/** Kept above 60 Hz: anything lower is lost on a laptop or a phone. */
-const BASS: readonly (readonly number[])[] = [[], [-12, -12, -16, -14], [-12, -9, -14, -16], [-12, -12, -11, -11]];
-const BPM = [44, 84, 104, 132] as const;
-const DAWN: readonly number[] = [0, 4, 7, 12, 14, 16, 19, 24];
+/** How loud a setting of 0 to 5 is. */
+const level = (n: number): number => Math.pow(n / LOUD, 1.6);
+/** Where the lift bell is struck, floor by floor: up the scale she sings in. */
+const BELL = [12, 14, 15, 17, 19, 20, 22, 24] as const;
 
 export class Audio {
   muted = false;
-  private ctx: AudioContext | null = null;
-  private out!: GainNode;
-  private music!: GainNode;
-  private sfx!: GainNode;
-  private room!: GainNode;
+  private levels = { music: LOUD, sound: LOUD, voice: LOUD };
+  private s: Synth | null = null;
+  private score!: Score;
+  private throat!: Throat;
+  /** Music gives way to her, and goes behind a door for the menu. */
+  private duck!: GainNode;
+  private door!: BiquadFilterNode;
+  /** Everything from the shaft itself, stopped while the menu is open. */
+  private shaft!: GainNode;
   private clips = new Map<Clip, AudioBuffer>();
   private beds = new Map<Clip, { g: GainNode; s: AudioBufferSourceNode }>();
-  private string!: AudioBuffer;
-  private noise!: AudioBuffer;
-  private drone: { g: GainNode; f: BiquadFilterNode }[] = [];
-  private bow: { a: OscillatorNode; b: OscillatorNode; o: OscillatorNode; f: BiquadFilterNode; g: GainNode; og: GainNode } | null = null;
-  private next = 0;
-  private step = 0;
-  private part = -1;
-  private dawnAt = 0;
+  private bow!: { a: OscillatorNode; b: OscillatorNode; o: OscillatorNode; f: BiquadFilterNode; g: GainNode; og: GainNode };
+  private rush!: { f: BiquadFilterNode; g: GainNode };
+  private winch!: { o: OscillatorNode; f: BiquadFilterNode; g: GainNode };
+  /** How many of the freed are there to sing at the end. */
+  company = 0;
+  private links = 0;
+  private freed = 0;
+  private broken = 0;
 
   /** Browsers only allow sound after a gesture; call from every one. */
   unlock(): void {
-    if (this.ctx) {
-      if (this.ctx.state === "suspended" && !document.hidden) void this.ctx.resume();
+    if (this.s) {
+      if (this.s.ctx.state === "suspended" && !document.hidden) void this.s.ctx.resume();
       return;
     }
     try {
-      this.ctx = new AudioContext({ latencyHint: "interactive" });
+      this.build(new AudioContext({ latencyHint: "interactive" }));
     } catch {
-      return;
+      this.s = null;
     }
-    this.build(this.ctx);
   }
 
   setMuted(m: boolean): void {
     this.muted = m;
-    if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.03);
+    if (this.s) this.s.out.gain.setTargetAtTime(m ? 0 : 0.9, this.s.ctx.currentTime, 0.03);
+  }
+  setLevels(l: { music: number; sound: number; voice: number }): void {
+    this.levels = { music: l.music, sound: l.sound, voice: l.voice };
+    const s = this.s;
+    if (!s) return;
+    const now = s.ctx.currentTime;
+    for (const [bus, v, k] of [["music", l.music, 0.62], ["sfx", l.sound, 0.9], ["voice", l.voice, 0.9]] as const) {
+      s.bus[bus].dry.gain.setTargetAtTime(level(v) * k, now, 0.03);
+      s.bus[bus].wet.gain.setTargetAtTime(level(v) * 0.5, now, 0.03);
+    }
+  }
+  /** Lets a change of volume be heard. */
+  sample(k: "music" | "sound" | "voice"): void {
+    if (!this.s) return;
+    if (k === "sound") this.pluck(12, 0.5, 6000);
+    else if (k === "voice") this.throat.hers(utter("Hold on."), 0);
+  }
+  tick(on: "move" | "pick" | "back"): void {
+    if (this.s) this.s.pluck({ move: 12, pick: 19, back: 7 }[on], on === "move" ? 0.13 : 0.24, this.s.ctx.currentTime, on === "move" ? 2600 : 3600, "sfx", 0.35);
   }
   suspend(): void {
-    if (this.ctx?.state === "running") void this.ctx.suspend();
+    if (this.s?.ctx.state === "running") void this.s.ctx.suspend();
   }
   resume(): void {
-    if (this.ctx?.state === "suspended") void this.ctx.resume();
+    if (this.s?.ctx.state === "suspended") void this.s.ctx.resume();
+  }
+
+  /** Her line, in the rhythm of its words. */
+  speak(u: Utterance): void {
+    if (this.s) this.throat.hers(u, this.broken);
+  }
+  hush(): void {
+    if (this.s) this.throat.hush();
+  }
+  squeak(u: Utterance, id: number): void {
+    if (this.s) this.throat.theirs(u, id);
   }
 
   private build(c: AudioContext): void {
-    const limiter = c.createDynamicsCompressor();
-    limiter.threshold.value = -14;
-    limiter.ratio.value = 6;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.18;
-    this.out = c.createGain();
-    this.out.gain.value = this.muted ? 0 : 0.9;
-    // Trim the inaudible bottom, then round off whatever the limiter lets through.
-    const cut = c.createBiquadFilter();
-    cut.type = "highpass";
-    cut.frequency.value = 42;
-    const soft = c.createWaveShaper();
-    const curve = new Float32Array(1025);
-    for (let i = 0; i < curve.length; i++) {
-      const v = (i / 512 - 1) * 1.6;
-      curve[i] = Math.tanh(v) * 0.92;
-    }
-    soft.curve = curve;
-    const trim = c.createGain();
-    trim.gain.value = 0.625;
-    limiter.connect(cut).connect(trim).connect(soft).connect(this.out).connect(c.destination);
-    this.music = c.createGain();
-    this.music.gain.value = 0.62;
-    this.music.connect(limiter);
-    this.sfx = c.createGain();
-    this.sfx.gain.value = 0.9;
-    this.sfx.connect(limiter);
-
-    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
-    const nd = this.noise.getChannelData(0);
-    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-
-    // A tall brick shaft: long, dark tail.
-    const len = Math.floor(c.sampleRate * 2.8);
-    const ir = c.createBuffer(2, len, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = ir.getChannelData(ch);
-      let lp = 0;
-      for (let i = 0; i < len; i++) {
-        const u = i / len;
-        const k = 0.5 - 0.42 * u;
-        lp += ((Math.random() * 2 - 1) * Math.pow(1 - u, 2.6) - lp) * k;
-        d[i] = lp;
-      }
-    }
-    const conv = c.createConvolver();
-    conv.buffer = ir;
-    this.room = c.createGain();
-    this.room.gain.value = 0.5;
-    this.room.connect(conv).connect(limiter);
-
-    this.string = this.pluckString(c);
-
-    for (const [semi, pan, type] of [[-12, 0, "triangle"], [-11.94, -0.5, "sawtooth"], [-5, 0.5, "sawtooth"]] as const) {
-      const o = c.createOscillator();
-      o.type = type;
-      o.frequency.value = hz(semi);
-      const f = c.createBiquadFilter();
-      f.type = "lowpass";
-      f.frequency.value = 130;
-      const g = c.createGain();
-      g.gain.value = 0;
-      const p = c.createStereoPanner();
-      p.pan.value = pan;
-      o.connect(f).connect(g).connect(p).connect(this.music);
-      o.start();
-      this.drone.push({ g, f });
-    }
-    const wind = c.createBufferSource();
-    wind.buffer = this.noise;
-    wind.loop = true;
-    const wf = c.createBiquadFilter();
-    wf.type = "bandpass";
-    wf.frequency.value = 320;
-    wf.Q.value = 1.4;
-    const wg = c.createGain();
-    wg.gain.value = 0.02;
-    wind.connect(wf).connect(wg).connect(this.music);
-    wind.start();
+    const s = new Synth(c);
+    this.s = s;
+    s.out.gain.value = this.muted ? 0 : 0.9;
+    this.throat = new Throat(s);
+    // Two more stages on the music's way to the desk.
+    this.duck = c.createGain();
+    this.door = c.createBiquadFilter();
+    this.door.type = "lowpass";
+    this.door.frequency.value = 20000;
+    s.insert("music", [this.door, this.duck]);
+    this.score = new Score(s, this.throat);
+    this.shaft = c.createGain();
+    s.send(this.shaft, "sfx", 0.25);
+    this.setLevels(this.levels);
 
     const a = c.createOscillator();
     const b = c.createOscillator();
     const o = c.createOscillator();
     a.type = b.type = "sawtooth";
-    o.type = "sine";
     b.detune.value = 9;
     const f = c.createBiquadFilter();
     f.type = "bandpass";
@@ -187,15 +148,20 @@ export class Audio {
     b.connect(f);
     f.connect(g);
     o.connect(og);
-    for (const n of [g, og]) {
-      n.connect(this.sfx);
-      n.connect(this.room);
-    }
-    a.start();
-    b.start();
-    o.start();
+    for (const n of [g, og]) s.send(n, "sfx", 1);
+    for (const n of [a, b, o]) n.start();
     this.bow = { a, b, o, f, g, og };
-    this.next = c.currentTime + 0.1;
+
+    this.rush = this.loop(c, "bandpass", 600, 0.7);
+    const w = this.loop(c, "lowpass", 170, 1.2);
+    const chain = c.createOscillator();
+    chain.type = "sawtooth";
+    chain.frequency.value = 46;
+    const cg = c.createGain();
+    cg.gain.value = 0.35;
+    chain.connect(cg).connect(w.f);
+    chain.start();
+    this.winch = { o: chain, ...w };
 
     for (const [name, file] of Object.entries(CLIPS) as [Clip, string][]) {
       void fetch(`${import.meta.env.BASE_URL}sfx/${file}.mp3`)
@@ -209,13 +175,28 @@ export class Audio {
     }
   }
 
+  /** Noise that never stops, turned up when there is a reason for it. */
+  private loop(c: AudioContext, type: BiquadFilterType, freq: number, q: number): { f: BiquadFilterNode; g: GainNode } {
+    const s = c.createBufferSource();
+    s.buffer = (this.s as Synth).noise;
+    s.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = c.createGain();
+    g.gain.value = 0;
+    s.connect(f).connect(g).connect(this.shaft);
+    s.start(0, Math.random());
+    return { f, g };
+  }
   private bed(c: AudioContext, name: Clip, buf: AudioBuffer): void {
     const s = c.createBufferSource();
     s.buffer = buf;
     s.loop = true;
     const g = c.createGain();
     g.gain.value = 0;
-    s.connect(g).connect(this.sfx);
+    s.connect(g).connect(this.shaft);
     s.start(0, Math.random() * buf.duration);
     this.beds.set(name, { g, s });
   }
@@ -226,100 +207,29 @@ export class Audio {
     b.s.playbackRate.setTargetAtTime(rate, now, 0.05);
   }
 
-  /** One plucked gut string (Karplus-Strong), rendered once and re-pitched. */
-  private pluckString(c: AudioContext): AudioBuffer {
-    const sr = c.sampleRate;
-    const buf = c.createBuffer(1, Math.floor(sr * 2.4), sr);
-    const d = buf.getChannelData(0);
-    const n = Math.round(sr / hz(0));
-    const ring = new Float32Array(n);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      lp += (Math.random() * 2 - 1 - lp) * 0.42;
-      ring[i] = lp;
-    }
-    let j = 0;
-    for (let i = 0; i < d.length; i++) {
-      const k = (j + 1) % n;
-      const v = ring[j] as number;
-      d[i] = v * Math.min(1, i / 40);
-      ring[j] = (v * 0.52 + (ring[k] as number) * 0.48) * 0.9965;
-      j = k;
-    }
-    return buf;
+  private tone(...a: Parameters<Synth["tone"]>): void {
+    this.s?.tone(...a);
   }
-
-  private env(at: number, peak: number, attack: number, decay: number, wet = 0): GainNode {
-    const c = this.ctx as AudioContext;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(peak, at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
-    g.connect(this.sfx);
-    if (wet > 0) {
-      const w = c.createGain();
-      w.gain.value = wet;
-      g.connect(w).connect(this.room);
-    }
-    return g;
+  private hiss(...a: Parameters<Synth["hush"]>): void {
+    this.s?.hush(...a);
   }
-  private tone(type: OscillatorType, from: number, to: number, dur: number, peak: number, at = 0, wet = 0.2): void {
-    const c = this.ctx as AudioContext;
-    const t = c.currentTime + at;
-    const o = c.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime(from, t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + dur);
-    o.connect(this.env(t, peak, 0.004, dur, wet));
-    o.start(t);
-    o.stop(t + dur + 0.1);
+  private pluck(semi: number, peak: number, bright: number, wet = 0.5, after = 0): void {
+    if (this.s) this.s.pluck(semi, peak, this.s.ctx.currentTime + after, bright, "sfx", wet);
   }
-  private hush(type: BiquadFilterType, from: number, to: number, q: number, dur: number, peak: number, attack = 0.004, at = 0, wet = 0.2): void {
-    const c = this.ctx as AudioContext;
-    const t = c.currentTime + at;
-    const s = c.createBufferSource();
-    s.buffer = this.noise;
-    s.loop = true;
-    const f = c.createBiquadFilter();
-    f.type = type;
-    f.Q.value = q;
-    f.frequency.setValueAtTime(from, t);
-    f.frequency.exponentialRampToValueAtTime(to, t + attack + dur);
-    s.connect(f).connect(this.env(t, peak, attack, dur, wet));
-    s.start(t, Math.random());
-    s.stop(t + attack + dur + 0.1);
-  }
-  private pluck(semi: number, peak: number, at: number, bright: number, bus: "music" | "sfx", wet = 0.5): void {
-    const c = this.ctx as AudioContext;
-    const s = c.createBufferSource();
-    s.buffer = this.string;
-    s.playbackRate.value = Math.pow(2, semi / 12);
-    const f = c.createBiquadFilter();
-    f.type = "lowpass";
-    f.frequency.value = bright;
-    const g = c.createGain();
-    g.gain.value = peak;
-    s.connect(f).connect(g);
-    g.connect(bus === "music" ? this.music : this.sfx);
-    const w = c.createGain();
-    w.gain.value = wet;
-    g.connect(w).connect(this.room);
-    s.start(at);
+  private ring(what: "bell" | "box" | "celeste", semi: number, peak: number, after = 0, wet = 0.8, pan = 0): void {
+    if (this.s) this.s.strike(what, semi, peak, this.s.ctx.currentTime + after, 6500, "sfx", wet, pan);
   }
   private clip(name: Clip, gain: number, rate = 1, wet = 0.15, offset = 0, dur?: number): void {
-    const c = this.ctx;
     const b = this.clips.get(name);
-    if (!c || !b) return;
+    if (!this.s || !b) return;
+    const c = this.s.ctx;
     const s = c.createBufferSource();
     s.buffer = b;
     s.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
     const g = c.createGain();
     g.gain.value = gain;
     s.connect(g);
-    g.connect(this.sfx);
-    const w = c.createGain();
-    w.gain.value = wet;
-    g.connect(w).connect(this.room);
+    this.s.send(g, "sfx", wet);
     if (dur !== undefined) {
       g.gain.setValueAtTime(gain, c.currentTime + dur * 0.7);
       g.gain.linearRampToValueAtTime(0, c.currentTime + dur);
@@ -328,64 +238,159 @@ export class Audio {
   }
 
   private wind(kind: Attack, dur: number): void {
-    // Three attacks, three unmistakable sounds, each peaking as it lands.
+    // Four attacks, four unmistakable sounds, each peaking as it lands.
     if (kind === "spit") {
-      this.hush("bandpass", 500, 5200, 5, 0.06, 0.34, dur, 0, 0.3);
+      this.hiss("bandpass", 500, 5200, 5, 0.06, 0.34, dur, 0, 0.3);
       this.clip("hiss", 0.28, 1.25, 0.3, 0, dur);
     } else if (kind === "drop") {
       let t = 0;
       let gap = 0.13;
       while (t < dur - 0.03) {
-        this.hush("bandpass", 2100 + Math.random() * 900, 1500, 7, 0.035, 0.5, 0.002, t, 0.25);
+        this.hiss("bandpass", 2100 + Math.random() * 900, 1500, 7, 0.035, 0.5, 0.002, t, 0.25);
         t += gap;
         gap = Math.max(0.034, gap * 0.88);
       }
       this.tone("sine", 46, 82, dur, 0.34, 0, 0.1);
-    } else {
+    } else if (kind === "yank") {
       this.tone("sawtooth", 58, 116, dur * 1.05, 0.1, 0, 0.6);
-      for (let i = 0; i < 7; i++) this.hush("bandpass", 420 + i * 90, 300, 9, 0.09, 0.42, 0.003, (i / 7) * dur, 0.35);
+      for (let i = 0; i < 7; i++) this.hiss("bandpass", 420 + i * 90, 300, 9, 0.09, 0.42, 0.003, (i / 7) * dur, 0.35);
+    } else {
+      // Thread off a spool, faster and faster, one wall to the other.
+      for (let i = 0; i < 9; i++) {
+        const t = dur * (1 - Math.pow(1 - i / 9, 1.5));
+        this.pluck([0, 1, 3, 1, 5, 3, 7, 6, 8][i] as number, 0.3, 2400 + i * 300, 0.3, t);
+        this.hiss("highpass", 3400, 5200, 1, 0.05, 0.12, 0.01, t, 0.2, i / 4.5 - 1);
+      }
     }
   }
 
   on(e: SimEvent, sim: Sim): void {
-    const c = this.ctx;
-    if (!c) return;
+    if (!this.s) return;
+    const now = this.s.ctx.currentTime;
     switch (e.k) {
       case "cling":
         this.clip("stick", 0.9);
-        this.hush("lowpass", 900, 200, 0.7, 0.07, 0.3, 0.002, 0, 0.1);
+        this.hiss("lowpass", 900, 200, 0.7, 0.07, 0.3, 0.002, 0, 0.1);
         break;
       case "full":
-        this.pluck(12, 0.5, c.currentTime, 6000, "sfx", 0.6);
+        this.pluck(12, 0.5, 6000, 0.6);
         break;
       case "slip":
         this.clip("snap", 0.4, 1.3);
-        this.hush("bandpass", 1800, 500, 2, 0.22, 0.3);
+        this.hiss("bandpass", 1800, 500, 2, 0.22, 0.3);
         break;
       case "leap":
-        this.hush("bandpass", 700, 1500, 1.2, 0.12, 0.16);
+        this.hiss("bandpass", 700, 1500, 1.2, 0.12, 0.16);
         break;
       case "fling": {
         const semi = e.power >= LINE.FULL ? 12 : Math.round(e.power * 12);
-        this.pluck(semi, 0.55 + e.power * 0.55, c.currentTime, 1600 + e.power * 6500, "sfx", 0.5);
+        this.pluck(semi, 0.55 + e.power * 0.55, 1600 + e.power * 6500, 0.5);
         if (e.power > 0.3) this.clip("fling", 0.3 + 0.35 * e.power, 0.95 + e.power * 0.15);
-        this.hush("bandpass", 500, 2400 * (0.4 + e.power), 1, 0.26, 0.24 * e.power, 0.03);
+        this.hiss("bandpass", 500, 2400 * (0.4 + e.power), 1, 0.26, 0.24 * e.power, 0.03);
         break;
       }
       case "hit":
         if (e.damage === 0) {
-          this.hush("lowpass", 700, 200, 0.7, 0.08, 0.3);
+          this.hiss("lowpass", 700, 200, 0.7, 0.08, 0.3);
           break;
         }
         this.tone("sine", 170, 38, 0.34, 0.85 + e.damage * 0.06, 0, 0.3);
-        this.hush("lowpass", 5200, 260, 0.8, 0.16, 0.55, 0.001, 0, 0.35);
+        this.hiss("lowpass", 5200, 260, 0.8, 0.16, 0.55, 0.001, 0, 0.35);
         this.clip("hit", 0.36 + e.damage * 0.06, 1.05);
         if (e.damage >= 3) this.clip("shriek", 0.3, 1.1, 0.4, 0, 1.6);
         break;
       case "leg":
         this.clip("snap", 0.75, 0.72, 0.4);
-        this.hush("highpass", 1400, 3800, 1, 0.12, 0.5, 0.001, 0.02, 0.5);
+        this.hiss("highpass", 1400, 3800, 1, 0.12, 0.5, 0.001, 0.02, 0.5);
         this.tone("triangle", 330, 70, 0.3, 0.35, 0.02, 0.5);
+        this.broken = 1 - e.left / 8;
+        if (sim.scene !== "fight") break;
+        this.clip("shriek", 0.42, 0.75, 0.5, 0, 2.6);
+        this.tone("sine", 52, 27, 1.8, 0.8, 0, 0.5);
+        break;
+      case "half":
+        this.score.turn();
+        this.clip("shriek", 0.34, 0.9, 0.5, 0, 1.4);
+        break;
+      case "floor": {
+        // The lift is here. One step higher each time.
+        const n = BELL[e.floor] ?? 12;
+        this.ring("bell", n, 0.62, 0.25, 1);
+        this.ring("bell", n - 5, 0.34, 0.72, 1);
+        this.tone("sine", 70, 44, 0.5, 0.5, 0, 0.6);
+        this.hiss("bandpass", 260, 420, 2, 0.5, 0.3, 0.25, 0.05, 0.5);
+        this.broken = e.floor / 8;
+        break;
+      }
+      case "climb":
+        this.pluck(0, 0.5, 1800, 0.6);
+        this.pluck(7, 0.5, 2200, 0.6, 0.13);
+        this.hiss("bandpass", 240, 520, 3, 0.4, 0.3, 0.15, 0, 0.5);
+        break;
+      case "duel":
+        this.clip("shriek", 0.36, 0.7, 0.6, 0, 2);
+        for (const n of [-12, -11]) this.s.bowed(n, now, 1.4, 0.16, 700, "sfx", 0.5);
+        break;
+      case "moult":
+        // Dry skin splitting, and something new and wet underneath.
+        for (let i = 0; i < 16; i++) {
+          this.hiss("bandpass", 1700 + Math.random() * 3200, 1400, 6, 0.03, 0.2 + Math.random() * 0.3, 0.001, 0.15 + Math.pow(i / 16, 0.8) * 1.8 + Math.random() * 0.05, 0.3, Math.random() - 0.5);
+        }
+        this.clip("stick", 0.5, 0.6, 0.4);
+        [0, 7, 12, 14, 19].forEach((n, i) => this.ring("celeste", n + 12, 0.3, 1.9 + i * 0.09, 1));
+        break;
+      case "freed": {
+        // Each takes the next note of her tune up with them.
+        const n = TUNE_NOTES[this.freed++ % TUNE_NOTES.length] as number;
+        this.clip("snap", 0.3, 1.7, 0.3);
+        this.hiss("bandpass", 1200, 4200, 1, 0.5, 0.2, 0.05, 0, 0.6);
+        [12, 24, 31, 36].forEach((o, i) => this.ring("box", n + o, 0.34 - i * 0.05, i * 0.09, 1));
+        break;
+      }
+      case "haul":
+        // Her weight going on to one set of feet, then the other.
+        this.hiss("lowpass", 420, 130, 1, 0.13, 0.17, 0.006, 0, 0.3, e.set ? 0.5 : -0.5);
+        this.hiss("bandpass", 880 + e.set * 170, 620, 11, 0.09, 0.1, 0.02, 0.04, 0.4, e.set ? 0.5 : -0.5);
+        break;
+      case "soar": {
+        const semi = e.power >= LINE.FULL ? 12 : Math.round(e.power * 12);
+        this.pluck(semi, 0.5 + e.power * 0.5, 1600 + e.power * 6500, 0.6);
+        if (e.power > 0.3) this.clip("fling", 0.25 + 0.3 * e.power, 0.9 + e.power * 0.15);
+        break;
+      }
+      case "sink":
+        this.clip("bite", 0.4, 0.75, 0.2);
+        this.tone("sine", 130, 52, 0.22, 0.7, 0, 0.2);
+        this.hiss("lowpass", 1500, 260, 1, 0.12, 0.5, 0.002);
+        break;
+      case "chew":
+        for (let i = 0; i < 3; i++) this.hiss("bandpass", 1500 - i * 330, 480, 4, 0.045, 0.6, 0.002, i * 0.035, 0.1);
+        this.tone("sine", 96, 58, 0.1, 0.5, 0, 0.1);
+        break;
+      case "zip":
+        this.pluck(19, 0.5, 7000, 0.4);
+        this.hiss("bandpass", 900, 5200, 2.4, 0.16, 0.4, 0.01, 0, 0.25, -e.side * 0.6);
+        break;
+      case "weave":
+        this.pluck(-1, 0.7, 5200, 0.7);
+        this.pluck(6, 0.5, 6200, 0.7, 0.02);
+        this.ring("box", 30, 0.16, 0.01, 0.6);
+        break;
+      case "tear":
+        this.clip("snap", 0.7, 1.25, 0.3);
+        this.hiss("highpass", 5200, 1300, 1, 0.24, 0.45, 0.004, 0, 0.4);
+        this.pluck(1, 0.5, 5000, 0.6);
+        break;
+      case "lift":
+        if (e.on) {
+          this.ring("bell", 5, 0.5, 0, 1);
+          this.tone("sawtooth", 34, 62, 1.6, 0.2, 0.1, 0.5);
+          this.hiss("lowpass", 300, 900, 2, 0.9, 0.6, 0.3, 0.05, 0.6);
+        } else {
+          this.tone("sawtooth", 70, 26, 1.3, 0.22, 0, 0.6);
+          this.hiss("bandpass", 2600, 500, 8, 0.8, 0.22, 0.05, 0, 0.6);
+          this.tone("sine", 70, 34, 0.5, 0.7, 1.1, 0.7);
+        }
         break;
       case "wake":
         this.clip("shriek", 0.55, 0.85, 0.5, 0, 2.4);
@@ -395,50 +400,54 @@ export class Audio {
         this.wind(e.attack, sim.weaver.dur);
         break;
       case "spit":
-        this.hush("bandpass", 3000, 600, 1.2, 0.14, 0.5, 0.002);
+        this.hiss("bandpass", 3000, 600, 1.2, 0.14, 0.5, 0.002);
         this.clip("shot", 0.4, 1.3, 0.2, 0.95, 0.5);
         break;
       case "splat":
         this.clip("splat", 0.42);
         break;
       case "drop":
-        this.hush("bandpass", 300, 1700, 1.1, 0.25, 0.6, 0.05);
+        this.hiss("bandpass", 300, 1700, 1.1, 0.25, 0.6, 0.05);
         break;
       case "land":
         this.tone("sine", 120, 28, 0.6, 1, 0, 0.5);
-        this.hush("lowpass", 1700, 120, 0.7, 0.4, 0.75, 0.001, 0, 0.5);
+        this.hiss("lowpass", 1700, 120, 0.7, 0.4, 0.75, 0.001, 0, 0.5);
         break;
       case "yank":
-        this.pluck(-12, 1.1, c.currentTime, 2400, "sfx", 0.6);
+        this.pluck(-12, 1.1, 2400, 0.6);
         if (e.held) this.clip("hiss", 0.5, 0.85, 0.4, 0, 1.2);
         break;
       case "bite":
         this.clip("bite", 0.5, 0.9);
         break;
       case "hurt":
-        this.clip(e.by === "thorn" ? "bite" : "struck", 0.6);
+        this.clip(e.by === "thorn" || e.by === "spar" ? "bite" : "struck", 0.6);
+        if (e.by === "spar" || e.by === "lift") {
+          this.ring("bell", -9, 0.55, 0, 0.6);
+          this.hiss("bandpass", 1900, 900, 5, 0.09, 0.5, 0.001, 0, 0.3);
+        }
         this.tone("sine", 220, 48, 0.4, 0.6, 0, 0.4);
-        this.pluck(-1, 0.6, c.currentTime + 0.02, 1500, "sfx", 0.7);
+        this.pluck(-1, 0.6, 1500, 0.7, 0.02);
         break;
       case "dead":
         this.clip("snap", 0.8, 0.8, 0.6);
         this.clip("slow", 0.4, 0.9, 0.5, 0, 2.2);
-        this.pluck(-13, 0.9, c.currentTime + 0.05, 1200, "sfx", 0.9);
+        this.pluck(-13, 0.9, 1200, 0.9, 0.05);
         break;
       case "cut":
-        this.pluck(15 + ((sim.stats.cuts * 2) % 5), 0.4, c.currentTime, 7000, "sfx", 0.5);
+        this.pluck(15 + ((sim.stats.cuts * 2) % 5), 0.4, 7000, 0.5);
         this.clip("pop", 0.24, 1.35);
         break;
       case "latch":
         this.clip("stick", 0.6, 1.25);
-        this.pluck(7, 0.4, c.currentTime, 3200, "sfx", 0.5);
+        this.pluck(7, 0.4, 3200, 0.5);
         break;
       case "burst":
         this.clip("pop", e.fed ? 0.75 : 0.35, e.fed ? 0.9 : 1.1, 0.3);
-        this.hush("lowpass", 2600, 300, 0.8, 0.14, e.fed ? 0.4 : 0.2, 0.001, 0, 0.3);
+        this.hiss("lowpass", 2600, 300, 0.8, 0.14, e.fed ? 0.4 : 0.2, 0.001, 0, 0.3);
         break;
       case "shed":
-        for (let i = 0; i < 4; i++) this.hush("bandpass", 2600 - i * 300, 1500, 8, 0.03, 0.34, 0.002, i * 0.055, 0.3);
+        for (let i = 0; i < 4; i++) this.hiss("bandpass", 2600 - i * 300, 1500, 8, 0.03, 0.34, 0.002, i * 0.055, 0.3);
         break;
       case "gummed":
         this.clip("splat", 0.8, 0.72, 0.2);
@@ -447,7 +456,7 @@ export class Audio {
       case "wriggle": {
         // Four rising steps to the way out.
         const step = [12, 7, 5, 3, 0, -2, -5][Math.min(6, e.left)] as number;
-        this.pluck(step, 0.42, c.currentTime, 2600, "sfx", 0.3);
+        this.pluck(step, 0.42, 2600, 0.3);
         this.clip("stick", 0.45, 1.35);
         break;
       }
@@ -456,156 +465,75 @@ export class Audio {
         this.clip("splat", 0.4, 1.3);
         break;
       case "mend":
-        [12, 16, 19, 24].forEach((s, i) => this.pluck(s, 0.34, c.currentTime + i * 0.07, 6000, "sfx", 0.8));
-        break;
-      case "leg":
-        if (sim.scene !== "fight") break;
-        this.clip("shriek", 0.42, 0.75, 0.5, 0, 2.6);
-        this.tone("sine", 52, 27, 1.8, 0.8, 0, 0.5);
+        [12, 16, 19, 24].forEach((s, i) => this.pluck(s, 0.34, 6000, 0.8, i * 0.07));
         break;
       case "slipping":
         this.clip("death", 0.4, 0.8, 0.6);
         this.tone("sine", 90, 25, 1.4, 0.9, 0, 0.6);
         break;
       case "hanging":
-        this.pluck(-12, 1.1, c.currentTime, 1500, "sfx", 1);
+        this.pluck(-12, 1.1, 1500, 1);
         this.tone("sine", 75, 36, 0.8, 0.7, 0, 0.6);
         break;
       case "letgo":
-        this.pluck(12, 0.9, c.currentTime, 5000, "sfx", 1);
-        this.hush("bandpass", 1300, 170, 0.9, 2.6, 0.22, 0.1, 0.1, 0.7);
+        this.pluck(12, 0.9, 5000, 1);
+        this.hiss("bandpass", 1300, 170, 0.9, 2.6, 0.22, 0.1, 0.1, 0.7);
         break;
-      case "won":
-        this.dawnAt = c.currentTime + 0.35;
+      case "kept":
+        // It does not sound like a mistake. That is the trouble with it.
+        for (const n of [-12, 0, 3, 7]) this.s.bowed(n, now, 4.2, 0.12, 900, "sfx", 1.4, 1);
         break;
       default:
         break;
     }
   }
 
-  /** Called every frame: keeps the bow on the line and the music a little ahead. */
-  frame(sim: Sim, title: boolean): void {
-    const c = this.ctx;
-    if (!c || c.state !== "running" || !this.bow) return;
+  /** Called every frame, playing or not: keeps the bow on the line and the music a little ahead. */
+  frame(sim: Sim, title: boolean, menu: boolean): void {
+    const c = this.s?.ctx;
+    if (!c || c.state !== "running") return;
     const now = c.currentTime;
     const l = sim.larva;
     const w = sim.weaver;
     const { a, b, o, f, g, og } = this.bow;
-    const held = l.state === "cling" && sim.scene !== "lost";
+    this.shaft.gain.setTargetAtTime(menu ? 0 : 1, now, 0.06);
+    this.door.frequency.setTargetAtTime(menu ? 520 : 20000, now, menu ? 0.08 : 0.25);
+    this.duck.gain.setTargetAtTime(this.throat.speaking ? 0.55 : 1, now, this.throat.speaking ? 0.08 : 0.35);
+
+    const held = l.state === "cling" && sim.scene !== "lost" && !menu;
     const k = held ? l.tension : 0;
     // Rises through the octave and settles on it exactly when the line is full.
-    // Glued, it climbs on past the octave to a place no grip could take it.
+    // Past full, in slime or a clear skin, it climbs on to a place no grip could take it.
     const semi = Math.min(12, (k / LINE.FULL) * 12) + (held ? (l.extra / SLIME.EXTRA) * 7 : 0);
     const strain = Math.max(0, l.over / LINE.HOLD);
-    const wob = strain * 0.5 * Math.sin(now * 38);
-    const freq = hz(semi + wob);
+    const freq = hz(semi + strain * 0.5 * Math.sin(now * 38));
     for (const osc of [a, b]) osc.frequency.setTargetAtTime(freq, now, 0.02);
     o.frequency.setTargetAtTime(freq * 2, now, 0.02);
     f.frequency.setTargetAtTime(freq * (1.4 + k * 2.6), now, 0.03);
     g.gain.setTargetAtTime(k > 0.05 ? 0.04 + 0.1 * k * k : 0, now, held ? 0.05 : 0.025);
     og.gain.setTargetAtTime(k >= LINE.FULL ? 0.05 + strain * 0.03 : 0, now, 0.03);
 
-    const lamp = sim.scene === "fight" ? sim.lanterns[0] : undefined;
+    // Air going past, as fast as you are.
+    const fast = l.state === "soar" || l.state === "fling" || l.state === "zip" ? Math.min(1, Math.hypot(l.vx, l.vy) / 62) : w.mode === "fall" ? Math.min(0.8, w.t) * Math.max(0, 1 - w.t / 2.6) : 0;
+    this.rush.g.gain.setTargetAtTime(fast * fast * 0.5, now, 0.045);
+    this.rush.f.frequency.setTargetAtTime(420 + fast * 2100, now, 0.05);
+
+    const near = liftNear(sim);
+    this.winch.g.gain.setTargetAtTime(sim.car ? 0.12 + near * near * 0.75 : 0, now, 0.12);
+    this.winch.f.frequency.setTargetAtTime(150 + near * 260, now, 0.1);
+    this.winch.o.frequency.setTargetAtTime(38 + near * 14, now, 0.2);
+    // Links of chain going over a wheel.
+    if (sim.car && !menu && now > this.links) {
+      this.links = now + 0.17 - near * 0.05;
+      this.hiss("bandpass", 1500 + Math.random() * 500, 900, 9, 0.05, 0.12 + near * 0.4, 0.002, 0, 0.35, Math.random() - 0.5);
+    }
+
+    const lamp = sim.scene === "fight" ? sim.lanterns.find((n) => n.id === l.on || !n.roost) : undefined;
     const carried = lamp !== undefined && l.on === lamp.id;
     this.setBed("wings", lamp ? (carried ? 0.95 : 0.4) : 0, carried ? 1.15 + 0.35 * l.tension : 1, now);
     this.setBed("strain", held && l.gum > 0 && l.tension > 0.9 ? 0.5 + l.extra : 0, 0.8 + l.extra * 1.4, now);
-    this.setBed("ratchet", w.mode === "reel" && l.gum > 0 ? 0.9 : 0, 1.25, now);
+    this.setBed("ratchet", w.mode === "reel" && l.gum > 0 ? 0.9 : near * 0.35, w.mode === "reel" ? 1.25 : 0.7, now);
 
-    const part =
-      sim.scene === "sleep" ? 0
-      : sim.scene === "fight" && l.state !== "dead" ? (w.mode === "wake" || w.mode === "shift" ? -2 : 1 + Math.min(2, Math.floor(sim.floor / 3)))
-      : -1;
-    if (part !== this.part) {
-      this.part = part;
-      this.step = 0;
-      this.next = now + 0.05;
-      const level = part === 0 ? 0.055 : part > 0 ? 0.06 + part * 0.014 : part === -2 ? 0.12 : 0.022;
-      this.drone.forEach((d, i) => {
-        d.g.gain.setTargetAtTime(level * (i ? 0.62 : 1), now, part < 0 ? 0.35 : 1);
-        d.f.frequency.setTargetAtTime(210 + Math.max(0, part) * 150, now, 1);
-      });
-    }
-    if (part >= 0) {
-      const riff = RIFF[part] as readonly (number | null)[];
-      const beat = 60 / (BPM[part] as number) / (part === 1 ? 2 : part === 0 ? 1 : 4);
-      while (this.next < now + 0.14) {
-        const t = Math.max(now, this.next);
-        const i = this.step % 16;
-        const n = riff[i];
-        if (n !== null && n !== undefined) {
-          const quiet = part === 0 ? (title ? 0.34 : 0.24) : i % 4 === 0 ? 0.42 : 0.28;
-          this.pluck(n, quiet, t, part === 0 ? 1900 : 900 + part * 500 + (i % 4 === 0 ? 700 : 0), "music", part === 0 ? 1.1 : 0.4);
-        }
-        if (part > 0 && i % 4 === 0) {
-          const root = (BASS[part] as readonly number[])[Math.floor(this.step / 16) % 4] as number;
-          this.bass(root, t, i % 8 === 0 ? 0.3 : 0.18, beat * 3.4);
-          if (i % 8 === 0) this.thump(t, 0.42);
-        }
-        if (part === 3 && i % 2 === 1) this.tick(t, 0.05);
-        this.next += beat;
-        this.step++;
-      }
-    }
-    if (this.dawnAt && now > this.dawnAt) {
-      DAWN.forEach((s, i) => this.pluck(s, 0.36, now + i * 0.26, 3600, "music", 1.1));
-      this.pad([-12, 0, 4, 7, 14], now, 8);
-      this.dawnAt = 0;
-    }
-  }
-
-  private bass(semi: number, t: number, peak: number, dur: number): void {
-    const c = this.ctx as AudioContext;
-    const o = c.createOscillator();
-    o.type = "triangle";
-    o.frequency.value = hz(semi);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(peak, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(this.music);
-    o.start(t);
-    o.stop(t + dur + 0.05);
-  }
-  private thump(t: number, peak: number): void {
-    const c = this.ctx as AudioContext;
-    const o = c.createOscillator();
-    o.frequency.setValueAtTime(92, t);
-    o.frequency.exponentialRampToValueAtTime(38, t + 0.12);
-    const g = c.createGain();
-    g.gain.setValueAtTime(peak, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-    o.connect(g).connect(this.music);
-    o.start(t);
-    o.stop(t + 0.3);
-  }
-  private tick(t: number, peak: number): void {
-    const c = this.ctx as AudioContext;
-    const s = c.createBufferSource();
-    s.buffer = this.noise;
-    const f = c.createBiquadFilter();
-    f.type = "highpass";
-    f.frequency.value = 6500;
-    const g = c.createGain();
-    g.gain.setValueAtTime(peak, t);
-    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.045);
-    s.connect(f).connect(g).connect(this.music);
-    s.start(t, Math.random(), 0.06);
-  }
-  private pad(chord: readonly number[], t: number, dur: number): void {
-    const c = this.ctx as AudioContext;
-    for (const s of chord) {
-      const o = c.createOscillator();
-      o.type = "triangle";
-      o.frequency.value = hz(s);
-      const g = c.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.06, t + 1.6);
-      g.gain.linearRampToValueAtTime(0.0001, t + dur);
-      o.connect(g);
-      g.connect(this.music);
-      g.connect(this.room);
-      o.start(t);
-      o.stop(t + dur + 0.1);
-    }
+    this.score.frame(sim, title, menu, this.company);
   }
 }

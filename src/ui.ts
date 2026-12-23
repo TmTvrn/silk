@@ -70,7 +70,7 @@ export class Ui {
     this.foot.classList.toggle("on", on);
     this.handle.classList.toggle("on", !on);
     this.where.classList.toggle("on", on && floor > 0);
-    if (on && floor > 0) this.where.textContent = `on from the ${nameOf(floor)}`;
+    if (on && floor > 0) this.where.textContent = `${nameOf(floor)}, where you left off`;
   }
   begin(): void {
     this.card.classList.remove("on");
@@ -112,6 +112,10 @@ export class Ui {
     this.show(this.card, { hers: "", big: end.big, line: end.line, small: note ? `${how}\n${note}` : how, act: "" });
     this.card.classList.add("end");
   }
+  /** Nothing to press: it is over. */
+  quiet(): void {
+    this.handle.classList.remove("on");
+  }
   away(): void {
     this.card.classList.remove("on");
   }
@@ -130,8 +134,8 @@ export class Ui {
     box.classList.add("on");
   }
 
-  /** `fade` dims the word the longer you go against it. */
-  frame(sim: Sim, dt: number, want: string, at: { x: number; y: number; lean: Dir }, fade: number): void {
+  /** `fade` dims the word the longer you go against it. Returns how far down it is, if there is one. */
+  frame(sim: Sim, dt: number, want: string, at: { x: number; y: number; lean: Dir }, fade: number): number | null {
     if (this.signT > 0 && (this.signT -= dt) <= 0) {
       this.sign.classList.remove("on");
       this.gapT = 0.8;
@@ -155,19 +159,22 @@ export class Ui {
     this.say.style.opacity = fade < 1 && this.word ? fade.toFixed(2) : "";
     const half = this.say.offsetWidth / 2;
     const x = Math.max(half + 14, Math.min(innerWidth - half - 14, at.x + at.lean * half));
-    const y = Math.min(innerHeight - 44, at.y);
+    // On a landing the sign has your place, and the word goes under it.
+    const y = this.sign.classList.contains("on") ? innerHeight * 0.94 : Math.min(innerHeight - 44, at.y);
     this.say.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
 
     const l = sim.larva;
-    const live = sim.scene === "fight" ? l.hp : -1;
-    if (live === this.hp && l.max === this.max) return;
+    const live = sim.scene === "fight" && !this.foot.classList.contains("on") ? l.hp : -1;
+    const sayAt = want ? y : null;
+    if (live === this.hp && l.max === this.max) return sayAt;
     this.hp = live;
     this.max = l.max;
     this.strands.classList.toggle("on", live >= 0);
-    if (live < 0) return;
+    if (live < 0) return sayAt;
     while (this.strands.children.length > l.max) this.strands.lastChild?.remove();
     while (this.strands.children.length < l.max) this.strands.append(document.createElement("i"));
     [...this.strands.children].forEach((n, i) => n.classList.toggle("cut", i >= live));
     this.strands.setAttribute("aria-label", `${live} of ${l.max} strands left`);
+    return sayAt;
   }
 }

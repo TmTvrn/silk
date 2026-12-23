@@ -5,6 +5,8 @@ export const hz = (semi: number): number => 146.832 * Math.pow(2, semi / 12);
 
 /** A channel of the desk. What it sends to the room fades with it. */
 export interface Bus {
+  /** Where players plug in, and the fader it leads to. */
+  in: AudioNode;
   dry: GainNode;
   wet: GainNode;
 }
@@ -52,7 +54,7 @@ export class Synth {
       const wet = c.createGain();
       dry.connect(limiter);
       wet.connect(conv);
-      return { dry, wet };
+      return { in: dry, dry, wet };
     };
     this.bus = { music: bus(), sfx: bus(), voice: bus() };
     this.struck = {
@@ -62,6 +64,13 @@ export class Synth {
       box: this.modes(24, 1.5, 0.001, [[1, 1, 1], [2.01, 0.2, 0.6], [5.42, 0.3, 0.22], [8.9, 0.14, 0.08]]),
       bell: this.modes(19, 3.4, 0.001, [[0.5, 0.18, 1], [1, 1, 0.8], [1.19, 0.4, 0.6], [2.0, 0.5, 0.45], [2.74, 0.3, 0.3], [4.1, 0.2, 0.18]])
     };
+  }
+
+  /** Puts stages between a channel's players and its fader. */
+  insert(to: Channel, stages: readonly AudioNode[]): void {
+    const all = [...stages, this.bus[to].dry];
+    all.slice(1).forEach((n, i) => (all[i] as AudioNode).connect(n));
+    this.bus[to].in = all[0] as AudioNode;
   }
 
   /** A tall brick shaft: long, dark tail. */
@@ -136,7 +145,7 @@ export class Synth {
       (from as StereoPannerNode).pan.value = pan;
       n.connect(from);
     }
-    from.connect(this.bus[to].dry);
+    from.connect(this.bus[to].in);
     if (wet <= 0) return;
     const w = c.createGain();
     w.gain.value = wet;

@@ -1,7 +1,7 @@
 /**
  * The thread's voice: the two or three gold words that say what your hands
  * should be doing. Each thing is spelled out until you have done it, and then
- * not again unless it kills you.
+ * not again unless it catches you out.
  */
 import type { Skill } from "./save.ts";
 import { slideAt } from "./sim/sim.ts";
@@ -21,7 +21,7 @@ export class Hints {
   learned: Record<Skill, boolean>;
   onLearn: () => void = () => undefined;
   /** How many more times each thing is worth spelling out. */
-  private left = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, hit: 3, bite: 2, zip: 2, clear: 2 };
+  private left = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, lift: 1, hit: 4, bite: 2, zip: 2, clear: 2 };
   private pulled = false;
   /** Seconds you have been doing nothing in particular. */
   private idle = 0;
@@ -88,6 +88,7 @@ export class Hints {
     if (l.state !== "cling") return "";
     const full = l.tension >= LINE.FULL;
     if (l.on) return this.left.lantern > 0 ? (full ? "let go" : "it sinks: hold on") : "";
+    if (sim.car && this.left.lift > 0 && sim.car.y > l.y - 14 && l.tension >= LINE.TAUT && !Hints.blocked(sim)) return "let go";
     const thorn = sim.thorns.some((n) => n.side === l.side && n.y > l.y - 1 && n.y < l.y + 7);
     if (thorn && this.left.thorn > 0) return this.leap(l.side);
     if (sim.phase === "climb") {
@@ -116,6 +117,16 @@ export class Hints {
     switch (e.k) {
       case "wind": this.wound = e.attack; break;
       case "splat": less("spit"); break;
+      case "gummed":
+        // Caught by one: it was not understood after all.
+        if (!e.wall) this.left.spit = Math.max(1, this.left.spit);
+        break;
+      case "slip": {
+        // Held until the wall gave you up: the sound of a full line has not sunk in yet.
+        const k = sim.phase === "duel" ? "hit" : "beam";
+        this.left[k] = Math.max(2, this.left[k]);
+        break;
+      }
       case "land": less("drop"); break;
       case "yank": less("yank"); break;
       case "weave": less("weave"); break;
@@ -140,16 +151,19 @@ export class Hints {
         if (this.wasClear) less("beam");
         this.wasClear = false;
         break;
+      case "lift":
+        if (!e.on) less("lift");
+        break;
       case "hurt":
         this.wasClear = false;
+        this.again(e.by);
         break;
-      case "dead": this.again(e.by); break;
       default: break;
     }
   }
 
   private again(by: Hurt): void {
-    const k = by === "yank" ? "yank" : by === "thorn" ? "thorn" : by === "spar" ? "beam" : by === "drop" || by === "claws" ? "drop" : null;
+    const k = by === "yank" ? "yank" : by === "thorn" ? "thorn" : by === "spar" ? "beam" : by === "lift" ? "lift" : by === "drop" || by === "claws" ? "drop" : null;
     if (k) this.left[k] = Math.max(1, this.left[k]);
   }
 }

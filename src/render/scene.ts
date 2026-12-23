@@ -46,7 +46,9 @@ export class Scene {
   readonly fx = new Fx();
   readonly weaver = new WeaverRig();
   readonly larva: LarvaRig;
-  reduced = false;
+  /** What the options leave of screen shake and of flashes, 0 to 1. */
+  jolt = 1;
+  glare = 1;
   /** 0 the word is written, 1 it has been pulled out into the line. */
   unravel = 0;
   private pulled = false;
@@ -118,16 +120,16 @@ export class Scene {
   }
 
   shake(k: number): void {
-    this.trauma = Math.min(1, this.trauma + k * (this.reduced ? 0.35 : 1));
+    this.trauma = Math.min(1, this.trauma + k * this.jolt);
   }
   private kick(x: number, y: number, k: number): void {
-    this.punch = Math.max(this.punch, k * (this.reduced ? 0.4 : 1));
+    this.punch = Math.max(this.punch, k * this.jolt);
     this.punchX = x;
     this.punchY = y;
   }
   private light(x: number, y: number, r: number, k: number, c: Rgb): void {
     // Full-screen flashes are the first thing to go for anyone who asked for less motion.
-    this.flash = { x, y, r, k: this.reduced ? k * 0.35 : k, c };
+    this.flash = { x, y, r, k: k * this.glare, c };
   }
 
   on(e: SimEvent, sim: Sim): void {

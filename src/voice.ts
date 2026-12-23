@@ -85,8 +85,8 @@ export class Voice {
     this.gap = this.queue[0]?.wait ?? 0;
   }
 
-  /** `at` is where she is, `top` how much of the window's top is taken, in pixels. */
-  frame(dt: number, at: Spot, top: number): void {
+  /** `at` is where she is, `top` how much of the window's top is taken, and `word` where the gold word is, in pixels. */
+  frame(dt: number, at: Spot, top: number, word: number | null): void {
     const W = innerWidth;
     const H = innerHeight;
     for (const s of this.small) {
@@ -116,7 +116,10 @@ export class Voice {
     if (n.t > n.u.dur + n.stay) this.drop();
     // She moves faster than anyone can read, so the words follow at their own pace.
     const x = clamp(at.x * W, n.w / 2 + 18, W - n.w / 2 - 18);
-    const y = clamp(at.y * H, top + n.h / 2, H * 0.62);
+    let y = clamp(at.y * H, top + n.h / 2, H - n.h / 2 - 24);
+    // Whatever she is saying, what your hands need to know comes first.
+    const room = n.h / 2 + 26;
+    if (word !== null && Math.abs(y - word) < room) y = word - room < top + n.h / 2 ? word + room : word - room;
     if (!this.seen) this.seen = { x, y };
     const k = 1 - Math.exp(-3.2 * dt);
     this.seen.x += (x - this.seen.x) * k;
