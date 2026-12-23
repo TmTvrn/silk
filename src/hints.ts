@@ -4,13 +4,15 @@
  * not again unless it kills you.
  */
 import type { Skill } from "./save.ts";
+import { slideAt } from "./sim/sim.ts";
 import type { Sim } from "./sim/sim.ts";
 import { FLING, LINE, SLIME } from "./sim/tuning.ts";
 import type { Attack, Hurt, SimEvent } from "./sim/types.ts";
 
 /** What to do about each attack: [on a wall, in the air]. */
 const ANSWER: Record<Attack, readonly [string, string]> = {
-  spit: ["let go", "keep moving"], drop: ["get clear", "get clear"], yank: ["hold on", "grab a wall"]
+  spit: ["let go", "keep moving"], drop: ["get clear", "get clear"], yank: ["hold on", "grab a wall"],
+  weave: ["let go", "find the gap"]
 };
 
 export class Hints {
@@ -19,11 +21,13 @@ export class Hints {
   learned: Record<Skill, boolean>;
   onLearn: () => void = () => undefined;
   /** How many more times each thing is worth spelling out. */
-  private left = { spit: 2, drop: 2, yank: 2, thorn: 3, lantern: 2, beam: 4, hit: 3, bite: 2, zip: 2, clear: 2 };
+  private left = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, hit: 3, bite: 2, zip: 2, clear: 2 };
   private pulled = false;
   /** Seconds you have been doing nothing in particular. */
   private idle = 0;
   private wasClear = false;
+  /** The last attack she began. */
+  private wound: Attack = "spit";
 
   constructor(learned: Record<Skill, boolean>) {
     this.learned = learned;
@@ -48,7 +52,8 @@ export class Hints {
       const up = n.y - l.y;
       if (up < 0.6 || up > rise) return false;
       const x = l.x + (w.x - l.x) * (up / Math.max(1, w.y - l.y));
-      return x > n.x0 - 0.7 && x < n.x1 + 0.7;
+      const [x0, x1] = n.kind === "slide" ? slideAt(n, up / 50) : [n.x0, n.x1];
+      return x > x0 - 0.7 && x < x1 + 0.7;
     });
   }
 
@@ -93,7 +98,7 @@ export class Hints {
     if (sim.phase !== "duel" || sim.weaver.mode === "enter") return "";
     if (l.instar >= 3 && !this.learned.clear && full) return l.tension + l.extra >= SLIME.OVERFULL ? "let go" : "it goes on filling";
     if (this.left.hit > 0) return full ? "let go" : "keep holding";
-    if (l.instar >= 1 && !this.learned.bite && full) return "let go, then hold again";
+    if (l.instar >= 1 && !this.learned.bite && full) return "let go, then hold";
     return "";
   }
 
@@ -109,11 +114,13 @@ export class Hints {
       this.onLearn();
     };
     switch (e.k) {
+      case "wind": this.wound = e.attack; break;
       case "splat": less("spit"); break;
       case "land": less("drop"); break;
       case "yank": less("yank"); break;
+      case "weave": less("weave"); break;
       case "hit":
-        if (e.counter) less("spit");
+        if (e.counter) less(this.wound);
         if (e.damage > 0 && sim.phase === "duel") less("hit");
         if (e.power >= SLIME.OVERFULL && sim.larva.instar >= 3) learn("clear");
         break;

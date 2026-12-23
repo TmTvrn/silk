@@ -67,6 +67,8 @@ export interface Start {
   freed?: readonly number[];
   /** Begin with the duel: where you go on from if she beat you there. */
   duel?: boolean;
+  /** Begin on the first landing with her already awake: you have been here before. */
+  awake?: boolean;
 }
 
 export interface Larva {

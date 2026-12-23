@@ -5,24 +5,36 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>silk</title>
-    <meta name="description" content="She holds your thread and climbs. Stretch it, then let go. A two-button boss fight up an abandoned lift shaft." />
+    <meta name="description" content="She holds your thread and climbs. Stretch it, then let go. A two-button climb through the abandoned Hotel Mori, on the end of a giant spider's line." />
     <meta name="theme-color" content="#06070a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
   </head>
   <body>
     <canvas id="shaft" role="img" aria-label="A silkworm hanging by a thread from a giant spider in a lift shaft"></canvas>
+    <div id="sign" aria-live="polite">
+      <p class="lamps" aria-hidden="true"></p>
+      <p class="over"></p>
+      <p class="big"></p>
+      <p class="line"></p>
+    </div>
+    <div id="voices" role="log" aria-live="polite"></div>
     <p id="say" role="status"></p>
     <div id="strands" role="img"></div>
     <section id="card" aria-live="polite">
+      <p class="hers"></p>
       <p class="big"></p>
       <p class="line"></p>
       <p class="small"></p>
       <p class="act"></p>
     </section>
+    <button id="handle" type="button" aria-label="menu"><i></i><i></i></button>
+    <p id="where"></p>
     <footer id="foot">
+      <button id="open" type="button">menu</button>
       <button id="mute" type="button">sound on</button>
-      <a href="https://github.com/stevencasteel/silk" target="_blank" rel="noreferrer">github</a>
-      <a href="./silk_source_code.txt" download="silk_source_code.txt">source text</a>
     </footer>
+    <nav id="menu" aria-label="menu" inert></nav>
     <p id="sorry">This game draws with WebGL 2, which this browser has switched off or does not support.</p>
     <script type="module" src="/src/main.ts"></script>
   </body>

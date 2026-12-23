@@ -139,7 +139,7 @@ export class Sim {
       aimX: 0, aimY: 0, locked: false, fromY: WEAVER.HOME_Y, flinch: 0
     };
     LEG_ORDER.forEach((leg, f) => (this.weaver.legs[leg] = f < this.floor ? 0 : (FLOORS[f] as Floor).leg));
-    if (this.floor > 0) {
+    if (this.floor > 0 || start.awake) {
       this.scene = "fight";
       this.weaver.y = WEAVER.PERCH_Y;
       this.lead = this.reach;
