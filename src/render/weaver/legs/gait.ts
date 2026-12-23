@@ -24,8 +24,8 @@ export type Goal =
   | { kind: "free"; x: number; y: number; rate: number; damping?: number }
   /** Take hold of whatever there is about here. `within` is how far off it may drift before it has to move. */
   | { kind: "hold"; x: number; y: number; within: number }
-  /** Grip her own line, about this far above the spinnerets. */
-  | { kind: "rope"; h: number };
+  /** Grip her own line, about this far above the spinnerets. `slides` if she lets it run through her claws rather than climb it. */
+  | { kind: "rope"; h: number; slides?: boolean };
 
 export interface Stride {
   dt: number;
@@ -98,6 +98,8 @@ function beginStep(legs: readonly Leg[], legHp: readonly number[], i: number, g:
       front: neighbour(legs, legHp, i, -1, c.scroll), back: neighbour(legs, legHp, i, 1, c.scroll)
     });
     if (!found) return false;
+    // Nothing better than where it is.
+    if (!fresh && !l.rope && distance(found.x - l.x, found.y - l.y) < 0.7) return false;
     Object.assign(l.grip, { x: found.x, alt: found.y + c.scroll * found.pace, pace: found.pace, tx: found.tx, ty: found.ty });
   }
   l.rope = g.kind === "rope";
@@ -118,12 +120,24 @@ function tether(l: Leg, i: number): void {
   l.y = l.hip[1] + ((l.y - l.hip[1]) * most) / d;
 }
 
+/** From above her to below her, or back, a foot goes round by the outside. */
+function roundabout(l: Leg, i: number, x: number, y: number): readonly [number, number] {
+  const s = sideOf(i);
+  const [hx, hy] = l.hip;
+  const from = angleOf(s, l.x - hx, l.y - hy);
+  const to = angleOf(s, x - hx, y - hy);
+  if (from * to > 0 || Math.abs(from) < 0.3 || Math.abs(to - from) < 1.5) return [x, y];
+  const far = reachOf(i) * 0.66;
+  return [hx + s * far, hy + Math.sign(to) * far * 0.35];
+}
+
 /** A foot in the air travels with her, and finds its place on a spring. */
 function drift(l: Leg, i: number, x: number, y: number, rate: number, damping: number, moved: { x: number; y: number }, dt: number): void {
+  const [tx, ty] = roundabout(l, i, x, y);
   const across = { x: l.x + moved.x, v: l.vx };
   const along = { x: l.y + moved.y, v: l.vy };
-  l.x = clamp(pull(across, x, rate, damping, dt), -WALL, WALL);
-  l.y = pull(along, y, rate, damping, dt);
+  l.x = clamp(pull(across, tx, rate, damping, dt), -WALL, WALL);
+  l.y = pull(along, ty, rate, damping, dt);
   l.vx = across.v;
   l.vy = along.v;
   l.state = "free";
@@ -179,6 +193,8 @@ export function stepLeg(legs: readonly Leg[], legHp: readonly number[], i: numbe
 function stand(legs: readonly Leg[], legHp: readonly number[], i: number, g: Goal, c: Stride): boolean {
   const l = legs[i] as Leg;
   const { dt } = c;
+  const slides = g.kind === "rope" && g.slides === true;
+  if (slides) l.grip.alt = pull({ x: l.grip.alt - c.scroll, v: 0 }, c.tipY + g.h, 9, 1, dt) + c.scroll;
   l.x = l.grip.x;
   l.y = holdY(l, c.scroll);
   if (l.rope) l.x = c.line.at(l.y - c.tipY).x;
@@ -189,7 +205,7 @@ function stand(legs: readonly Leg[], legHp: readonly number[], i: number, g: Goa
   const b = i < 4 ? 0 : 4;
   // Neighbours take turns, unless this one cannot wait.
   const busy = [p - 1, p + 1].some((q) => q >= 0 && q < 4 && alive(legHp, b + q) && (legs[b + q] as Leg).state === "swing");
-  const turn = c.to >= 0 && wrap(liftsAt(i) - c.from, 1) < wrap(c.to - c.from, 1);
+  const turn = !slides && c.to >= 0 && wrap(liftsAt(i) - c.from, 1) < wrap(c.to - c.from, 1);
   l.restless -= dt;
   const bored = c.idle && l.restless < 0 && !busy && !l.rope;
   if (!turn && !bored && stray < 2 && !(stray === 1 && !busy)) {

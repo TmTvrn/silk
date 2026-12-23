@@ -36,6 +36,8 @@ export interface Leg {
   fromY: number;
   step: number;
   stepTime: number;
+  /** The knee as measured from the hip. */
+  readonly bent: [number, number];
   /** Which way the knee is thrown, -1 to 1; it folds through the middle toward you. */
   bulge: number;
   /** How hard it is holding, 0 to 1. */
@@ -51,7 +53,7 @@ const nowhere = (): Grip => ({ x: 0, alt: 0, pace: 1, tx: 0, ty: 1 });
 export const newLeg = (i: number): Leg => ({
   x: sideOf(i) * 0.6, y: 5, vx: 0, vy: 0, hip: [0, 0], knee: [0, 0], ankle: [0, 0], state: "free", rope: false,
   grip: nowhere(), left: nowhere(), peel: 0, fromX: 0, fromY: 0, step: 1, stepTime: 0.15,
-  bulge: pairOf(i) > 1 ? -1 : 1, load: 0, give: springAt(), restless: 2 + i * 0.7
+  bent: [sideOf(i) * 0.6, -1], bulge: pairOf(i) > 1 ? -1 : 1, load: 0, give: springAt(), restless: 2 + i * 0.7
 });
 
 export const reachOf = (i: number): number => REACH[pairOf(i)] as number;

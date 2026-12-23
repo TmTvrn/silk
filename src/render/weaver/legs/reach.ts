@@ -41,4 +41,4 @@ export const hold = ({ side, hip, hurt }: Reach, out: number, up: number, within
   return { kind: "hold", x: hip[0] + side * out * ease, y: hip[1] + up * ease, within };
 };
 /** Holding her own line, this far above the spinnerets. */
-export const rope = (h: number): Goal => ({ kind: "rope", h });
+export const rope = (h: number, slides = false): Goal => ({ kind: "rope", h, slides });

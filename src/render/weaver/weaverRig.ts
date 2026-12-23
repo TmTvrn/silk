@@ -11,6 +11,7 @@ import { BONE } from "../palette.ts";
 import type { Pair } from "./anatomy.ts";
 import { HIPS, LEG_COUNT, isArm, isHung, isPulling, pairOf, sideOf, tiredness } from "./anatomy.ts";
 import { Attention } from "./attention.ts";
+import { drawCloth } from "./cloth.ts";
 import { Dragline } from "./dragline.ts";
 import { drawEyes } from "./eyes.ts";
 import { drawBead, drawHips, drawHoods, drawJaws, drawShield } from "./head.ts";
@@ -195,6 +196,7 @@ export class WeaverRig {
     drawHips(s, posture, low);
     // The forelegs come out from under the shield and over everything else.
     for (const i of [0, 4]) this.drawLimb(s, sim, i);
+    drawCloth(s, this.legs[0] as Leg, this.legs[4] as Leg, temper.manner?.cloth?.(temper.mannerTime) ?? 0, t);
     drawShield(s, posture, low);
     this.palps.draw(s, posture, low);
     drawJaws(s, sim, posture, temper, t, low);
