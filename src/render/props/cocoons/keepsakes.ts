@@ -20,7 +20,7 @@ type Draw = (s: ShapeBatch, at: Frame, m: Sleeper) => void;
 /** A thing on a string from (u, v), always a little behind. Leaves its end in `end`. */
 const end = { u: 0, v: 0 };
 function dangle(s: ShapeBatch, at: Frame, m: Sleeper, u: number, v: number, l: number): void {
-  const a = -m.swing.at * 0.8 - m.swing.v * 0.12 + Math.sin(m.clock * 2.6 + m.id) * 0.06;
+  const a = -m.swing.at * 0.8 - m.swing.speed * 0.12 + Math.sin(m.clock * 2.6 + m.id) * 0.06;
   end.u = u + Math.sin(a) * l;
   end.v = v - Math.cos(a) * l;
   at.line(s, u, v, end.u, end.v, 0.018, 0.018, BONE, 0.7);
@@ -125,7 +125,7 @@ export const KEEPSAKES: Readonly<Partial<Record<Keepsake, Draw>>> = {
     let pu = 0.1;
     let pv = -1.1;
     for (let i = 1; i <= 7; i++) {
-      const nu = 0.1 + Math.sin(i * 1.25 + m.clock * 0.9) * (0.3 - i * 0.03) - m.swing.v * 0.03 * i;
+      const nu = 0.1 + Math.sin(i * 1.25 + m.clock * 0.9) * (0.3 - i * 0.03) - m.swing.speed * 0.03 * i;
       const nv = -1.1 - i * 0.17;
       at.line(s, pu, pv, nu, nv, 0.026, 0.024, BONE, 0.85 * (1 - i / 9));
       pu = nu;
@@ -144,7 +144,7 @@ export const KEEPSAKES: Readonly<Partial<Record<Keepsake, Draw>>> = {
     at.ball(s, -0.74, -0.19, 0.05, BONE, 0.9, 0.5);
   },
   feather(s, at, m) {
-    const a = 0.7 + Math.sin(m.clock * 1.7) * 0.06 - m.swing.v * 0.1;
+    const a = 0.7 + Math.sin(m.clock * 1.7) * 0.06 - m.swing.speed * 0.1;
     const tu = -0.3 - Math.cos(a) * 0.62;
     const tv = -0.3 + Math.sin(a) * 0.62;
     at.line(s, -0.3, -0.3, tu, tv, 0.014, 0.01, PALE, 0.8);

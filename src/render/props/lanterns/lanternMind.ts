@@ -1,10 +1,9 @@
 import { clamp, clamp01, damp, distance, ease, vary } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import { LANTERN } from "../../../sim/tuning.ts";
 import type { Lantern } from "../../../sim/types.ts";
 import { Act } from "../act.ts";
 import type { Senses } from "../senses.ts";
-import type { Spring } from "../spring.ts";
-import { pull, spring } from "../spring.ts";
 
 /** Seconds before it can look you in the eye again. */
 const SULKS = 1.2;
@@ -22,9 +21,9 @@ export class LanternMind {
   beat = 0;
   effort = 0.3;
   /** Which way it is leaning, how far it is squashed, and what dangles after it. */
-  readonly lean: Spring = spring();
-  readonly squash: Spring = spring();
-  readonly dangle: Spring = spring();
+  readonly lean = new Spring();
+  readonly squash = new Spring();
+  readonly dangle = new Spring();
   /** The turning of the lantern itself, on its own string. */
   readonly yaw: Spring;
   /** 1 asleep on its hook. */
@@ -58,7 +57,7 @@ export class LanternMind {
     this.x = b.x;
     this.y = b.y;
     this.doze = b.roosting ? 1 : 0;
-    this.yaw = spring(vary(b.id, 2) * 0.5);
+    this.yaw = Spring.from(vary(b.id, 2) * 0.5);
     this.fading = new Act(5, 1 + vary(b.id, 6) * 5, 8);
     this.nextBlink = 1 + vary(b.id, 3) * 3;
     this.nextGutter = 1 + vary(b.id, 4) * 4;
@@ -102,21 +101,21 @@ export class LanternMind {
     this.beat += dt * (b.roosting ? 5 + 20 * this.effort : 15 + 30 * this.effort);
 
     if (held && !this.held) {
-      this.squash.v -= 5;
-      this.lean.v += Math.sign(now.youX - b.x) * 5;
+      this.squash.speed -= 5;
+      this.lean.speed += Math.sign(now.youX - b.x) * 5;
     } else if (this.held && !held) {
-      this.squash.v += 6;
-      this.lean.v -= Math.sign(now.youX - b.x) * 9;
-      this.yaw.v += 9;
+      this.squash.speed += 6;
+      this.lean.speed -= Math.sign(now.youX - b.x) * 9;
+      this.yaw.speed += 9;
     }
     const you = held ? clamp((now.youX - b.x) * 0.3, -0.34, 0.34) * (0.7 + 0.5 * load) : 0;
     const wobble = Math.sin(this.clock * 2.3) * 0.07 + Math.sin(this.clock * 3.7 + 1) * 0.05;
-    this.lean.v += now.jolt * (vary(this.id, 5) - 0.5) * 8;
-    pull(this.lean, you - vx * 0.035 + wobble * now.sway * (1 - this.doze * 0.7), 55, 4.2, dt);
-    pull(this.squash, clamp((this.lastVy - vy) * 0.05, -0.2, 0.2) - (held ? 0.07 + 0.07 * load : 0), 170, 9, dt);
+    this.lean.speed += now.jolt * (vary(this.id, 5) - 0.5) * 8;
+    this.lean.to(you - vx * 0.035 + wobble * now.sway * (1 - this.doze * 0.7), dt, 7.42, 0.345);
+    this.squash.to(clamp((this.lastVy - vy) * 0.05, -0.2, 0.2) - (held ? 0.07 + 0.07 * load : 0), dt, 13, 0.454);
     this.lastVy += (vy - this.lastVy) * damp(20, dt);
-    pull(this.dangle, -this.lean.at * 0.8 - vx * 0.06 - this.lean.v * 0.05, 60, 4, dt);
-    pull(this.yaw, Math.sin(this.clock * 0.6 + this.id) * 0.35 * now.sway, 9, 1.6, dt);
+    this.dangle.to(-this.lean.at * 0.8 - vx * 0.06 - this.lean.speed * 0.05, dt, 7.75, 0.323);
+    this.yaw.to(Math.sin(this.clock * 0.6 + this.id) * 0.35 * now.sway, dt, 3, 0.292);
   }
 
   private burn(now: Senses, load: number): void {
@@ -129,16 +128,16 @@ export class LanternMind {
     this.gutter = Math.max(0, this.gutter - dt * 2.6);
     // It sinks; three pats, and a little more each time; and then it catches.
     const out = this.fading.part(0.1, 2.15, 0.6);
-    for (const at of PATS) if (this.fading.hits(at, dt)) this.squash.v -= 2.6;
+    for (const at of PATS) if (this.fading.hits(at, dt)) this.squash.speed -= 2.6;
     if (this.fading.hits(2.2, dt)) {
-      this.squash.v += 4.5;
+      this.squash.speed += 4.5;
       this.lit = 1.25;
     }
     const breath = Math.sin(this.clock * 1.9) * 0.06;
     const dip = Math.sin(this.gutter * Math.PI) * 0.2 * now.sway;
     const want = 0.8 + breath - dip + 0.24 * load - 0.3 * this.doze - 0.2 * this.shy - 0.24 * this.dread - 0.5 * out;
     this.lit += (want - this.lit) * damp(this.lit > 1 ? 2.5 : 14, dt);
-    this.flame += (-this.lean.at * 0.5 - this.dangle.v * 0.02 + Math.sin(this.clock * 7.3) * 0.02 - this.flame) * damp(8, dt);
+    this.flame += (-this.lean.at * 0.5 - this.dangle.speed * 0.02 + Math.sin(this.clock * 7.3) * 0.02 - this.flame) * damp(8, dt);
   }
 
   private look(b: Lantern, now: Senses, near: number): void {

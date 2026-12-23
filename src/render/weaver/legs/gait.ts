@@ -9,9 +9,9 @@
  * A planted foot belongs to whatever it is holding, and moves only as that moves.
  */
 import { clamp, distance, hash, smooth, wrap } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import { pairOf, setOf, sideOf } from "../anatomy.ts";
 import type { Dragline } from "../dragline.ts";
-import { pull } from "../spring.ts";
 import { drift, tether, tuck } from "./air.ts";
 import type { Footing } from "./footing.ts";
 import { angleOf } from "./footing.ts";
@@ -153,12 +153,12 @@ function stand(legs: readonly Leg[], legHp: readonly number[], i: number, g: Goa
   const l = legs[i] as Leg;
   const { dt } = c;
   const slides = g.kind === "rope" && g.slides === true;
-  if (slides) l.grip.alt = pull({ x: l.grip.alt - c.scroll, v: 0 }, c.tipY + g.h, 9, 1, dt) + c.scroll;
+  if (slides) l.grip.alt = Spring.from(l.grip.alt - c.scroll).to(c.tipY + g.h, dt, 9) + c.scroll;
   l.x = l.grip.x;
   l.y = holdY(l, c.scroll);
   if (l.rope) l.x = c.line.at(l.y - c.tipY).x;
   l.load += (1 - l.load) * Math.min(1, dt * 14);
-  pull(l.give, 0.35 * l.load, 26, 0.35, dt);
+  l.give.to(0.35 * l.load, dt, 26, 0.35);
   const stray = strayed(l, i, g, c);
   const p = pairOf(i);
   const b = i < 4 ? 0 : 4;
@@ -181,7 +181,7 @@ function swing(l: Leg, i: number, moved: { x: number; y: number }, c: Stride): b
   const s = sideOf(i);
   l.step = Math.min(1, l.step + c.dt / l.stepTime);
   l.load += (0 - l.load) * Math.min(1, c.dt * 20);
-  pull(l.give, 0, 20, 0.7, c.dt);
+  l.give.to(0, c.dt, 20, 0.7);
   const { step } = l;
   l.fromX += moved.x * Math.min(1, step * 2.5);
   l.fromY += moved.y * Math.min(1, step * 2.5);
@@ -217,7 +217,7 @@ function swing(l: Leg, i: number, moved: { x: number; y: number }, c: Stride): b
   l.state = "plant";
   l.x = tx;
   l.y = ty;
-  l.give.v = 9;
+  l.give.speed = 9;
   tether(l, i);
   return true;
 }

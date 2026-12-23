@@ -81,7 +81,7 @@ function drawTowel(w: Span, u: number, i: number): void {
   const { s, at } = w;
   fall.u = u;
   fall.lean = Math.sin(w.hang(i, true));
-  fall.lift = w.light.v * 0.05 + Math.sin(w.clock * 1.6 + i) * 0.04 * w.sway;
+  fall.lift = w.light.speed * 0.05 + Math.sin(w.clock * 1.6 + i) * 0.04 * w.sway;
   const long = 0.62 + quirk(w.id, i + 9) * 0.34;
   // Wide strips laid edge to edge, the hem in points where it has gone.
   for (let k = -2; k <= 2; k++) {

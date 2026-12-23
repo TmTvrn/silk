@@ -35,7 +35,7 @@ export function bendLeg(l: Leg, i: number, size: number, claw: number, dt: numbe
   const nx = (-dy / d) * s * side;
   const ny = (dx / d) * s * side;
   // The last joint comes down on to the hold like a needle, and gives as it takes the weight.
-  const hook = (0.5 + l.give.x * 0.5) * (1 - claw * 0.7);
+  const hook = (0.5 + l.give.at * 0.5) * (1 - claw * 0.7);
   const ax = l.x + (-(dx / d) * Math.cos(hook) + nx * Math.sin(hook)) * n;
   const ay = l.y + (-(dy / d) * Math.cos(hook) + ny * Math.sin(hook)) * n;
   dx = ax - hx;

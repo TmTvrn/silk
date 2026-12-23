@@ -9,9 +9,17 @@ export class Spring {
   rate: number;
   private readonly give: number;
 
-  constructor(rate: number, give = 1) {
+  /** Leave both out for one that is told each time. */
+  constructor(rate = 1, give = 1) {
     this.rate = rate;
     this.give = give;
+  }
+
+  /** One that starts somewhere else. */
+  static from(at: number): Spring {
+    const s = new Spring();
+    s.at = at;
+    return s;
   }
 
   /** Straight there, and still. */
@@ -26,8 +34,8 @@ export class Spring {
   }
 
   /** On toward `target` for `dt` seconds. Returns where that leaves it. */
-  to(target: number, dt: number): number {
-    const { rate: w, give: z, speed: v } = this;
+  to(target: number, dt: number, w = this.rate, z = this.give): number {
+    const { speed: v } = this;
     const d = this.at - target;
     if (z >= 1) {
       const k = Math.exp(-w * dt);

@@ -3,14 +3,13 @@
  * last the lift itself. It is old and patient and it has done this every day.
  */
 import { clamp, damp, ease, wrap } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import type { Lift } from "../../../sim/types.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import { mix3 } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { PALE, RED } from "../../palette.ts";
 import type { Senses } from "../senses.ts";
-import type { Spring } from "../spring.ts";
-import { pull, spring } from "../spring.ts";
 import type { View } from "../view.ts";
 import { drawCage } from "./cage.ts";
 import { EDGE, IRON, WALL, drawBarb, quirk } from "./ironwork.ts";
@@ -30,18 +29,18 @@ export class LiftLife {
   private rattle = 0;
   /** How hot it is inside. It breathes. */
   private heat = 0.7;
-  private readonly lean: Spring = spring();
-  private readonly heave: Spring = spring();
-  private readonly lamp: Spring = spring();
+  private readonly lean = new Spring();
+  private readonly heave = new Spring();
+  private readonly lamp = new Spring();
   /** How far over the lever is. He does it in his sleep. */
-  private readonly lever: Spring = spring(1);
+  private readonly lever = Spring.from(1);
 
   constructor(now: Senses) {
     this.now = now;
   }
   clear(): void {
     this.climbed = this.clock = this.rattle = 0;
-    for (const p of [this.lean, this.heave, this.lamp, this.lever]) p.at = p.v = 0;
+    for (const p of [this.lean, this.heave, this.lamp, this.lever]) p.at = p.speed = 0;
   }
 
   update(n: Lift | null): void {
@@ -55,18 +54,18 @@ export class LiftLife {
     const tooth = Math.floor(this.climbed / PITCH);
     if (tooth !== was) {
       const o = tooth % 2 ? 1 : -1;
-      this.lean.v += o * 0.5 * sway;
-      this.heave.v += 0.5 * sway;
-      this.lamp.v += o * 0.7;
+      this.lean.speed += o * 0.5 * sway;
+      this.heave.speed += 0.5 * sway;
+      this.lamp.speed += o * 0.7;
     }
-    this.heave.v -= jolt * 2;
-    this.lamp.v += jolt * 3;
+    this.heave.speed -= jolt * 2;
+    this.lamp.speed += jolt * 3;
     // Hurt, it sits down on its own springs and gets its breath.
-    pull(this.lean, 0, 90, 5, dt);
-    pull(this.heave, n.stallTime > 0 ? -0.16 : 0, 120, 7, dt);
-    pull(this.lamp, 0, 9, 0.6, dt);
+    this.lean.to(0, dt, 9.49, 0.343);
+    this.heave.to(n.stallTime > 0 ? -0.16 : 0, dt, 11, 0.411);
+    this.lamp.to(0, dt, 3, 0.125);
     // It stops, the lever drops, and a moment before it goes on again he has put it back.
-    pull(this.lever, n.stallTime > 0.45 ? 0 : 1, 60, 8, dt);
+    this.lever.to(n.stallTime > 0.45 ? 0 : 1, dt, 7.75, 0.581);
     const breath = 0.5 + 0.5 * Math.sin(this.clock * (n.stallTime > 0 ? 7 : 1.9));
     this.heat += (0.55 + 0.45 * breath + 0.3 * Math.min(1, n.stallTime) - this.heat) * damp(8, dt);
   }

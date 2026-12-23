@@ -1,10 +1,9 @@
 import { approach, clamp, clamp01, damp, distance, ease, vary } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import { LINE } from "../../../sim/tuning.ts";
 import type { Brood } from "../../../sim/types.ts";
 import { Act } from "../act.ts";
 import type { Senses } from "../senses.ts";
-import type { Spring } from "../spring.ts";
-import { pull, spring } from "../spring.ts";
 import type { Temper } from "./temper.ts";
 import { temperOf } from "./temper.ts";
 
@@ -26,9 +25,9 @@ export class BroodMind {
   x: number;
   y: number;
   /** The angle it hangs at, how far it has bounced, and how far its feet trail it. */
-  readonly swing: Spring = spring();
-  readonly bob: Spring = spring();
-  readonly trail: Spring = spring();
+  readonly swing = new Spring();
+  readonly bob = new Spring();
+  readonly trail = new Spring();
   /** 0 at its ease, 1 every foot flung out. */
   fear = 0;
   /** How far its front feet are out to you, over its eyes, or up like hers. */
@@ -109,11 +108,11 @@ export class BroodMind {
     const wind = now.floor === 7 ? Math.sin(this.clock * 1.1 + b.x * 0.3) * 0.16 : 0;
     // The rush of you going by, and whatever shook the building.
     const rush = clamp01(1 - now.toYou(b.x, b.y) / 5) * clamp(now.youVx * 0.05, -1, 1);
-    this.swing.v += now.jolt * (vary(this.id, 7) - 0.5) * 9 + rush * 22 * dt;
-    pull(this.swing, (lean + (dance + wind) * now.sway - vx * 0.2) * (1 - this.fear * 0.5), 46, 3.4, dt);
-    this.bob.v -= now.jolt * 2.2;
-    pull(this.bob, 0, 120, 5, dt);
-    pull(this.trail, -this.swing.v * 0.05 - vx * 0.06, 90, 7, dt);
+    this.swing.speed += now.jolt * (vary(this.id, 7) - 0.5) * 9 + rush * 22 * dt;
+    this.swing.to((lean + (dance + wind) * now.sway - vx * 0.2) * (1 - this.fear * 0.5), dt, 6.78, 0.307);
+    this.bob.speed -= now.jolt * 2.2;
+    this.bob.to(0, dt, 11, 0.32);
+    this.trail.to(-this.swing.speed * 0.05 - vx * 0.06, dt, 9.49, 0.448);
   }
 
   /** At you, mostly. Then anywhere else. */
@@ -170,8 +169,8 @@ export class BroodMind {
     if (up.t <= 0) return;
     if (up.hits(0, now.dt)) this.round = now.herX < b.x ? -1 : 1;
     // Three little jumps, as if that would do it.
-    for (const at of JUMPS) if (up.hits(at, now.dt)) this.bob.v += 2.1;
-    if (up.hits(3, now.dt)) this.bob.v -= 0.9;
+    for (const at of JUMPS) if (up.hits(at, now.dt)) this.bob.speed += 2.1;
+    if (up.hits(3, now.dt)) this.bob.speed -= 0.9;
     if (up.t < 2.7) this.face(now.herX - b.x, now.herY - b.y);
     else this.face(0, -1);
     this.glance = 0.4;
@@ -193,7 +192,7 @@ export class BroodMind {
     const was = this.climbed;
     this.climbed += (to - this.climbed) * damp(to < this.climbed ? 20 : 26, dt);
     // The end of the slide: it stops, its body does not.
-    if (was - this.climbed > 0.02 && this.climbed < 0.2) this.bob.v -= 0.5;
+    if (was - this.climbed > 0.02 && this.climbed < 0.2) this.bob.speed -= 0.5;
   }
 
   private fidget(dt: number): void {

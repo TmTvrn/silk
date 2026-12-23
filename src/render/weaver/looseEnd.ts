@@ -1,24 +1,23 @@
 /** The end of the silk on her back, come undone, and trailing. There is more of it the more legs she has lost. */
 import { clamp } from "../../shared/math.ts";
+import { Spring } from "../../shared/spring.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE } from "../palette.ts";
-import type { Spring } from "./spring.ts";
-import { pull, springAt } from "./spring.ts";
 
 const LINKS = 6;
 
 export class LooseEnd {
   /** How far each link of it is swung from hanging straight, each following the one above. */
-  private readonly links: readonly Spring[] = Array.from({ length: LINKS }, () => springAt());
+  private readonly links: readonly Spring[] = Array.from({ length: LINKS }, () => new Spring());
 
   update(movedX: number, rise: number, dt: number): void {
     let to = clamp(-movedX / Math.max(dt, 1e-3) * 0.09, -1.2, 1.2);
     this.links.forEach((l, i) => {
-      to = clamp(pull(l, to, 9 - i, 0.42, dt), -1.3, 1.3);
+      to = clamp(l.to(to, dt, 9 - i, 0.42), -1.3, 1.3);
     });
     // Going up fast, it streams straight; falling, it flies.
     const last = this.links[LINKS - 1] as Spring;
-    if (rise < -8) last.v += Math.sin(rise) * dt * 30;
+    if (rise < -8) last.speed += Math.sin(rise) * dt * 30;
   }
 
   /** From this point on the spool, `long` in all, `out` the side of her it falls on; thrown up over her when she drops. */
@@ -28,7 +27,7 @@ export class LooseEnd {
     let py = y;
     for (let i = 0; i < LINKS; i++) {
       // It has been wound so long that it keeps the curl.
-      const a = (this.links[i] as Spring).x + out * (0.62 - i * 0.3);
+      const a = (this.links[i] as Spring).at + out * (0.62 - i * 0.3);
       const qx = px + Math.sin(a) * step;
       const qy = py - Math.cos(a) * step * (1 - 2 * up);
       const w = 0.038 * (1 - i / LINKS) + 0.012;

@@ -1,13 +1,16 @@
 /** A foot with nothing under it: how it swings, how far it can go, and where she keeps it. */
 import { clamp } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import { ARENA } from "../../../sim/tuning.ts";
 import { pairOf, sideOf } from "../anatomy.ts";
-import { pull } from "../spring.ts";
 import { angleOf } from "./footing.ts";
 import type { Leg } from "./leg.ts";
 import { reachOf, spanOf } from "./leg.ts";
 
 const WALL = ARENA.HALF_WIDTH - 0.02;
+
+/** Lent to each foot in turn: a foot keeps its own place and speed. */
+const flight = new Spring();
 
 /** Keeps a foot no farther off than the leg is long. */
 export function tether(l: Leg, i: number): void {
@@ -32,16 +35,18 @@ function roundabout(l: Leg, i: number, x: number, y: number): readonly [number, 
 /** A foot in the air travels with her, and finds its place on a spring. */
 export function drift(l: Leg, i: number, x: number, y: number, rate: number, damping: number, moved: { x: number; y: number }, dt: number): void {
   const [tx, ty] = roundabout(l, i, x, y);
-  const across = { x: l.x + moved.x, v: l.vx };
-  const along = { x: l.y + moved.y, v: l.vy };
-  l.x = clamp(pull(across, tx, rate, damping, dt), -WALL, WALL);
-  l.y = pull(along, ty, rate, damping, dt);
-  l.vx = across.v;
-  l.vy = along.v;
+  flight.at = l.x + moved.x;
+  flight.speed = l.vx;
+  l.x = clamp(flight.to(tx, dt, rate, damping), -WALL, WALL);
+  l.vx = flight.speed;
+  flight.at = l.y + moved.y;
+  flight.speed = l.vy;
+  l.y = flight.to(ty, dt, rate, damping);
+  l.vy = flight.speed;
   l.state = "free";
   l.rope = false;
   l.load += (0 - l.load) * Math.min(1, dt * 12);
-  pull(l.give, 0, 16, 0.6, dt);
+  l.give.to(0, dt, 16, 0.6);
   tether(l, i);
 }
 

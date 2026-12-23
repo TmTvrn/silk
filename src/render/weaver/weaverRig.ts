@@ -158,7 +158,7 @@ export class WeaverRig {
       const hurt = hurtOf(sim, i);
       if (dt > 0) {
         // It shakes when there is weight on it.
-        if (!posture.still) leg.give.v += Math.sin(t * 37 + i) * hurt * hurt * leg.load * dt * 110;
+        if (!posture.still) leg.give.speed += Math.sin(t * 37 + i) * hurt * hurt * leg.load * dt * 110;
         const goal = goalOf({
           i, side, pair, arm: isArm(w.legHp, i), hip: leg.hip, sim, posture, temper, palm: this.mouthHand, tip, k, hurt, sting: this.crackFlash[i] as number, t
         });

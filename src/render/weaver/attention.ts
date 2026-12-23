@@ -9,7 +9,6 @@ import type { Sim } from "../../sim/sim.ts";
 import { sideOf, turnBetween } from "./anatomy.ts";
 import type { Leg } from "./legs/leg.ts";
 import type { Posture } from "./posture.ts";
-import { pull } from "./spring.ts";
 import type { Temper } from "./temper.ts";
 
 /** Modes in which her mind can wander. */
@@ -40,7 +39,7 @@ export class Attention {
     this.on.y += (to.y - this.on.y) * k;
 
     const quick = temper.startled || w.mode === "bitten" ? 17 : w.mode === "perch" ? 6.5 : 10;
-    pull(posture.head, this.turn(posture, sim, temper, t), quick, w.mode === "stagger" ? 0.3 : 0.66, dt);
+    posture.head.to(this.turn(posture, sim, temper, t), dt, quick, w.mode === "stagger" ? 0.3 : 0.66);
   }
 
   private wander({ weaver: w }: Sim, dt: number): void {

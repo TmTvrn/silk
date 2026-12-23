@@ -1,9 +1,8 @@
 import { vary } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { Frame } from "../../props/frame.ts";
-import type { Spring } from "../../props/spring.ts";
-import { pull, spring } from "../../props/spring.ts";
 import type { Tenant } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
 
@@ -15,7 +14,7 @@ export class Husk implements Tenant {
   private readonly x: number;
   private readonly y: number;
   private readonly size: number;
-  private readonly swing: Spring = spring();
+  private readonly swing = new Spring();
 
   constructor(id: number, x: number, y: number, size = 1.05 + vary(id, 1) * 0.4) {
     this.id = id;
@@ -27,7 +26,7 @@ export class Husk implements Tenant {
   update(w: Watch): void {
     // Nothing in it to stop it swinging.
     const draught = Math.sin(w.time * 0.9 + this.id) * 0.09 + Math.sin(w.time * 0.37 + this.id * 2) * 0.06;
-    pull(this.swing, draught * w.calm + w.jolt * 0.5, 14, 0.9, w.dt);
+    this.swing.to(draught * w.calm + w.jolt * 0.5, w.dt, 3.74, 0.151);
   }
 
   draw(s: ShapeBatch, w: Watch): void {

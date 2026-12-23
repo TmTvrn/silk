@@ -1,7 +1,6 @@
 import { distance } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import { REACH, pairOf, sideOf } from "../anatomy.ts";
-import type { Spring } from "../spring.ts";
-import { springAt } from "../spring.ts";
 
 /** What the foot has hold of. Its height on the building never changes: the building goes by. */
 export interface Grip {
@@ -54,7 +53,7 @@ const nowhere = (): Grip => ({ x: 0, alt: 0, pace: 1, tx: 0, ty: 1 });
 export const newLeg = (i: number): Leg => ({
   x: sideOf(i) * 0.6, y: 5, vx: 0, vy: 0, hip: [0, 0], knee: [0, 0], ankle: [0, 0], state: "free", rope: false,
   grip: nowhere(), left: nowhere(), peel: 0, fromX: 0, fromY: 0, step: 1, stepTime: 0.15,
-  bent: [sideOf(i) * 0.6, -1], bulge: pairOf(i) > 1 ? -1 : 1, load: 0, give: springAt(), restless: 2 + i * 0.7
+  bent: [sideOf(i) * 0.6, -1], bulge: pairOf(i) > 1 ? -1 : 1, load: 0, give: new Spring(), restless: 2 + i * 0.7
 });
 
 export const reachOf = (i: number): number => REACH[pairOf(i)] as number;

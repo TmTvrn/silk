@@ -77,7 +77,7 @@ function drawHand(s: ShapeBatch, m: Sleeper, r: number, silk: Rgb, warm: number)
 
 /** Someone who got out on another climb. She has not taken it down. */
 function drawEmpty(s: ShapeBatch, m: Sleeper): void {
-  const flap = m.swing.v * 0.12;
+  const flap = m.swing.speed * 0.12;
   const stir = Math.sin(m.clock * 1.3 + m.id) * 0.03;
   s.shade(at.x, at.y, 1.1, 0.35);
   s.wound(at.X(0, 0.9), at.Y(0, 0.9), at.X(0, 0.5), at.Y(0, 0.5), 0.09, 0.34, DULL, 0.6, m.id, 0, 9);

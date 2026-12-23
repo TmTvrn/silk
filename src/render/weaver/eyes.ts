@@ -18,7 +18,7 @@ export function drawEyes(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temp
   // Where it is, as her head sees it.
   const gx = on.x - posture.x;
   const gy = on.y - posture.y;
-  const a = posture.roll + posture.head.x;
+  const a = posture.roll + posture.head.at;
   const d = Math.max(6, distance(gx, gy));
   const lookX = ((gx * Math.cos(a) + gy * Math.sin(a)) / d) * 0.062;
   const lookY = ((gx * Math.sin(a) - gy * Math.cos(a)) / d) * 0.04;

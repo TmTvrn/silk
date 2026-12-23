@@ -1,8 +1,7 @@
+import { Spring } from "../../../shared/spring.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { Frame } from "../frame.ts";
-import type { Spring } from "../spring.ts";
-import { spring } from "../spring.ts";
 import { EDGE, IRON, quirk } from "./ironwork.ts";
 
 /** A stretch of something across the shaft, in the middle of being drawn. One is kept, and lent to each in turn. */
@@ -14,8 +13,8 @@ export class Span {
   id = 0;
   clock = 0;
   /** What is hanging from it: the heavy things, and the light ones. */
-  heavy: Spring = spring();
-  light: Spring = spring();
+  heavy = new Spring();
+  light = new Spring();
   sway = 1;
 
   constructor(s: ShapeBatch) {

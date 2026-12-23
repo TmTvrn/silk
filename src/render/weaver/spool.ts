@@ -48,7 +48,7 @@ export class Spool {
     const push = clamp((w.vx - this.lastVx) / Math.max(dt, 1e-3), -160, 160);
     this.lastVx = w.vx;
     const wind = sim.windingUp;
-    const target = hung ? posture.roll : wind === "spit" ? -w.tilt * 0.9 : w.x * 0.012 + w.tilt * 0.22 - posture.sway.x * 0.12;
+    const target = hung ? posture.roll : wind === "spit" ? -w.tilt * 0.9 : w.x * 0.012 + w.tilt * 0.22 - posture.sway.at * 0.12;
     const pump = mode === "bitten" ? Math.sin(t * 13) * 60 : 0;
     this.angleV += (turnBetween(this.angle, target) * (hung ? 40 : 60) + push * 0.06 + pump * 0.2 - this.angleV * (hung ? 3 : 7)) * dt;
     this.angle += this.angleV * dt;
