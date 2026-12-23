@@ -87,6 +87,7 @@ Custom Tooling:
   - Floors are drawn as text in `src/sim/floors.ts`. What you see there is what you climb.
 
   - `docs/ARCHITECTURE.txt` is the map: what each folder is for, and what it may know about. ESLint holds it to that.
+  - `docs/DESIGN.md` is the ruler: where things go on the screen, how large, and with how much room. `npm run qa:measure` holds the page up against it.
 
   - `npm run qa:capture` photographs the running game at set moments, and `npm run qa:strip` makes a film strip of one. Both need Playwright.
 

@@ -50,6 +50,7 @@ whether you will let go of her.
   ENDINGS. The last leg gone, she hangs from you. Take hold, then let go; or
   hold on for KEEP seconds and never let go at all.
 
+Where things go, how large and with how much room: docs/DESIGN.md.
 Colour carries meaning and nothing else gets to use it (render/palette.ts):
 ink is her and the shaft, bone is silk, gold is an opening, red will hurt you.
 
@@ -119,7 +120,8 @@ Where to look first:
   ui/menu/                pages.ts is what is in it, menu.ts how you get about
   ui/plate/               the brass plate the menu is engraved on
   ui/marks/               small drawings: emblems, moths, suns, threads
-  ui/styles/              a stylesheet for each part of the page
+  ui/styles/              a stylesheet for each part of the page; base.css has the scale
+  ui/window.ts            the shape of the window, for whoever has to ask
 
   app/game.ts             where they all meet
   app/loop.ts             real time in, steps out

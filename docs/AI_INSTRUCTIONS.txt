@@ -31,6 +31,9 @@
 1.6  Generative Procedural
      Generate game assets, procedural waveforms, and canvas graphics programmatically.
 
+     Before placing, sizing or spacing anything a player can see, read 
+     docs/DESIGN.md and use its scale (src/ui/styles/base.css).
+
 1.7  WAIT (Communication Checkpoint)
      Do not output extensive code blocks for a proposed plan until the user 
      confirms the outline. Articulate the approach clearly first, then wait 
