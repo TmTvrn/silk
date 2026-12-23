@@ -7,6 +7,8 @@ import type { Point } from "../../shared/point.ts";
 import type { Utterance, Word } from "../../story/speech.ts";
 import { utter } from "../../story/speech.ts";
 import { node, standAt } from "../dom.ts";
+import { edge } from "../edge.ts";
+import { rem, wide } from "../window.ts";
 
 interface Waiting {
   text: string;
@@ -24,6 +26,8 @@ interface Spoken {
   w: number;
   h: number;
   side: number;
+  /** In a narrow window: whether it is over her. Once it is under her it stays there, or it would have to pass through her. */
+  over: boolean;
 }
 
 /** Where she and everything else is this frame. Heights and places are fractions of the window, unless they say pixels. */
@@ -38,13 +42,13 @@ export interface Staging {
   top: number;
   word: number | null;
   wall: number;
+  /** Where you are. */
+  you: Point;
 }
 
-/** Clear space round a line, and the least room beside the shaft that is worth standing in. In pixels. */
-const GAP = 16;
-const ROOM = 190;
-/** Wide enough for a line to stand beside her, in the rooms. */
-const roomy = (wall: number): boolean => innerWidth > innerHeight * 1.3 && wall - GAP * 2 > ROOM;
+/** Clear space round a line, in rems: between it and her, or the brickwork; and between it and you, or what your hands need to know. */
+const GAP = 1;
+const APART = 2.25;
 
 export class Subtitles {
   /** Sounds a line as it starts, and stops it if it is cut off. */
@@ -124,18 +128,33 @@ export class Subtitles {
   private follow(n: Spoken, dt: number, stage: Staging): void {
     const W = innerWidth;
     const H = innerHeight;
-    const { her, top, word, wall, ending } = stage;
-    let x = confine(her.x * W, n.w / 2 + GAP, W - n.w / 2 - GAP);
+    const { her, top, word, wall, ending, you } = stage;
+    const { left, right, bottom } = edge();
+    const gap = rem(GAP);
+    let x = her.x * W;
     let y: number;
-    if (ending !== null) y = ending * H;
-    else if (n.side) {
-      x = n.side < 0 ? wall - GAP - n.w / 2 : W - wall + GAP + n.w / 2;
+    if (ending !== null) {
+      // Under her as she hangs there; at her side if the window is not tall enough for both.
+      y = wide() ? her.y * H : ending * H;
+      if (wide()) x += (stage.below - her.y) * H + n.w / 2;
+    } else if (n.side) {
+      x = n.side < 0 ? wall - gap - n.w / 2 : W - wall + gap + n.w / 2;
       y = her.y * H;
-    } else y = stage.above * H - n.h - 6 > top ? stage.above * H - n.h / 2 - 6 : stage.below * H + n.h / 2 + 6;
-    y = confine(y, top + n.h / 2, H - n.h / 2 - 24);
-    // Whatever she is saying, what your hands need to know comes first.
-    const room = n.h / 2 + 30;
-    if (word !== null && !n.side && Math.abs(y - word) < room) y = word - room < top + n.h / 2 ? word + room : word - room;
+    } else {
+      const over = stage.above * H - gap - n.h / 2;
+      const under = stage.below * H + gap + n.h / 2;
+      // It may have begun as she was on her way somewhere, and she may not leave it room.
+      n.over &&= over - n.h / 2 > top - gap;
+      y = Math.max(top + n.h / 2, n.over ? over : under);
+      // Whatever she is saying, what your hands need to know comes first, and nobody writes on you either. She goes on past it, not back up over herself.
+      const room = n.h / 2 + rem(APART);
+      const taken = word === null ? [] : [word];
+      if (Math.abs(you.x * W - x) < n.w / 2 + gap) taken.push(you.y * H);
+      const [first, last] = [Math.min(...taken), Math.max(...taken)];
+      if (y > first - room && y < last + room) y = last + room < H - bottom - n.h / 2 ? last + room : first - room;
+    }
+    x = confine(x, left + n.w / 2, W - right - n.w / 2);
+    y = confine(y, top + n.h / 2, H - bottom - n.h / 2);
     this.place ??= { x, y };
     // She moves faster than anyone can read, so it only drifts after her, unless she is about to walk through it.
     const k = damp(1.8 + Math.min(5, Math.abs(y - this.place.y) / 40), dt);
@@ -144,13 +163,13 @@ export class Subtitles {
     standAt(n.el, this.place.x, this.place.y);
   }
 
-  private start(text: string, { her, wall, ending }: Staging): void {
+  private start(text: string, { her, above, top, wall, ending }: Staging): void {
     const el = node("p", "hers");
     // On the side that has the room when she begins. When she is in the middle, that is the left: the signs hang on the right.
-    const side = ending === null && roomy(wall) ? (her.x < 0.48 ? 1 : -1) : 0;
+    const side = ending === null && wide() ? (her.x < 0.48 ? 1 : -1) : 0;
     if (side) {
       el.classList.add(side < 0 ? "left" : "right");
-      el.style.maxWidth = `${Math.round(wall - GAP * 2)}px`;
+      el.style.maxWidth = `${Math.round(wall - rem(GAP) - (side < 0 ? edge().left : edge().right))}px`;
     }
     this.box.append(el);
     // The whole line is there for a screen reader; only its look arrives by the word. Each sentence has a line of its own.
@@ -165,7 +184,8 @@ export class Subtitles {
       if (/[.?!]$/.test(w.text)) phrase = null;
       return s;
     });
-    this.now = { el, words, u, t: 0, stay: 0.9 + text.length * 0.022, w: el.offsetWidth, h: el.offsetHeight, side };
+    const [w, h] = [el.offsetWidth, el.offsetHeight];
+    this.now = { el, words, u, t: 0, stay: 0.9 + text.length * 0.022, w, h, side, over: above * innerHeight - rem(GAP) - h > top };
     this.place = null;
     this.onSpeak(u);
   }

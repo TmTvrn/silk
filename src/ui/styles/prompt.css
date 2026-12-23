@@ -1,12 +1,12 @@
 /* ── The thread's voice ─────────────────────────────────────────────── */
 #say {
   position: fixed; top: 0; left: 0; pointer-events: none; white-space: nowrap;
-  font-size: clamp(18px, 2.6vh, 25px); font-weight: 400; letter-spacing: 0.1em; color: #fff3df;
+  font-size: var(--t4); line-height: 1.5; font-weight: 400; letter-spacing: 0.1em; color: var(--pale);
   text-shadow: 0 0 3px #000, 0 0 12px #000, 0 1px 2px #000;
   opacity: 0; transition: opacity 0.18s ease-in;
 }
 /* Whatever is painted behind them is a little darker there. */
-#say::before { content: ""; position: absolute; z-index: -1; inset: -44px -92px; background: radial-gradient(closest-side, #0a101ea8, #0a101e8f 20%, #0a101e59 42%, #0a101e24 66%, #0a101e0a 84%, transparent); }
+#say::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1.25) calc(var(--s9) * -2); background: radial-gradient(closest-side, #070b14a0, #070b1480 22%, #070b1450 44%, #070b1422 68%, #070b140a 85%, transparent); }
 #say .words { display: flex; align-items: center; gap: 0.5em; margin-right: -0.1em; }
 #say.on { opacity: 1; transition: opacity 0.1s ease-out; }
 #say.hot { color: var(--gold); text-shadow: 0 0 3px #000, 0 0 12px #000, 0 1px 2px #000, 0 0 22px #ffbf7359; }
