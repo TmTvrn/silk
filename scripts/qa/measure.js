@@ -76,7 +76,12 @@ function look({ inset, touch }) {
     return `#${id}${own} "${(e.textContent ?? "").trim().slice(0, 24)}"`;
   };
 
-  const targets = [...document.querySelectorAll("button, a")].filter((e) => seen(e) && e.getBoundingClientRect().width > 0);
+  /** Scrolled out of the list it is in. */
+  const gone = (e, r) => {
+    const frame = e.closest(".list")?.getBoundingClientRect();
+    return !!frame && (r.top < frame.top - 1 || r.bottom > frame.bottom + 1);
+  };
+  const targets = [...document.querySelectorAll("button, a")].filter((e) => seen(e) && e.getBoundingClientRect().width > 0 && !gone(e, e.getBoundingClientRect()));
   const least = 44;
   const near = targets.map((e) => ({ e, ...box(e.getBoundingClientRect()) }));
   for (const t of near) {
@@ -112,6 +117,7 @@ function look({ inset, touch }) {
     if (!rects.length) continue;
     const u = rects.reduce((a, r) => ({ x: Math.min(a.x, r.left), y: Math.min(a.y, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { x: 9e9, y: 9e9, r: -9e9, b: -9e9 });
     if (u.b < 0 || u.y > innerHeight || u.r < 0 || u.x > innerWidth) continue;
+    if (gone(b, { top: u.y, bottom: u.b })) continue;
     const size = parseFloat(getComputedStyle(b).fontSize);
     const rows = Math.max(1, new Set(rects.map((r) => Math.round(r.bottom / (size * 0.7)))).size);
     const long = Math.round(b.textContent.trim().length / rows);

@@ -103,8 +103,9 @@ plate's brass, the thread, a spider's errand along the rim), and the
 - **At most four sizes at once.** Two neighbours in one group are at least one
   whole step apart, or they are the same.
 - **Never longer than 60 letters to a line**; words on their own look best under 30.
-- **Two hands.** Hers is the old italic. Everything the game says is the other.
-  Nothing else is ever set in hers.
+- **Two hands.** The old italic is for what somebody *says*: hers is large, and the
+  ones you free have it small, like a whisper. Everything the game itself tells you
+  is in the other. We tried the freed in the plain hand: they sounded like a manual.
 - **Four colours of word**: `--pale` for names and what is happening now, `--bone`
   for reading, `--dim` for what can wait, `--gold` for what to do.
 - Words laid over the picture always have their own dusk behind them, with no
@@ -155,7 +156,10 @@ questions, asked in the same words in the stylesheets and in `ui/window.ts`:
 | question | then |
 |---|---|
 | **wide**: at least 3 across to 2 down | There is a dark room on either side of the shaft. Words live there and leave the picture alone: hers on the side away from her, the sign on the right, an ending on the left. |
-| **low**: under 480 down | A phone on its side. Everything goes down a step on the scale. The plate lies down. |
+| **low**: under 480 down | A phone on its side. Everything goes down a step on the scale. |
+
+The menu's plate lies on its side in both, unless a wide window is tall enough to
+hang it upright with a whole page on it.
 
 Everything else is one column, with the words above and below the picture's
 middle.
@@ -189,6 +193,11 @@ picture readable:
   she has kept everybody.
 - **Alike is equal here too.** Things of a kind in a room share a size, a baseline
   and a gap, unless the story is that something happened to them.
+- **Whole at the edge.** A thing there is one of (a bed, a lamp, a person) is never cut
+  in half by the edge of a common window. Only what repeats may run off it.
+- **One invitation at a time.** One resident doing something on each side, at most.
+  If the gentleman is about, everybody else keeps still for him.
+- **A doorway matters while you hang in front of it**, and goes dim as you leave it.
 - **The squint test.** Make it grey and blur it. What is left should be you, her
   and what is about to happen. If a lamp or a window is still there, it is too
   loud.
@@ -216,7 +225,8 @@ npm run qa:measure
 It opens the real game in ten windows at thirteen moments and lists targets that
 are too small or too close, words at the edge or under the glass, things on top
 of each other, lines that are too long, and spaces that are not on the scale.
-Zero is the aim. Then do what it cannot: look at the pictures (`--shots <folder>`),
+Zero is the aim. When this was written it found 67 things in the game as it was,
+28 of them on a phone on its side. Then do what it cannot: look at the pictures (`--shots <folder>`),
 squint, and ask whether you would like to be there.
 
 ## 10. Where it comes from

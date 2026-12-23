@@ -82,7 +82,7 @@ export const scullery = (busy: boolean): Room => ({
       const q = new Path2D();
       q.roundRect(x0 + x, floor - 3.6, 2.8, 1.8, 0.2);
       p.fill(q, { h: 0.2, a: 0.1, e: 0, t: TERRACOTTA });
-      shine(p, q, x0 + x + 1.4, floor - 1.9, 2, 1.5, !busy ? 0.05 : x < 3 ? 0.95 : 0.24);
+      shine(p, q, x0 + x + 1.4, floor - 1.9, 2, 1.5, !busy ? 0.05 : x < 3 ? 0.62 : 0.2);
       for (let i = 1; i < 5; i++) p.rect(x0 + x + i * 0.56, floor - 3.6, 0.09, 1.8, { h: 0.9, a: 0.16, e: 0 });
       p.stroke(q, 0.12, { h: 1, a: 0.32, t: COPPER });
     }
