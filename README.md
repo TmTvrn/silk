@@ -67,12 +67,12 @@ anyone who wants one, and an unkind one for afterwards. There are two ways it ca
 My Stack:
   - Language: TypeScript, with no runtime dependencies
   - Rendering: hand-written WebGL 2 (signed-distance creatures over relief-lit painted walls)
-  - Audio: Web Audio (synthesised score and strings) with recorded effects
+  - Audio: Web Audio (a synthesised score, strings and voices) with recorded effects
   - Simulation: deterministic, 120 steps a second, playable without a browser
   - Dev Server & Bundler: Vite
   - Code Quality & Formatting: ESLint & Prettier
   - Runtime Environment: Node.js
-  - Typeface: Josefin Sans, by Santiago Orozco (SIL Open Font License)
+  - Typefaces: Josefin Sans, by Santiago Orozco, and IM Fell English, by Igino Marini (SIL Open Font License)
 
 ---
 

@@ -74,20 +74,37 @@ THE STORY (src/story.ts holds every word)
   src/render/    Turns a Sim into a picture. Never writes to it.
     gl.ts          context, programs, targets, textures
     stage.ts       lit relief layers, light shafts, bloom, grade
-    painter.ts     paints the shaft into height / albedo / light maps at load
+    painter.ts     paints the shaft into height / albedo / light maps
+    dress.ts       what each floor of the hotel is made of
+    hotel.ts       which floors are painted, and when: always the next one early
+    landing.ts     the room behind each doorway
+    hazards.ts     beams, slides, webs and the lift
+    ending.ts      both of them
     shapes.ts      instanced signed-distance capsules: everything alive
-    weaverRig.ts   planted feet, two-bone legs, spool, face, severed legs
-    larvaRig.ts    the silkworm, a seven-segment rope, and the slime around it
-    fauna.ts       brood, thorns, lanterns, slime on the walls
-    fx.ts          sparks, chitin, silk, dust
+    weaverRig.ts   how she acts and how she is drawn
+    weaverLegs.ts  how she climbs: holds, gait, two-bone legs
+    dragline.ts    the line she hangs from
+    larvaRig.ts    the silkworm, its skins, and the slime around it
+    moth.ts        what is in the cocoons, and what you turn into
+    fauna.ts       brood, thorns, lanterns, cocoons, slime on the walls
+    fx.ts          sparks, shell, silk, dust
     wordmark.ts    the title, written as one continuous thread
+    palette.ts     every colour, and the mood of every floor
     scene.ts       composition, camera, the line, reactions to events
-  src/audio.ts   Score and effects
-  src/input.ts   Keys, touch halves, gamepad -> -1 | 0 | 1
-  src/ui.ts      The few words on screen
-  src/main.ts    Loop, pause, restart, records
+  src/story.ts   Every written line in the game
+  src/speech.ts  When each word of a line begins, for the page and the throat
+  src/voice.ts   Sets the lines in the world, beside whoever says them
+  src/throat.ts  Says them, without words
+  src/hints.ts   The few gold words that teach
+  src/score.ts   The music, played live
+  src/synth.ts   Its instruments and mixing desk
+  src/audio.ts   Effects, and which event makes which
+  src/input.ts   Keys, touch halves, gamepad -> -1 | 0 | 1, and the menu's keys
+  src/menu.ts    Floors, options, starting again, credits
+  src/save.ts    What is remembered between visits
+  src/ui.ts      The rest of the words on screen
+  src/main.ts    Loop, pause, checkpoints, endings
   src/qa.ts      Loaded only with ?qa=1
-
 
 3. LOOP
 -------
@@ -118,11 +135,25 @@ lights it with the same lights as the walls. Nothing uses a mesh or an image.
 
 5. THE WEAVER
 -------------
-Feet are planted on the shaft and stay there as it scrolls; a foot steps when
-its goal is too far away, and neighbours take turns. Knees come from two-bone
-inverse kinematics. A cracked leg leaks gold; a severed one becomes a rope and
-falls. Her abdomen is a spool that turns as line pays out and shows more bare
-core as she loses legs.
+Why she goes up: she hangs head down from a line fixed to the top of the
+building, and winds herself up it. The line runs down into her spinnerets and
+on to her abdomen, which is the spool. As it turns, she rises.
+
+How she does it: the last pair of legs feeds the line hand over hand. The other
+three pairs brace across the shaft in two sets that take turns. One set is
+planted and hauls while the other lifts, reaches, finds a hold and grips. Both
+are locked to sim.weaver.stride, so the heave you see is the heave that
+stretches your thread and the beat of the music.
+
+What she holds: only things that are there. weaverLegs.ts lists them (the wall,
+the guide rail, the pilaster, the jamb) with the pace each goes past at. A
+planted foot belongs to what it is holding and moves only as that moves. If a
+layer is repainted with its columns elsewhere, change HOLDS to match.
+
+What it costs her: each leg you take is a hold she no longer has. The spool
+does more of the work, she swings more heavily, and less and less silk is left
+on the core. With none left there is nothing to climb with, and she hangs from
+you instead.
 
 
 FAIRNESS IN THE SHAFT
@@ -138,10 +169,16 @@ FAIRNESS IN THE SHAFT
 
 6. SOUND
 --------
-The score is in D minor. The line is bowed from D3 upward and reaches the
-octave exactly when it is full, so a release can be timed by ear. Each attack
-has its own warning: a rising hiss, an accelerating chitter, a groan. The
-finale is almost silent; the last note resolves to major.
+The score is one lullaby in D minor, eight bars long. Each floor has its own
+instruments and its own way of getting it wrong, and only the last morning
+plays it in the major and to the end. It leans on her heaves, so when your
+weight slows her down, it slows down too.
+
+The line is bowed from D3 upward and reaches the octave exactly when it is
+full, so a release can be timed by ear. Each attack has its own warning.
+
+She is voiced by a reed and three formants that sing the vowels of the line on
+the page in its own rhythm. The freed have the same throat, a tenth the size.
 
 
 7. CHANGING THE GAME
