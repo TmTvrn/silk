@@ -1,11 +1,13 @@
 /** The end of a leg: two hooks and a pad that sticks. */
 import { distance } from "../../../shared/math.ts";
-import { mix3 } from "../../engine/colour.ts";
+import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
-import { BONE, INK } from "../../palette.ts";
+import { BONE } from "../../palette.ts";
 import type { Leg } from "./leg.ts";
 
-const HORN = mix3(INK, [0.5, 0.46, 0.41], 0.85);
+/** The drawing of a hook, in shaders/shell.ts. */
+const HOOK = 7;
+const NONE: Rgb = [0, 0, 0];
 
 export function drawFoot(s: ShapeBatch, l: Leg, side: number, k: number): void {
   const { x, y, load } = l;
@@ -39,8 +41,12 @@ export function drawFoot(s: ShapeBatch, l: Leg, side: number, k: number): void {
     const ky = y + (oy * (1 - held) + cy * held) * k;
     const ex = kx + ((ix * 0.17 - iy * q * 0.02) * (1 - held) + (ax * 0.13 + tx * q * -0.07) * held) * k;
     const ey = ky + ((iy * 0.17 + ix * q * 0.02) * (1 - held) + (ay * 0.13 + ty * q * -0.07 - 0.07) * held) * k;
-    s.limb(x - ix * 0.1, y - iy * 0.1, kx, ky, 0.062 * k, 0.044 * k, HORN, 1, 0.6, 0.05);
-    s.limb(kx, ky, ex, ey, 0.044 * k, 0.012 * k, HORN, 1, 0.6, 0.06);
+    // One stroke of horn from root to point, through the bend.
+    const rx = x - ix * 0.06;
+    const ry = y - iy * 0.06;
+    const across = distance(ex - rx, ey - ry) || 1;
+    const bow = ((ex - rx) * (ky - ry) - (ey - ry) * (kx - rx)) / across;
+    s.shell(rx, ry, ex, ey, 0.42 * k, 0.42 * k, NONE, HOOK, bow, Math.abs(bow), q + 3, 1);
   }
 }
 

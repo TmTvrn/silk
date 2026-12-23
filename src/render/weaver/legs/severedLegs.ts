@@ -17,6 +17,7 @@ interface Severed {
   /** How long each bone is, and which way each pair of them still wants to shut. */
   bones: readonly number[];
   side: number;
+  index: number;
   /** The same thing, as something to draw. */
   leg: Leg;
   age: number;
@@ -33,7 +34,7 @@ export class SeveredLegs {
     const out = sideOf(i);
     const { femur, tibia, tarsus } = bonesOf(i);
     this.items.push({
-      bones: [femur, tibia, tarsus], side: out, leg: { ...newLeg(i), bulge: leg.bulge },
+      bones: [femur, tibia, tarsus], side: out, index: i, leg: { ...newLeg(i), bulge: leg.bulge },
       joints: joints.map(([x, y], k) => ({ x, y, px: x - (out * (5 + k * 2.4) + dx * 6) / 120, py: y - (13 - k * 5) / 120 })),
       age: 0
     });
@@ -49,7 +50,7 @@ export class SeveredLegs {
   }
 
   draw(s: ShapeBatch, low: Rgb): void {
-    for (const { joints, leg, side, age } of this.items) {
+    for (const { joints, leg, side, index, age } of this.items) {
       const [a, b, c, d] = joints as [Bead, Bead, Bead, Bead];
       const glow = Math.max(0, 1 - age * 0.7);
       leg.hip = [a.x, a.y];
@@ -57,8 +58,17 @@ export class SeveredLegs {
       leg.ankle = [c.x, c.y];
       leg.x = d.x;
       leg.y = d.y;
-      drawLeg(s, leg, { claw: 0, side, size: 1, low });
-      s.ball(a.x, a.y, 0.28, GOLD, 0, 0, glow * 1.5);
+      drawLeg(s, leg, { claw: 0, side, size: 1, low, index });
+      if (glow <= 0) continue;
+      // Torn off, not sawn: splinters, with the light still in them.
+      const long = distance(a.x - b.x, a.y - b.y) || 1;
+      const ux = (a.x - b.x) / long;
+      const uy = (a.y - b.y) / long;
+      for (let i = 0; i < 4; i++) {
+        const o = (i - 1.5) * 0.09;
+        const far = 0.02 + 0.34 * Math.abs(Math.sin(i * 4.1 + index));
+        s.line(a.x - uy * o - ux * 0.1, a.y + ux * o - uy * 0.1, a.x - uy * o * 0.8 + ux * far, a.y + ux * o * 0.8 + uy * far, 0.07, 0, GOLD, glow * 1.5, 0.6);
+      }
       s.glow(a.x, a.y, 1.3, GOLD, glow * 0.7);
     }
   }
