@@ -49,31 +49,40 @@ export function* bake(p: Pad, grain: number, wear = 1): Job<Relief> {
   const out = new Uint8Array(w * h * 4);
   const noise = mottle();
   yield;
-  // The mottling is stretched to a whole number of tiles, so the seam does not show.
-  const across = (NOISE * Math.max(1, Math.round(w / 420))) / w;
-  const down = (NOISE * Math.max(1, Math.round(h / 420))) / h;
   const hw = p.T.canvas.width;
   const hh = p.T.canvas.height;
   const up = Math.round(ABOVE * p.s * (hh / h));
+  // The mottling is stretched to a whole number of tiles, so the seam does not show.
+  const across = (NOISE * Math.max(1, Math.round(w / 420))) / w;
+  const down = (NOISE * Math.max(1, Math.round(h / 420))) / h;
+  const column = Int32Array.from({ length: w }, (_, x) => Math.floor(x * across) % NOISE);
+  const above = Int32Array.from({ length: w }, (_, x) => (x * hw / w | 0) * 4);
+  let dust = 1;
   for (let y = 0; y < h; y++) {
     // Row 0 of the texture is the bottom of the tile.
     const from = h - 1 - y;
-    const src = from * w * 4;
-    const dst = y * w * 4;
+    let i = from * w * 4;
+    let o = y * w * 4;
     const row = (Math.floor(from * down) % NOISE) * NOISE;
-    const over = (((from * hh / h | 0) - up + hh) % hh) * hw;
-    for (let x = 0; x < w; x++) {
-      const i = src + x * 4;
-      const o = dst + x * 4;
-      const n = (noise[row + (Math.floor(x * across) % NOISE)] as number) - 0.5;
-      const g = (Math.random() - 0.5) * grain;
+    const over = (((from * hh / h | 0) - up + hh) % hh) * hw * 4;
+    for (let x = 0; x < w; x++, i += 4, o += 4) {
       const high = H[i] as number;
-      const under = ((B[(over + (x * hw / w | 0)) * 4] as number) - high) * wear;
+      const cover = M[i] as number;
+      if (cover === 0) {
+        // Nobody will see this, but its neighbours are smoothed into it.
+        out[o] = high;
+        out[o + 1] = C[i] as number;
+        continue;
+      }
+      const n = (noise[row + (column[x] as number)] as number) - 0.5;
+      dust = Math.imul(dust, 1103515245) + 12345;
+      const g = ((dust >>> 16) / 65536 - 0.5) * grain;
+      const under = ((B[over + (above[x] as number)] as number) - high) * wear;
       const shade = under > 0 ? Math.max(0.55, 1 - under * 0.0042) : Math.min(1.16, 1 - under * 0.0016);
       out[o] = clamp8(high + n * 16 + g * 0.6);
       out[o + 1] = clamp8((C[i] as number) * (1 + n * 0.55) * shade + g);
       out[o + 2] = E[i] as number;
-      out[o + 3] = M[i] as number;
+      out[o + 3] = cover;
     }
     if (y % 40 === 39) yield;
   }
@@ -85,11 +94,13 @@ export function* bake(p: Pad, grain: number, wear = 1): Job<Relief> {
 function* tones(p: Pad): Job<Uint8Array> {
   const { width: w, height: h } = p.T.canvas;
   const T = pixels(p.T);
+  yield;
   const S = p.stirs ? pixels(p.S) : null;
   yield;
   const out = new Uint8Array(T.length);
   const row = w * 4;
   for (let y = 0; y < h; y++) out.set(T.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+  yield;
   if (S) for (let y = 0; y < h; y++) {
     const src = (h - 1 - y) * row;
     for (let x = 0; x < row; x += 4) out[y * row + x + 3] = 255 - (S[src + x] as number);
