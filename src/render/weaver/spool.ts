@@ -8,15 +8,21 @@ import type { Sim } from "../../sim/sim.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, GOLD, PALE } from "../palette.ts";
+import { BONE, GOLD } from "../palette.ts";
 import { LEG_COUNT, SPOOL_LENGTH, isHung, isPulling, tiredness, turnBetween } from "./anatomy.ts";
 import type { Dragline } from "./dragline.ts";
 import { LooseEnd } from "./looseEnd.ts";
 import type { Posture } from "./posture.ts";
 
 const RADIUS = 2.3;
-const BAND = mix3([0, 0, 0], BONE, 0.72);
-const SHADOW: Rgb = [0.03, 0.026, 0.03];
+const NIB: Rgb = [0.0035, 0.0035, 0.006];
+const NEEDLE: Rgb = [0.42, 0.42, 0.4];
+const SILK = mix3([0, 0, 0], BONE, 0.8);
+/** Her fingers, across the end of it: where each begins, how long it is, and how thick. No two are a pair. */
+const FINGERS = [[-1.55, 0.86, 0.14], [-0.8, 1.1, 0.17], [0.05, 0.94, 0.15], [0.75, 1.16, 0.165], [1.5, 0.8, 0.13]] as const;
+
+/** How wide it is at `u` of the way from the waist to the tip. */
+const girth = (u: number): number => Math.pow(u, 0.66) * Math.pow(1 - u, 0.6) * 1.9;
 
 export class Spool {
   /** Where it points: 0 is straight up. */
@@ -80,76 +86,59 @@ export class Spool {
     s.plate(...posture.onBody(0, -0.3), bx, by, 0.36, 0.28, low, 1, 0.3);
     const radius = (RADIUS + this.squash * 0.8) * (1 + breath) * (0.8 + 0.2 * open);
     s.spool(bx, by, tx, ty, radius, BONE, this.spin, gold, wear * 0.72 - 0.05, sim.larva.tension);
-    this.drawCrossings(s, bx, by, ux, uy, d, radius, wear);
     if (hanging) this.drawNewTurns(s, bx, by, tx, ty, ux, uy, d, radius);
     // Where the wound part ends, on the edge of her.
     const u = 0.32 + wear * 0.42;
-    const edge = radius * Math.pow(u, 0.66) * Math.pow(1 - u, 0.6) * 1.86;
+    const edge = radius * girth(u) * 0.98;
     this.loose.draw(s, bx + ux * d * u - uy * edge, by + uy * d * u + ux * edge, 1.3 + wear * 2.4, -1, this.thrown);
     this.drawSpinnerets(s, tx, ty, ux, uy, low);
     if (gold > 0.02) s.glow((bx + tx) / 2, (by + ty) / 2, 3.4, GOLD, gold * 0.16);
   }
 
-  /** Two bands laid over the rest the other way, each with its shadow under it. They go round as it goes round. */
-  private drawCrossings(s: ShapeBatch, bx: number, by: number, ux: number, uy: number, d: number, radius: number, wear: number): void {
-    const from = 0.24 + wear * 0.5;
-    for (const j of [0, 1]) {
-      let qx = 0;
-      let qy = 0;
-      let was = 0;
-      for (let i = 0; i <= 8; i++) {
-        const u = from + (0.9 - from) * (i / 8);
-        const a = this.spin * 0.5 + j * Math.PI + i * 0.36;
-        const near = Math.cos(a);
-        const r = radius * Math.pow(u, 0.66) * Math.pow(1 - u, 0.6) * 1.9 * Math.sin(a) * 0.96;
-        const x = bx + ux * d * u - uy * r;
-        const y = by + uy * d * u + ux * r;
-        const seen = clamp(Math.min(near, was) * 3, 0, 1);
-        if (i > 0 && seen > 0) {
-          s.line(qx + 0.05, qy - 0.1, x + 0.05, y - 0.1, 0.1, 0.1, SHADOW, 0.34 * seen);
-          s.line(qx, qy, x, y, 0.062, 0.062, BAND, 0.8 * seen);
-        }
-        was = near;
-        qx = x;
-        qy = y;
-      }
-    }
-  }
-
-  /** The turns going on at the top of it, from the line she hangs by. */
+  /** The turn going on at the top of it, from the line she hangs by. */
   private drawNewTurns(s: ShapeBatch, bx: number, by: number, tx: number, ty: number, ux: number, uy: number, d: number, radius: number): void {
-    const silk = mix3(BONE, PALE, 0.4);
-    for (let j = 0; j < 3; j++) {
-      let qx = tx;
-      let qy = ty;
-      let front = true;
-      for (let i = 1; i <= 7; i++) {
-        const u = 1 - i * 0.042;
-        const a = this.spin + j * 2.094 + i * 0.5;
-        const r = radius * Math.pow(u, 0.66) * Math.pow(1 - u, 0.6) * 1.9 * Math.sin(a) * 0.98;
-        const x = bx + ux * d * u - uy * r;
-        const y = by + uy * d * u + ux * r;
-        const near = Math.cos(a) > -0.1;
-        if (near && front) {
-          s.line(qx + 0.03, qy - 0.08, x + 0.03, y - 0.08, 0.07, 0.07, SHADOW, 0.4);
-          s.line(qx, qy, x, y, 0.045, 0.045, silk, 0.85);
-        }
-        front = near;
-        qx = x;
-        qy = y;
-      }
+    const n = 22;
+    const pts: [number, number, number][] = [[tx, ty, 1]];
+    for (let i = 1; i <= n; i++) {
+      const u = 1 - i * 0.013;
+      const a = i * 0.42 - this.spin;
+      // Round the bare end of what it is wound on, then down on to the silk.
+      const r = radius * girth(u) * Math.sin(a) * (u > 0.89 ? 0.85 : 1.02);
+      pts.push([bx + ux * d * u - uy * r, by + uy * d * u + ux * r, clamp(Math.cos(a) * 6 + 1, 0, 1) * Math.min(1, (n - i) / 3)]);
     }
+    drawThread(s, pts, 0.036, SILK, 0.06);
   }
 
-  /** Kneading the line in. */
+  /** Little turned fingers with a bone needle in each, kneading the line in. */
   private drawSpinnerets(s: ShapeBatch, tx: number, ty: number, ux: number, uy: number, low: Rgb): void {
-    for (const o of [-1.4, -0.5, 0.5, 1.4]) {
-      const v = o * 0.15;
-      const k = 0.1 * Math.sin(this.spin * 1.5 + o * 2);
-      const mx = tx + ux * (0.16 + k) - uy * v * 1.7;
-      const my = ty + uy * (0.16 + k) + ux * v * 1.7;
-      s.plate(tx - ux * 0.42 - uy * v * 1.5, ty - uy * 0.42 + ux * v * 1.5, mx, my, 0.17, 0.11, low, 0.5, 0.4);
-      s.plate(mx, my, tx + ux * (0.52 + k) - uy * v * 0.55, ty + uy * (0.52 + k) + ux * v * 0.55, 0.11, 0.05, low, 0.5, 0.4);
+    FINGERS.forEach(([o, long, thick], i) => {
+      const at = (along: number, across: number): [number, number] => [tx + ux * along - uy * across, ty + uy * along + ux * across];
+      const beat = this.spin * 1.5 + i * 2.3;
+      const reach = 0.1 * Math.sin(beat);
+      const side = o * 0.2;
+      const knuckle = at(long * 0.2 + reach, side * 1.75 + 0.05 * Math.cos(beat));
+      const wrist = at(long * 0.55 + reach, side * 0.95);
+      const point = at(long * 0.98 + reach * 1.4, side * 0.1);
+      s.line(...wrist, ...point, 0.082, 0.04, NIB, 1);
+      s.line(...wrist, ...point, 0.05, 0.012, NEEDLE, 1);
+      s.plate(...at(-0.42, side * 1.1), ...knuckle, thick * 0.8, thick * 0.68, low, 0, 0, 0.3);
+      s.plate(...knuckle, ...wrist, thick * 0.95, thick * 0.5, low, 0, 0, 0.55);
+    });
+  }
+}
+
+/** A thread with an ink edge to it, heavier underneath. Each point has how much of it is on this side. */
+function drawThread(s: ShapeBatch, pts: readonly (readonly [number, number, number])[], w: number, c: Rgb, under: number): void {
+  for (const ink of [true, false]) {
+    for (let i = 1; i < pts.length; i++) {
+      const [px, py, was] = pts[i - 1] as readonly [number, number, number];
+      const [x, y, is] = pts[i] as readonly [number, number, number];
+      const seen = Math.min(was, is);
+      if (seen <= 0) continue;
+      // Pressed on harder at one place than the next.
+      const own = 0.82 + 0.36 * Math.abs(Math.sin(i * 1.9));
+      if (ink) s.line(px, py - under * 0.4, x, y - under * 0.4, w * own + 0.035, w * own + 0.035, NIB, 0.95 * seen);
+      else s.line(px, py, x, y, w * own, w * own, c, seen);
     }
   }
 }
