@@ -5,8 +5,8 @@
  * freed have the same throat, a tenth of the size.
  */
 import type { Utterance, Vowel } from "../story/speech.ts";
-import type { Synth } from "./synth.ts";
-import { hz } from "./synth.ts";
+import type { Desk } from "./desk.ts";
+import { hz } from "./pitch.ts";
 
 const FORMANTS: Record<Vowel, readonly [number, number, number]> = {
   a: [700, 1120, 2450], e: [500, 1750, 2500], i: [310, 2150, 2900], o: [470, 860, 2400], u: [330, 780, 2250]
@@ -23,29 +23,29 @@ interface Mouth {
   broken: number;
 }
 
-export class Throat {
-  private s: Synth;
+export class VoiceSynth {
+  private readonly desk: Desk;
   private now: { g: GainNode; ends: number } | null = null;
 
-  constructor(s: Synth) {
-    this.s = s;
+  constructor(desk: Desk) {
+    this.desk = desk;
   }
 
   get speaking(): boolean {
-    return this.now !== null && this.s.ctx.currentTime < this.now.ends;
+    return this.now !== null && this.desk.ctx.currentTime < this.now.ends;
   }
 
   hers(u: Utterance, broken: number): void {
     this.hush();
-    const g = this.say(u, this.s.ctx.currentTime + 0.03, { pitch: 124, size: 0.9, gain: 1.55 - broken * 0.55, breath: 0.1 + broken * 0.2, broken });
-    this.now = { g, ends: this.s.ctx.currentTime + u.dur };
+    const g = this.say(u, this.desk.ctx.currentTime + 0.03, { pitch: 124, size: 0.9, gain: 1.55 - broken * 0.55, breath: 0.1 + broken * 0.2, broken });
+    this.now = { g, ends: this.desk.ctx.currentTime + u.dur };
   }
   /** One of the freed. Each has a voice of its own. */
   theirs(u: Utterance, id: number): void {
-    this.say(u, this.s.ctx.currentTime + 0.05, { pitch: 430 + ((id * 7) % 11) * 22, size: 1.55, gain: 0.5, breath: 0.05, broken: 0 });
+    this.say(u, this.desk.ctx.currentTime + 0.05, { pitch: 430 + ((id * 7) % 11) * 22, size: 1.55, gain: 0.5, breath: 0.05, broken: 0 });
   }
   hush(): void {
-    const t = this.s.ctx.currentTime;
+    const t = this.desk.ctx.currentTime;
     this.now?.g.gain.cancelScheduledValues(t);
     this.now?.g.gain.setTargetAtTime(0, t, 0.05);
     this.now = null;
@@ -89,7 +89,7 @@ export class Throat {
   private body(t: number, dur: number, m: Mouth): {
     out: GainNode; gate: AudioParam; pitch: (f: number, at: number, k: number) => void; shape: (f: readonly [number, number, number], at: number, k: number) => void;
   } {
-    const c = this.s.ctx;
+    const c = this.desk.ctx;
     const gate = c.createGain();
     gate.gain.setValueAtTime(0, t);
     const out = c.createGain();
@@ -110,7 +110,7 @@ export class Throat {
     const low = c.createGain();
     low.gain.value = 0.13;
     gate.connect(chest).connect(low).connect(out);
-    this.s.send(out, "voice", 0.35);
+    this.desk.send(out, "voice", 0.35);
 
     const wander = c.createOscillator();
     wander.frequency.value = 5.2;
@@ -129,7 +129,7 @@ export class Throat {
       return { o, ratio: ratio as number };
     });
     const air = c.createBufferSource();
-    air.buffer = this.s.noise;
+    air.buffer = this.desk.noise;
     air.loop = true;
     const breath = c.createGain();
     breath.gain.value = m.breath;

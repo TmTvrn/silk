@@ -1,0 +1,64 @@
+/** The building, and everyone else in it. */
+import { TUNE_NOTES } from "../music/tune.ts";
+import type { Cues } from "./cues.ts";
+
+/** Where the lift bell is struck, floor by floor: up the scale she sings in. */
+const BELL = [12, 14, 15, 17, 19, 20, 22, 24] as const;
+
+export const SHAFT_CUES: Cues = {
+  floor(e, band) {
+    const { s } = band;
+    // The lift is here. One step higher each time.
+    const n = BELL[e.floor] ?? 12;
+    s.ring("bell", n, 0.62, { after: 0.25, wet: 1 });
+    s.ring("bell", n - 5, 0.34, { after: 0.72, wet: 1 });
+    s.tone("sine", 70, 44, 0.5, 0.5, { wet: 0.6 });
+    s.hiss("bandpass", 260, 420, 2, 0.5, 0.3, { attack: 0.25, after: 0.05, wet: 0.5 });
+    band.broken = e.floor / 8;
+  },
+  climb(_e, { s }) {
+    s.pluck(0, 0.5, 1800, { wet: 0.6 });
+    s.pluck(7, 0.5, 2200, { wet: 0.6, after: 0.13 });
+    s.hiss("bandpass", 240, 520, 3, 0.4, 0.3, { attack: 0.15, wet: 0.5 });
+  },
+  lift(e, { s }) {
+    if (e.on) {
+      s.ring("bell", 5, 0.5, { wet: 1 });
+      s.tone("sawtooth", 34, 62, 1.6, 0.2, { after: 0.1, wet: 0.5 });
+      s.hiss("lowpass", 300, 900, 2, 0.9, 0.6, { attack: 0.3, after: 0.05, wet: 0.6 });
+    } else {
+      s.tone("sawtooth", 70, 26, 1.3, 0.22, { wet: 0.6 });
+      s.hiss("bandpass", 2600, 500, 8, 0.8, 0.22, { attack: 0.05, wet: 0.6 });
+      s.tone("sine", 70, 34, 0.5, 0.7, { after: 1.1, wet: 0.7 });
+    }
+  },
+  freed(_e, band) {
+    const { s } = band;
+    // Each takes the next note of her tune up with them.
+    const n = TUNE_NOTES[band.freed++ % TUNE_NOTES.length] as number;
+    s.clip("snap", 0.3, { rate: 1.7, wet: 0.3 });
+    s.hiss("bandpass", 1200, 4200, 1, 0.5, 0.2, { attack: 0.05, wet: 0.6 });
+    [12, 24, 31, 36].forEach((o, i) => s.ring("box", n + o, 0.34 - i * 0.05, { after: i * 0.09, wet: 1 }));
+  },
+  cut(_e, { s }, sim) {
+    s.pluck(15 + ((sim.stats.cuts * 2) % 5), 0.4, 7000);
+    s.clip("pop", 0.24, { rate: 1.35 });
+  },
+  burst(e, { s }) {
+    s.clip("pop", e.fed ? 0.75 : 0.35, { rate: e.fed ? 0.9 : 1.1, wet: 0.3 });
+    s.hiss("lowpass", 2600, 300, 0.8, 0.14, e.fed ? 0.4 : 0.2, { attack: 0.001, wet: 0.3 });
+  },
+  shed(_e, { s }) {
+    for (let i = 0; i < 4; i++) s.hiss("bandpass", 2600 - i * 300, 1500, 8, 0.03, 0.34, { attack: 0.002, after: i * 0.055, wet: 0.3 });
+  },
+  tear(_e, { s }) {
+    s.clip("snap", 0.7, { rate: 1.25, wet: 0.3 });
+    s.hiss("highpass", 5200, 1300, 1, 0.24, 0.45, { wet: 0.4 });
+    s.pluck(1, 0.5, 5000, { wet: 0.6 });
+  },
+  crush(_e, { s }) {
+    s.tone("sine", 96, 34, 0.35, 0.7, { wet: 0.5 });
+    s.clip("snap", 0.6, { rate: 0.6, wet: 0.4 });
+    for (let i = 0; i < 5; i++) s.hiss("bandpass", 900 + Math.random() * 1900, 600, 6, 0.05, 0.4, { attack: 0.002, after: i * 0.045, wet: 0.4, pan: Math.random() - 0.5 });
+  }
+};

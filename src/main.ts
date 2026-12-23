@@ -2,11 +2,11 @@ import "@fontsource/im-fell-english/latin-400-italic.css";
 import "@fontsource/josefin-sans/latin-300.css";
 import "@fontsource/josefin-sans/latin-400.css";
 import "./ui/style.css";
-import { Audio } from "./audio/audio.ts";
 import { Input } from "./app/input.ts";
 import type { Taught } from "./app/save.ts";
 import { Save, newClimb } from "./app/save.ts";
-import { stock } from "./audio/synth.ts";
+import { SoundEngine } from "./audio/soundEngine.ts";
+import { stock } from "./audio/stock.ts";
 import { createContext } from "./render/engine/gl.ts";
 import { Scene } from "./render/scene.ts";
 import type { SimEvent } from "./sim/events.ts";
@@ -47,7 +47,7 @@ function start(): void {
   const { options } = save.data;
 
   const scene = new Scene(gl, Math.min(1.35, Math.max(0.8, Math.min(devicePixelRatio, 2) * Math.min(innerHeight, 1100) / 900)));
-  const audio = new Audio();
+  const audio = new SoundEngine();
   const input = new Input(canvas);
   const voice = new Voice(el("voices"));
   const hints = new Hints(save.data.learned);
@@ -504,7 +504,7 @@ function start(): void {
       const off = end ? -9.4 : w.y > 8.5 ? -5.4 : 5.2;
       voice.frame(dt, scene.camera.project(w.x, w.y + off), 62, word, end ? null : scene.camera.project(w.x, w.y).y);
     });
-    audio.frame(sim, title, menu.open && !title);
+    audio.update(sim, title, menu.open && !title);
   };
 
   canvas.addEventListener("webglcontextlost", (e) => {
@@ -575,7 +575,7 @@ function start(): void {
     input.poll();
     if (paused) {
       // The picture stops, the music goes on behind a door.
-      audio.frame(sim, title, true);
+      audio.update(sim, title, true);
       return;
     }
     const dt = Math.min(0.05, real);

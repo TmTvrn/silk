@@ -1,6 +1,6 @@
 /** The lift: it starts up after you on two of the climbs, and it does not get tired. */
 import { retain } from "../../shared/lists.ts";
-import { approach } from "../../shared/math.ts";
+import { approach, clamp01 } from "../../shared/math.ts";
 import { struckBy } from "../larva/harm.ts";
 import { setLarvaState } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
@@ -66,3 +66,7 @@ function meetLarva(sim: Sim, lift: Lift): void {
   // Never through you, even while you are shaking it off.
   lift.y = Math.min(lift.y, l.y - LARVA.RADIUS - LIFT.REACH);
 }
+
+/** How close it is under you, 0 to 1. */
+export const liftNearness = (sim: Sim): number =>
+  sim.lift ? clamp01(1 - (sim.larva.y - sim.lift.y - 2) / 15) : 0;
