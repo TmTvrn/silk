@@ -149,6 +149,17 @@ float cutout(vec2 q, int kind, out float mark){
     mark = q.x * q.y > 0.0 ? 0.7 : q.y > 0.0 ? 0.0 : 0.3;
     return (abs(q.x) * 1.9 + abs(q.y) - 0.98) * 0.5;
   }
+  if (kind == 5) { // a suitcase: straps, a seam where it opens, and a handle
+    vec2 b = abs(q + vec2(0.0, 0.14)) - vec2(0.82, 0.5);
+    float body = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - 0.1;
+    float strap = smoothstep(0.1, 0.06, abs(abs(q.x) - 0.52));
+    float seam = smoothstep(0.05, 0.02, abs(q.y + 0.02));
+    float corner = smoothstep(0.02, 0.06, abs(q.x) + abs(q.y + 0.14) * 1.2 - 1.28);
+    mark = body > 0.0 ? 1.0 : max(max(strap * 1.5, seam), max(corner * 1.3, 0.8 * smoothstep(-0.09, -0.02, body)));
+    vec2 g = vec2(abs(q.x), q.y - 0.5);
+    float grip = max(abs(length(max(g - vec2(0.12, 0.12), 0.0)) - 0.16) - 0.05, -g.y);
+    return min(body, grip);
+  }
   // a key, bow up
   float k = abs(length(q - vec2(0.0, 0.6)) - 0.25) - 0.1;
   k = min(k, max(abs(q.x) - 0.09, abs(q.y + 0.3) - 0.66));

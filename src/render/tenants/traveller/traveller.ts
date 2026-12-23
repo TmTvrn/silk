@@ -2,11 +2,12 @@ import { approach, clamp, damp, lerp } from "../../../shared/math.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import { mix3 } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
+import { CASE } from "../../engine/shapeBatch.ts";
 import { Frame } from "../../props/frame.ts";
 import type { Watch } from "../watch.ts";
 
 const at = new Frame();
-const CASE: Rgb = [0.3, 0.19, 0.115];
+const HIDE: Rgb = [0.3, 0.185, 0.11];
 const SHELL: Rgb = [0.045, 0.06, 0.066];
 
 /**
@@ -31,6 +32,9 @@ export class Traveller {
   low = 0;
   hush = 0;
   climb = 0;
+  /** His hat held to his front, for somebody; and off the ground, with nothing to put his feet on. */
+  bare = 0;
+  air = 0;
   /** How far he leans into it. */
   lean = 0;
   /** Tipped on to his back by somebody else, in radians. */
@@ -77,7 +81,7 @@ export class Traveller {
   }
 
   draw(s: ShapeBatch, w: Watch, alpha = 1): void {
-    const { climb, hat, hush, low, luggage, size: k, turned } = this;
+    const { air, bare, climb, hat, hush, low, luggage, size: k, turned } = this;
     const face = this.back > 0.5 ? -turned : turned;
     const step = this.walked * 3.6;
     const bob = Math.abs(Math.sin(step)) * 0.07 * Math.min(1, this.speed);
@@ -92,7 +96,8 @@ export class Traveller {
     for (let i = 0; i < 4; i++) {
       const o = i % 2 ? 1 : -1;
       const phase = step + (i % 2 ? Math.PI : 0) + (i > 1 ? 0.9 : 0);
-      const stride = Math.sin(phase) * 0.24 * Math.min(1, this.speed) + o * 0.13 - turned * (i > 1 ? 0.14 : -0.08);
+      const dangle = air * (Math.sin(w.time * 5 + i * 1.9) * 0.07 - turned * 0.16);
+      const stride = dangle + Math.sin(phase) * 0.24 * Math.min(1, this.speed) + o * 0.13 - turned * (i > 1 ? 0.14 : -0.08);
       const lift = Math.max(0, Math.cos(phase)) * 0.13 * Math.min(1, this.speed);
       at.limb(s, o * 0.1, hip, stride * 0.6 + turned * 0.1, hip * 0.5 + lift, 0.05 * k, 0.045 * k, w.ink, 0.7, 0.2, 0, alpha);
       at.limb(s, stride * 0.6 + turned * 0.1, hip * 0.5 + lift, stride, 0.03 + lift, 0.045 * k, 0.034 * k, w.ink, 0.7, 0.2, 0, alpha);
@@ -121,13 +126,13 @@ export class Traveller {
 
     // His hat; and the hand that sees to it.
     const up = hat * 0.42;
-    const tilt = hat * 0.5 * face;
-    const bx = hu + face * hat * 0.18;
-    const by = hv + 0.15 + up;
+    const tilt = lerp(hat * 0.5, 1.2, bare) * face;
+    const bx = lerp(hu + face * hat * 0.18, turned * 0.4, bare);
+    const by = lerp(hv + 0.15 + up, neck - 0.36, bare);
     const [c, n] = [Math.cos(tilt), Math.sin(tilt)];
-    if (hat > 0.02 || hush > 0.02) {
-      const gx = hat > 0.02 ? bx + face * 0.2 : hu + face * 0.2;
-      const gy = hat > 0.02 ? by : lerp(neck - 0.2, hv - 0.04, hush);
+    if (hat > 0.02 || hush > 0.02 || bare > 0.02) {
+      const gx = hat > 0.02 || bare > 0.02 ? bx + face * 0.2 * (1 - bare) : hu + face * 0.2;
+      const gy = hat > 0.02 || bare > 0.02 ? by : lerp(neck - 0.2, hv - 0.04, hush);
       at.limb(s, face * 0.12, neck - 0.2, face * 0.44, (gy + neck) / 2 - 0.14, 0.05 * k, 0.042 * k, w.ink, 0.8, 0.2, 0, alpha);
       at.limb(s, face * 0.44, (gy + neck) / 2 - 0.14, gx, gy, 0.042 * k, 0.03 * k, w.ink, 0.8, 0.2, 0, alpha);
     }
@@ -154,12 +159,9 @@ export function drawHat(s: ShapeBatch, w: Watch, x: number, y: number, k: number
 
 /** A small suitcase, by its handle, with a label from somewhere else on it. */
 export function drawCase(s: ShapeBatch, w: Watch, x: number, y: number, k: number, angle: number, alpha = 1): void {
-  const [c, n] = [Math.cos(angle), Math.sin(angle)];
-  const X = (u: number, v: number): number => x + (u * c - v * n) * k;
-  const Y = (u: number, v: number): number => y + (u * n + v * c) * k;
-  const hide = mix3(CASE, w.dusk, 0.15);
-  s.line(X(-0.08, -0.05), Y(-0.08, -0.05), X(0.08, -0.05), Y(0.08, -0.05), 0.02 * k, 0.02 * k, w.ink, alpha);
-  for (const v of [-0.19, -0.33]) s.limb(X(-0.22, v), Y(-0.22, v), X(0.22, v), Y(0.22, v), 0.13 * k, 0.13 * k, hide, 0.9, 0.3, 0, alpha);
-  for (const o of [-0.17, 0.17]) s.line(X(o, -0.08), Y(o, -0.08), X(o, -0.44), Y(o, -0.44), 0.022 * k, 0.022 * k, w.ink, 0.7 * alpha);
-  s.limb(X(0.01, -0.28), Y(0.01, -0.28), X(0.06, -0.26), Y(0.06, -0.26), 0.06 * k, 0.06 * k, w.silk, 0, 0, 0, 0.8 * alpha);
+  const [c, n] = [Math.cos(angle) * k, Math.sin(angle) * k];
+  const X = (u: number, v: number): number => x + u * c - v * n;
+  const Y = (u: number, v: number): number => y + u * n + v * c;
+  s.cutout(CASE, X(0, -0.26), Y(0, -0.26), 0.39 * k, 0, angle, HIDE, alpha, 0.35);
+  s.line(X(-0.05, -0.38), Y(-0.05, -0.38), X(0.07, -0.36), Y(0.07, -0.36), 0.045 * k, 0.045 * k, w.silk, 0.6 * alpha);
 }

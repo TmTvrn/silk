@@ -106,7 +106,7 @@ export class Scene implements Cast {
 
     this.hotel.update(sim, dt);
     lighting.update(sim, dt);
-    this.finale.update(sim, dt);
+    this.finale.update(sim, camera.reduced, dt);
     camera.update(sim, streaks.rush, dt);
     this.thread.update(sim, weaver.mouthHand, dt, simDt);
     this.tenants.update(sim, this.hotel.stretches(sim), camera.view, camera.reduced, dt);

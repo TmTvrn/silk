@@ -20,6 +20,7 @@ export const MOON = 1;
 export const LEAF = 2;
 export const DROP = 3;
 export const KEY = 4;
+export const CASE = 5;
 const UNIFORMS = ["uView", "uPx", "uSky", "uAmb", "uFog", "uLow", "uFar", "uTime", "uLight", "uLightC"] as const;
 const NONE: Rgb = [0, 0, 0];
 
