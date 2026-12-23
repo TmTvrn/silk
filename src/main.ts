@@ -148,6 +148,7 @@ function start(): void {
     const jump = Math.hypot(now.lx - old.lx, now.ly - old.ly) > 3;
     if (!jump) [l.x, l.y] = [mix("lx"), mix("ly")];
     [w.x, w.y, w.tilt, sim.scroll] = [mix("wx"), mix("wy"), mix("tilt"), mix("scroll")];
+    scene.lag = now.scroll - sim.scroll;
     const t = mix("t");
     const simDt = Math.max(0, Math.min(0.05, t - shown));
     shown = t;

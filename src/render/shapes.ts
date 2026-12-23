@@ -199,6 +199,8 @@ export interface Light {
 export class Shapes {
   private data = new Float32Array(FLOATS * MAX);
   private n = 0;
+  /** Added to the height of everything drawn from here on. */
+  dy = 0;
   private vao: WebGLVertexArrayObject;
   private buf: WebGLBuffer;
   private prog: Program;
@@ -235,7 +237,7 @@ export class Shapes {
     if (this.n >= MAX) return;
     const d = this.data;
     let i = this.n++ * FLOATS;
-    d[i++] = ax; d[i++] = ay; d[i++] = bx; d[i++] = by;
+    d[i++] = ax; d[i++] = ay + this.dy; d[i++] = bx; d[i++] = by + this.dy;
     d[i++] = ra; d[i++] = rb; d[i++] = 0; d[i++] = type;
     d[i++] = c[0]; d[i++] = c[1]; d[i++] = c[2]; d[i++] = a;
     d[i++] = p0; d[i++] = p1; d[i++] = p2; d[i] = p3;
