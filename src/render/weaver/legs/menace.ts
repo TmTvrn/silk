@@ -17,7 +17,10 @@ import type { Reach } from "./reach.ts";
 import { free, hold, rope } from "./reach.ts";
 
 /** The last of a windup, when she is quite still but for this. */
-const tremble = (r: Reach, much: number): number => Math.sin(r.t * 33 + r.i * 2.1) * much * ease((r.k - 0.55) * 3);
+const tremble = (r: Reach, much: number): number => r.posture.still ? 0 : Math.sin(r.t * 33 + r.i * 2.1) * much * ease((r.k - 0.55) * 3);
+
+/** With no arms left, one back leg does for one and the other has to keep hold of the building. */
+const isSpare = (r: Reach): boolean => r.arm && !(r.i === 3 && (r.sim.weaver.legHp[7] as number) > 0);
 
 export function spitWindup(r: Reach): Goal | null {
   const { pair, k } = r;
@@ -25,16 +28,19 @@ export function spitWindup(r: Reach): Goal | null {
     // Down and in, and then up like horns.
     if (r.sim.weaver.modeTime < 0.05) return free(r, 3.4, -5.2, 24, 0.8);
     const draw = ease(k * 1.2);
-    return free(r, 6 + 0.7 * draw, 3.1 + 1.5 * draw + tremble(r, 0.07), 19, 0.6);
+    return free(r, 6.5 + 0.8 * draw, 5.4 + 1.1 * draw + tremble(r, 0.09), 19, 0.6);
   }
+  // With no forelegs it is whatever she can spare, and it goes out sideways, all the way.
+  if (isSpare(r)) return free(r, 7.6 + 0.8 * ease(k * 1.4), 4.4 + tremble(r, 0.09), 19, 0.6);
   // The next pair comes forward to carry her.
   return pair === 1 ? hold(r, 7.4, -2.2, 4.5) : null;
 }
 
 export function spit(r: Reach): Goal | null {
   const { modeTime: t } = r.sim.weaver;
-  if (r.pair !== 0 || t > 0.36) return null;
-  return t < 0.13 ? free(r, 7.2, 5.6, 30, 0.6) : free(r, 5, -4.6, 13, 0.55);
+  if (!isSpare(r) || t > 0.36) return null;
+  if (r.pair === 3) return free(r, 6 - t * 6, 7.4, 26, 0.55);
+  return t < 0.13 ? free(r, 7.6, 6.6, 30, 0.6) : free(r, 5, -4.6, 13, 0.55);
 }
 
 export function dropWindup(r: Reach): Goal | null {
@@ -48,7 +54,7 @@ export function dropWindup(r: Reach): Goal | null {
   if (r.arm) return { kind: "free", x: posture.x + side * 1.6, y: posture.y - 5 + tremble(r, 0.1), rate: 22, damping: 0.72 };
   // The rest of her climbs up into itself; at the very last she lets go.
   if (w.modeLength - w.modeTime < 0.09) return free(r, 2.4 + r.pair * 0.3, 5.4 + r.pair, 18, 0.7);
-  return rope(([0, 2.9, 1.9, 0.9][r.pair] as number) + (side > 0 ? 0.4 : 0));
+  return rope(([0, 2.9, 1.9, 0.9][r.pair] as number) + (side > 0 ? 0.4 : 0), true);
 }
 
 /** Her claws go before her, and the rest of her legs are left behind. */
@@ -59,16 +65,19 @@ export const drop = (r: Reach): Goal => r.arm
 export function dropped(r: Reach): Goal {
   const { modeTime: t } = r.sim.weaver;
   // Caught, with a jolt, on whatever was there; and the arms go on a little without her.
-  if (r.arm) return t < 0.12 ? free(r, 6.2, -3.4, 30, 0.6) : free(r, 4.6 - 0.8 * ease(t - 0.3), -5.2 - 0.8 * ease(t - 0.3), 7, 0.32);
-  if (r.pair === 3) return rope(2.8);
-  return hold(r, r.pair === 1 ? 8 : 6.8, r.pair === 1 ? 3 : 6.6, 5);
+  // One of them hangs lower than the other, and stirs. She has had the breath knocked out of her.
+  const low = ease((t - 0.25) * 1.4) * (r.side > 0 ? 1.3 : 0.5);
+  if (isSpare(r)) return t < 0.12 ? free(r, 6.2, -3.4, 30, 0.6) : free(r, 4.8 - low, -5 - low + 0.16 * Math.sin(t * 5.4 + r.side), 7 + r.side, 0.32);
+  if (r.pair === 3) return r.side < 0 && r.sim.weaver.legHp[7] as number > 0 && t > 0.3 ? hold(r, 5.6, 7.4, 5) : rope(2.8);
+  return hold(r, r.pair === 1 ? 8 : 6.8, (r.pair === 1 ? 3 : 6.6) - (r.side > 0 ? 1.4 : 0), 5);
 }
 
 export function climbBack(r: Reach): Goal | null {
   // Kick off, and let the spool take her: the legs only have to stay out of its way.
   if (r.pair === 3) return rope(3);
   if (r.k > 0.62 - r.pair * 0.08) return null;
-  return r.k < 0.1 ? free(r, 5.4, -6.2, 26, 0.8) : free(r, 2.6 + r.pair, -5.2 + r.pair * 2.2, 11, 0.5);
+  const late = r.side > 0 ? 0.5 : 0;
+  return r.k < 0.1 ? free(r, 3.6 + r.pair * 1.9, -7 + r.pair * 2.7 + late, 26, 0.8) : free(r, 2.4 + r.pair * 1.5 + late, -6 + r.pair * 2.7, 11, 0.5);
 }
 
 /** A point on your line, this far along it from her hands, and this far to one side. */
@@ -86,9 +95,6 @@ function handOverHand(r: Reach, cycle: number, near: number, far: number): Goal 
   if (v < 0.3) return along(r, lerp(near, far, smooth(v / 0.3)), 0.12 + Math.sin((v / 0.3) * Math.PI) * 1.1, 30);
   return along(r, lerp(far, near, smooth((v - 0.3) / 0.7)), 0.08, 34);
 }
-
-/** With no arms left, one back leg does for one and the other has to keep hold of the building. */
-const isSpare = (r: Reach): boolean => r.arm && !(r.i === 3 && (r.sim.weaver.legHp[7] as number) > 0);
 
 export function yankWindup(r: Reach): Goal | null {
   const { pair, k } = r;
@@ -136,21 +142,18 @@ export function rake(r: Reach): Goal {
   return { kind: "free", x: r.posture.x + r.side * (5.6 - 9.4 * smooth(u)), y: r.posture.y - 1.2 - 4.6 * Math.sin(u * 2.6), rate: 40, damping: 0.7 };
 }
 
-/** Drawing it out of herself in long pulls, with the leg nearest the wall it is tied to. */
+/** Drawing it out of herself in long pulls, with the leg nearest the wall it is tied to, and all her weight on the other. */
 export function weaveWindup(r: Reach): Goal | null {
-  const { pair, side, sim, tip, t } = r;
+  const { pair, side, sim, tip, k } = r;
   const from = sim.mind.weaveFrom;
-  if (pair === 0) return hold(r, 5.4, -4.4, 4.4);
-  if (pair < 3) return hold(r, pair === 1 ? 7.6 : 6, pair === 1 ? 0.4 : 5, 4.4);
+  const near = side === from;
+  if (pair === 0) return near ? hold(r, 6.6, -3, 4.4) : hold(r, 3.6, -6.6, 4.4);
+  if (pair < 3) return hold(r, pair === 1 ? 7.8 : 5.4, pair === 1 ? (near ? 1.6 : -0.6) : near ? 4 : 6.4, 4.4);
   const lone = (sim.weaver.legHp[side > 0 ? 3 : 7] as number) <= 0;
-  if (side === from || lone) {
-    const out = 3.6 + 1.5 * Math.sin(t * 9);
-    return { kind: "free", x: tip.x + from * out, y: tip.y + 0.9 + 0.5 * Math.sin(t * 9 + 1.2), rate: 24, damping: 0.6 };
-  }
-  // The other feeds it over: down to the spinnerets, and out to meet it.
-  const v = (t * 1.45) % 1;
-  const u = v < 0.6 ? smooth(v / 0.6) : 1 - smooth((v - 0.6) / 0.4);
-  return { kind: "free", x: tip.x + from * (0.2 + 1.7 * u), y: tip.y + 0.35 + Math.sin(u * Math.PI) * 0.8, rate: 24, damping: 0.7 };
+  if (!near && !lone) return rope(3.4, true);
+  // Back to the spinnerets for more, twice; and then out as far as it will go, and held there.
+  const u = k > 0.58 ? 1 : smooth(Math.abs(Math.sin(k * 5.42 + 0.35)));
+  return { kind: "free", x: tip.x + from * (1 + 5.4 * u), y: tip.y + 0.7 + 1.3 * u + tremble(r, 0.08), rate: 24, damping: 0.65 };
 }
 
 export function weave(r: Reach): Goal | null {

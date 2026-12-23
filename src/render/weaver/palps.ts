@@ -62,6 +62,13 @@ function holdFor(w: Weaver, o: -1 | 1, rest: number, d: number, t: number): Hold
     case "perch":
       // Working your line between them, the way anyone would a loose thread.
       return [rest + o * Math.sin(t * 2.3) * 0.26, o * Math.max(0, Math.sin(t * 2.3 + 1)) * 0.16];
+    case "spitWindup":
+      // Out of the way.
+      return o > 0 ? [rest, 0] : [rest, -0.5 * ease((w.modeTime / w.modeLength) * 3)];
+    case "stagger":
+    case "dropped":
+      // One has let go of everything.
+      return o > 0 ? [rest, 0] : [rest + 0.45, -0.5 + 0.12 * Math.sin(t * 4.1)];
     case "hang": {
       // One holds on. The other reaches.
       if (o > 0) return [rest, 0];

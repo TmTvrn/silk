@@ -177,7 +177,10 @@ export class Thread {
     const hot = mix3(colour, RED, anger);
     let far = 0;
     for (let i = 0; i < ROPE - 1; i++) {
-      const [x0, y0, x1, y1] = [path[i * 2], path[i * 2 + 1], path[i * 2 + 2], path[i * 2 + 3]] as [number, number, number, number];
+      const x0 = path[i * 2] as number;
+      const y0 = path[i * 2 + 1] as number;
+      const x1 = path[i * 2 + 2] as number;
+      const y1 = path[i * 2 + 3] as number;
       if (taut) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * beyond, 0.2 + 0.25 * beyond, GOLD, glow);
       const k = red > 0.01 && (!coming || i / (ROPE - 1) <= red) ? anger : 0;
       s.cord(x0, y0, x1, y1, width, width, k > 0 ? hot : colour, 1, 0.08 + gold * 0.2 + k * 0.3 + beyond * 0.5, far, TWIST);
@@ -240,6 +243,6 @@ const bulge = (d: number): number => 0.3 * Math.exp(-(((d + 0.012) * 26) ** 2)) 
 
 /** How much is left lying about, against the distance between you. */
 function slackOf({ larva: l }: Sim): number {
-  if (l.state === "cling") return 0.055 * (1 - ease(l.tension / STRAIGHT));
+  if (l.state === "cling") return 0.085 * (1 - ease(l.tension / STRAIGHT));
   return l.state === "fling" || l.state === "hauled" ? 0.09 : l.state === "tumble" ? 0.12 : 0.025;
 }

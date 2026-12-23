@@ -43,7 +43,7 @@ export const LARVA_REACTIONS: Reactions = {
     trail.clear();
     const k = e.power;
     // The wall lets go of it: grit back the way it came, and what the feet had hold of.
-    particles.spray("dust", 3 + Math.round(k * 3), e.x - e.side * 0.2, e.y - 0.6, -e.side * 0.2, -1, { spread: 0.7, speed: [2, 5 + 6 * k], life: 0.6, size: 0.6 + 0.4 * k, colour: CHALK, gravity: 0, drag: 4 });
+    particles.spray("dust", 2 + Math.round(k * 2), e.x - e.side * 0.2, e.y - 0.8, -e.side * 0.1, -1, { spread: 0.3, speed: [2, 6 + 8 * k], life: 0.55, size: 0.5 + 0.3 * k, colour: CHALK, gravity: 0, drag: 4 });
     particles.spray("silk", 2 + Math.round(k * 4), e.x, e.y - 0.8, e.side, -0.6, { spread: 0.7, speed: [2, 7], life: 0.8, size: 0.1, colour: BONE, gravity: -7, drag: 2.4 });
     if (k >= LINE.TAUT) lighting.flash(e.x, e.y - 0.8, 3.5, 0.38 * k, mix3(PALE, GOLD, 0.5));
     camera.nudge(e.side * 0.16 * k, 0.12 * k);
@@ -142,7 +142,7 @@ export const LARVA_REACTIONS: Reactions = {
     trail.clear();
     const k = Math.min(1.3, e.power);
     streaks.start(0.5 + 0.5 * k);
-    particles.spray("dust", 6, e.x, e.y - 0.6, -e.side * 0.1, -1, { spread: 0.45, speed: [4, 13], life: 0.65, size: 0.9, colour: CHALK, gravity: 0, drag: 3.5 });
+    particles.spray("dust", 4, e.x, e.y - 0.8, -e.side * 0.1, -1, { spread: 0.3, speed: [4, 15], life: 0.65, size: 0.9, colour: CHALK, gravity: 0, drag: 3.5 });
     particles.spray("silk", 2 + Math.round(k * 4), e.x, e.y - 0.8, e.side * 0.2, -1, { spread: 0.6, speed: [3, 12], life: 0.9, size: 0.11, colour: BONE, gravity: -6 });
     particles.spray("shard", 4, e.x + e.side * 0.4, e.y, -e.side, -0.6, { spread: 0.8, speed: [3, 9], life: 0.9, size: 0.08, colour: GRIT, gravity: -26, drag: 0.4 });
     if (k >= LINE.TAUT) {

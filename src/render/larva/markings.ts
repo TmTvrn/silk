@@ -34,7 +34,7 @@ export function drawMarks(s: ShapeBatch, pose: Pose, charge: number, strain: num
       const y = a.y + ny * w;
       const glint = Math.pow(Math.max(0, Math.sin(t * 2.2 - i * 0.8 + o * 0.6)), 6);
       if (i > 1) s.line(px, py, x, y, 0.034, 0.034, mix3(GOLD, PALE, 0.45), (0.5 + 0.5 * glint + strain) * light, 0.25 + glint * 0.5);
-      if (glint > 0.3) s.glow(x, y, 0.28, mix3(PALE, GOLD, 0.5), glint * 0.3 * (1 + charge));
+      if (glint > 0.3) s.glow(x, y, 0.28, mix3(PALE, GOLD, 0.5), glint * 0.3 * (1 + charge) * light);
       px = x;
       py = y;
     }

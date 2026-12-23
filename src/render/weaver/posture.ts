@@ -16,6 +16,8 @@ const NECK = 0.24;
  * settling once it has caught up.
  */
 export class Posture {
+  /** Somebody has asked for less shaking. */
+  still = false;
   /** Her middle. */
   x = 0;
   y = 0;
@@ -69,7 +71,7 @@ export class Posture {
       pull(this.swing, this.roll + turnBetween(this.roll, Math.atan2(l.x - w.x, w.y - l.y)), 4, 0.45, dt);
       this.roll = this.swing.x;
     } else {
-      const writhe = w.mode === "bitten" ? Math.sin(t * 15) * 0.1 : 0;
+      const writhe = w.mode === "bitten" ? Math.sin(t * (this.still ? 6 : 15)) * 0.1 : 0;
       const b = bearingOf(sim, t);
       const [ux, uy] = towardYou(sim);
       pull(this.leanX, ux * b.toward, b.rate, b.damping, dt);
@@ -79,7 +81,7 @@ export class Posture {
       this.swing.v = 0;
     }
     if (hung) for (const s of [this.leanX, this.leanY, this.leanRoll]) pull(s, 0, 5, 0.8, dt);
-    const shake = w.aimLocked && w.mode === "dropWindup" ? Math.sin(t * 70) * 0.045 : 0;
+    const shake = w.aimLocked && !this.still && w.mode === "dropWindup" ? Math.sin(t * 70) * 0.045 : 0;
     this.moveTo(w.x + this.sway.x + this.leanX.x + shake, w.y + this.bob.x + this.leanY.x);
     this.follow(dt);
   }
