@@ -35,7 +35,7 @@ export class Pad {
   readonly C: Ctx;
   readonly E: Ctx;
   readonly M: Ctx;
-  readonly rng: Rng;
+  rng: Rng;
   readonly uw: number;
   readonly uh: number;
   readonly s: number;
