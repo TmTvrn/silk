@@ -28,6 +28,8 @@ void main(){
   float pad = max(dim.x, dim.y) * (dim.w > 0.5 && dim.w < 1.5 ? 2.6 : 1.0) + 0.12;
   if (dim.w > 2.5 && dim.w < 3.5) pad = dim.x + dim.y * 3.0 + 0.1;
   vec2 c = mix(a, b, corner.x * 0.5 + 0.5) + u * corner.x * pad + vec2(-u.y, u.x) * corner.y * pad;
+  if (dim.w > 6.5) // a wing: root, one axis to seg.zw, the other in dim.xy
+    c = a + d * (corner.x * 0.65 + 0.5) + dim.xy * corner.y * 1.15;
   vP = c; vSeg = seg; vDim = dim; vTint = tint; vPar = par;
   gl_Position = vec4((c - uView.xy) / uView.zw, 0.0, 1.0);
 }`;
@@ -91,6 +93,47 @@ float goo(vec2 p, float seed, float age, float grow){
   return d;
 }
 
+// A silk moth's wing, root at the origin, reaching along +x. Gives cover, and paints c.
+float wing(vec2 q, float hind, float wet, float seed, float px, vec3 tint, out vec3 alb, out vec2 tilt){
+  float r = length(q), th = atan(q.y, q.x);
+  // The costa bows outward; the hem runs from the hooked tip back to the body.
+  float lead = hind > 0.5 ? 0.16 + 0.3 * r : 1.18 - 0.52 * r - 0.1 * r * r;
+  float trail = hind > 0.5 ? -1.5 + 0.12 * r : -0.2 - 0.12 * r;
+  float t = (lead - th) / (lead - trail);
+  float tt = clamp(t, 0.0, 1.0);
+  float R = hind > 0.5
+    ? 0.74 + 0.1 * sin(tt * 3.0) - 0.16 * tt * tt
+    : 1.04 - 0.24 * smoothstep(0.02, 0.36, tt) + 0.05 * sin(tt * 5.0) - 0.2 * tt * tt;
+  float n = hind > 0.5 ? 7.0 : 8.0;
+  float cell = tt * n;
+  R *= 1.0 - 0.035 * abs(cos(cell * 3.14159)) ;
+  R *= 1.0 - wet * 0.16 * (sin(tt * 23.0 + seed) + sin(tt * 41.0));
+  float edge = min(R - r, min(t, 1.0 - t) * (lead - trail) * max(r, 0.05));
+  float u = r / R;
+  float fold = sin(cell * 6.28318);
+  // Cloth, darker toward the hem, with a watermark of a band and a pale fringe.
+  float wave = 0.018 * sin(cell * 6.28318) + 0.012 * sin(tt * 9.0);
+  alb = mix(tint, tint * vec3(0.9, 0.74, 0.56), smoothstep(0.25, 0.95, u) * 0.7);
+  float band = exp(-pow((u - 0.7 + wave) / 0.022, 2.0)) * 0.75 + exp(-pow((u - 0.775 + wave) / 0.011, 2.0)) * 0.5 + exp(-pow((u - 0.36 - wave) / 0.02, 2.0)) * 0.45;
+  alb = mix(alb, vec3(0.17, 0.1, 0.065), band * 0.75);
+  float veins = 1.0 - smoothstep(0.0, 1.6 * px + 0.006, abs(fract(cell) - 0.5) * (lead - trail) / n * r);
+  float fork = 1.0 - smoothstep(0.0, 1.4 * px + 0.004, abs(abs(fract(cell + 0.5) - 0.5) - (u - 0.55) * 0.5) * (lead - trail) / n * r);
+  alb = mix(alb, vec3(0.2, 0.13, 0.085), max(veins * 0.55, fork * step(0.55, u) * 0.4) * smoothstep(0.08, 0.3, u));
+  alb = mix(alb, vec3(0.18, 0.11, 0.07), smoothstep(0.075, 0.04, R - r) * 0.7);
+  alb = mix(alb, vec3(0.72, 0.64, 0.54), smoothstep(0.036, 0.02, R - r));
+  if (hind < 0.5) { // one small moon
+    float m = length((q - vec2(0.44, 0.24)) * vec2(1.0, 1.35));
+    alb = mix(alb, vec3(0.2, 0.11, 0.07), smoothstep(0.062, 0.05, m));
+    alb = mix(alb, vec3(0.98, 0.9, 0.76), smoothstep(0.034, 0.026, length((q - vec2(0.452, 0.246)) * vec2(1.0, 1.35))));
+  }
+  // Fur creeps out along the wing from the shoulder.
+  float hair = hash(vec2(floor(th * 46.0), 7.0));
+  alb = mix(alb, tint * 1.2, smoothstep(0.3 + 0.16 * hair, 0.1, u));
+  alb *= 0.94 + 0.12 * hash(floor(q * 90.0));
+  tilt = vec2(-q.y, q.x) / max(r, 0.05) * fold * (0.13 + 0.55 * wet);
+  return clamp(edge / px + 0.5, 0.0, 1.0);
+}
+
 void main(){
   vec2 a = vSeg.xy, b = vSeg.zw, p = vP;
   vec2 ba = b - a; float bb = max(dot(ba, ba), 1e-6);
@@ -144,6 +187,21 @@ void main(){
     vec3 c = lit(vTint.rgb * mix(0.6, 0.34, deep), n, p, 0.8, 1.7);
     float al = cov * mix(0.8, 0.9, deep);
     o = vec4(c * al, al);
+  } else if (type == 7) {
+    vec2 X = ba, Y = vDim.xy;
+    float det = X.x * Y.y - X.y * Y.x;
+    det = abs(det) < 1e-4 ? 1e-4 : det;
+    vec2 w = vec2((p.x - a.x) * Y.y - (p.y - a.y) * Y.x, X.x * (p.y - a.y) - X.y * (p.x - a.x)) / det;
+    w.y += vPar.z * w.x * abs(w.x); // it bends against the air
+    vec3 alb; vec2 tilt;
+    float cov = wing(w, vPar.x, vPar.y, vPar.w, uPx / max(0.05, sqrt(abs(det))), vTint.rgb, alb, tilt);
+    if (cov <= 0.0) discard;
+    vec2 nn = tilt.x * normalize(X) + tilt.y * normalize(Y);
+    vec3 n = normalize(vec3(nn, 0.9));
+    // Light from above comes through as well as off it.
+    vec3 c = lit(alb, n, p, 0.0, 0.25 * vPar.y) + alb * uSky * 0.2;
+    float al = cov * vTint.a;
+    o = vec4(c * al, al);
   } else { // the spool: a wound spindle of silk
     float len = sqrt(bb);
     vec2 ax = ba / len, no = vec2(-ax.y, ax.x);
@@ -157,17 +215,17 @@ void main(){
     float ang = asin(s);
     float spin = vPar.x, gold = vPar.y, wear = vPar.z, tens = vPar.w;
     // Two crossed helices of thread, thinning as she loses it.
-    float k = 21.0;
-    float p1 = u * k + ang * 1.15 + spin, p2 = u * k * 0.86 - ang * 1.3 - spin;
+    float k = 21.0, th = ang + spin; // it turns about its own length
+    float p1 = u * k + th * 1.15, p2 = u * k * 0.86 - th * 1.3;
     float w1 = sin(p1 * 6.2831), w2 = sin(p2 * 6.2831);
     // Broad passes laid over one another, as on a real bobbin.
-    float over = smoothstep(-0.25, 0.25, sin((u * 2.6 + ang * 0.22 + spin * 0.12) * 6.2831));
+    float over = smoothstep(-0.25, 0.25, sin((u * 2.6 + th * 0.22) * 6.2831));
     float wind = mix(w1, w2, over);
-    float seam = 1.0 - 0.45 * exp(-pow(sin((u * 2.6 + ang * 0.22 + spin * 0.12) * 6.2831) * 3.2, 2.0));
+    float seam = 1.0 - 0.45 * exp(-pow(sin((u * 2.6 + th * 0.22) * 6.2831) * 3.2, 2.0));
     float soft = smoothstep(0.0, 0.9, abs(s));
     float fine = mix(smoothstep(-0.9, 1.0, wind), 0.62, soft * 0.5) * seam;
-    float wound = smoothstep(0.13, 0.17, u + 0.02 * sin(ang * 9.0)) * smoothstep(0.9, 0.86, u + 0.02 * sin(ang * 7.0));
-    float lay = u * 5.0 + ang * 0.34;
+    float wound = smoothstep(0.13, 0.17, u + 0.02 * sin(th * 9.0)) * smoothstep(0.9, 0.86, u + 0.02 * sin(th * 7.0));
+    float lay = u * 5.0 + 0.3 * sin(th + 0.6) + 0.1 * sin(th * 3.0);
     float cell = floor(lay), into = fract(lay);
     float keep0 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell, 3.0)));
     float keep1 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell + 1.0, 3.0)));
@@ -178,6 +236,7 @@ void main(){
     n3.z = sqrt(max(0.02, 1.0 - min(0.98, dot(n3.xy, n3.xy))));
     n3 = normalize(n3);
     vec3 silk = mix(vec3(0.17, 0.145, 0.135), vTint.rgb * 0.92, fine);
+    silk *= 1.0 - 0.42 * smoothstep(0.35, 0.95, sin(th * 2.0 + u * 2.2)); // uneven, so you can see it turn
     vec3 alb = mix(vec3(0.018, 0.016, 0.024), silk, wound);
     vec3 c = lit(alb, n3, p, mix(0.9, 0.35, wound), mix(0.5, 0.05, wound));
     // Light held inside the winding.
@@ -199,6 +258,8 @@ export interface Light {
 export class Shapes {
   private data = new Float32Array(FLOATS * MAX);
   private n = 0;
+  /** Added to the height of everything drawn from here on. */
+  dy = 0;
   private vao: WebGLVertexArrayObject;
   private buf: WebGLBuffer;
   private prog: Program;
@@ -235,7 +296,7 @@ export class Shapes {
     if (this.n >= MAX) return;
     const d = this.data;
     let i = this.n++ * FLOATS;
-    d[i++] = ax; d[i++] = ay; d[i++] = bx; d[i++] = by;
+    d[i++] = ax; d[i++] = ay + this.dy; d[i++] = bx; d[i++] = by + this.dy;
     d[i++] = ra; d[i++] = rb; d[i++] = 0; d[i++] = type;
     d[i++] = c[0]; d[i++] = c[1]; d[i++] = c[2]; d[i++] = a;
     d[i++] = p0; d[i++] = p1; d[i++] = p2; d[i] = p3;
@@ -271,6 +332,10 @@ export class Shapes {
   /** A patch of slime on a wall; `into` is the direction of the shaft from it. */
   slime(x: number, y: number, into: number, seed: number, age: number, grow: number, c: Rgb): void {
     this.put(x, y, x, y, 2.9, 0, 6, c, 1, into, seed, age, grow);
+  }
+  /** One wing of a moth. (xx, xy) runs from the root to the tip, (yx, yy) across it. */
+  wing(x: number, y: number, xx: number, xy: number, yx: number, yy: number, hind: boolean, wet: number, flex: number, seed: number, c: Rgb, alpha: number): void {
+    this.put(x, y, x + xx, y + xy, yx, yy, 7, c, alpha, hind ? 1 : 0, wet, flex, seed);
   }
   spool(ax: number, ay: number, bx: number, by: number, r: number, c: Rgb, spin: number, gold: number, wear: number, tension: number): void {
     this.put(ax, ay, bx, by, r, r, 5, c, 1, spin, gold, wear, tension);

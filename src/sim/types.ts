@@ -228,6 +228,8 @@ export type SimEvent =
   | { k: "zip"; x: number; y: number; side: Dir }
   /** Something has started up the shaft below you, or has given up. */
   | { k: "lift"; on: boolean }
+  /** It has gone through a beam. */
+  | { k: "crush"; x: number; y: number }
   | { k: "cling"; x: number; y: number; side: Dir }
   | { k: "latch"; x: number; y: number; side: Dir }
   | { k: "taut" }

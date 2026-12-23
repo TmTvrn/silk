@@ -1,7 +1,7 @@
 /** Lights the painted relief layers and grades the finished frame. */
 import type { GL, Program, Target } from "./gl.ts";
 import { dispose, program, reliefTexture, target } from "./gl.ts";
-import type { Relief } from "./painter.ts";
+import type { Job, Relief } from "./painter.ts";
 import type { Light, Rgb } from "./shapes.ts";
 
 const QUAD = `
@@ -21,9 +21,12 @@ uniform vec4 uLight[4]; uniform vec3 uLightC[4];
 uniform vec4 uDanger;   // x, half width, strength, top y
 uniform float uTime; uniform float uRays;
 uniform vec2 uTexel;
+uniform float uSway;    // how far what hangs in the middle of the shaft swings
 void main(){
   vec2 p = uView.xy + (uv * 2.0 - 1.0) * uView.zw;
-  float x = (p.x - uTile.z) * uMirror;
+  float loose = max(0.0, 1.0 - p.x * p.x / 66.0);
+  float swing = sin(p.y * 0.21 + uTime * 0.9) + 0.5 * sin(p.y * 0.47 - uTime * 1.7 + p.x * 0.3);
+  float x = (p.x + uSway * loose * swing - uTile.z) * uMirror;
   vec2 t = vec2(x / uTile.x, (p.y + uTile.w) / uTile.y);
   float side = step(0.0, t.x) * step(t.x, 1.0);
   vec4 s = texture(uTex, t);
@@ -122,6 +125,9 @@ export interface LayerOpts {
   light: number;
   lamps: number;
   alpha?: number;
+  sway?: number;
+  /** The only part of the world it may be drawn in: x from, x to, y from, y to. */
+  clip?: readonly [number, number, number, number];
 }
 
 export interface Danger {
@@ -131,9 +137,13 @@ export interface Danger {
   top: number;
 }
 
-interface Layer {
+export interface Layer {
   tex: WebGLTexture;
-  r: Relief;
+  /** Size in texels and in world units. */
+  w: number;
+  h: number;
+  uw: number;
+  uh: number;
 }
 
 export class Stage {
@@ -163,8 +173,13 @@ export class Stage {
     gl.bindVertexArray(null);
   }
 
-  layer(r: Relief): Layer {
-    return { tex: reliefTexture(this.gl, r.data, r.w, r.h), r };
+  /** Sends a painted layer to the card, a band at a time. */
+  *layer(r: Relief): Job<Layer> {
+    const tex = yield* reliefTexture(this.gl, r.data, r.w, r.h);
+    return { tex, w: r.w, h: r.h, uw: r.uw, uh: r.uh };
+  }
+  drop(l: Layer): void {
+    this.gl.deleteTexture(l.tex);
   }
 
   resize(w: number, h: number): void {
@@ -195,16 +210,26 @@ export class Stage {
 
   draw(layer: Layer, view: Float32Array, m: Mood, o: LayerOpts, lights: readonly Light[], danger: Danger, time: number): void {
     const gl = this.gl;
+    if (o.clip) {
+      const s = this.scene as Target;
+      const [cx, cy, hw, hh] = view as unknown as [number, number, number, number];
+      const px = (x: number): number => Math.max(0, Math.min(s.w, Math.round(((x - cx) / hw + 1) * 0.5 * s.w)));
+      const py = (y: number): number => Math.max(0, Math.min(s.h, Math.round(((y - cy) / hh + 1) * 0.5 * s.h)));
+      const [x0, x1, y0, y1] = [px(o.clip[0]), px(o.clip[1]), py(o.clip[2]), py(o.clip[3])];
+      if (x1 <= x0 || y1 <= y0) return;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x0, y0, x1 - x0, y1 - y0);
+    }
     const u = this.wall.u as Record<string, WebGLUniformLocation>;
     gl.useProgram(this.wall.handle);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, layer.tex);
     gl.uniform1i(u.uTex as WebGLUniformLocation, 0);
     gl.uniform4fv(u.uView as WebGLUniformLocation, view);
-    gl.uniform4f(u.uTile as WebGLUniformLocation, layer.r.uw, layer.r.uh, o.left, o.scroll % layer.r.uh);
+    gl.uniform4f(u.uTile as WebGLUniformLocation, layer.uw, layer.uh, o.left, o.scroll % layer.uh);
     gl.uniform1f(u.uMirror as WebGLUniformLocation, o.mirror ? -1 : 1);
     gl.uniform1f(u.uBump as WebGLUniformLocation, o.bump);
-    gl.uniform2f(u.uTexel as WebGLUniformLocation, 1 / layer.r.w, 1 / layer.r.h);
+    gl.uniform2f(u.uTexel as WebGLUniformLocation, 1 / layer.w, 1 / layer.h);
     gl.uniform3f(u.uMoon as WebGLUniformLocation, ...m.moon);
     gl.uniform3f(u.uAmb as WebGLUniformLocation, ...m.amb);
     gl.uniform3f(u.uFog as WebGLUniformLocation, ...m.fog);
@@ -213,6 +238,7 @@ export class Stage {
     gl.uniform4f(u.uDanger as WebGLUniformLocation, danger.x, danger.half, danger.k, danger.top);
     gl.uniform1f(u.uTime as WebGLUniformLocation, time);
     gl.uniform1f(u.uRays as WebGLUniformLocation, m.rays);
+    gl.uniform1f(u.uSway as WebGLUniformLocation, o.sway ?? 0);
     const L = new Float32Array(16);
     const C = new Float32Array(12);
     for (let i = 0; i < 4; i++) {
@@ -226,6 +252,7 @@ export class Stage {
     gl.uniform3fv(u.uLightC as WebGLUniformLocation, C);
     gl.bindVertexArray(this.quad);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (o.clip) gl.disable(gl.SCISSOR_TEST);
   }
 
   private pass(p: Program, src: Target, dst: Target | null, w: number, h: number, set: (u: Record<string, WebGLUniformLocation>) => void): void {

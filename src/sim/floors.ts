@@ -91,9 +91,9 @@ export const FLOORS: readonly Floor[] = [
   },
   {
     name: "Linen",
-    leg: 20, haul: 5, climb: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
+    leg: 17, haul: 5, climb: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
     spitWind: 1.0, spitShots: 1, spitSpread: 0, spitChain: 1,
-    dropWind: 1.0, dropChain: 1, recover: 1.4, yankWind: 1.2, reelT: 2.3, thornCrawl: 2, snipe: 0,
+    dropWind: 1.06, dropChain: 1, recover: 1.4, yankWind: 1.2, reelT: 2.3, thornCrawl: 2, snipe: 0,
     lift: 0, webs: 0, deck: ["drop", "spit", "drop"], turn: ["drop", "drop", "spit"],
     up: [
       "..........",
@@ -144,7 +144,7 @@ export const FLOORS: readonly Floor[] = [
     leg: 27, haul: 5.2, climb: 6.6, prowlSpeed: 6.5, rest: [1.1, 1.7],
     spitWind: 0.95, spitShots: 1, spitSpread: 0, spitChain: 1,
     dropWind: 0.96, dropChain: 1, recover: 1.3, yankWind: 1.1, reelT: 2.2, thornCrawl: 2.2, snipe: 0,
-    lift: 6.5, webs: 0, deck: ["yank", "spit", "drop", "yank"], turn: ["yank", "drop", "yank", "spit"],
+    lift: 6.1, webs: 0, deck: ["yank", "spit", "drop", "yank"], turn: ["yank", "drop", "yank", "spit"],
     up: [
       "..........",
       "..........",
@@ -170,7 +170,7 @@ export const FLOORS: readonly Floor[] = [
       "..........",
       "....@.....",
       "..........",
-      "#...######",
+      ".....#####",
       "..........",
       "..........",
       "...*......",

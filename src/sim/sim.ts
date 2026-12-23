@@ -1092,7 +1092,9 @@ export class Sim {
         if (done) this.rest(0.9);
         break;
       case "prowl":
-        tx = this.post;
+        // Gather, go there quickly, and be still before she does anything about you.
+        tx = w.t < 0.14 ? w.x : this.post;
+        speed *= 1.7;
         if (done && l.state !== "dead") {
           if (l.gum > 0 && l.state === "air") this.reel();
           else this.wind(this.nextAttack());
@@ -1187,6 +1189,7 @@ export class Sim {
         w.y = w.fromY + (WEAVER.HOME_Y - w.fromY) * (1 - Math.pow(1 - k, 2.2));
         w.vy = 0;
         w.vx *= 0.96;
+        w.stride = (w.stride + dt * 2.6 * (1 - k)) % 1;
         if (done) {
           if (this.chain > 0) {
             this.chain--;
@@ -1479,6 +1482,15 @@ export class Sim {
       this.events.push({ k: "lift", on: false });
       return;
     }
+    // Whatever it meets on the way, it goes through.
+    const passed = <T extends { y: number }>(xs: T[]): T[] => (xs.some((x) => x.y < n.y) ? xs.filter((x) => x.y >= n.y) : xs);
+    for (const b of this.spars) if (b.y < n.y) this.events.push({ k: "crush", x: Math.max(-8, Math.min(8, (b.x0 + b.x1) / 2)), y: n.y });
+    this.spars = passed(this.spars);
+    this.thorns = passed(this.thorns);
+    this.patches = passed(this.patches);
+    this.cocoons = passed(this.cocoons);
+    this.brood = passed(this.brood);
+    this.lanterns = this.lanterns.filter((b) => b.y >= n.y || b.id === l.on);
     if (l.state === "dead" || l.state === "soar" || n.y < l.y - LARVA.R - LIFT.REACH) return;
     if (this.shield() || this.hurt("lift")) {
       l.vy = 17;

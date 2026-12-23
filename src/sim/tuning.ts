@@ -70,7 +70,7 @@ export const WEAVER = {
   PERCH_Y: 12.4,
   AWAY_Y: 30,
   /** Places she likes to fight from. */
-  POSTS: [-4, -1.4, 1.4, 4],
+  POSTS: [-3.4, -1.2, 1.2, 3.4],
   /** How far each heave lifts her body against her planted feet. */
   LIFT: 0.3
 } as const;
@@ -172,7 +172,7 @@ export const SPAR = {
 /** Her web: the gap she leaves, how long before it can hurt, and what tearing it leaves of your speed. */
 export const WEB = { GAP: 6.4, SET: 0.3, TORN: 0.55, APART: 11 } as const;
 /** The lift: where it starts from, the furthest behind it ever is, and how it takes a knock. */
-export const LIFT = { FROM: -36, BEHIND: -22, EASE: 7, STALL: 1.5, REACH: 0.7 } as const;
+export const LIFT = { FROM: -36, BEHIND: -19, EASE: 7, STALL: 1.5, REACH: 0.7 } as const;
 export const COCOON = { R: 1.45 } as const;
 
 /** Holding a direction as you hit her sinks your teeth in. */

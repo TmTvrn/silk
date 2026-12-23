@@ -1,4 +1,6 @@
 /** Thin WebGL2 helpers. */
+import type { Job } from "./painter.ts";
+
 export type GL = WebGL2RenderingContext;
 
 export interface Program {
@@ -69,17 +71,28 @@ export function dispose(gl: GL, t: Target): void {
   gl.deleteFramebuffer(t.fbo);
 }
 
-/** Uploads packed relief data (height, albedo, warmth, coverage), tiling vertically. */
-export function reliefTexture(gl: GL, data: Uint8Array, w: number, h: number): WebGLTexture {
+/** Uploads packed relief data (height, albedo, warmth, coverage), tiling vertically. Yields between bands. */
+export function* reliefTexture(gl: GL, data: Uint8Array, w: number, h: number): Job<WebGLTexture> {
   const tex = gl.createTexture() as WebGLTexture;
+  const levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
   gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, w, h);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  const band = 160;
+  for (let y = 0; y < h; y += band) {
+    const n = Math.min(band, h - y);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, data, y * w * 4);
+    yield;
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.generateMipmap(gl.TEXTURE_2D);
   return tex;
 }
