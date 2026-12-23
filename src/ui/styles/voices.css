@@ -8,7 +8,7 @@
   color: #f7eedf; text-shadow: 0 0 3px #000c, 0 0 12px #000, 0 1px 2px #000; transition: opacity 0.4s 0.25s;
 }
 /* The thread goes behind what she says, not through it. */
-#voices .hers::before { content: ""; position: absolute; z-index: -1; inset: -22px -40px; background: radial-gradient(closest-side, #040608a6, #04060873 50%, transparent); transition: opacity 0.4s; animation: arrive 0.5s backwards; --from: 0; }
+#voices .hers::before { content: ""; position: absolute; z-index: -1; inset: -36px -64px; background: radial-gradient(closest-side, #040608b0, #04060899 52%, #0406084d 78%, transparent); transition: opacity 0.4s; animation: arrive 0.5s backwards; --from: 0; }
 #voices .left { text-align: right; }
 #voices .right { text-align: left; }
 .phrase { display: block; text-wrap: balance; }

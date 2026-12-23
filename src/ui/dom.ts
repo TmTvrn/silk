@@ -25,7 +25,16 @@ export function fill(box: HTMLElement, words: Readonly<Record<string, string>>):
   box.classList.add("on");
 }
 
+/** Where things were last put, in tenths of a pixel: telling the page something it knows is still dear. */
+const stood = new WeakMap<HTMLElement, { x: number; y: number }>();
+
 /** Puts the middle of something at a place in the window, in pixels. */
 export const standAt = (n: HTMLElement, x: number, y: number): void => {
-  n.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+  const [tx, ty] = [Math.round(x * 10), Math.round(y * 10)];
+  let at = stood.get(n);
+  if (!at) stood.set(n, (at = { x: NaN, y: NaN }));
+  if (at.x === tx && at.y === ty) return;
+  at.x = tx;
+  at.y = ty;
+  n.style.transform = `translate(${tx / 10}px, ${ty / 10}px) translate(-50%, -50%)`;
 };

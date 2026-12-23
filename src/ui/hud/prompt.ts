@@ -19,6 +19,8 @@ export class Prompt {
   /** Half its width, measured only when something may have changed it: asking the page every frame is dear. */
   private half = 0;
   private stale = true;
+  /** How far it has been dimmed, in hundredths. */
+  private dim = 100;
 
   constructor() {
     const remeasure = (): void => {
@@ -42,7 +44,11 @@ export class Prompt {
       this.box.classList.toggle("on", want !== "");
       if (want) this.box.classList.toggle("hot", hot);
     }
-    this.box.style.opacity = fade < 1 && this.word ? fade.toFixed(2) : "";
+    // Gone, and faded out: there is nothing to put anywhere.
+    if (!this.word && this.age > 0.4) return null;
+    const dim = fade < 1 && this.word ? Math.round(fade * 100) : 100;
+    if (dim !== this.dim) this.box.style.opacity = dim < 100 ? String(dim / 100) : "";
+    this.dim = dim;
     if (this.stale) this.half = this.box.offsetWidth / 2;
     this.stale = false;
     const { half } = this;

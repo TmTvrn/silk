@@ -18,7 +18,7 @@
 .flourish { width: 180px; margin: 6px 0 10px; overflow: visible; fill: none; filter: drop-shadow(0 1px 2px #000); }
 
 /* ── And the last ones ── */
-#card.end { place-content: end center; gap: 0; padding-bottom: max(8vh, 40px); background: linear-gradient(transparent 40%, #04050885 62%, #040508c4); transition: opacity 1.4s ease-in-out; }
+#card.end { place-content: end center; gap: 0; padding-bottom: max(8vh, 40px); background: linear-gradient(transparent 30%, #04050894 47%, #040508b0 62%, #040508cc); transition: opacity 1.4s ease-in-out; }
 #card.end .big { font-size: clamp(38px, 7.6vh, 78px); line-height: 1.12; letter-spacing: 0.05em; margin-right: -0.05em; }
 #card.end .letters i { animation-duration: 1.1s; animation-delay: calc(0.9s + var(--n) * 55ms); }
 #card.end .line { font-size: clamp(20px, 3.2vh, 30px); margin-top: 0.35em; color: var(--pale); animation: arrive 1.2s 2.2s var(--out) backwards; }
