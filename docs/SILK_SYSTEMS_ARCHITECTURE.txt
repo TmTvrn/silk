@@ -1,40 +1,72 @@
 ===========================================================================
-  SILK // SYSTEMS ARCHITECTURE                                 Version 2.1
+  SILK // SYSTEMS ARCHITECTURE                                 Version 3.0
 ===========================================================================
 
 1. THE IDEA
 -----------
 One line, one verb. She holds your thread and climbs; clinging to a wall
-stretches it; letting go flings you along it. Every system hangs off that:
+stretches it; letting go sends you along it. Every system hangs off that, and
+so does the story: she will not let go of you, and at the end you are asked
+whether you will let go of her.
 
   - The thread is the charge meter (slack, taut, full) in colour and in pitch.
-  - Her three attacks are three answers to "do I let go now?"
+  - Eight floors, eight legs. Each floor is a landing (rest), a climb and a duel
+    (Sim.phase). The legs are the only progress bar there is.
+
+  CLIMB. She is out of sight above, so a release carries you up the shaft
+  (state "soar"). Your screen height is capped and the shaft takes the rest of
+  the speed. She aims for the gaps in the beams, so the line itself shows the
+  way; the skill is waiting until it is clear.
+        beam     fixed, with a gap of three columns or more
+        slide    the same on a runner, from wall to wall
+        cocoon   one of twenty-four siblings; touch to free, mends a strand
+
+  DUEL. Her attacks are four answers to "do I let go now?"
         spit   yes, first      (a taut hit while she aims staggers her;
                                 too late and you are wrapped and reeled in)
         drop   not here        (leap clear, then punish her at the bottom)
         yank   no              (hold on, and her own pull staggers her)
-  - What lives in the shaft asks the same question in smaller ways:
+        weave  yes, or wait    (she is open while she strings the shaft; after
+                                that there is one gap, or tear through at a cost)
+  Each floor has an opening deck and a second one from when the leg is half gone.
+
+  WHAT LIVES THERE asks the same question in smaller ways:
         brood    hangs on threads. A taut line cuts it.
         thorn    crawls down a wall and owns that stretch of it. Leap, or let go.
         lantern  a hold in mid-air. It sinks under you, so the line fills about
                  twice as fast; kick off a taut line and it bursts and mends a
-                 strand. From act two it is armoured down one side.
+                 strand. Higher up it is armoured down one side.
         slime    does not hurt, it holds. A shot that hits you wraps you, and
                  she reels you in until you wriggle free. A patch on a wall
-                 glues you there: letting go does nothing, your grip cannot
-                 slip, and the line stretches past full for the hardest hit in
-                 the game. Spikes and brood take the slime instead of a strand.
-  - Her eight legs are her health. When none are left she hangs from you,
-    and the last input of the game is to let go.
+                 glues you there: your grip cannot slip, and the line stretches
+                 past full. Spikes and brood take the slime, not a strand.
+
+  GROWING. A silkworm moults. Three landings shed a skin (larva.instar), and
+  each finds one more use for the two buttons:
+        1 teeth       hold a direction as you hit her; let go before her claws
+        2 thread      tap the same way twice in the air to cross to that wall
+        3 clear skin  hold a full line and it goes on filling, until it slips
+
+  ENDINGS. The last leg gone, she hangs from you. Take hold, then let go; or
+  hold on for KEEP seconds and never let go at all.
 
 Colour carries meaning and nothing else gets to use it (render/palette.ts):
 ink is her and the shaft, bone is silk, gold is an opening, red will hurt you.
 
 
+THE STORY (src/story.ts holds every word)
+  She was small once and somebody held her thread. Silk moths live about six
+  days and never come back from the light, so she stopped letting anyone go.
+  Two voices speak: hers, and the plain gold words that teach the game. For
+  seven floors they agree. At the top they do not.
+  What is in each doorway tells the rest without words.
+
+
 2. LAYOUT
 ---------
-  src/sim/       The whole fight. No DOM, no rendering, no wall clock.
-    tuning.ts      every number that shapes the feel
+  src/sim/       The whole game. No DOM, no rendering, no wall clock.
+    floors.ts      the eight floors, drawn as text, and the pace of each
+    tuning.ts      every other number that shapes the feel
     sim.ts         class Sim: step(dir), drain() -> events
     types.ts       state and event shapes
     bot.ts         scripted players of five skill levels
@@ -94,12 +126,14 @@ core as she loses legs.
 
 
 FAIRNESS IN THE SHAFT
-  - Nothing but her appears until she has lost a leg.
-  - Thorns on opposite walls are kept apart, so one wall is always open.
+  - Every climb can be done unhurt while freeing everyone on it. That is a test,
+    not a hope: scripts/routes.ts searches for the way.
   - She never starts a yank ("hold on") with a thorn about to reach you.
-  - Her landing shakes every thorn off the walls; her scream between acts
+  - Nothing of hers takes away the gap in her own web: until it has gone by she
+    only aims, which is an opening for you.
+  - Her landing shakes every thorn off the walls; her scream as a leg goes
     clears the shaft.
-  - Lanterns come more often when you are down to two strands.
+  - A fall costs the climb or the duel, never both, and never anyone you freed.
 
 
 6. SOUND
@@ -110,18 +144,21 @@ has its own warning: a rising hiss, an accelerating chitter, a groan. The
 finale is almost silent; the last note resolves to major.
 
 
-7. CHANGING THE BALANCE
------------------------
-Edit src/sim/tuning.ts (the pace of each act, creatures included, is in ACTS), then:
+7. CHANGING THE GAME
+--------------------
+Redraw a map or change a pace in src/sim/floors.ts, or a number in tuning.ts, then:
 
-  npm test               the rules still hold
-  npm run balance        win rate and length for each skill level
+  npm test                      the rules hold and every climb can be done
+  npm run balance               how each floor goes for five levels of skill
+  node scripts/routes.ts 4      the best way up floor 4, if there is one
+  node scripts/qa/strip.cjs     a film strip of any moment, for judging motion
 
 After touching a shader, also run npm run qa:capture: the type checker and the
 linter cannot see inside one, and a broken shader stops the game from starting.
 
-Healthy numbers: a masher wins under a quarter of fights, a novice around two
-thirds, a practised player nearly all, in roughly fifty to eighty seconds.
+Healthy numbers: a novice bot falls eight or so times over the whole hotel, a
+practised one twice, an expert hardly ever. Climbs take 15 to 30 seconds, duels
+15 to 40. The floors should get harder in order, more or less.
 
 
 8. DEPLOYMENT

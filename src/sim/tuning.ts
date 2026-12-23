@@ -171,11 +171,13 @@ export const SPAR = {
 } as const;
 /** Her web: the gap she leaves, how long before it can hurt, and what tearing it leaves of your speed. */
 export const WEB = { GAP: 6.4, SET: 0.3, TORN: 0.55, APART: 11 } as const;
+/** The lift: where it starts from, the furthest behind it ever is, and how it takes a knock. */
+export const LIFT = { FROM: -36, BEHIND: -22, EASE: 7, STALL: 1.5, REACH: 0.7 } as const;
 export const COCOON = { R: 1.45 } as const;
 
 /** Holding a direction as you hit her sinks your teeth in. */
 export const BITE = { EVERY: 0.3, SHUT: 1.2, OPEN: 1.8, TELL: 0.36, REACH: 1.9 } as const;
 /** Tapping the same way twice in the air throws a thread to that wall. */
-export const ZIP = { TAP: 0.28, SPEED: 62, JOLT: 0.35 } as const;
+export const ZIP = { TAP: 0.23, SPEED: 62, JOLT: 0.35 } as const;
 /** Finale: hold on this long and you never let go. */
 export const KEEP = 11;

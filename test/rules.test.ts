@@ -299,6 +299,20 @@ test("her web leaves a way through, and a hard fling tears it at a price", () =>
   assert.equal(through.all("hit")[0]?.damage, 1, "a full hit has become a slight one");
 });
 
+test("nothing of hers takes the gap in her web away from you", () => {
+  for (const floor of [6, 7]) {
+    for (let seed = 1; seed <= 10; seed++) {
+      const sim = new Sim(seed, { floor, duel: true });
+      const bot = new Bot(SKILLS.good, seed);
+      for (let i = 0; i < 120 * 50 && sim.floor === floor && sim.scene === "fight"; i++) {
+        sim.step(bot.decide(sim));
+        const near = sim.spars.some((n) => n.y > sim.larva.y);
+        for (const e of sim.drain()) if (near && e.k === "wind") assert.equal(e.attack, "spit", `floor ${floor}, seed ${seed}`);
+      }
+    }
+  }
+});
+
 test("half a leg gone, she changes her mind", () => {
   const f = awake(1);
   const leg = f.sim.leg;

@@ -18,6 +18,10 @@ export interface FloorStory {
   arrive: readonly string[];
   /** As she turns round to face you. */
   duel: string;
+  /** When the leg is half gone and she stops being patient. */
+  half: string;
+  /** As something starts up the shaft after you, on the floors where it does. */
+  lift?: string;
   /** As the leg goes. */
   leg: string;
   /** What to paint in the doorway behind the landing. */
@@ -30,48 +34,58 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   {
     arrive: ["The others slept the whole way up.", "You'll want to hold on to something."],
     duel: "Stay on the line, little one.",
+    half: "That's quite enough.",
     leg: "I had that one the longest.",
     door: "A reception desk with a brass bell, a wall of room keys, one hook empty. A guest book under a web."
   },
   {
     arrive: ["I change the sheets myself.", "Nobody has slept in them for years. That isn't the sheets' fault."],
     duel: "You're letting the draught in.",
+    half: "You'll tear something.",
     leg: "Six. Six is plenty.",
     door: "Linen shelves, all silk, folded to the ceiling. An ironing board. One small shape tucked into a drawer."
   },
   {
     arrive: ["Look at you. You've outgrown yourself.", "Are you eating? You look thin."],
     duel: "I keep lamps lit for the ones who can't sleep.",
+    half: "Finish what's on your plate.",
+    lift: "Mind the dumbwaiter.",
     leg: "You bit me.",
     door: "A kitchen laid for one. Mulberry leaves, long dry, under a silver dish cover."
   },
   {
     arrive: ["There used to be music on this floor.", "They danced until their wings came off. I swept up."],
     duel: "I never learned. Too many feet.",
+    half: "One, two, three. One, two, three.",
     leg: "Better. I could dance on four.",
     door: "A ballroom chandelier hung with wrapped shapes instead of glass. Discarded wings swept into a neat pile, and a broom."
   },
   {
     arrive: ["You've grown again. Slow down.", "The mulberry died the year they locked the doors. You hatched on it. I don't suppose you remember."],
     duel: "I do.",
+    half: "You were such a quiet egg.",
     leg: "I carried you all in on that one.",
     door: "A glasshouse with one dead mulberry tree, every twig tied up with silk to keep it standing."
   },
   {
     arrive: ["Quiet, now. They're sleeping.", "I count them every night."],
     duel: "Tonight I'm short.",
+    half: "You'll wake them.",
     leg: "Two. People manage on two.",
     door: "Twenty-five tiny cradles made of thread. One is turned over, and its blanket trails out of the door."
   },
   {
     arrive: ["You're going clear. I can see the wings in you.", "This is what I made of them. It never frayed. Not one of them ever frayed."],
     duel: "Do you know what's up there? I do. I've swept it up.",
+    half: "Do you know how long this takes?",
     leg: "Please stop.",
     door: "A loom the height of the room, and on it, half finished, a picture of a moth."
   },
   {
     arrive: ["Six days.", "That's how long wings last. I've counted that, too."],
     duel: "I could keep you for ever.",
+    half: "It's cold out there, little one.",
+    lift: "That's only the lift. It misses them.",
     leg: "Oh.",
     door: "The lift's winding wheel, stopped, and past it a crack of real daylight."
   }
@@ -92,6 +106,18 @@ export const LOST = [
   "I'll just mend this.",
   "Everyone wants to be held.",
   "You're only tiring yourself."
+] as const;
+
+/** When you let one of the others out and she notices. Not every time. */
+export const TAKEN = [
+  "Put that back.",
+  "That one was finished.",
+  "She had only just settled.",
+  "I'll have to start that one again.",
+  "You don't know which are friends.",
+  "Leave them. They like it.",
+  "That was a very good one.",
+  "Go on, then. See if I mind."
 ] as const;
 
 /** What a new skin is for, in the thread's voice. By instar. */

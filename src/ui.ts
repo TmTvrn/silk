@@ -21,6 +21,7 @@ const LESSON: Record<Hurt, string> = {
   reel: "Wrapped in slime, wriggle left and right before she winds you in.",
   thorn: "Red quills mean leave. Leap to the other wall, or let go.",
   spar: "Your line shows the way through the beams. Let go when it is clear.",
+  lift: "It never gets tired. Let go and climb.",
   brood: "A tight thread cuts her brood. Sweep it through them."
 };
 
