@@ -19,7 +19,7 @@ export function drawCage(s: ShapeBatch, y: number, glow: Rgb, swing: number, lev
   // What they had packed. It slides about.
   drawCase(s, -5.6, y - 9.05, 1.55, 1.5, swing * 0.05, true);
   drawCase(s, -5.4 + swing * 0.3, y - 7.5, 1.05, 0.72, swing * 0.12, false);
-  drawCase(s, 6.1 + swing * 0.2, y - 9.05, 1.2, 1.15, -swing * 0.06, true);
+  drawCase(s, 7.5 + swing * 0.2, y - 9.05, 1.2, 1.15, -swing * 0.06, true);
   s.limb(-3.2, y - 8.8, -3.2, y - 8.1, 0.62, 0.62, [0.12, 0.09, 0.085], 1, 0.2);
   s.limb(-3.75, y - 7.75, -2.65, y - 7.75, 0.16, 0.16, [0.15, 0.115, 0.105], 1, 0.2);
 

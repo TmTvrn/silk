@@ -34,7 +34,7 @@ export class LiftLife {
   private readonly heave: Spring = spring();
   private readonly lamp: Spring = spring();
   /** How far over the lever is. He does it in his sleep. */
-  private readonly lever: Spring = spring();
+  private readonly lever: Spring = spring(1);
 
   constructor(now: Senses) {
     this.now = now;
