@@ -13,21 +13,18 @@ export interface Moult {
   how: string;
 }
 
-/** Seconds a new skin's words are left up once you have gone. */
-const READ = 4;
+/** Seconds it takes to read what a new skin is for. However soon you leave, it is up for that long. */
+const READ = 3.2;
 
-/** The name of a floor, over its landing; and after it, what your new skin is for. */
+/** The name of a floor, over its landing; or, small, over what your new skin is for. */
 export class Sign {
   private readonly box = el("sign");
   private readonly mark = this.box.querySelector(".mark") as HTMLElement;
   private readonly lamps = this.box.querySelector(".lamps") as HTMLElement;
   private readonly big = this.box.querySelector(".big") as HTMLElement;
-  /** Seconds it still has to hang, the dark after it, and what it says next. */
+  /** Seconds it still has to hang, and has hung. */
   private left = 0;
-  private gap = 0;
-  private next: Moult | null = null;
-  /** You have left the landing. */
-  private away = false;
+  private hung = 0;
 
   /** Whether it has the foot of the shaft to itself. In a wide window it hangs in the room, and your place is still yours. */
   get up(): boolean {
@@ -36,26 +33,31 @@ export class Sign {
 
   clear(): void {
     this.box.classList.remove("on");
-    this.left = this.gap = 0;
-    this.next = null;
+    this.left = 0;
   }
 
   /** The lift arrives. */
   arrive(floor: number, moult: Moult | null): void {
+    if (moult) {
+      // At once, because it is worth more than where you are, and you may not stay.
+      this.hang("gold", cocoon(true));
+      fill(this.box, { over: floorName(floor), big: moult.name, line: moult.how });
+      spell(this.big, moult.name);
+      this.lamps.replaceChildren();
+      this.left = Infinity;
+      return;
+    }
     this.hang("", emblem(floor), floor);
     fill(this.box, { over: floor === 0 ? "Hotel Mori" : "", big: floorName(floor), line: "" });
     spell(this.big, floorName(floor));
     this.lamps.replaceChildren(strung(FLOORS.length, floor));
-    // With something to tell you about yourself, it does not dwell on where you are.
-    this.left = moult ? 1.7 : 2.9;
-    this.next = moult;
-    this.away = false;
+    this.left = 2.9;
   }
-  /** You have set off: the sign belongs to the landing. What your skin is for does not, and is left up long enough to read. */
+  /** You have set off: the sign belongs to the landing. */
   depart(): void {
-    if (this.away) return;
-    this.away = true;
-    if (this.left > 0) this.left = Math.min(this.left, this.box.classList.contains("gold") ? READ : 0.2);
+    if (this.left <= 0) return;
+    const gold = this.box.classList.contains("gold");
+    this.left = Math.min(this.left, Math.max(0.2, gold ? READ - this.hung : 0));
   }
   /** That is a floor done with. There is nothing to read: its lamp goes out, and its mark stays lit a moment. */
   done(floor: number): void {
@@ -63,22 +65,13 @@ export class Sign {
     fill(this.box, { over: "", big: "", line: "" });
     this.lamps.replaceChildren(strung(FLOORS.length, floor + 1));
     this.left = 2.2;
-    this.next = null;
   }
 
   update(dt: number): void {
-    if (this.left > 0 && (this.left -= dt) <= 0) {
-      this.box.classList.remove("on");
-      this.gap = this.next ? 0.35 : 0.7;
-    } else if (this.next && this.gap > 0 && (this.gap -= dt) <= 0) {
-      this.hang("gold", cocoon(true));
-      fill(this.box, { over: "", big: this.next.name, line: this.next.how });
-      spell(this.big, this.next.name);
-      this.lamps.replaceChildren();
-      // It stays for as long as you do, and a little longer.
-      this.left = this.away ? READ : Infinity;
-      this.next = null;
-    }
+    if (this.left <= 0) return;
+    this.hung += dt;
+    this.left -= dt;
+    if (this.left <= 0) this.box.classList.remove("on");
   }
 
   /** Taken down first, if it is up, so that everything on it arrives afresh. */
@@ -86,6 +79,7 @@ export class Sign {
     const { box } = this;
     box.classList.remove("on", "gold", "done");
     void box.offsetWidth;
+    this.hung = 0;
     if (kind) box.classList.add(kind);
     box.dataset.floor = String(floor);
     this.mark.replaceChildren(mark);

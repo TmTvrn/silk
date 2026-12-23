@@ -12,7 +12,7 @@ import { Scene } from "./render/scene.ts";
 import { Save } from "./save/save.ts";
 import { clamp } from "./shared/math.ts";
 import { FLOORS } from "./sim/floors.ts";
-import { el } from "./ui/dom.ts";
+import { el, node } from "./ui/dom.ts";
 
 /**
  * Reads the address, builds the game and sets it going.
@@ -39,7 +39,13 @@ async function start(): Promise<void> {
 
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
-    game.pause.stopped = true;
+    loop.stop();
+    game.lose();
+    // It usually comes back by itself, and at once. If not, somebody ought to say so.
+    setTimeout(() => {
+      el("sorry").replaceChildren(node("p", "", "Your browser stopped drawing the game."), reload());
+      document.body.classList.add("broken");
+    }, 1200);
   });
   canvas.addEventListener("webglcontextrestored", () => location.reload());
 
@@ -55,6 +61,12 @@ async function start(): Promise<void> {
   setTimeout(stock, 700);
   loop.start();
 }
+
+const reload = (): HTMLElement => {
+  const b = node("button", "", "load it again");
+  b.addEventListener("click", () => location.reload());
+  return b;
+};
 
 /** The hotel is painted once, at a size to suit the screen it starts on. */
 const paintQuality = (): number => clamp((Math.min(devicePixelRatio, 2) * Math.min(innerHeight, 1100)) / 900, 0.8, 1.35);

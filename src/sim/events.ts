@@ -50,6 +50,8 @@ export type SimEvent =
   | { type: "land"; x: number; y: number }
   | { type: "yank"; held: boolean }
   | { type: "bite" }
+  /** Hers are open, and will close on you in `time` seconds if you still have your teeth in. */
+  | { type: "claws"; time: number }
   | { type: "hurt"; by: Hurt; hp: number; x: number; y: number }
   | { type: "cut"; x: number; y: number; byLine: boolean }
   /** A thorn loses the wall. */

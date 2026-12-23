@@ -31,8 +31,10 @@ export class SoundEngine {
   suspend(): void {
     if (this.orchestra?.ctx.state === "running") void this.orchestra.ctx.suspend();
   }
+  /** An iPhone has a word of its own for what a call does to it, so anything but playing will do. It may refuse until the next press. */
   resume(): void {
-    if (this.orchestra?.ctx.state === "suspended") void this.orchestra.ctx.resume();
+    const ctx = this.orchestra?.ctx;
+    if (ctx && ctx.state !== "running" && ctx.state !== "closed") ctx.resume().catch(() => undefined);
   }
 
   setMuted(m: boolean): void {

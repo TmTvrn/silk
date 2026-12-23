@@ -28,9 +28,10 @@ export class Hud {
   private legs = 0;
 
   constructor(onMute: () => void, onMenu: () => void) {
-    this.mute.addEventListener("click", () => {
+    this.mute.addEventListener("click", (e) => {
       onMute();
-      this.mute.blur();
+      // A pointer leaves nothing behind; a key was there to begin with.
+      if (e.detail > 0) this.mute.blur();
     });
     el("open").addEventListener("click", onMenu);
     this.handle.addEventListener("click", onMenu);

@@ -13,18 +13,24 @@ export class Loop {
   private last = 0;
   /** Seconds not yet simulated. */
   private owed = 0;
+  private over = false;
 
   constructor(game: Game, resolution: Resolution) {
     this.game = game;
     this.resolution = resolution;
   }
 
+  /** For good: there is nothing left to draw on. */
+  stop(): void {
+    this.over = true;
+  }
   start(): void {
     this.last = performance.now();
     requestAnimationFrame(this.frame);
   }
 
   private readonly frame = (now: number): void => {
+    if (this.over) return;
     requestAnimationFrame(this.frame);
     const { game } = this;
     const real = (now - this.last) / 1000;

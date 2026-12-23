@@ -45,6 +45,8 @@ export function stepBite(sim: Sim, dir: Dir, dt: number): void {
     recover(sim, 0.5);
     return;
   }
+  const tell = w.modeLength - sim.clawTell;
+  if (w.modeTime > tell && w.modeTime - dt <= tell) sim.emit({ type: "claws", time: sim.clawTell });
   control.chewTime += dt;
   if (control.chewTime < BITE.CHEW_EVERY) return;
   control.chewTime = 0;

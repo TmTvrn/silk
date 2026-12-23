@@ -31,6 +31,11 @@ export const WEAVER_CUES: Cues = {
   bite(_e, { s }) {
     s.clip("bite", 0.5, { rate: 0.9 });
   },
+  claws(e, { s }) {
+    // Two edges drawn along each other, faster and faster, until they meet.
+    s.hiss("bandpass", 1300, 4200, 5, 0.05, 0.9, { attack: e.time * 0.9, wet: 0.2 });
+    for (let i = 0; i < 5; i++) s.hiss("bandpass", 2100 + i * 380, 1700, 6, 0.04, 0.8, { attack: 0.002, after: e.time * (1 - Math.pow(1 - i / 5, 1.6)), wet: 0.2 });
+  },
   weave(_e, { s }) {
     s.pluck(-1, 0.7, 5200, { wet: 0.7 });
     s.pluck(6, 0.5, 6200, { wet: 0.7, after: 0.02 });

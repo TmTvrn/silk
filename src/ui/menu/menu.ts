@@ -44,6 +44,8 @@ export class Menu {
   private readonly from = new Map<Page, string>();
   /** Credits that follow an ending lead to the title. */
   private ending = false;
+  /** What was pressed to get here, if it was with a key: whoever has no pointer is put back there. */
+  private opener: HTMLElement | null = null;
 
   constructor(host: MenuHost) {
     this.host = host;
@@ -72,6 +74,8 @@ export class Menu {
   }
 
   show(page: Page = "main"): void {
+    const at = document.activeElement;
+    this.opener = at instanceof HTMLElement && at.matches("button:focus-visible") ? at : null;
     this.from.clear();
     this.ending = false;
     this.box.classList.add("on");
@@ -86,10 +90,13 @@ export class Menu {
     this.show("credits");
     this.ending = true;
   }
-  close(): void {
+  /** `back` when it leads to where it was opened, and not somewhere else. */
+  close(back = false): void {
     this.box.classList.remove("on", "over");
     this.box.inert = true;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if (back) this.opener?.focus();
+    this.opener = null;
   }
 
   // ── Getting about ───────────────────────────────────────────────────────

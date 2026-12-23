@@ -245,6 +245,7 @@ test("teeth: hold on as you hit her, and let go before her claws", () => {
   const wise = bite(BITE.CLAW_TELL / 2);
   assert.ok(wise.all("chew").length >= 3, "each moment longer does more");
   assert.equal(wise.all("hurt").length, 0);
+  assert.equal(wise.all("claws").length, 1, "they are heard once, before they close");
   assert.equal(bite(-1).all("hurt")[0]?.by, "bite", "greed is raked off");
 
   const small = quiet(1);

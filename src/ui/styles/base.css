@@ -80,4 +80,5 @@ p, h1, h2 { margin: 0; font-weight: inherit; }
 
 #sorry { display: none; }
 .broken #sorry { position: fixed; inset: 0; display: grid; place-content: center; padding: var(--s7); text-align: center; }
+#sorry button { justify-self: center; min-height: var(--thumb); margin-top: var(--s5); padding: 0 var(--s5); color: var(--gold); }
 .broken > :not(#sorry) { display: none; }

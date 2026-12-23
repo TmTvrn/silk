@@ -187,6 +187,11 @@ export class Game {
       this.scene.update(this.sim, simDt || DT, simDt);
     });
   }
+  /** There is no picture any more, so there is nothing to hear either. What you had done is put down. */
+  lose(): void {
+    this.bankNow();
+    this.sound.setMuted(true);
+  }
   /** The picture stops, the music goes on behind a door. */
   playOn(): void {
     this.hear(true);
@@ -257,8 +262,8 @@ export class Game {
     this.input.clear();
     this.input.menu = true;
   }
-  private closeMenu(): void {
-    this.menu.close();
+  private closeMenu(back = false): void {
+    this.menu.close(back);
     this.input.clear();
     this.input.menu = false;
     this.pause.end();
@@ -271,7 +276,7 @@ export class Game {
       playing: () => !this.title,
       climb: () => progress.climb,
       ease: () => progress.climb.ease,
-      resume: () => this.closeMenu(),
+      resume: () => this.closeMenu(true),
       floor: (n) => {
         this.closeMenu();
         progress.goToFloor(n);
@@ -372,10 +377,11 @@ export class Game {
         this.sound.suspend();
       } else this.sound.resume();
     });
-    addEventListener("pagehide", () => {
-      if (this.title || this.sim.act === "won") return;
-      this.progress.bank(this.sim);
-      this.save.write();
-    });
+    addEventListener("pagehide", () => this.bankNow());
+  }
+  private bankNow(): void {
+    if (this.title || this.sim.act === "won") return;
+    this.progress.bank(this.sim);
+    this.save.write();
   }
 }

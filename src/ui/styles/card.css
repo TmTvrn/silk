@@ -19,10 +19,10 @@
 @keyframes breath { from { opacity: 0; filter: blur(5px); } }
 .flourish { width: 10rem; max-width: 100%; overflow: visible; fill: none; filter: drop-shadow(0 1px 2px #000); }
 
-/* Unless she came down on you, and is still there, in a corner. Then it is said in the other. */
+/* Unless she came down on you, and is still there, in a corner. Then it is said in the other, which is narrower, so it has more height. */
 @media not all and (min-aspect-ratio: 3/2) {
-  [data-she="left low"] #card:not(.end) { left: 36%; padding-left: 0; }
-  [data-she="right low"] #card:not(.end) { right: 36%; padding-right: 0; }
+  [data-she="left low"] #card:not(.end) { top: 38%; left: 36%; padding-left: 0; }
+  [data-she="right low"] #card:not(.end) { top: 38%; right: 36%; padding-right: 0; }
 }
 /* With a room to say it in, it is the one she is further from, and close to the wall so that it is still about the two of you. */
 @media (min-aspect-ratio: 3/2) {

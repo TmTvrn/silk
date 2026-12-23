@@ -76,6 +76,7 @@
 /* Where there is hardly room under you, its mark stands beside its name. */
 @media (max-width: 359px) {
   #sign.gold { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: var(--s3); }
+  #sign.gold .over { flex-basis: 100%; }
   #sign.gold .big { font-size: var(--t4); }
   #sign.gold .line { flex-basis: 100%; margin-top: var(--s2); font-size: var(--t2); }
   #sign.gold :is(.mark, .lamps) { margin: 0; }

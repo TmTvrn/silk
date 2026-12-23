@@ -42,6 +42,7 @@ const MOMENTS = {
   ways: page("begin"),
   landing: "s.go(5); s.live(1.5, 0);",
   skin: "s.go(2); s.live(2.2, 0);",
+  hurried: "s.go(1, 'duel'); s.sim.weaver.legHp[s.sim.targetLeg] = 1; s.play((g) => g.floor === 2, 20000); s.live(5.8, 1);",
   climb: "s.go(2, 'climb'); s.live(2, 0); s.run(40, 1);",
   duel: "s.go(3, 'duel'); s.live(3); s.play((g) => g.larva.state === 'cling', 2000); s.wait(0.4);",
   lost: "s.go(1, 'duel'); s.sim.larva.hp = 1; for (let i = 0; i < 6000 && s.sim.act !== 'lost'; i++) s.run(1, 1); s.wait(1.6);",
