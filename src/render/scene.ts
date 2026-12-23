@@ -506,6 +506,10 @@ export class Scene {
       s.limb(n.x0, n.y, n.x1, n.y, 0.3, 0.3, INK, 1, 0.3);
       for (let x = n.x0 + 0.4; x < n.x1; x += 0.7) for (const o of [-1, 1]) s.limb(x, n.y, x + 0.1, n.y + o * 0.75, 0.09, 0.01, RED, 1, 0.3, 0.3);
     }
+    if (sim.car) {
+      s.limb(-9.4, sim.car.y - 0.8, 9.4, sim.car.y - 0.8, 0.5, 0.5, INK, 1, 0.3);
+      for (let x = -9; x < 9.5; x += 0.9) s.limb(x, sim.car.y - 0.6, x + 0.1, sim.car.y + 0.5, 0.14, 0.01, RED, 1, 0.3, 0.4);
+    }
     for (const c of sim.cocoons) {
       s.line(c.x, c.y, c.x, c.y + 3, 0.03, 0.03, BONE, 0.6);
       s.limb(c.x, c.y + 0.4, c.x, c.y - 0.5, 0.4, 0.3, BONE, 0.6, 0.2, c.open ? 0 : 0.3, c.open ? 0.3 : 1);

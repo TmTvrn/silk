@@ -194,17 +194,21 @@ export class Bot {
 
     /** Would going that way sweep into a beam that is level with you by then? */
     const swept = (d: Dir): boolean => beams.some((n) => {
-      const dx = d > 0 ? n.x0 - l.x : l.x - n.x1;
-      if (dx + (n.x1 - n.x0) < 0) return false;
-      const then = n.y - sim.here.haul * Math.max(0, dx) / 22;
-      return then - l.y < 2.4 && n.y - l.y > -1.3;
+      const far = d > 0 ? n.x1 - l.x : l.x - n.x0;
+      const near = d > 0 ? n.x0 - l.x : l.x - n.x1;
+      if (far < 0 || n.y - l.y < -1.3) return false;
+      const sink = sim.here.haul / 24;
+      return n.y - sink * far - l.y < 2.6 && n.y - sink * Math.max(0, near) - l.y > -1.5;
     });
     if (l.state === "soar") return this.steer(l.x, l.vx, l.y, beams);
     if (l.state === "cling") {
       const side = l.side;
       const soon = Math.min(over(side * edge, 0), l.on ? 99 : above(side) + 1.5);
-      const ready = l.tension >= Math.max(LINE.TAUT, this.skill.greed) || (soon < 6 && l.tension > LINE.TAUT);
+      // The lift is coming: whatever you have will have to do.
+      const pressed = sim.car !== null && sim.car.y > l.y - 5.5 - this.skill.berth;
+      const ready = l.tension >= Math.max(LINE.TAUT, this.skill.greed) || ((soon < 6 || pressed) && l.tension > LINE.TAUT);
       if (ready && this.clear(sim, beams)) return 0;
+      if (pressed && (sim.car?.y ?? -99) > l.y - 3 && l.tension > LINE.TAUT) return 0;
       if (soon < 5.5 && (soon < 2.6 || !swept(-side as Dir))) return (this.want = -side as Dir);
       // A full line and no way through: cross over and look again.
       return l.over > LINE.HOLD * 0.62 && !swept(-side as Dir) ? ((this.want = -side as Dir), this.want) : side;

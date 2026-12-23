@@ -9,8 +9,10 @@ She holds your thread and climbs.
 
 ![Twelve moments from the fight, from title to dawn](docs/screens/fight.jpg)
 
-You are a silkworm on the end of a giant spider's line, being hauled up an abandoned lift shaft.
-Hold on to a wall and her own climb stretches the thread. Let go, and it takes you to her.
+You are a silkworm on the end of a giant spider's line, being hauled up the lift shaft of the Hotel Mori.
+Hold on to a wall and her own climb stretches the thread. Let go, and it takes you with it.
+
+Eight floors. Eight legs. Twenty-four others who never woke up. She says it is for your own good, and she means it.
 
 ---
 
@@ -19,33 +21,46 @@ Controls:
 ◀ ▶ - or A / D, or either half of the screen, or a gamepad
 
   - Hold a direction to swing out and cling to that wall. The thread tightens as she climbs.
-  - Let go to fling yourself at her. The tighter the thread, the harder you hit.
+  - Let go to be carried along it. The tighter the thread, the further you go and the harder you hit.
   - Press away from the wall to leap across.
 
-P - Pause, M - Sound
+The rest you grow into, one skin at a time. The game tells you when.
+
+Esc - Menu, M - Sound
 
 ---
 
-How the fight works:
+How it works:
 
-One line, one verb: *let go*. Each of her attacks asks whether this is the moment.
+One line, one verb: *let go*.
+
+Every floor has three parts.
+
+  - A landing. She hangs above you and talks. Nothing starts until you take hold of a wall.
+  - A climb. She is out of sight, so letting go carries you up the shaft along your own thread. She goes through the gaps
+    in the wreckage, so your line shows you the way. Wait until it is clear. Some of it moves.
+  - A duel. She turns round. Take the leg off, and she runs for the next floor.
+
+Each of her attacks asks whether this is the moment to let go.
 
   - She takes aim: let go first. Hit her mid-aim and she staggers.
   - The stone turns red: get out from under her, then punish her at the bottom.
   - Red runs down your thread: hold on. Her own pull unbalances her.
+  - Higher up, she weaves. Hit her while her back legs are busy, or find the gap she left.
 
-What lives in the shaft:
+What lives in the shaft asks, too.
 
   - Brood hang on threads. A tight line cuts them down.
   - Thorns crawl down the walls. Red quills mean leave: leap across, or let go.
   - Lanterns are something to hold in mid-air. They sink under you, so the thread fills fast. Kick off hard and one
     bursts and mends a strand. Mind the armoured side.
   - Slime holds you. If a shot wraps you, wriggle left and right before she reels you in. If a wall has you, the thread
-    stretches further than your grip ever could, so tearing loose hits hardest of all. Spikes will take the slime
-    instead of you.
+    stretches further than your grip ever could, so tearing loose hits hardest of all.
+  - The wrapped are the ones who came before you. Touch one to free it. It leaves you its thread, which mends a strand,
+    and it will be waiting outside.
 
-There is no health bar: she has eight legs,
-braced against the shaft, and you can see how many are left.
+If you fall you go on from the same landing, or from the duel if she beat you there. There is a gentler way to climb for
+anyone who wants one, and an unkind one for afterwards. There are two ways it can end.
 
 ---
 
@@ -63,9 +78,11 @@ My Stack:
 
 Custom Tooling:
 
-  - `npm test` checks the rules of the fight (Node 22.18 or newer).
+  - `npm test` checks the rules, and proves that every climb can be done without a scratch (Node 22.18 or newer).
 
-  - `npm run balance` has bots of five skill levels play hundreds of fights and reports how they went.
+  - `npm run balance` has bots of five skill levels play every floor and reports how it went.
+
+  - Floors are drawn as text in `src/sim/floors.ts`. What you see there is what you climb.
 
   - `npm run qa:capture` photographs the running game at set moments.
 

@@ -54,7 +54,7 @@ export type WeaverMode =
   | "kept";
 
 export type Attack = "spit" | "drop" | "yank" | "weave";
-export type Hurt = "drop" | "yank" | "reel" | "claws" | "brood" | "thorn" | "spar";
+export type Hurt = "drop" | "yank" | "reel" | "claws" | "brood" | "thorn" | "spar" | "lift";
 export type Scene = "sleep" | "fight" | "finale" | "won" | "lost";
 
 /** rest: a landing between floors. climb: the way up to her. duel: her. */
@@ -191,6 +191,17 @@ export interface Spar {
   y: number;
 }
 
+/** What comes up the shaft after you on some climbs: a car with wreckage on its roof. */
+export interface Lift {
+  /** Its roof. */
+  y: number;
+  /** Its own speed up the shaft. */
+  v: number;
+  /** Seconds before it goes on, after it has hit you. */
+  stall: number;
+  t: number;
+}
+
 /** Someone she has wrapped up. `id` is the same in every climb. */
 export interface Cocoon {
   id: number;
@@ -215,6 +226,8 @@ export type SimEvent =
   | { k: "sink"; x: number; y: number }
   | { k: "chew"; x: number; y: number; n: number }
   | { k: "zip"; x: number; y: number; side: Dir }
+  /** Something has started up the shaft below you, or has given up. */
+  | { k: "lift"; on: boolean }
   | { k: "cling"; x: number; y: number; side: Dir }
   | { k: "latch"; x: number; y: number; side: Dir }
   | { k: "taut" }
