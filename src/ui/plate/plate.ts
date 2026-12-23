@@ -4,6 +4,7 @@
  */
 import { clamp } from "../../shared/math.ts";
 import { node } from "../dom.ts";
+import { spiderling } from "../marks/creatures.ts";
 import { Dial } from "./dial.ts";
 import { paintPlate } from "./paintPlate.ts";
 import type { PlateShape } from "./shape.ts";
@@ -30,7 +31,7 @@ export class Plate {
     this.sheen.append(this.shine);
     const crest = node("header", "crest");
     crest.append(this.title, this.note);
-    this.el.append(node("i", "cord"), this.metal, this.sheen, this.dial.el, crest, this.page, this.silk.el);
+    this.el.append(node("i", "cord"), this.metal, this.sheen, this.dial.el, crest, this.page, this.silk.el, spiderling());
     box.append(this.el);
     this.el.addEventListener("focusin", (e) => {
       const item = e.target instanceof Element ? e.target.closest<HTMLElement>("button,a") : null;

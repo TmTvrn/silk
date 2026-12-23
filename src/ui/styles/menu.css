@@ -35,7 +35,7 @@
 #menu :is(button, a):focus { color: var(--gold); text-shadow: 0 -1px 0 #000c, 0 0 16px #ffbf7352; transition-duration: 0.06s; }
 #menu :is(button, a):active .name { transform: translateY(1.5px) scale(0.985); transition-duration: 0.03s; }
 #menu button:disabled { cursor: default; }
-#menu small { flex-basis: 100%; font-size: 15px; line-height: 1.3; letter-spacing: 0.03em; color: #b9ae9c; text-shadow: none; }
+#menu small { flex-basis: 100%; text-wrap: balance; font-size: 15px; line-height: 1.3; letter-spacing: 0.03em; color: #b9ae9c; text-shadow: none; }
 /* The way out is always in the same place. */
 #menu .page > .back { margin-top: auto; justify-content: center; padding-inline: 36px; }
 
