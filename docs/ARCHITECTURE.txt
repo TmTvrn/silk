@@ -95,6 +95,8 @@ Where to look first:
   render/hotel/shaft/     the walls, rails, rooms and landings they share
   render/hotel/paint/     the brushes
   render/props/           what lives in the shaft, a file each
+  render/tenants/         who lives in the walls: household.ts says who is on
+                          which floor; staff/, guests/ and the traveller/
   render/weaver/          posture, temper, spool, palps, line; legs/ is the climb
   render/larva/           body, face, husk, slime
   render/line/            the thread between you: rope, bow, title
@@ -102,7 +104,7 @@ Where to look first:
 
   audio/cues/             what each event sounds like
   audio/music/            the lullaby; floorStyles.ts is how each floor plays it
-  audio/sounds/           recordings, the bow on your line, the air
+  audio/sounds/           recordings, the bow on your line, the air, the walls
   audio/desk.ts           the mixing desk; instruments.ts is what is plugged in
   audio/voiceSynth.ts     says her lines, without words
 
@@ -157,6 +159,12 @@ where she is about to drop.
 Creatures are batches of capsules drawn in painter's order in one instanced
 call. The fragment shader finds the surface normal from the signed distance and
 lights it with the same lights as the walls. Nothing uses a mesh or an image.
+
+The people in the walls are the same capsules, drawn a storey at a time between
+the painted wall and the landings, and seen through the same air as the wall.
+They know nothing the Sim does not tell everyone, and the Sim does not know that
+they are there. A storey of them is made when it comes into view, always the
+same for the same floor, and forgotten when it goes.
 
 
 5. THE WEAVER
