@@ -115,12 +115,12 @@ float wing(vec2 q, float hind, float wet, float seed, float px, vec3 tint, out v
   float wave = 0.018 * sin(cell * 6.28318) + 0.012 * sin(tt * 9.0);
   alb = mix(tint, tint * vec3(0.9, 0.74, 0.56), smoothstep(0.25, 0.95, u) * 0.7);
   float band = exp(-pow((u - 0.7 + wave) / 0.022, 2.0)) * 0.75 + exp(-pow((u - 0.775 + wave) / 0.011, 2.0)) * 0.5 + exp(-pow((u - 0.36 - wave) / 0.02, 2.0)) * 0.45;
-  alb = mix(alb, vec3(0.3, 0.185, 0.115), band * 0.62);
+  alb = mix(alb, vec3(0.17, 0.1, 0.065), band * 0.75);
   float veins = 1.0 - smoothstep(0.0, 1.6 * px + 0.006, abs(fract(cell) - 0.5) * (lead - trail) / n * r);
   float fork = 1.0 - smoothstep(0.0, 1.4 * px + 0.004, abs(abs(fract(cell + 0.5) - 0.5) - (u - 0.55) * 0.5) * (lead - trail) / n * r);
-  alb = mix(alb, vec3(0.36, 0.24, 0.16), max(veins * 0.55, fork * step(0.55, u) * 0.4) * smoothstep(0.08, 0.3, u));
-  alb = mix(alb, vec3(0.34, 0.21, 0.13), smoothstep(0.075, 0.04, R - r) * 0.7);
-  alb = mix(alb, vec3(0.93, 0.86, 0.75), smoothstep(0.036, 0.02, R - r));
+  alb = mix(alb, vec3(0.2, 0.13, 0.085), max(veins * 0.55, fork * step(0.55, u) * 0.4) * smoothstep(0.08, 0.3, u));
+  alb = mix(alb, vec3(0.18, 0.11, 0.07), smoothstep(0.075, 0.04, R - r) * 0.7);
+  alb = mix(alb, vec3(0.72, 0.64, 0.54), smoothstep(0.036, 0.02, R - r));
   if (hind < 0.5) { // one small moon
     float m = length((q - vec2(0.44, 0.24)) * vec2(1.0, 1.35));
     alb = mix(alb, vec3(0.2, 0.11, 0.07), smoothstep(0.062, 0.05, m));
@@ -128,7 +128,7 @@ float wing(vec2 q, float hind, float wet, float seed, float px, vec3 tint, out v
   }
   // Fur creeps out along the wing from the shoulder.
   float hair = hash(vec2(floor(th * 46.0), 7.0));
-  alb = mix(alb, vec3(0.95, 0.89, 0.79), smoothstep(0.3 + 0.16 * hair, 0.1, u));
+  alb = mix(alb, tint * 1.2, smoothstep(0.3 + 0.16 * hair, 0.1, u));
   alb *= 0.94 + 0.12 * hash(floor(q * 90.0));
   tilt = vec2(-q.y, q.x) / max(r, 0.05) * fold * (0.13 + 0.55 * wet);
   return clamp(edge / px + 0.5, 0.0, 1.0);

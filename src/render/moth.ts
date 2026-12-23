@@ -2,12 +2,12 @@
  * What all of this was for: a silk moth. A heavy furred body that the wings can
  * hardly lift, so it falls a little on every upstroke and is thrown up on the down.
  */
-import { BONE, PALE, mix3 } from "./palette.ts";
+import { PALE, mix3 } from "./palette.ts";
 import type { Rgb, Shapes } from "./shapes.ts";
 
-const CREAM: Rgb = [0.86, 0.77, 0.63];
-const HEM: Rgb = [0.55, 0.42, 0.3];
-const FUR: Rgb = [0.93, 0.87, 0.77];
+const CREAM: Rgb = [0.68, 0.635, 0.575];
+const HEM: Rgb = [0.36, 0.27, 0.2];
+const FUR: Rgb = [0.78, 0.735, 0.67];
 
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
@@ -40,30 +40,31 @@ export function drawMoth(s: Shapes, x: number, y: number, scale: number, spread:
   for (const o of [-1, 1]) wing(o, true, 0.45);
   for (const o of [-1, 1]) wing(o, false, 0);
 
-  // The abdomen hangs, and swings behind the stroke.
-  const tail = Math.sin(beat - 1.1) * 0.07 * spread;
+  // The abdomen hangs, and swings behind the stroke. All fur: the rings only show as parting.
+  const tail = Math.sin(beat - 1.1) * 0.09 * spread;
+  const hair = (hx: number, hy: number, a: number, l: number, c: Rgb): void => {
+    s.limb(hx, hy, hx + Math.cos(a) * l, hy + Math.sin(a) * l, 0.062 * k, 0.012 * k, c, 0.1, 0, 0.2, alpha);
+  };
   for (let i = 6; i >= 0; i--) {
     const u = i / 6;
-    const cx = x + Math.sin(beat * 0.5 + u) * 0.02 * k;
-    const cy = by + (0.12 - u * 1.12 - tail * u) * k;
-    const r = (0.27 - 0.14 * u * u) * k;
-    s.ball(cx, cy, r, i % 2 ? mix3(FUR, HEM, 0.35) : FUR, 0.35, 0.02, 0.08, alpha);
-    for (const o of [-1, 1]) s.line(cx + o * r * 0.75, cy, cx + o * (r + 0.07 * k), cy - 0.09 * k, 0.035 * k, 0.012 * k, FUR, 0.8 * alpha);
+    const cx = x + Math.sin(beat - 0.6) * 0.05 * u * k;
+    const cy = by + (0.16 - u * 1.16 - tail * u) * k;
+    const r = (0.31 - 0.17 * u * u) * k;
+    s.ball(cx, cy, r, mix3(FUR, HEM, 0.12 + 0.12 * u), 0.1, 0, 0.14, alpha);
+    for (let h = -3; h <= 3; h++) hair(cx + h * r * 0.27, cy - r * 0.35, -1.57 + h * 0.24, (0.19 - 0.05 * u) * k, mix3(FUR, h % 2 ? CREAM : HEM, 0.3));
   }
   // A ruff you would want to put your face in.
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.399;
-    const r = Math.sqrt((i + 0.5) / 26) * 0.3 * k;
-    const tx = x + Math.cos(a) * r;
-    const ty = by + 0.4 * k + Math.sin(a) * r * 0.95;
-    const l = 0.17 * k;
-    const c = mix3(FUR, i % 3 ? CREAM : PALE, 0.5);
-    s.limb(tx, ty, tx + Math.cos(a) * l * 0.75, ty + Math.sin(a) * l * 0.6 - l * 0.3, 0.12 * k, 0.03 * k, c, 0.35, 0, 0.1, alpha);
+  for (let i = 0; i < 44; i++) {
+    const u = 1 - (i + 0.5) / 44;
+    const a = i * 2.399 + Math.sin(beat - 0.9) * 0.06;
+    const r = Math.sqrt(u) * 0.36 * k;
+    hair(x + Math.cos(a) * r, by + 0.38 * k + Math.sin(a) * r * 0.9, a - 0.25 * Math.cos(a), (0.13 + 0.12 * u) * k, mix3(FUR, i % 3 ? CREAM : PALE, 0.35));
   }
-  const hy = by + 0.84 * k;
-  s.ball(x, hy, 0.23 * k, mix3(FUR, CREAM, 0.3), 0.4, 0.05, 0.1, alpha);
+  const hy = by + 0.76 * k;
+  s.ball(x, hy, 0.2 * k, mix3(FUR, CREAM, 0.5), 0.1, 0, 0.14, alpha);
+  for (let h = -3; h <= 3; h++) hair(x + h * 0.05 * k, hy + 0.12 * k, 1.57 - h * 0.32, 0.17 * k, FUR);
   for (const o of [-1, 1]) {
-    s.ball(x + o * 0.155 * k, hy + 0.02 * k, 0.088 * k, [0.02, 0.015, 0.02], 0.2, 0.9, 0, alpha);
+    s.ball(x + o * 0.17 * k, hy - 0.01 * k, 0.075 * k, [0.02, 0.015, 0.02], 0.2, 0.9, 0, alpha);
     // Antennae like two ferns.
     let px = x + o * 0.07 * k;
     let py = hy + 0.17 * k;
@@ -72,12 +73,12 @@ export function drawMoth(s: Shapes, x: number, y: number, scale: number, spread:
       const u = i / 9;
       const qx = x + o * (0.07 + 0.78 * Math.pow(u, 0.85) * lerp(0.55, 1, spread)) * k;
       const qy = hy + (0.17 + 0.62 * u - 0.34 * u * u + quiver * u) * k;
-      s.line(px, py, qx, qy, 0.026 * k, 0.018 * k, mix3(BONE, HEM, 0.4), alpha);
+      s.line(px, py, qx, qy, 0.032 * k, 0.022 * k, mix3(CREAM, HEM, 0.8), alpha);
       const d = Math.hypot(qx - px, qy - py) || 1;
       const ux = (qx - px) / d;
       const uy = (qy - py) / d;
       const l = 0.25 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.92 + 0.12) * k * lerp(0.4, 1, spread);
-      for (const e of [-1, 1]) s.line(qx, qy, qx + (ux * 0.55 - uy * e) * l, qy + (uy * 0.55 + ux * e) * l, 0.017 * k, 0.006 * k, mix3(BONE, HEM, 0.25), 0.9 * alpha);
+      for (const e of [-1, 1]) s.line(qx, qy, qx + (ux * 0.55 - uy * e) * l, qy + (uy * 0.55 + ux * e) * l, 0.024 * k, 0.01 * k, mix3(CREAM, HEM, 0.55), 0.9 * alpha);
       px = qx;
       py = qy;
     }

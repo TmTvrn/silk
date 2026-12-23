@@ -243,11 +243,11 @@ export class LarvaRig {
         s.x += (dx / d) * 0.012 * i + (-dy / d) * whip;
         s.y += (dy / d) * 0.012 * i + (dx / d) * whip;
       } else if (!fast) {
-        s.x += Math.sin(this.t * 4.2 - i * 0.8) * 0.0016 * i;
+        s.x += Math.sin(this.t * 2.4 - i * 0.7) * 0.0004 * i;
         // Curling its tail up, for something to do.
         if (this.idle > 0 && i > 3) {
-          s.x += this.side * 0.014 * (i - 3) * Math.sin(this.idle * 2.8);
-          s.y += 0.011 * (i - 3) * Math.sin(this.idle * 2.8);
+          s.x += this.side * 0.0013 * (i - 3) * Math.sin(this.idle * 2.8);
+          s.y += 0.0014 * (i - 3) * Math.sin(this.idle * 2.8);
         }
         if (l.moult > 0) s.x += Math.sin(this.t * 38 + i * 1.4) * 0.009 * (1.2 - this.shed(sim));
       }
@@ -325,7 +325,7 @@ export class LarvaRig {
     const flick = ghost ? 0.72 + 0.28 * Math.sin(time * 38) : 1;
     const strain = l.state === "cling" ? clamp(l.extra / SLIME.EXTRA, 0, 1) : 0;
     const charge = l.state === "cling" ? Math.max(0, (l.tension - 0.45) / 0.55) : l.state === "fling" || l.state === "soar" ? l.power : 0;
-    const clear = clamp(this.instar - 2, 0, 1) * (this.husk && this.shed(sim) < 1 ? this.shed(sim) : 1);
+    const clear = clamp(this.instar - 2, 0, 1) * (1 - ease(this.dark * 1.6)) * (this.husk && this.shed(sim) < 1 ? this.shed(sim) : 1);
     const u = this.shed(sim);
     /** Fresh out of a skin: damp, and a little too big for yourself. */
     const damp = l.moult > 0 && u > OPENS ? 1 - u * 0.6 : 0;
@@ -345,8 +345,8 @@ export class LarvaRig {
       const a = this.seg[i] as P;
       s.shade(a.x, a.y, this.radius(i) + 0.3, 0.5, [0.006, 0.008, 0.012]);
     }
-    if (clear > 0.02) this.drawInside(s, time, clear, strain);
-    const skin = 1 - clear * 0.42;
+    if (clear > 0.02) this.drawInside(s, clear, strain);
+    const skin = 1 - clear * 0.56;
     for (let i = N - 1; i >= 0; i--) {
       const a = this.seg[i] as P;
       const b = this.seg[Math.min(N - 1, i + 1)] as P;
@@ -356,6 +356,7 @@ export class LarvaRig {
       const c: Rgb = ring < 1 ? mix3(body, [0.6, 0.5, 0.42], 0.22) : body;
       s.limb(a.x, a.y, a.x + (b.x - a.x) * 0.3, a.y + (b.y - a.y) * 0.3, r, r * 0.95, c, 0.4 + clear * 0.7, 0.05 + damp * 1.1 + clear * 0.5, lift, skin);
     }
+    if (clear > 0.02) this.drawBuds(s, time, clear);
     this.drawMarks(s, time, charge, strain, clear);
     if (l.moult > 0 && u < OPENS + 0.12) this.drawSplit(s, u);
     this.drawHusk(s, u);
@@ -363,28 +364,27 @@ export class LarvaRig {
     this.drawFace(s, sim, time);
   }
 
-  /** The wings, folded small, and what light does to somebody you can see through. */
-  private drawInside(s: Shapes, time: number, k: number, strain: number): void {
+  /** What light does to somebody you can see through. */
+  private drawInside(s: Shapes, k: number, strain: number): void {
     for (let i = 1; i < N - 1; i++) {
       const a = this.seg[i] as P;
       s.ball(a.x, a.y, this.radius(i) * 0.8, [0.5, 0.24, 0.1], 0, 0, (0.55 + strain * 1.2) * k, k);
     }
+  }
+
+  private drawBuds(s: Shapes, time: number, k: number): void {
+    // Laid along the back, small as buds: the same wings the moth will have.
+    const a = this.seg[1] as P;
+    const b = this.seg[5] as P;
+    const m = this.seg[3] as P;
+    const [nx, ny] = this.across(3);
+    const breathe = 0.94 + 0.05 * Math.sin(time * 1.6);
     for (const o of [-1, 1]) {
-      // Three pleats to a wing.
-      for (let v = 0; v < 3; v++) {
-        let px = 0;
-        let py = 0;
-        for (let i = 1; i < N - 1; i++) {
-          const a = this.seg[i] as P;
-          const [nx, ny] = this.across(i);
-          const w = Math.sin(((i - 0.6) / (N - 2)) * Math.PI) * this.radius(i) * (0.16 + v * 0.24) * o;
-          const x = a.x + nx * w;
-          const y = a.y + ny * w;
-          if (i > 1) s.line(px, py, x, y, 0.045, 0.045, mix3(BONE, PALE, 0.5), k * (0.75 + 0.2 * Math.sin(time * 1.7 + v)), 0.3);
-          px = x;
-          py = y;
-        }
-      }
+      const w = this.radius(3) * 0.92 * breathe * o;
+      // Rooted at the shoulder, bent with the body.
+      const rx = a.x + (m.x - (a.x + b.x) / 2) * 0.3 + nx * w * 0.12;
+      const ry = a.y + (m.y - (a.y + b.y) / 2) * 0.3 + ny * w * 0.12;
+      s.wing(rx, ry, (b.x - a.x) * 1.15, (b.y - a.y) * 1.15, nx * w, ny * w, false, 0.12, 0, 2.1, mix3(BONE, PALE, 0.8), 0.5 * k);
     }
   }
 
@@ -409,7 +409,7 @@ export class LarvaRig {
       for (let i = 1; i < N - 1; i++) {
         const a = this.seg[i] as P;
         const [nx, ny] = this.across(i);
-        const w = this.radius(i) * (0.34 + 0.12 * (i % 2 ? 1 : -1)) * o;
+        const w = this.radius(i) * (0.36 + 0.09 * Math.sin(i * 1.9)) * o;
         const x = a.x + nx * w;
         const y = a.y + ny * w;
         const glint = Math.pow(Math.max(0, Math.sin(time * 2.2 - i * 0.8 + o * 0.6)), 6);
@@ -434,8 +434,8 @@ export class LarvaRig {
     }
     const fd = Math.hypot(fx, fy) || 1;
     const g = this.glance;
-    fx = fx / fd + g * 1.1;
-    fy = fy / fd - Math.abs(g) * 0.9;
+    fx = fx / fd + g * 0.6;
+    fy = fy / fd - Math.abs(g) * 0.1;
     const f2 = Math.hypot(fx, fy) || 1;
     fx /= f2;
     fy /= f2;
