@@ -23,7 +23,23 @@ export function item(menu: Menu, id: string, label: string, act: () => void, not
   });
   return b;
 }
-export const leave = (menu: Menu): HTMLButtonElement => item(menu, "back", "back", () => menu.back(), "", "back");
+/** The way back. It is the last thing on its page, in the same place on all of them, and it never scrolls away. */
+export const leave = (menu: Menu, label = "back"): HTMLButtonElement => item(menu, "back", label, () => menu.back(), "", "back");
+
+/** Everything on a page but the way back. This is what moves when there is more of it than there is plate. */
+export function list(...inside: readonly Node[]): HTMLElement {
+  const n = node("div", "list");
+  n.append(...inside);
+  return n;
+}
+/** Things of one kind, close together. The name of the kind is only for ears: to the eye it is the room round them. */
+export function group(kind: string, ...inside: readonly Node[]): HTMLElement {
+  const n = node("div", "group");
+  n.setAttribute("role", "group");
+  n.setAttribute("aria-label", kind);
+  n.append(...inside);
+  return n;
+}
 
 /** Something from 0 to `LOUD`: a thread, and how tight it is. */
 export function level(menu: Menu, id: string, label: string, get: () => number, set: (v: number) => void): HTMLElement {

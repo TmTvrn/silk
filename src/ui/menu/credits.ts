@@ -30,6 +30,7 @@ export function credits(to: HTMLElement, menu: Menu): void {
   const drift = node("div", "drift");
   const long = 16 + roll.children.length * 1.6;
   drift.style.setProperty("--long", `${long}s`);
+  menu.plate.head("credits", "", 0, -1);
   menu.plate.sweep(long);
   drift.append(roll);
 
@@ -39,8 +40,10 @@ export function credits(to: HTMLElement, menu: Menu): void {
   const source = link("source", "source text", "./silk_source_code.txt");
   source.download = "silk_source_code.txt";
   const row = node("div", "links");
-  row.append(leave(menu), github, source);
-  to.append(drift, row);
+  row.append(github, source);
+  const out = leave(menu);
+  out.dataset.first = "";
+  to.append(drift, row, out);
 }
 
 function link(id: string, label: string, href: string): HTMLAnchorElement {

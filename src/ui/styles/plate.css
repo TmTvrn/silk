@@ -11,9 +11,11 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 
 /* Let down on her thread, a hair too far; and hauled up again. */
 #menu .plate {
+  /* One of the plate's own pixels: what is drawn on it is counted in these, and what is written on it is not. */
+  --u: calc(var(--k, 1) * 1px);
   position: relative; isolation: isolate; display: grid; width: var(--w); height: var(--h);
-  grid-template: calc(var(--cy) + 76px) minmax(0, 1fr) / minmax(0, 1fr);
-  padding: 0 calc(var(--rim) + 7px) calc(var(--rim) + 38px);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  padding: calc(var(--cy) + var(--u) * 21) calc(var(--rim) + var(--u) * 7) calc(var(--rim) + var(--u) * 36);
   transform-origin: 50% -60vh; transform: translateY(-5vh); transition: transform 0.18s ease-in;
 }
 #menu.on .plate { transform: none; animation: let-down 0.5s; }
@@ -23,15 +25,16 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
   72% { transform: translateY(-2.5px) rotate(-0.09deg); animation-timing-function: ease-in-out; }
 }
 #menu .cord {
-  position: absolute; left: calc(var(--cx) - 1.5px); bottom: calc(100% - 5px); width: 3px; height: 60vh; border-radius: 2px;
-  background: repeating-linear-gradient(160deg, #f2e7d3 0 2px, #9f9381 2.6px 4px); box-shadow: 1px 0 1px #0009, 0 0 9px #eadfcd38;
+  position: absolute; left: calc(var(--cx) - var(--u) * 1.5); bottom: calc(100% - var(--u) * 5); width: calc(var(--u) * 3); height: 60vh; border-radius: 2px;
+  background: repeating-linear-gradient(160deg, #f2e7d3 0 calc(var(--u) * 2), #9f9381 calc(var(--u) * 2.6) calc(var(--u) * 4)); box-shadow: 1px 0 1px #0009, 0 0 9px #eadfcd38;
 }
 #menu .cord::after {
-  content: ""; position: absolute; left: -3px; bottom: -4px; width: 9px; height: 8px; border-radius: 50%;
+  content: ""; position: absolute; left: calc(var(--u) * -3); bottom: calc(var(--u) * -4); width: calc(var(--u) * 9); height: calc(var(--u) * 8); border-radius: 50%;
   background: radial-gradient(circle at 40% 30%, #fff6e6, #a89a85 70%); box-shadow: 0 2px 3px #000c;
 }
 #menu :is(.metal, .sheen, .dial, .silk) { position: absolute; z-index: -1; top: 0; left: 0; width: 100%; pointer-events: none; }
-#menu :is(.metal, .sheen, .silk) { height: 100%; }
+#menu :is(.metal, .silk) { height: 100%; }
+#menu .sheen { width: calc(var(--w) / var(--k)); height: calc(var(--h) / var(--k)); transform: scale(var(--k)); transform-origin: 0 0; }
 #menu .metal { filter: drop-shadow(0 18px 26px #000c) drop-shadow(0 3px 5px #000a); }
 /* A light goes down the brass as you do. */
 #menu .sheen { mix-blend-mode: screen; }
@@ -55,9 +58,15 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 .dial .lit .glass { fill: #ffdba8; transition-duration: 0.12s; }
 .dial .lit .halo { opacity: 1; transition-duration: 0.12s; }
 
-#menu .crest { grid-area: 1 / 1; align-self: end; text-align: center; padding-bottom: 10px; }
-#menu h2 { font-size: 25px; line-height: 1.2; letter-spacing: 0.14em; margin-right: -0.14em; padding-top: 3px; text-shadow: 0 -1px 0 #000c, 0 1px 0 #ffffff14; }
-#menu .crest .note { padding: 0; }
+/* The name is as far under the dial on every page. Whatever else there is goes under the name. */
+#menu .crest { grid-area: 1 / 1; text-align: center; }
+#menu h2 { font-size: var(--t5); line-height: 1.2; letter-spacing: 0.12em; margin-right: -0.12em; text-wrap: balance; color: var(--pale); text-shadow: 0 -1px 0 #000c, 0 1px 0 #ffffff14; }
+/* Whose key this is. It closes what is said about where you are, and the list begins after it. */
+#menu .mark { display: flex; justify-content: center; align-items: center; gap: var(--s4); margin-top: var(--s4); color: var(--brass); }
+#menu .mark::before, #menu .mark::after { content: ""; width: 4rem; height: 1px; background: linear-gradient(90deg, transparent, currentColor); opacity: 0.6; }
+#menu .mark::after { transform: scaleX(-1); }
+#menu .mark .emblem { width: 1.75rem; height: 1.75rem; }
+#menu .mark .cut { stroke: #d6c8a8; }
 
 /* ── Her thread ── */
 #menu .silk { overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -68,7 +77,7 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 .silk .lit { stroke: #ffd49a; stroke-width: 1.8; }
 
 /* Now and then one of the staff goes along the foot of it, stops because you are there, and thinks better of it. */
-#menu .staff { position: absolute; left: 0; bottom: calc(var(--rim) - 3px); width: 17px; height: 10.4px; overflow: visible; pointer-events: none; opacity: 0; filter: drop-shadow(0 1px 1px #000a); }
+#menu .staff { position: absolute; left: 0; bottom: calc(var(--rim) - var(--u) * 3); width: calc(var(--u) * 17); height: calc(var(--u) * 10.4); overflow: visible; pointer-events: none; opacity: 0; filter: drop-shadow(0 1px 1px #000a); }
 .staff { fill: #0a0b0d; stroke: #7d705a; stroke-width: 0.5; }
 .staff .legs { fill: none; stroke: #4f4738; stroke-width: 0.8; stroke-linecap: round; stroke-linejoin: round; }
 .staff .eye { fill: #efe6d2; stroke: none; }
@@ -76,21 +85,26 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 #menu.on .staff .legs { animation: scuttle 0.13s steps(2, jump-none) infinite alternate; transform-origin: 50% 60%; }
 @keyframes scuttle { from { transform: skewX(-7deg); } to { transform: skewX(7deg); } }
 @keyframes errand {
-  0% { opacity: 0; transform: translateX(26px); }
-  0.8% { opacity: 1; transform: translateX(34px); }
+  0% { opacity: 0; transform: translateX(calc(var(--u) * 26)); }
+  0.8% { opacity: 1; transform: translateX(calc(var(--u) * 34)); }
   4% { transform: translateX(calc(var(--w) * 0.36)); animation-timing-function: steps(1, end); }
   7.5% { transform: translateX(calc(var(--w) * 0.36)) scaleX(-1); animation-timing-function: steps(1, end); }
   9% { transform: translateX(calc(var(--w) * 0.36)); }
   9.8% { transform: translateX(calc(var(--w) * 0.43)); animation-timing-function: steps(1, end); }
   12% { transform: translateX(calc(var(--w) * 0.43)); }
-  16% { opacity: 1; transform: translateX(calc(var(--w) - 52px)); }
-  16.8%, 100% { opacity: 0; transform: translateX(calc(var(--w) - 44px)); }
+  16% { opacity: 1; transform: translateX(calc(var(--w) - var(--u) * 52)); }
+  16.8%, 100% { opacity: 0; transform: translateX(calc(var(--w) - var(--u) * 44)); }
 }
 
 /* On its side, the dial stands beside the list. */
-#menu .wide { --side: calc(var(--gutter) - var(--rim) - 21px); grid-template: minmax(0, 1fr) / var(--side) minmax(0, 1fr); padding-block: calc(var(--rim) + 9px); }
-#menu .wide .crest { align-self: start; margin-top: calc(var(--cy) - var(--rim) + 3px); padding: 0; }
-#menu .wide h2 { font-size: 21px; letter-spacing: 0.1em; margin-right: -0.1em; }
+#menu .lying {
+  --side: calc(var(--gutter) - var(--rim) - var(--u) * 21);
+  grid-template: minmax(0, 1fr) / var(--side) minmax(0, 1fr); padding-block: calc(var(--rim) + var(--u) * 9);
+}
+#menu .lying .crest { padding-top: calc(var(--cy) - var(--rim) + var(--u) * 12); }
+@media (max-height: 479px), (max-width: 359px) {
+  #menu h2 { font-size: var(--t4); letter-spacing: 0.1em; margin-right: -0.1em; }
+}
 
 @media (forced-colors: active) {
   #menu :is(button, a):focus { outline: 2px solid Highlight; }

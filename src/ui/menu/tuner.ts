@@ -3,8 +3,9 @@ import { path, svg } from "../marks/svg.ts";
 import { calm } from "../motion.ts";
 import { Spring } from "../spring.ts";
 
-const [W, H] = [112, 34];
-const [LEFT, RIGHT, TOP] = [6, 99, 10];
+/** The peg stands where the knob of a switch would, and level with the word. What hangs from it hangs out of the drawing. */
+const [W, H] = [112, 20];
+const [LEFT, RIGHT, TOP] = [6, 99.5, 10];
 /** How far it hangs when nobody has tightened it. */
 const SLACK = 15;
 
