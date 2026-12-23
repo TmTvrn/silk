@@ -112,6 +112,8 @@ export class Scene implements Cast {
     camera.update(sim, streaks.rush, dt);
     this.thread.update(sim, weaver.mouthHand, this.larva.hold, dt, simDt);
     this.tenants.update(sim, this.hotel.stretches(sim), camera.view, camera.reduced, dt);
+    const met = this.tenants.greeting();
+    if (met) this.larva.greet(met.x, met.y);
   }
 
   render(sim: Sim): void {
