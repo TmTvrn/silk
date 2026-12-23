@@ -21,9 +21,13 @@ import { Hotel } from "./hotel/hotel.ts";
 import { LarvaRig } from "./larva/larvaRig.ts";
 import { Lighting } from "./lighting.ts";
 import { Thread } from "./line/thread.ts";
-import { drawBarriers, drawLift } from "./props/barriers.ts";
-import { drawAim, drawBolts } from "./props/bolts.ts";
-import { drawBrood, drawCocoon, drawLantern, drawSlimePatch, drawThorns } from "./props/creatures.ts";
+import { drawBarriers } from "./props/barriers.ts";
+import { drawBrood } from "./props/brood.ts";
+import { drawCocoon } from "./props/cocoon.ts";
+import { drawLantern } from "./props/lantern.ts";
+import { drawLift } from "./props/lift.ts";
+import { drawAim, drawBolts, drawSlimePatch } from "./props/slime.ts";
+import { drawThorns } from "./props/thorns.ts";
 import { WeaverRig } from "./weaver/weaverRig.ts";
 
 /**

@@ -1,7 +1,8 @@
-/** What she spits, and the ring that says where. */
-import { clamp01 } from "../../shared/math.ts";
+/** What she spits, the ring that says where, and what it leaves on the brick. */
+import { clamp01, vary } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
-import type { Bolt } from "../../sim/types.ts";
+import { ARENA } from "../../sim/tuning.ts";
+import type { Bolt, SlimePatch } from "../../sim/types.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, RED, WET } from "../palette.ts";
 
@@ -40,4 +41,10 @@ export function drawBolts(s: ShapeBatch, bolts: readonly Bolt[], t: number): voi
     s.limb(mx, my, b.x - ux * back + uy * wag, b.y - uy * back - ux * wag, 0.25, 0.05, WET, 0.7, 1.3, 0.25);
     s.limb(b.x, b.y, mx, my, 0.43, 0.27, WET, 0.7, 1.4, 0.35);
   }
+}
+
+/** Slime on brick: soaked into the wall and slowly running down it. */
+export function drawSlimePatch(s: ShapeBatch, p: SlimePatch): void {
+  s.shade(p.side * ARENA.HALF_WIDTH, p.y - 0.2, 1.7, 0.4);
+  s.slime(p.side * ARENA.HALF_WIDTH, p.y, -p.side, vary(p.id, 1) * 40, p.age, Math.min(1, p.age * 6), WET);
 }

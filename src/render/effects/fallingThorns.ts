@@ -1,7 +1,7 @@
 import { retain } from "../../shared/lists.ts";
 import type { Dir } from "../../sim/types.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { drawThorn } from "../props/creatures.ts";
+import { drawThorn } from "../props/thorns.ts";
 
 interface Faller {
   x: number;
