@@ -27,7 +27,7 @@ export const MOODS = {
     lamps: 0.12, rays: 1.5, exposure: 0.95
   }),
   dawn: mood({
-    moon: [1.7, 1.32, 0.92], ambient: [0.13, 0.17, 0.25], fog: [0.46, 0.47, 0.46], low: [0.36, 0.25, 0.2], warm: [1.0, 0.8, 0.6],
+    moon: [1.62, 1.42, 1.14], ambient: [0.13, 0.22, 0.44], fog: [0.1, 0.36, 0.78], low: [1.3, 0.68, 0.4], warm: [1.0, 0.8, 0.6],
     lamps: 0.2, rays: 1.9, exposure: 1.05
   }),
   kept: mood({
