@@ -1,5 +1,6 @@
 /** Loaded only with ?qa: lets scripts step the real game, or watch a bot play it live. */
-import { BOT_SKILLS, Bot } from "../bot/bot.ts";
+import { Bot } from "../bot/bot.ts";
+import { BOT_SKILLS } from "../bot/skills.ts";
 import type { Sim } from "../sim/sim.ts";
 import type { Dir, Phase } from "../sim/types.ts";
 import type { Game } from "./game.ts";

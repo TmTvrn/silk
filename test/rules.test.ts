@@ -1,7 +1,8 @@
 /** The rules of a duel, stated as tests. Run with `npm test` (Node 22.18 or newer). */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Bot, BOT_SKILLS } from "../src/bot/bot.ts";
+import { Bot } from "../src/bot/bot.ts";
+import { BOT_SKILLS } from "../src/bot/skills.ts";
 import { Sim } from "../src/sim/sim.ts";
 import { BITE, LINE, SLIME, WEB } from "../src/sim/tuning.ts";
 import type { SimEvent } from "../src/sim/events.ts";

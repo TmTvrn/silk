@@ -3,7 +3,8 @@
  *   node scripts/balance.ts [tries per floor and skill] [skill]        (Node 22.18 or newer)
  * Every try starts at the landing, as a player does after losing.
  */
-import { Bot, BOT_SKILLS } from "../src/bot/bot.ts";
+import { Bot } from "../src/bot/bot.ts";
+import { BOT_SKILLS } from "../src/bot/skills.ts";
 import { FLOORS } from "../src/sim/floors.ts";
 import { Sim } from "../src/sim/sim.ts";
 

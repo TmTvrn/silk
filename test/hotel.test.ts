@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { route } from "../scripts/routes.ts";
-import { Bot, BOT_SKILLS } from "../src/bot/bot.ts";
+import { Bot } from "../src/bot/bot.ts";
+import { BOT_SKILLS } from "../src/bot/skills.ts";
 import { COLUMNS, FLOORS, MOULT_FLOORS, COCOONS_PER_FLOOR, STRANDS_BY_INSTAR } from "../src/sim/floors.ts";
 import { Sim } from "../src/sim/sim.ts";
 import { FINALE } from "../src/sim/tuning.ts";
