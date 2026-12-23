@@ -1,9 +1,12 @@
-/** Stone, and what time and she have done to it. */
+/** Stone and its mouldings, and what she has hung on it. What time has done to it is in age.ts. */
 import type { Job } from "../../../shared/job.ts";
-import type { Pad } from "./pad.ts";
+import type { Ink, Pad } from "./pad.ts";
+import type { Pigment } from "./pigments.ts";
+import { SILK } from "./pigments.ts";
 import { BACK_WIDTH } from "./sizes.ts";
 
-export function masonry(p: Pad, x0: number, x1: number, bw: number, bh: number, base: number, jitter: number): void {
+/** Coursed blocks, no two from quite the same quarry. */
+export function masonry(p: Pad, x0: number, x1: number, bw: number, bh: number, base: number, jitter: number, stones: readonly Pigment[]): void {
   const rows = Math.round(p.uh / bh);
   for (let r = 0; r < rows; r++) {
     const y = r * bh;
@@ -17,8 +20,8 @@ export function masonry(p: Pad, x0: number, x1: number, bw: number, bh: number, 
       const m = 0.035;
       const path = new Path2D();
       path.roundRect(l + m, y + m, e - l - m * 2, bh - m * 2, 0.05);
-      p.fill(path, { h, a });
-      if (p.rng.next() < 0.13) p.fill(path, { h: h - 0.1, a: a * 0.6 }, 0.8);
+      p.fill(path, { h, a, t: p.rng.pick(stones) });
+      if (p.rng.next() < 0.13) p.fill(path, { h: h - 0.1, a: a * 0.7 }, 0.8);
     }
   }
 }
@@ -28,7 +31,7 @@ export function strand(p: Pad, ax: number, ay: number, bx: number, by: number, s
   const path = new Path2D();
   path.moveTo(ax, ay);
   path.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + sag * 2, bx, by);
-  p.stroke(path, w, { h: 0.95, a: 1 }, alpha);
+  p.stroke(path, w, { h: 0.95, a: 1, t: SILK }, alpha);
 }
 
 export function cobweb(p: Pad, x: number, y: number, r: number, from: number, to: number, alpha: number): void {
@@ -73,12 +76,30 @@ export function round(cx: number, top: number, bottom: number, w: number): Path2
   return q;
 }
 
-/** The ledge between two storeys. */
-export function ledge(p: Pad, y: number, x0 = 0, x1 = BACK_WIDTH): void {
-  p.rect(x0, y - 0.75, x1 - x0, 1.5, { h: 0.55, a: 0.46, e: 0 });
+/** The ledge between two storeys. Its top is 0.95 above `y`: they walk along it. */
+export function ledge(p: Pad, y: number, t: Pigment, x0 = 0, x1 = BACK_WIDTH): void {
+  p.rect(x0, y - 0.75, x1 - x0, 1.5, { h: 0.55, a: 0.46, e: 0, t });
   p.rect(x0, y - 0.95, x1 - x0, 0.3, { h: 0.78, a: 0.55, e: 0 });
   p.rect(x0, y + 0.5, x1 - x0, 0.16, { h: 0.72, a: 0.52, e: 0 });
   for (let x = x0 + 0.5; x < x1; x += 1) p.rect(x - 0.22, y - 0.42, 0.44, 0.66, { h: 0.68, a: 0.5 });
+  p.fade("C", x0, y + 0.75, x1 - x0, 1.6, 0, 0.42, 0);
+}
+
+/** A stem that could not leave without one more curl. The hotel was built the year these were the fashion. */
+export function tendril(p: Pad, x: number, y: number, size: number, flip: number, ink: Ink): void {
+  const k = size * flip;
+  const at = (u: number, v: number): [number, number] => [x + k * u, y - size * v];
+  const stem = new Path2D();
+  stem.moveTo(x, y);
+  stem.bezierCurveTo(...at(0.1, 0.7), ...at(0.9, 0.5), ...at(0.86, 1.05));
+  stem.bezierCurveTo(...at(0.82, 1.5), ...at(0.3, 1.36), ...at(0.42, 1.08));
+  stem.bezierCurveTo(...at(0.5, 0.92), ...at(0.68, 1.04), ...at(0.6, 1.16));
+  p.stroke(stem, 0.08 * size, ink);
+  const leaf = new Path2D();
+  leaf.moveTo(...at(0.3, 0.52));
+  leaf.bezierCurveTo(...at(0.1, 0.66), ...at(-0.06, 0.96), ...at(0.04, 1.2));
+  leaf.bezierCurveTo(...at(0.2, 1), ...at(0.3, 0.76), ...at(0.3, 0.52));
+  p.fill(leaf, ink);
 }
 
 /** Her housekeeping, over whatever was there. */
@@ -100,27 +121,4 @@ export function* silkOver(p: Pad, k: number, w: number): Job<void> {
     cobweb(p, cx + side * p.rng.range(8, 10), p.rng.range(4, p.uh - 4), p.rng.range(2, 4), side > 0 ? 1.7 : 0.05, side > 0 ? 3.1 : 1.45, 0.25 + 0.3 * k);
     yield;
   }
-}
-
-/** Damp and cracks. */
-export function* age(p: Pad, stains: number, cracks: number): Job<void> {
-  for (let i = 0; i < stains; i++) {
-    const x = p.rng.next() * p.uw;
-    const y = p.rng.next() * p.uh;
-    const r = p.rng.range(0.35, 1.1);
-    p.wrap(() => p.wash("C", x, y + 2, r, 3.5, 0.06, 0.3));
-    if (i % 8 === 7) yield;
-  }
-  for (let i = 0; i < cracks; i++) {
-    let x = p.rng.range(2, p.uw - 2);
-    let y = p.rng.next() * p.uh;
-    const pts: [number, number][] = [[x, y]];
-    for (let k = 0; k < 7; k++) {
-      x += p.rng.range(-0.55, 0.55);
-      y += p.rng.range(0.35, 0.95);
-      pts.push([x, y]);
-    }
-    p.wrap(() => p.line(pts, 0.06, { h: 0.05, a: 0.12 }, 1, false));
-  }
-  yield;
 }

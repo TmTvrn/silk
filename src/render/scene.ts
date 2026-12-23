@@ -59,7 +59,7 @@ export class Scene implements Cast {
     this.gl = gl;
     this.compositor = new Compositor(gl);
     this.shapes = new ShapeBatch(gl);
-    this.hotel = new Hotel(this.compositor, quality);
+    this.hotel = new Hotel(gl, this.compositor, this.shapes, quality);
   }
 
   resize(w: number, h: number): void {
@@ -114,11 +114,12 @@ export class Scene implements Cast {
     const mood = lighting.now(time);
     const lights = lighting.lights(sim, this.thread.gold, finale.light(sim, mood.moon), hotel.light(sim, mood));
 
-    compositor.begin({ view, mood, lights, danger: lighting.shadow(sim), time });
-    hotel.draw(sim, view, camera.reduced);
+    compositor.begin({ view, mood, lights, danger: lighting.shadow(sim), time, still: camera.reduced });
+    hotel.drawFar(sim, view);
+    hotel.drawNear(sim, view);
     shapes.begin();
     this.drawShapes(shapes, sim, mood.moon);
-    shapes.flush(view, camera.pixel, mood.moon, mood.ambient, lights, time);
+    shapes.flush(view, camera.pixel, mood, lights, time);
     hotel.drawForeground(sim);
     compositor.finish(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, lighting.drained * 0.85);
   }

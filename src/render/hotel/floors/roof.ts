@@ -1,7 +1,9 @@
 /** Roof: the walls have stopped. Girders, wheels, and the sky getting ready. */
 import { distance } from "../../../shared/math.ts";
 import { wheel } from "../paint/ornaments.ts";
+import { clutch, perch } from "../paint/homes.ts";
 import type { Ink, Pad, Pts } from "../paint/pad.ts";
+import { IRON, RUST, ZINC } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import type { Picture } from "../paint/stage.ts";
 import { under } from "../paint/stage.ts";
@@ -87,12 +89,19 @@ const back: BackWall = {
     girder(0, top, BACK_WIDTH, top, 0.9);
     for (let x = 0.6; x < BACK_WIDTH; x += 1.2) p.oval(x, top + 0.02, 0.1, 0.1, edge);
   },
-  stains: 0, cracks: 0
+  weather: { stains: 0, cracks: 0, of: RUST }
 };
 
 export const roof: Decor = {
   silk: 0.35, doorSilk: 0.4, cables: false, parcels: false,
   picture, hang, back,
   rooms: [loft, spoolStore, loft],
-  course: { rows: 27, bite: 1.1, tone: 0.3, height: 0.62, uneven: 0.2, rivets: true }
+  course: { of: [IRON, ZINC, RUST], rows: 27, bite: 1.1, tone: 0.3, height: 0.62, uneven: 0.2, rivets: true },
+  iron: IRON,
+  frame: [ZINC, RUST],
+  homes: [
+    clutch(22.4, 27.3, 0.5),
+    perch(10, 0), perch(18, 13), perch(14, 26)
+  ],
+  life: {}
 };

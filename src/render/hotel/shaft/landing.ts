@@ -2,6 +2,7 @@
 import type { Job } from "../../../shared/job.ts";
 import type { Relief } from "../../engine/relief.ts";
 import { decorOf } from "../floors/index.ts";
+import { bake } from "../paint/bake.ts";
 import type { Ink } from "../paint/pad.ts";
 import { Pad } from "../paint/pad.ts";
 import { cobweb, strand } from "../paint/surfaces.ts";
@@ -31,12 +32,12 @@ export const dialAngle = (floor: number): number => Math.PI * (1 - (floor + 0.6)
 /** The doorway of a floor, with its picture inside it, and the sill that divides it from the floor below. */
 export function* paintLanding(floor: number, px: number): Job<Relief> {
   const { W, H, SILL, DIAL } = LANDING;
-  const { doorSilk: silk, picture, spill } = decorOf(floor);
-  const p = new Pad(W, H, px, 71 + floor, { h: 0.4, a: 0.36, e: 0 }, false);
+  const { doorSilk: silk, frame: [body, trim], picture, spill } = decorOf(floor);
+  const p = new Pad(W, H, px, 71 + floor, { h: 0.4, a: 0.36, e: 0, t: body }, false);
   yield;
   p.at(W / 2, H - SILL, () => {
     // Stone surround, stepped like a cinema's.
-    for (const [g, h, a] of [[2.5, 0.5, 0.42], [2.05, 0.7, 0.5], [1.3, 0.56, 0.44], [0.85, 0.82, 0.56], [0.34, 0.6, 0.46]] as const) p.fill(opening(g), { h, a });
+    for (const [g, h, a] of [[2.5, 0.5, 0.42], [2.05, 0.7, 0.5], [1.3, 0.56, 0.44], [0.85, 0.82, 0.56], [0.34, 0.6, 0.46]] as const) p.fill(opening(g), { h, a, t: g === 0.85 ? trim : body });
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) p.rect(s * (5.62 + i * 0.4) - 0.07, -9.6, 0.14, 9.6, { h: 0.95, a: 0.6 });
   });
   yield;
@@ -75,7 +76,7 @@ export function* paintLanding(floor: number, px: number): Job<Relief> {
   }
   if (silk > 0.2) for (const s of [-1, 1]) cobweb(p, W / 2 + s * 5, H - SILL - 11.4, 1.6 + silk * 1.6, s < 0 ? 0.1 : 1.7, s < 0 ? 1.45 : 3.05, 0.7);
   yield;
-  return yield* p.bake(6);
+  return yield* bake(p, 6);
 }
 
 /** One leaf of a lift door. The other is its reflection; x runs from the wall to the middle. */
@@ -102,5 +103,5 @@ export function* paintDoor(px: number): Job<Relief> {
   for (let i = 0; i < 6; i++) p.rect(0.5, h * 0.66 + i * 0.56, w - 0.7, 0.2, { h: 0.8, a: 0.5 });
   p.rect(w - 0.14, 0, 0.14, h, { h: 0.95, a: 0.6 });
   yield;
-  return yield* p.bake(6);
+  return yield* bake(p, 6);
 }

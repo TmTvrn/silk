@@ -7,6 +7,7 @@ import type { Light } from "./lights.ts";
 import { sendLights } from "./lights.ts";
 import type { Mood } from "./mood.ts";
 import type { Relief } from "./relief.ts";
+import type { ShapeBatch } from "./shapeBatch.ts";
 import { BLOOM_DOWN_FRAGMENT, BLOOM_UP_FRAGMENT, GRADE_FRAGMENT, SCREEN_VERTEX } from "./shaders/post.ts";
 import { WALL_FRAGMENT } from "./shaders/wall.ts";
 
@@ -40,10 +41,14 @@ export interface Frame {
   lights: readonly Light[];
   danger: Danger;
   time: number;
+  /** For anyone who asked for less motion. */
+  still: boolean;
 }
 
 export interface Layer {
   tex: WebGLTexture;
+  /** What it is made of. */
+  tone: WebGLTexture;
   /** Size in texels and in world units. */
   cols: number;
   rows: number;
@@ -52,9 +57,11 @@ export interface Layer {
 }
 
 const WALL = [
-  "uView", "uMoon", "uAmb", "uFog", "uWarm", "uDanger", "uTime", "uRays", "uLight", "uLightC",
-  "uTile", "uMirror", "uBump", "uTexel", "uMix", "uSway"
+  "uTone", "uView", "uMoon", "uAmb", "uFog", "uLow", "uWarm", "uDanger", "uTime", "uRays", "uLight", "uLightC",
+  "uTile", "uMirror", "uBump", "uTexel", "uMix", "uSway", "uDraught"
 ] as const;
+/** How far cloth, twigs and hanging things stir in the draught, in world units. */
+const STIR = 0.2;
 const DOWN = ["uTexel", "uThr"] as const;
 const UP = ["uTexel", "uK"] as const;
 const GRADE = ["uBloom", "uPost", "uTime", "uRes"] as const;
@@ -80,9 +87,11 @@ export class Compositor {
     this.down = program(gl, SCREEN_VERTEX, BLOOM_DOWN_FRAGMENT, DOWN);
     this.up = program(gl, SCREEN_VERTEX, BLOOM_UP_FRAGMENT, UP);
     this.grade = program(gl, SCREEN_VERTEX, GRADE_FRAGMENT, GRADE);
-    // Every shader reads its picture from the first unit, which is the default; this is the only second.
+    // Every shader reads its picture from the first unit, which is the default; these are the only seconds.
     gl.useProgram(this.grade.handle);
     gl.uniform1i(this.grade.uniforms.uBloom, 1);
+    gl.useProgram(this.wall.handle);
+    gl.uniform1i(this.wall.uniforms.uTone, 1);
     this.quad = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(this.quad);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -95,10 +104,12 @@ export class Compositor {
   /** Sends a painted layer to the card, a band at a time. */
   *upload(r: Relief): Job<Layer> {
     const tex = yield* reliefTexture(this.gl, r.data, r.cols, r.rows);
-    return { tex, cols: r.cols, rows: r.rows, width: r.width, height: r.height };
+    const tone = yield* reliefTexture(this.gl, r.tone, r.toneCols, r.toneRows);
+    return { tex, tone, cols: r.cols, rows: r.rows, width: r.width, height: r.height };
   }
   release(l: Layer): void {
     this.gl.deleteTexture(l.tex);
+    this.gl.deleteTexture(l.tone);
   }
 
   resize(w: number, h: number): void {
@@ -129,17 +140,19 @@ export class Compositor {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     // What every layer has in common is sent once.
-    const { view, mood: m, danger, lights, time } = frame;
+    const { view, mood: m, danger, lights, time, still } = frame;
     const u = this.wall.uniforms;
     gl.useProgram(this.wall.handle);
     gl.uniform4fv(u.uView, view);
     gl.uniform3f(u.uMoon, ...m.moon);
     gl.uniform3f(u.uAmb, ...m.ambient);
     gl.uniform3f(u.uFog, ...m.fog);
+    gl.uniform3f(u.uLow, ...m.low);
     gl.uniform3f(u.uWarm, ...m.warm);
     gl.uniform4f(u.uDanger, danger.x, danger.halfWidth, danger.strength, danger.top);
     gl.uniform1f(u.uTime, time);
     gl.uniform1f(u.uRays, m.rays);
+    gl.uniform1f(u.uDraught, still ? STIR * 0.25 : STIR);
     sendLights(gl, this.wall, lights);
     this.lit = true;
   }
@@ -150,6 +163,8 @@ export class Compositor {
     if (o.clip && !this.clipTo(o.clip)) return;
     const u = this.wall.uniforms;
     gl.useProgram(this.wall.handle);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, layer.tone);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, layer.tex);
     gl.uniform4f(u.uTile, layer.width, layer.height, o.left, o.scroll % layer.height);
@@ -167,6 +182,18 @@ export class Compositor {
     if (o.clip) gl.disable(gl.SCISSOR_TEST);
   }
 
+  /** What this frame has in common. */
+  get now(): Readonly<Frame> {
+    return this.frame;
+  }
+
+  /** Draws moving things in among the painted layers: lit as they are, with `air` between them and you, and kept to one part of the world. */
+  alive(shapes: ShapeBatch, air: number, clip: NonNullable<LayerPlacement["clip"]>): void {
+    const { view, mood, lights, time } = this.frame;
+    if (this.clipTo(clip)) shapes.flush(view, ((view[3] as number) * 2) / (this.scene as Target).height, mood, lights, time, air);
+    this.gl.disable(this.gl.SCISSOR_TEST);
+    shapes.begin();
+  }
   /** Keeps what is drawn next to one part of the world. Returns false if none of that is in the window. */
   private clipTo([left, right, bottom, top]: NonNullable<LayerPlacement["clip"]>): boolean {
     const { gl } = this;

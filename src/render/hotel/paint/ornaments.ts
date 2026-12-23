@@ -53,16 +53,6 @@ export function branch(p: Pad, x: number, y: number, a: number, len: number, w: 
   }
 }
 
-/** Somebody she has put away: a wrapped shape. */
-export function parcel(p: Pad, x: number, y: number, r: number, a = 0.6): void {
-  p.oval(x, y, r * 0.62, r, { h: 0.6, a, e: 0 });
-  p.oval(x - r * 0.14, y - r * 0.12, r * 0.38, r * 0.7, { h: 0.85, a: Math.min(1, a * 1.2) }, 0.7);
-  for (let i = -3; i <= 3; i++) {
-    const w = Math.sqrt(Math.max(0, 1 - (i / 3.8) ** 2)) * r * 0.62;
-    p.line([[x - w, y + i * r * 0.25], [x + w, y + i * r * 0.25 - r * 0.16]], r * 0.05, { h: 0.4, a: a * 0.65 }, 0.8);
-  }
-}
-
 /** A cradle woven of thread, hung by its two ends. */
 export function cradle(p: Pad, x: number, y: number, r: number, a: number, turn = 0): void {
   p.at(x, y, () => {
