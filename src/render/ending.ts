@@ -33,7 +33,7 @@ export function drawFlock(s: Shapes, freed: readonly number[], t: number, front:
     const turn = t * (0.34 + vary(id, 3) * 0.3) * (vary(id, 4) > 0.5 ? 1 : -1) + id * 2.399;
     const rx = 3.4 + vary(id, 5) * 6.4;
     const ry = 1.6 + vary(id, 6) * 5;
-    const cy = 6.4 + (vary(id, 7) - 0.5) * 9;
+    const cy = 4.4 + (vary(id, 7) - 0.5) * 13;
     const x = Math.cos(turn) * rx + Math.sin(t * 2.1 + id) * 0.35;
     const y = cy + Math.sin(turn) * ry * 0.7 + Math.sin(t * 3.3 + id * 1.7) * 0.3 + (1 - come) * 14;
     const beat = Math.abs(Math.sin(t * (7 + vary(id, 8) * 4) + id));
@@ -55,16 +55,18 @@ function mend(s: Shapes, t: number, y: number): void {
   for (let r = 1; r <= 7; r++) {
     const k = ease((t - 2.4 - r * 0.3) / 1.4);
     if (k <= 0) continue;
-    const n = 18;
+    const n = 64;
     const R = 1 - r * 0.13;
+    const at = (u: number): [number, number] => {
+      // Each thread hangs in a little toward the middle between two spokes.
+      const v = (u * (spokes - 1)) % 1;
+      const q = R * (1 - 0.16 * v * (1 - v));
+      return [Math.cos(Math.PI * u) * 11 * q, y + 0.4 + Math.sin(Math.PI * u) * 6.4 * q];
+    };
     for (let i = 0; i < n * k; i++) {
-      const a = (Math.PI * i) / n;
-      const b = (Math.PI * Math.min(i + 1, n * k)) / n;
-      const sag = 0.94;
-      const m = (a + b) / 2;
-      const [mx, my] = [Math.cos(m) * 11 * R * sag, y + 0.4 + Math.sin(m) * 6.4 * R * sag];
-      s.line(Math.cos(a) * 11 * R, y + 0.4 + Math.sin(a) * 6.4 * R, mx, my, 0.04, 0.04, BONE, 0.7, 0.08);
-      s.line(mx, my, Math.cos(b) * 11 * R, y + 0.4 + Math.sin(b) * 6.4 * R, 0.04, 0.04, BONE, 0.7, 0.08);
+      const [ax, ay] = at(i / n);
+      const [bx, by] = at(Math.min(i + 1, n * k) / n);
+      s.line(ax, ay, bx, by, 0.04, 0.04, BONE, 0.7, 0.08);
     }
   }
 }

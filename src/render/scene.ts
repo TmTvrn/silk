@@ -727,6 +727,8 @@ export class Scene {
       this.drawWord(s, sim);
       return;
     }
+    // She has no more use for it, and you have another.
+    if (sim.kept && sim.scene === "won") return;
     if (cut) {
       this.drawSnapped(s, sim);
       return;
