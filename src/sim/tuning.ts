@@ -164,7 +164,13 @@ export const SOAR = {
 } as const;
 
 /** Broken beams. */
-export const SPAR = { H: 0.42 } as const;
+export const SPAR = {
+  H: 0.42,
+  /** How fast a slide runs, in radians a second: there and back takes this into 2 pi. */
+  SLIDE: 1.15
+} as const;
+/** Her web: the gap she leaves, how long before it can hurt, and what tearing it leaves of your speed. */
+export const WEB = { GAP: 6.4, SET: 0.3, TORN: 0.55, APART: 11 } as const;
 export const COCOON = { R: 1.45 } as const;
 
 /** Holding a direction as you hit her sinks your teeth in. */

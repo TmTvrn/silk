@@ -5,8 +5,9 @@
  */
 import { ARENA, DROP, DT, LANTERN, LARVA, LINE, SLIME, SOAR, SPAR, THORN } from "./tuning.ts";
 import { Rng } from "./rng.ts";
+import { slideAt } from "./sim.ts";
 import type { Sim } from "./sim.ts";
-import type { Dir, LarvaState, WeaverMode } from "./types.ts";
+import type { Dir, LarvaState, Spar, WeaverMode } from "./types.ts";
 
 export interface Skill {
   delay: number;
@@ -86,6 +87,17 @@ export class Bot {
     }
     // Your own body is felt at once; only she is seen late.
     const clinging = l.state === "cling";
+    // Her webs come down the shaft at you like beams, and are read the same way.
+    if (sim.phase === "duel" && l.gum === 0 && l.state !== "bite" && l.state !== "fling") {
+      const near = sim.spars.filter((n) => n.y > l.y - 1 && n.y < l.y + 9 && s.mode !== "dropWind" && s.mode !== "drop");
+      const row = near.reduce((m, n) => Math.min(m, n.y), 99);
+      if (row < 99 && near.some((n) => n.y === row && l.x > n.x0 - 1 && l.x < n.x1 + 1)) {
+        if (clinging && l.tension > LINE.TAUT) return 0;
+        const gap = sim.gap(row, l.x);
+        if (Math.abs(gap) > 4) return (this.want = gap > 0 ? 1 : -1);
+        return Math.abs(gap - l.x) < 1 ? 0 : gap > l.x ? 1 : -1;
+      }
+    }
     if (l.gum > 0) {
       if (l.gumT < this.lastGum) this.startled = this.rng.next() < this.skill.slip ? 0.5 + this.rng.next() : 0;
       this.lastGum = l.gumT;
@@ -127,6 +139,7 @@ export class Bot {
         case "dropWind":
         case "drop":
           return underDrop ? ((this.want = -side as Dir), this.want) : side;
+        case "weaveWind":
         case "spitWind":
           if (l.tension >= LINE.TAUT) return 0;
           return s.frac > 0.55 ? ((this.want = -side as Dir), this.want) : side;
@@ -179,39 +192,81 @@ export class Bot {
     const next = beams.reduce((m, n) => Math.min(m, n.y), 99);
     const gap = next < 99 ? sim.gap(next, l.x) : 0;
 
-    if (l.state === "soar") {
-      // Steer for the gap you are coming up to.
-      if (next - l.y > 26) return 0;
-      return Math.abs(gap - l.x) < 0.8 || over(l.x, berth) > 40 ? 0 : gap > l.x ? 1 : -1;
-    }
+    /** Would going that way sweep into a beam that is level with you by then? */
+    const swept = (d: Dir): boolean => beams.some((n) => {
+      const dx = d > 0 ? n.x0 - l.x : l.x - n.x1;
+      if (dx + (n.x1 - n.x0) < 0) return false;
+      const then = n.y - sim.here.haul * Math.max(0, dx) / 22;
+      return then - l.y < 2.4 && n.y - l.y > -1.3;
+    });
+    if (l.state === "soar") return this.steer(l.x, l.vx, l.y, beams);
     if (l.state === "cling") {
       const side = l.side;
       const soon = Math.min(over(side * edge, 0), l.on ? 99 : above(side) + 1.5);
-      if (l.tension >= Math.max(LINE.TAUT, this.skill.greed) || (soon < 6 && l.tension > LINE.TAUT)) {
-        // Is the line clear for as far as it will carry?
-        const m = sim.mouth;
-        const v = SOAR.SPEED + SOAR.SPEED_PER_TENSION * l.tension;
-        const far = Math.min(v * 0.62 - 9, 34);
-        const clear = beams.every((n) => {
-          const dy = n.y - l.y;
-          if (dy > far + 6) return true;
-          const x = l.x + ((m.x - l.x) * dy) / Math.max(1, m.y - l.y);
-          // Steering is worth a few units over the length of a rise.
-          const help = Math.min(4.5, Math.max(0, dy - 6) * 0.28);
-          return x < n.x0 - berth + help || x > n.x1 + berth - help;
-        });
-        if (clear) return 0;
-      }
-      if (soon < 5.5) return (this.want = -side as Dir);
-      return l.over > LINE.HOLD * 0.8 ? 0 : side;
+      const ready = l.tension >= Math.max(LINE.TAUT, this.skill.greed) || (soon < 6 && l.tension > LINE.TAUT);
+      if (ready && this.clear(sim, beams)) return 0;
+      if (soon < 5.5 && (soon < 2.6 || !swept(-side as Dir))) return (this.want = -side as Dir);
+      // A full line and no way through: cross over and look again.
+      return l.over > LINE.HOLD * 0.62 && !swept(-side as Dir) ? ((this.want = -side as Dir), this.want) : side;
     }
     // Dangling: the next beam decides. Get under its gap in time, or onto a wall that is clear of it.
     const left = over(-edge, 0);
     const right = over(edge, 0);
-    if (over(l.x, berth) < 8 || (left < 9 && right < 9)) return Math.abs(gap - l.x) < 0.9 ? 0 : gap > l.x ? 1 : -1;
+    if (over(l.x, berth) < 8 || (left < 9 && right < 9)) {
+      const off = gap - l.x - l.vx * 0.14;
+      return Math.abs(off) < 0.7 ? 0 : off > 0 ? 1 : -1;
+    }
     const good = (d: Dir): number => Math.min(d < 0 ? left : right, above(d) + 2);
     if (l.t < 0.05) this.want = good(1) > good(-1) + 2 ? 1 : good(-1) > good(1) + 2 ? -1 : l.x > 0 ? 1 : -1;
     if (good(this.want) < 7 && good(-this.want as Dir) > good(this.want)) this.want = -this.want as Dir;
+    // The way there matters as much as the wall: hang where you are until the beam has gone by.
+    if (swept(this.want)) return swept(-this.want as Dir) || good(-this.want as Dir) < 4 ? 0 : (this.want = -this.want as Dir);
     return this.want;
+  }
+
+  /** Which way to lean on the way up: for the gap in the beam you are coming to. */
+  private steer(x: number, vx: number, y: number, beams: readonly Spar[]): Dir {
+    const next = beams.reduce((m, n) => (n.y > y - 0.5 ? Math.min(m, n.y) : m), 99);
+    if (next - y > 24) return 0;
+    let from: number = -ARENA.W;
+    let aim = 0;
+    let best = -99;
+    for (const n of [...beams.filter((b) => Math.abs(b.y - next) < 0.5).sort((a, b) => a.x0 - b.x0), { x0: ARENA.W, x1: ARENA.W }]) {
+      const lo = from + 1.2;
+      const hi = n.x0 - 1.2;
+      if (hi > lo) {
+        const to = Math.max(lo, Math.min(hi, x));
+        if (-Math.abs(to - x) > best) [best, aim] = [-Math.abs(to - x), to];
+      }
+      from = n.x1;
+    }
+    const off = aim - x - vx * 0.1;
+    return Math.abs(off) < 0.3 ? 0 : off > 0 ? 1 : -1;
+  }
+
+  /** Pictures the flight before letting go: would it get there without touching anything? */
+  private clear(sim: Sim, beams: readonly Spar[]): boolean {
+    const l = sim.larva;
+    const w = sim.weaver;
+    const d = Math.hypot(w.x - l.x, w.y - l.y) || 1;
+    const v = SOAR.SPEED + SOAR.SPEED_PER_TENSION * (l.tension + l.extra);
+    const dt = 1 / 60;
+    let x = l.x;
+    let y = l.y;
+    let vx = ((w.x - l.x) / d) * v;
+    let vy = ((w.y - l.y) / d) * v;
+    const berth = LARVA.R * 0.55 + this.skill.berth * 0.6;
+    const then = beams.map((n) => ({ ...n }));
+    for (let t = 0; vy > 4 && t < 3; t += dt) {
+      for (const n of then) if (n.kind === "slide") [n.x0, n.x1] = slideAt(n, t);
+      if (t > this.skill.delay) vx += this.steer(x, vx, y, then) * SOAR.STEER * dt;
+      vx *= Math.exp(-1.6 * dt);
+      vy = (vy - SOAR.G * dt) * Math.exp(-SOAR.DRAG * dt);
+      x = Math.max(-ARENA.W + LARVA.R, Math.min(ARENA.W - LARVA.R, x + vx * dt));
+      const up = (vy + sim.here.haul) * dt;
+      y += up;
+      if (then.some((n) => Math.abs(n.y - y) < SPAR.H + 0.3 + up && x > n.x0 - berth && x < n.x1 + berth)) return false;
+    }
+    return true;
   }
 }
