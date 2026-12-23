@@ -56,7 +56,7 @@ p, h2 { margin: 0; font-weight: inherit; }
 
 /* ── Your life ──────────────────────────────────────────────────────── */
 #strands {
-  position: fixed; top: 0; left: 50%; transform: translateX(-50%);
+  position: fixed; top: 0; left: max(18px, env(safe-area-inset-left), var(--wall, 0px));
   display: flex; gap: 11px; pointer-events: none;
   opacity: 0; transition: opacity 0.6s;
 }
@@ -106,8 +106,22 @@ p, h2 { margin: 0; font-weight: inherit; }
 #card.end { place-content: end center; padding-bottom: max(9vh, 40px); background: linear-gradient(transparent 45%, #0405089c 78%); transition-duration: 1.6s; }
 #card.end .big { font-size: clamp(38px, 7.4vh, 74px); line-height: 1.1; }
 #card.end .line { font-size: clamp(21px, 3.3vh, 31px); }
+/* The last picture of the other ending hangs lower than the first. */
+#card.low { padding-bottom: max(3.5vh, 18px); gap: 0.1em; background: linear-gradient(transparent 62%, #0405089c 82%); }
+#card.low .big { font-size: clamp(34px, 6vh, 60px); }
+#card.low .small { margin-top: 0.6em; }
+#card.low .act { margin-top: 0.7em; }
 #card .small { margin-top: 1.3em; white-space: pre-wrap; opacity: 0.85; font-variant-numeric: tabular-nums; }
 @keyframes breathe { 50% { opacity: 0.5; } }
+
+/* On its side a phone has no room underneath, and plenty beside. */
+@media (max-height: 500px) and (min-aspect-ratio: 3/2) {
+  #card.end { place-content: center; justify-items: start; text-align: left; right: auto; width: 32vw; padding: 0 0 0 max(20px, env(safe-area-inset-left)); gap: 0.25em; background: none; }
+  #card.end .big { font-size: 29px; }
+  #card.end .line { font-size: 17px; }
+  #card.end .small { font-size: 13px; margin-top: 0.8em; }
+  #card.end .act { margin-top: 0.8em; }
+}
 
 /* ── Around the title ───────────────────────────────────────────────── */
 button, #menu a { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

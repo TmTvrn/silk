@@ -37,6 +37,7 @@ export class Ui {
   private say = el("say");
   private card = el("card");
   private strands = el("strands");
+  private edge = 0;
   private foot = el("foot");
   private sign = el("sign");
   private where = el("where");
@@ -104,13 +105,14 @@ export class Ui {
     this.show(this.card, { hers, big: "", line: LESSON[by], small: "", act: touch ? "tap to go again" : "any key to go again" });
     this.card.classList.remove("end");
   }
-  won(end: { big: string; line: string }, climb: Climb, note: string): void {
+  won(end: { big: string; line: string }, climb: Climb, note: string, low: boolean): void {
     const n = climb.freed.length;
     const who = `${n} of ${SIBLINGS} set free`;
     const falls = climb.falls === 0 ? "without a fall" : climb.falls === 1 ? "one fall" : `${climb.falls} falls`;
     const how = `${clock(climb.time)}   ${who}   ${falls}`;
-    this.show(this.card, { hers: "", big: end.big, line: end.line, small: note ? `${how}\n${note}` : how, act: "" });
+    this.show(this.card, { hers: "", big: end.big, line: end.line, small: note ? `${how}\n${note}` : how, act: "\u00a0" });
     this.card.classList.add("end");
+    this.card.classList.toggle("low", low);
   }
   /** Nothing to press: it is over. */
   quiet(): void {
@@ -132,6 +134,13 @@ export class Ui {
       }
     }
     box.classList.add("on");
+  }
+
+  /** Your strands hang down the brickwork, where she never is. */
+  wall(x: number): void {
+    if (Math.abs(x - this.edge) < 8) return;
+    this.edge = x;
+    this.strands.style.setProperty("--wall", `${Math.round(x)}px`);
   }
 
   /** `fade` dims the word the longer you go against it. Returns how far down it is, if there is one. */

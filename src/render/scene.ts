@@ -610,6 +610,14 @@ export class Scene {
         p.x += vx;
         p.y += vy - 26 / 14400;
       }
+      // Nor does it hold a corner.
+      for (let i = 1; i < ROPE - 1; i++) {
+        const o = this.rope[i - 1] as { x: number; y: number };
+        const p = this.rope[i] as { x: number; y: number };
+        const q = this.rope[i + 1] as { x: number; y: number };
+        p.x += ((o.x + q.x) / 2 - p.x) * 0.3;
+        p.y += ((o.y + q.y) / 2 - p.y) * 0.3;
+      }
       for (let it = 0; it < 14; it++) {
         const first = this.rope[0] as { x: number; y: number };
         const last = this.rope[ROPE - 1] as { x: number; y: number };
@@ -623,7 +631,8 @@ export class Scene {
           const dx = q.x - p.x;
           const dy = q.y - p.y;
           const d = Math.hypot(dx, dy) || 1e-4;
-          const e = ((d - rest) / d) * 0.5;
+          // A thread pulls and does not push. A little push keeps the slack spread along it.
+          const e = ((d - rest) / d) * (d > rest ? 0.5 : 0.04);
           p.x += dx * e;
           p.y += dy * e;
           q.x -= dx * e;

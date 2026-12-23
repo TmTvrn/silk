@@ -277,7 +277,7 @@ function start(): void {
   input.onPress = () => {
     audio.unlock();
     if (sim.scene === "won") {
-      if (over > 8 && !menu.open) credits();
+      if (over > 8 + told() && !menu.open) credits();
     } else if (over > 0.25) again();
     else if (sim.larva.state === "dead" && sim.larva.t > 0.25) eager = true;
   };
@@ -410,6 +410,8 @@ function start(): void {
     else if (e.k === "hanging") input.rumble(0.7, 0.3, 300);
   };
 
+  /** Holding on takes longer to tell. */
+  const told = (): number => (sim.kept ? 7.6 : 0);
   const finish = (): void => {
     bank();
     const first = !save.finished;
@@ -421,7 +423,7 @@ function start(): void {
     save.write();
     const note = first ? "There is another way up now, on one strand."
       : !whole ? "" : best === 0 || climb.time < best ? "your fastest yet" : `best ${clock(best)}`;
-    ui.won(sim.kept ? ENDINGS.kept : ENDINGS.let, climb, note);
+    ui.won(sim.kept ? ENDINGS.kept : ENDINGS.let, climb, note, sim.kept);
   };
 
   // ── Time ────────────────────────────────────────────────────────────────
@@ -473,14 +475,15 @@ function start(): void {
         audio.speak(utter(line));
       }
       if (sim.scene === "won" && was < 0) ui.quiet();
-      if (sim.scene === "won" && was < 4.6 && over >= 4.6) finish();
-      if (sim.scene === "won" && was < 9 && over >= 9) ui.ask(input.touch ? "tap to go on" : "any key to go on");
+      if (sim.scene === "won" && was < 4.6 + told() && over >= 4.6 + told()) finish();
+      if (sim.scene === "won" && was < 9 + told() && over >= 9 + told()) ui.ask(input.touch ? "tap to go on" : "any key to go on");
     }
     blended(a, (simDt) => {
       scene.setScroll(sim.scroll);
       scene.update(sim, dt, simDt);
       if (draw) scene.render(sim);
       if (title && menu.open) return;
+      ui.wall(scene.project(-11.9, 0).x * innerWidth);
       // Words hang below you in the air, and beside you on a wall, where there is always room.
       const l = sim.larva;
       const w = sim.weaver;
@@ -492,8 +495,8 @@ function start(): void {
       const word = ui.frame(sim, dt, want, { x: at.x * innerWidth, y: at.y * innerHeight, lean }, 1 - Math.min(0.72, holding * 0.075));
       // Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame.
       const end = sim.scene === "finale" || sim.scene === "won";
-      const high = w.y > 8.5 || (end && !sim.kept);
-      voice.frame(dt, scene.project(w.x, high ? w.y - 5.4 : w.y + 5.2), 62, word, end ? null : scene.project(w.x, w.y).y);
+      const off = end ? -9.4 : w.y > 8.5 ? -5.4 : 5.2;
+      voice.frame(dt, scene.project(w.x, w.y + off), 62, word, end ? null : scene.project(w.x, w.y).y);
     });
     audio.frame(sim, title, menu.open && !title);
   };

@@ -151,7 +151,7 @@ export function drawKept(s: Shapes, t: number, roof: number, moon: Rgb, clock: n
   if (k <= 0) return;
   const tug = Math.max(0, Math.sin(clock * 2.4)) ** 6 * Math.max(0, Math.min(1, (t - 13.7) * 0.7));
   const lx = Math.sin(clock * 0.9) * 0.5 + tug * 0.5;
-  const ly = -9.4 + tug * 0.3;
+  const ly = -5.9 + tug * 0.3;
   const word = writeWord(PERCH.x, PERCH.y - 2.2, lx, ly, 260);
   const shown = Math.floor(260 * k);
   for (let i = 1; i < shown; i++) {
