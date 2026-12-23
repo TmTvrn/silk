@@ -148,7 +148,7 @@ async function windowful(browser, name) {
   const sizes = {};
   for (const [moment, body] of Object.entries(MOMENTS)) {
     if (onlyMoments.length && !onlyMoments.includes(moment)) continue;
-    await page.evaluate(`(() => { const s = window.silk; for (let i = 0; i < 4 && document.querySelector("#menu.on"); i++) for (const k of ["keydown", "keyup"]) dispatchEvent(new KeyboardEvent(k, { key: "Escape", code: "Escape" })); const written = ${shots ? written : "(s) => s.wait(1.4)"}; s.restart(true); ${body} s.wait(0.2); ${shots ? "s.draw();" : ""} })()`);
+    await page.evaluate(`(() => { const s = window.silk; for (let i = 0; i < 4 && document.querySelector("#menu.on"); i++) for (const k of ["keydown", "keyup"]) dispatchEvent(new KeyboardEvent(k, { key: "Escape", code: "Escape" })); const written = ${shots ? written : "(s) => s.wait(1.4)"}; s.restart(true); s.draw(); ${body} s.wait(0.2); ${shots ? "s.draw();" : ""} })()`);
     const { faults, facts } = await page.evaluate(look, { inset: four, touch });
     for (const [k, n] of Object.entries(facts.sizes)) sizes[k] = (sizes[k] ?? 0) + n;
     said.push(...faults.map((f) => `  ${moment}: ${f}`));
