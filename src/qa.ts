@@ -55,10 +55,10 @@ export function attach(rig: Rig): void {
     wait(seconds: number): void {
       for (let t = 0; t < seconds; t += 1 / 60) rig.present(1 / 60, false);
     },
-    /** Both together, as they are when somebody is playing. */
-    live(seconds: number, dir: Dir): void {
+    /** Both together, as they are when somebody is playing; left out, the bot plays. */
+    live(seconds: number, dir?: Dir): void {
       for (let t = 0; t < seconds; t += 1 / 30) {
-        for (let i = 0; i < 4; i++) rig.step(dir);
+        for (let i = 0; i < 4; i++) rig.step(dir ?? bot.decide(rig.sim()));
         rig.present(1 / 30, false);
       }
     },

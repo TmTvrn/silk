@@ -2,7 +2,7 @@
 │                    PROJECT SILK                  │
 │              TypeScript + WebGL 2                │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/23/2026, 12:48:32 AM
+ [SYSTEM] Generated: 12/23/2026, 12:54:46 AM
  [BASELINE]: TypeScript 6, WebGL 2, Web Audio, Vite 8. No runtime dependencies.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -70,7 +70,8 @@
 │   │   ├── web_hit_player.mp3
 │   │   ├── web_shot.mp3
 │   │   └── web_splat.mp3
-│   └── favicon.svg
+│   ├── favicon.svg
+│   └── silk_source_code.txt
 ├── raw_assets/
 │   ├── audacity/
 │   │   ├── boss_boing.aup3
@@ -3164,10 +3165,10 @@ export function attach(rig: Rig): void {
     wait(seconds: number): void {
       for (let t = 0; t < seconds; t += 1 / 60) rig.present(1 / 60, false);
     },
-    /** Both together, as they are when somebody is playing. */
-    live(seconds: number, dir: Dir): void {
+    /** Both together, as they are when somebody is playing; left out, the bot plays. */
+    live(seconds: number, dir?: Dir): void {
       for (let t = 0; t < seconds; t += 1 / 30) {
-        for (let i = 0; i < 4; i++) rig.step(dir);
+        for (let i = 0; i < 4; i++) rig.step(dir ?? bot.decide(rig.sim()));
         rig.present(1 / 30, false);
       }
     },
