@@ -1,4 +1,5 @@
-import { branch, cradle, parcel, pot, sheet, shine, star } from "../paint/ornaments.ts";
+import { GUESTS, parcel } from "../paint/guests.ts";
+import { branch, cradle, pot, sheet, shine, star } from "../paint/ornaments.ts";
 import type { Ink, Pad } from "../paint/pad.ts";
 import { cobweb, strand } from "../paint/surfaces.ts";
 
@@ -52,7 +53,7 @@ export const shelves = (sacs: boolean): Room => (p, x0, ceil, floor) => {
     }
   }
   for (const x of [1.6, 4.6, 7.6, 10.5]) p.rect(x0 + x, ceil + 2, 0.2, floor - ceil - 3.1, WOOD);
-  if (sacs) for (let i = 0; i < 9; i++) parcel(p, x0 + 2.3 + p.rng.next() * 8, ceil + 2.1 + Math.floor(p.rng.next() * 4) * 2.1, 0.5, 0.42);
+  if (sacs) for (let i = 0; i < 9; i++) parcel(p, x0 + 2.3 + p.rng.next() * 8, ceil + 2.1 + Math.floor(p.rng.next() * 4) * 2.1, 0.5, 0.42, GUESTS[i]);
   else p.wash("E", x0 + 13, ceil + 3, 4, 5, 1, 0.3);
   cobweb(p, x0 + 0.2, ceil + 0.1, 3.4, 0.1, 1.45, 0.4);
 };

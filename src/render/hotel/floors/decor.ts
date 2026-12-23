@@ -1,4 +1,8 @@
+import type { Life } from "../life/life.ts";
+import type { Weather } from "../paint/age.ts";
+import type { Home } from "../paint/homes.ts";
 import type { Pad } from "../paint/pad.ts";
+import type { Pigment } from "../paint/pigments.ts";
 import type { Picture } from "../paint/stage.ts";
 import type { Room } from "../shaft/rooms.ts";
 
@@ -20,12 +24,13 @@ export interface BackWall {
   ground: (p: Pad) => void;
   /** Paints one storey: `top` and `foot` are its ledges, f which of the three it is. */
   storey: (p: Pad, top: number, foot: number, f: number) => void;
-  stains: number;
-  cracks: number;
+  weather: Weather;
 }
 
 /** What the shaft wall is built of. */
 export interface Course {
+  /** Quarried, sawn or cast from; every block is one of these. */
+  of: readonly Pigment[];
   /** Courses to a tile, and how rough its face is. */
   rows: number;
   bite: number;
@@ -55,4 +60,11 @@ export interface Decor {
   /** Rooms seen through the near wall, from the lowest storey of the tile up. */
   rooms: readonly [Room, Room, Room];
   course: Course;
+  /** What the lift's own ironwork is painted with, and the frame of the doors: its body, then its trim. */
+  iron: Pigment;
+  frame: readonly [Pigment, Pigment];
+  /** Where in the back wall somebody lives. */
+  homes: readonly Home[];
+  /** What moves, when nothing should. */
+  life: Life;
 }

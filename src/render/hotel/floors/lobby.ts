@@ -1,6 +1,8 @@
 /** Lobby: cold stone and grandeur, the gates still shut. */
 import { shine } from "../paint/ornaments.ts";
+import { clutch, hole, perch } from "../paint/homes.ts";
 import type { Pad } from "../paint/pad.ts";
+import { BRASS, DAMP, IRON, MARBLE, SLATE } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX, DARK, STOREY } from "../paint/sizes.ts";
 import type { Picture } from "../paint/stage.ts";
 import { lamp, room, under } from "../paint/stage.ts";
@@ -87,7 +89,7 @@ function doorway(p: Pad, top: number, foot: number, a: number, inside: (q: Path2
 
 const back: BackWall = {
   ground: (p) => {
-    masonry(p, 0, BACK_WIDTH, 2.1, STOREY / 12, 0.42, 0.16);
+    masonry(p, 0, BACK_WIDTH, 2.1, STOREY / 12, 0.42, 0.16, [SLATE, SLATE, MARBLE, DAMP]);
     pilasters(p, 7.1, 2.5, 0.46);
   },
   storey: (p, top, foot, f) => {
@@ -112,14 +114,22 @@ const back: BackWall = {
       const x = CX + s * 10.6;
       p.poly([[x - 0.55, top + 5.1], [x + 0.55, top + 5.1], [x + 0.18, top + 6.8], [x - 0.18, top + 6.8]], { h: 0.86, a: 0.56 });
     }
-    ledge(p, top);
+    ledge(p, top, MARBLE);
   },
-  stains: 22, cracks: 7
+  weather: { stains: 22, cracks: 7, of: DAMP }
 };
 
 export const lobby: Decor = {
   silk: 0.12, doorSilk: 0, cables: true, parcels: false,
   picture, hang, back,
   rooms: [bedroom, windowed, musicRoom],
-  course: { rows: 45, bite: 1, tone: 0.4, height: 0.62, uneven: 0.24 }
+  course: { of: [SLATE, MARBLE, DAMP], rows: 45, bite: 1, tone: 0.4, height: 0.62, uneven: 0.24 },
+  iron: IRON,
+  frame: [MARBLE, BRASS],
+  homes: [
+    hole(8.7, 9.2, 0.5), hole(22.9, 19, 0.6), hole(5, 34.4, 0.6), hole(19.3, 28.4, 0.4),
+    clutch(23.2, 14.6, 0.6), clutch(4.9, 1.7, 0.5),
+    perch(11, 13), perch(17, 26)
+  ],
+  life: {}
 };

@@ -7,12 +7,11 @@ import type { Reactions } from "./reactions.ts";
 /** What the building does: floors, doors, the lift, the things that hang and break in it, and the end. */
 export const SHAFT_REACTIONS: Reactions = {
   cut(e, { particles }) {
-    particles.spray("shard", 6, e.x, e.y, 0, -1, { spread: 2.2, speed: [2, 9], life: 0.9, size: 0.12, colour: INK, gravity: -28, drag: 0.5 });
     particles.spray("silk", 3, e.x, e.y + 0.6, 0, 1, { spread: 1, speed: [1, 6], life: 0.9, size: 0.11, colour: BONE, gravity: -8 });
     particles.spray("spark", 6, e.x, e.y, 0, 1, { spread: 3.1, speed: [4, 12], life: 0.35, size: 0.045, colour: PALE, gravity: 0, drag: 3 });
   },
-  shed(e, { fallingThorns, particles }) {
-    fallingThorns.knock(e.x, e.y, e.side);
+  shed(e, { fallingThorns, particles }, sim) {
+    fallingThorns.knock(e.x, e.y, e.side, sim.floor);
     particles.spray("dust", 6, e.x, e.y, -e.side, 0, { spread: 1, speed: [1, 6], life: 0.7, size: 1, colour: MORTAR, gravity: 0 });
     particles.spray("shard", 5, e.x, e.y, -e.side, 0.3, { spread: 1, speed: [3, 10], life: 0.9, size: 0.1, colour: INK, gravity: -30, drag: 0.5 });
   },
@@ -38,17 +37,17 @@ export const SHAFT_REACTIONS: Reactions = {
     freedMoths.release(e.x, e.y, sim.larva.vx * 0.12, e.id);
     lighting.flash(e.x, e.y, 7, 1.3, GOLD);
     camera.shake(0.12);
-    // It splits from top to bottom.
-    for (const o of [-1, 1]) for (let i = 0; i < 4; i++) particles.add("shard", e.x + o * 0.3, e.y + 0.7 - i * 0.45, o * (3 + i), 4 - i, { life: 1.5, size: 0.34 - i * 0.03, colour: [0.62, 0.55, 0.46], gravity: -20, drag: 0.8 });
     particles.spray("silk", 13, e.x, e.y, 0, 1, { spread: 3.1, speed: [2, 10], life: 1.4, size: 0.16, colour: BONE, gravity: -5 });
     particles.spray("mote", 14, e.x, e.y, 0, 1, { spread: 1.4, speed: [1, 6], life: 1.5, size: 0.3, colour: GOLD, gravity: 3 });
+    // The threads she had round them, let go all at once.
+    for (const o of [-1, 1]) particles.spray("silk", 4, e.x + o * 0.5, e.y + 0.3, o, 0.6, { spread: 0.7, speed: [7, 15], life: 0.8, size: 0.24, colour: PALE, gravity: -12, drag: 2 });
   },
   crush(e, { camera, particles }) {
     camera.shake(0.5);
     for (let i = -3; i <= 3; i++) {
       particles.spray("shard", 2, e.x + i * 1.2, e.y, 0, 1, { spread: 1.4, speed: [6, 18], life: 0.9, size: 0.16, colour: INK, gravity: -34 });
       particles.spray("spark", 2, e.x + i * 1.2, e.y, 0, 1, { spread: 1.2, speed: [8, 20], life: 0.5, size: 0.06, colour: RED, gravity: -30, drag: 2 });
-  }
+    }
   },
   tear(e, { lighting, camera, particles }, sim) {
     lighting.flash(e.x, e.y, 6, 1.2, PALE);
@@ -57,7 +56,7 @@ export const SHAFT_REACTIONS: Reactions = {
     for (let i = -4; i <= 4; i++) {
       particles.spray("silk", 3, e.x + i * 0.9, e.y, sim.larva.vx, sim.larva.vy, { spread: 1.5, speed: [4, 16], life: 1.3, size: 0.2, colour: BONE, gravity: -10 });
       particles.spray("spark", 2, e.x + i * 0.9, e.y, sim.larva.vx, sim.larva.vy, { spread: 1.2, speed: [6, 20], life: 0.5, size: 0.06, colour: RED, gravity: -16, drag: 2 });
-  }
+    }
   },
   lift(e, { camera, particles, lighting }) {
     camera.shake(e.on ? 0.5 : 0.35);
