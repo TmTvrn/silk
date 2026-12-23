@@ -62,7 +62,7 @@ function slate(p: Pad, x: number, y: number): void {
 
 const back: BackWall = {
   ground: (p) => {
-    p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.18, a: 0.15, t: SOOT });
+    p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.18, a: 0.23, t: SOOT });
     for (let r = 0; r < p.uh / 0.75; r++) {
       // Two courses in every storey were put in by somebody with ideas.
       const k = r % 17;
@@ -88,13 +88,13 @@ const back: BackWall = {
     p.wash("C", x, y, R * 1.9, R * 1.9, 0.05, 0.62);
     p.stain(x, y, R * 2.1, R * 2.1, SOOT, 0.8);
     p.oval(x, y, R + 0.55, R + 0.55, { h: 0.8, a: 0.36, t: COPPER });
-    p.hoop(x, y, R + 0.5, R + 0.5, 0.08, { h: 1, a: 0.6 });
+    p.hoop(x, y, R + 0.5, R + 0.5, 0.08, { h: 1, a: 0.5 });
     for (let i = 0; i < 16; i++) p.oval(x + Math.cos(i * 0.3927) * (R + 0.28), y + Math.sin(i * 0.3927) * (R + 0.28), 0.1, 0.1, { h: 1, a: 0.5 });
     const mouth = new Path2D();
     mouth.arc(x, y, R, 0, 7);
     p.fill(mouth, DARK);
     // The ranges on the other side. The blades are in life/, and cross it.
-    shine(p, mouth, x + 0.6, y + 1.5, R * 1.7, R * 1.5, [0.78, 0.36, 0.6][f] as number);
+    shine(p, mouth, x + 0.6, y + 1.5, R * 1.7, R * 1.5, [0.58, 0.3, 0.46][f] as number);
     p.within(mouth, () => {
       for (const k of [0.36, 0.7]) p.hoop(x, y, R * k, R * k, 0.09, { h: 0.5, a: 0.16, e: 0, t: IRON });
       for (let i = 0; i < 3; i++) p.line([[x, y], [x + Math.cos(i * 2.094 + 0.5) * R, y + Math.sin(i * 2.094 + 0.5) * R]], 0.2, { h: 0.5, a: 0.13, e: 0, t: IRON });
@@ -114,11 +114,12 @@ const back: BackWall = {
       slate(p, 9.4, top + 8.7);
       return;
     }
+    // Pot, pan, pan, and evenly, by somebody who had a system. One hook has nothing on it.
     for (let i = 0; i < 9; i++) {
-      const px = 2 + i * 2.9 + p.rng.range(-0.5, 0.5);
-      const r = p.rng.range(0.5, 0.95);
-      const pan = p.rng.next() < 0.5;
-      if (Math.abs(px - x) > 1.6) pot(p, px, top + 1.2, r, pan);
+      const px = 2.4 + i * 2.9;
+      if (Math.abs(px - x) <= 1.6) continue;
+      if (i === (f ? 1 : 7)) p.line([[px, top + 1.1], [px, top + 1.5], [px + 0.16, top + 1.62], [px + 0.26, top + 1.46]], 0.07, { h: 0.9, a: 0.4, t: IRON });
+      else pot(p, px, top + 1.2, i % 3 ? 0.62 : 0.84, i % 3 > 0);
     }
     if (f === 2) suitcase(p, 19.6, top - 0.6, 1.7, 1.1, OAK, 0.36);
     else tally(p, 18, top + 11, 0.7, 23);
@@ -127,7 +128,7 @@ const back: BackWall = {
 };
 
 export const kitchens: Decor = {
-  silk: 0.26, doorSilk: 0.15, cables: true, parcels: false,
+  silk: 0.26, doorSilk: 0.15, quiet: 0.5, cables: true, parcels: false,
   picture, hang, back,
   rooms: [scullery, shelves(true), scullery],
   course: { of: [SOOT, WALNUT, SOOT, DAMP], rows: 52, bite: 0.6, tone: 0.42, height: 0.66, uneven: 0.12 },

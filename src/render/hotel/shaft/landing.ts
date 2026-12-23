@@ -81,14 +81,18 @@ function sill(p: Pad, body: Pigment, trim: Pigment): void {
 
 /** The doorway of a floor, with its picture inside it, and the sill that divides it from the floor below. */
 export function* paintLanding(floor: number, px: number): Job<Relief> {
-  const { W, H, SILL, HEAD, TALL } = LANDING;
+  const { W, H, SILL, HALF, HEAD, TALL } = LANDING;
   const { doorSilk: silk, frame: [body, trim], picture, spill } = decorOf(floor);
   const p = new Pad(W, H, px, 71 + floor, { h: 0.4, a: 0.36, e: 0, t: body }, false);
   yield;
   const doorway = (draw: () => void): void => p.at(W / 2, H - SILL, draw);
   doorway(() => surround(p, body, trim));
   yield;
-  doorway(() => p.within(opening(0), () => picture(p)));
+  doorway(() => p.within(opening(0), () => {
+    picture(p);
+    // Every room stands one step further back than its brightest thing would like: you hang in front of it.
+    p.rect(-HALF, -TALL, HALF * 2, TALL, { a: 0 }, 0.13, false);
+  }));
   yield;
   doorway(() => p.within(opening(0), () => {
     head(p, body, trim);

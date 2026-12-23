@@ -72,13 +72,13 @@ function umbrella(p: Pad, x: number, y: number, k: number): void {
 
 const back: BackWall = {
   ground: (p) => {
-    p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.5, a: 0.64, e: 0.05, t: DAY });
+    p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.5, a: 0.6, e: 0.05, t: DAY });
     // Long flat cloud: a dark belly, a lit back, and a warm edge to it on the side the day is coming from.
     for (let i = 0; i < 34; i++) {
       const [x, y, w] = [p.rng.range(-2, BACK_WIDTH), p.rng.range(0, p.uh), p.rng.range(3, 8)];
       const dark = p.rng.next() < 0.45;
       p.wrap(() => {
-        p.wash("C", x, y, w, w * 0.16, dark ? 0.44 : 0.86, 0.5);
+        p.wash("C", x, y, w, w * 0.16, dark ? 0.46 : 0.78, 0.5);
         p.stain(x + 1, y + w * 0.1, w, w * 0.13, dark ? SLATE : SHELL, 0.9);
         if (!dark) p.wash("E", x, y + 0.4, w, w * 0.12, 1, 0.14);
       });
@@ -125,7 +125,7 @@ const back: BackWall = {
 };
 
 export const roof: Decor = {
-  silk: 0.35, doorSilk: 0.4, cables: false, parcels: false,
+  silk: 0.35, doorSilk: 0.4, quiet: 0.35, cables: false, parcels: false,
   picture, hang, back,
   rooms: [loft, spoolStore, loft],
   course: { of: [IRON, ZINC, RUST, DAMP], rows: 27, bite: 1.1, tone: 0.3, height: 0.62, uneven: 0.2, rivets: true },

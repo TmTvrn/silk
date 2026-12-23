@@ -25,7 +25,7 @@ function hang(p: Pad, cx: number): void {
 function pane(p: Pad, x: number, y: number, w: number, h: number, near: number): void {
   const v = p.rng.next();
   const out = v < 0.06;
-  p.rect(x, y, w, h, { h: 0.4 + v * 0.06, a: out ? 0.16 : 0.42 + v * 0.16 + near * 0.14, e: out ? 0 : 0.1 + near * 0.16 * v, t: out ? SOOT : v > 0.84 ? DAY : v < 0.16 ? SLATE : GLASS });
+  p.rect(x, y, w, h, { h: 0.4 + v * 0.06, a: out ? 0.24 : 0.46 + v * 0.09 + near * 0.08, e: out ? 0 : 0.1 + near * 0.08 * v, t: out ? SOOT : v > 0.84 ? DAY : v < 0.16 ? SLATE : GLASS });
   if (out) return;
   // Condensation: paler toward the top, and it has run.
   p.fade("C", x, y, w, h * 0.55, 1, 0.12 + 0.12 * near, 0);
@@ -84,9 +84,9 @@ const back: BackWall = {
     const s = f % 2 ? 1 : -1;
     branch(p, CX + s * 13, top + 9 + f, s > 0 ? Math.PI + 0.3 : -0.3, 8.6, 0.5, 0.3);
     if (f === 2) branch(p, CX - 12, foot - 1, -1.2, 7, 0.4, 0.3);
-    // Pots on the sill, with sticks in them, and a label in each: they were all somebody's favourite.
+    // Pots on the sill, evenly, with sticks in them, and a label in each: they were all somebody's favourite.
     for (let i = 0; i < 5; i++) {
-      const x = 2 + i * 5.7 + p.rng.range(-1, 1);
+      const x = 2.6 + i * 5.7;
       if (f === 1 && i === 3) {
         wateringCan(p, x, foot - 0.3, 1, VERDIGRIS, 0.24);
         continue;
@@ -101,7 +101,7 @@ const back: BackWall = {
 };
 
 export const garden: Decor = {
-  silk: 0.55, doorSilk: 0.5, cables: true, parcels: true,
+  silk: 0.55, doorSilk: 0.5, quiet: 0.5, cables: true, parcels: true,
   picture, spill, hang, back,
   rooms: [glasshouse, bedroom, glasshouse],
   course: { of: [SLATE, MOSS, DAMP], rows: 45, bite: 1, tone: 0.32, height: 0.55, uneven: 0.3 },
