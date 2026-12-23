@@ -41,7 +41,7 @@ export function* paintRails(floor: number, px: number): Job<Relief> {
   for (let i = 0; i < 2 + Math.round(k * 9); i++) {
     const s = i % 2 ? 1 : -1;
     const y = p.rng.range(2, HEIGHT - CLEAR);
-    strand(p, cx + s * 8.5, y, cx - s * p.rng.range(-4, 8), y + p.rng.range(-2, 5), p.rng.range(0.4, 1.6), 0.035, 0.42);
+    strand(p, cx + s * 8.5, y, cx - s * p.rng.range(-4, 8), y + p.rng.range(-2, 5), p.rng.range(0.4, 1.6), 0.035, 0.32);
   }
   for (let i = 0; i < 2 + Math.round(k * 3); i++) {
     const s = i % 2 ? 1 : -1;

@@ -110,7 +110,7 @@ const back: BackWall = {
 };
 
 export const lobby: Decor = {
-  silk: 0.12, doorSilk: 0, cables: true, parcels: false,
+  silk: 0.12, doorSilk: 0, quiet: 0.4, cables: true, parcels: false,
   picture, spill, hang, back,
   rooms: [bedroom, gallery(true), musicRoom],
   course: { of: [SLATE, MARBLE, DAMP], rows: 45, bite: 1, tone: 0.4, height: 0.62, uneven: 0.24 },

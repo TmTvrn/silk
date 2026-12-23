@@ -46,6 +46,8 @@ export interface Decor {
   /** How much of her there is here, 0..1; and round the doorway. */
   silk: number;
   doorSilk: number;
+  /** How far the middle of its back wall gives way to whoever is in front of it, 0..1. */
+  quiet: number;
   /** Whether the lift's cables got this far. */
   cables: boolean;
   /** Whether some of them were never lucky enough to be on your way. */

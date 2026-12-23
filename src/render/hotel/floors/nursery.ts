@@ -37,7 +37,7 @@ const back: BackWall = {
       p.rect(x, -1, 0.7, p.uh + 2, { h: 0.42, a: 0.41, t: SLATE });
       p.rect(x + 0.32, -1, 0.05, p.uh + 2, { a: 0.5, t: SHELL });
     }
-    for (let i = 0; i < 90; i++) star(p, p.rng.range(0, BACK_WIDTH), p.rng.range(0.3, p.uh - 0.3), p.rng.range(0.1, 0.24), { h: 0.6, a: 0.56, t: i % 4 ? LINEN : SHELL }, 0.9);
+    for (let i = 0; i < 70; i++) star(p, p.rng.range(0, BACK_WIDTH), p.rng.range(0.3, p.uh - 0.3), p.rng.range(0.1, 0.24), { h: 0.5, a: 0.5, t: i % 4 ? LINEN : SHELL }, 0.9);
     for (const [x, y, r] of [[11.1, 5.6, 0.5], [17, 17.8, 0.7], [11.3, 19.6, 0.4], [16.8, 31.4, 0.6], [5.6, 34, 0.5]] as const) flake(p, x, y, r, 0.22);
   },
   storey: (p, top, foot, f) => {
@@ -60,11 +60,11 @@ const back: BackWall = {
         p.fade("C", x - 2, top + 2.4, 4, 3, 0, 0.7, 0);
         p.fade("C", x - 2, top + 2.4, 1, 8, 0, 0.6, 0, true);
         for (let i = 0; i < 5; i++) star(p, x + p.rng.range(-1.6, 1.6), top + p.rng.range(3.2, 7), 0.12, { a: 0.3, t: SHELL }, 0.9);
-        if (lit) shine(p, q, x, foot - 4.6, 2.6, 4.4, 0.62);
+        if (lit) shine(p, q, x, foot - 4.6, 2.6, 4.4, 0.46);
         for (const o of [-1.2, 1.2]) p.line([[x + o, foot - 5], [x, top + 3]], 0.035, { h: 1, a: 0.7, t: SILK }, 0.8);
         cradle(p, x, foot - 5, 1.25, 0.54);
         p.oval(x, foot - 4.86, 0.8, 0.16, { h: 0.9, a: 0.5, t: SHELL });
-        if (lit) p.wash("E", x, foot - 5.3, 0.9, 0.5, 1, 0.44);
+        if (lit) p.wash("E", x, foot - 5.3, 0.9, 0.5, 1, 0.3);
       });
       // Its number, on a card.
       p.rect(x - 0.3, foot - 3.2, 0.6, 0.4, { h: 0.9, a: 0.6, t: LINEN });
@@ -89,7 +89,7 @@ const back: BackWall = {
 };
 
 export const nursery: Decor = {
-  silk: 0.8, doorSilk: 0.8, cables: true, parcels: true,
+  silk: 0.8, doorSilk: 0.8, quiet: 0.5, cables: true, parcels: true,
   picture, spill, hang: () => undefined, back,
   rooms: [dormitory(1), shelves(true), dormitory(2)],
   course: { of: [BLUING, SHELL, BLUING], rows: 39, bite: 0.4, tone: 0.38, height: 0.6, uneven: 0.1 },

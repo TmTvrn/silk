@@ -37,8 +37,8 @@ function hang(p: Pad, cx: number): void {
     const x = cx + 3.2 + i * 1.15;
     p.line([[x, -1], [x, l]], 0.03, { h: 0.9, a: 0.5, t: SILK });
     for (let y = 0.4; y < l; y += 0.8) {
-      p.poly([[x, y - 0.2], [x + 0.13, y], [x, y + 0.26], [x - 0.13, y]], { h: 1, a: 0.56, t: GLASS });
-      p.poly([[x, y - 0.2], [x, y + 0.26], [x - 0.13, y]], { h: 0.6, a: 0.9 });
+      p.poly([[x, y - 0.2], [x + 0.13, y], [x, y + 0.26], [x - 0.13, y]], { h: 1, a: 0.44, t: GLASS });
+      p.poly([[x, y - 0.2], [x, y + 0.26], [x - 0.13, y]], { h: 0.6, a: 0.66 });
     }
     const q = new Path2D();
     q.rect(x - 0.3, 0, 0.6, l + 0.3);
@@ -59,7 +59,7 @@ function mirror(p: Pad, x: number, t: number, b: number, w: number, struck: bool
   p.within(glass, () => {
     // The room it can see, which is this one, and rather dark.
     p.fade("C", x - w, t, w * 2, b - t, 0, 0.1, 0.55);
-    for (let i = -3; i < 5; i++) p.poly([[x + i * 1.7, b], [x + i * 1.7 + 0.7, b], [x + i * 1.7 + 4.4, t], [x + i * 1.7 + 3.7, t]], { a: 0.36 + 0.05 * (i & 1) }, 0.5, false);
+    for (let i = -3; i < 5; i++) p.poly([[x + i * 1.7, b], [x + i * 1.7 + 0.7, b], [x + i * 1.7 + 4.4, t], [x + i * 1.7 + 3.7, t]], { a: 0.38 + 0.05 * (i & 1) }, 0.5, false);
     p.stroke(glass, 0.9, { a: 0.09, t: SOOT }, 0.4, false);
     p.stroke(glass, 0.4, { a: 0.07 }, 0.5, false);
     for (let i = 0; i < 9; i++) {
@@ -93,9 +93,9 @@ const back: BackWall = {
     p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.42, a: 0.38, t: MARBLE_ROSE });
     for (let r = 0; r < 24; r++) for (let c = 0; c < 18; c++) {
       const [x, y] = [c * 1.625 + (r % 2) * 0.8125, r * 1.625];
-      p.poly([[x, y - 0.62], [x + 0.34, y], [x, y + 0.62], [x - 0.34, y]], { h: 0.5, a: 0.46, t: SHELL });
-      p.oval(x, y, 0.12, 0.2, { h: 0.6, a: 0.33 });
-      for (const s of [-1, 1]) p.line([[x + s * 0.34, y], [x + s * 0.6, y - 0.24], [x + s * 0.52, y - 0.5]], 0.05, { h: 0.5, a: 0.45 }, 0.8);
+      p.poly([[x, y - 0.62], [x + 0.34, y], [x, y + 0.62], [x - 0.34, y]], { h: 0.45, a: 0.42, t: SHELL });
+      p.oval(x, y, 0.12, 0.2, { h: 0.5, a: 0.36 });
+      for (const s of [-1, 1]) p.line([[x + s * 0.34, y], [x + s * 0.6, y - 0.24], [x + s * 0.52, y - 0.5]], 0.05, { h: 0.45, a: 0.42 }, 0.8);
     }
     // It has let go wherever the damp got behind it.
     for (const [x, y, r] of [[8.7, 4.6, 0.7], [18.9, 14.8, 0.6], [9.2, 17.6, 0.9], [19.3, 30.6, 0.8], [8.6, 34.2, 0.5], [18.7, 8.3, 0.4]] as const) flake(p, x, y, r, 0.26);
@@ -110,7 +110,7 @@ const back: BackWall = {
       for (const o of [-1, 1]) {
         p.line([[cx, top + 7.6], [cx + o * 0.5, top + 7.9], [cx + o * 0.62, top + 7]], 0.12, { h: 1, a: 0.62, t: GILT });
         p.rect(cx + o * 0.62 - 0.1, top + 6.2 + (lit ? 0 : 0.3), 0.2, lit ? 0.8 : 0.5, { h: 0.9, a: 0.56, t: LINEN });
-        if (lit) p.wash("E", cx + o * 0.62, top + 6, 1.3, 1.9, 1, 0.5);
+        if (lit) p.wash("E", cx + o * 0.62, top + 6, 1.3, 1.9, 1, 0.4);
         // The wallpaper over a candle is always black.
         p.wash("C", cx + o * 0.62, top + 4.7, 0.5, 1.5, 0, 0.6);
       }
@@ -147,7 +147,7 @@ const back: BackWall = {
 };
 
 export const ballroom: Decor = {
-  silk: 0.38, doorSilk: 0.3, cables: true, parcels: true,
+  silk: 0.38, doorSilk: 0.3, quiet: 0.6, cables: true, parcels: true,
   picture, spill, hang, back,
   rooms: [gallery(false), musicRoom, gallery(true)],
   course: { of: [MARBLE_ROSE, SLATE, VERDIGRIS], rows: 33, bite: 0.5, tone: 0.4, height: 0.6, uneven: 0.16 },

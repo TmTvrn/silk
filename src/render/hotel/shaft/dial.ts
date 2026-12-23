@@ -35,7 +35,7 @@ export function paintDial(p: Pad, x: number, y: number, floor: number, body: Pig
   half(RADIUS + 0.42, { h: 0.9, a: 0.56, t: trim });
   for (let i = 1; i < 20; i++) p.oval(x - Math.cos((i / 20) * Math.PI) * (RADIUS + 0.28), y - Math.sin((i / 20) * Math.PI) * (RADIUS + 0.28), 0.055, 0.055, { h: 1, a: 0.74 });
   half(RADIUS + 0.14, { h: 0.6, a: 0.36, t: body });
-  half(RADIUS, { h: 0.5, a: 0.7, e: 0.17, t: LINEN });
+  half(RADIUS, { h: 0.5, a: 0.58, e: 0.08, t: LINEN });
   // Foxed at the edge, like any old card.
   arc(RADIUS - 0.1, 0.3, { a: 0.46, t: trim });
   arc(1.12, 0.035, { h: 0.3, a: 0.3, e: 0.04 });
@@ -48,7 +48,7 @@ export function paintDial(p: Pad, x: number, y: number, floor: number, body: Pig
     if (i < FLOORS - 1) p.oval(x + Math.cos(angleOf(i + 0.5)) * 1.38, y - Math.sin(angleOf(i + 0.5)) * 1.38, 0.035, 0.035, ink);
   }
   // There used to be glass in it.
-  arc(RADIUS - 0.24, 0.12, { h: 0.7, a: 1 }, Math.PI * 1.16, Math.PI * 1.36);
+  arc(RADIUS - 0.24, 0.12, { h: 0.7, a: 0.76 }, Math.PI * 1.16, Math.PI * 1.36);
   half(0.34, { h: 0.9, a: 0.5, e: 0, t: trim });
 }
 

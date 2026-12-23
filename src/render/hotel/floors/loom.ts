@@ -91,7 +91,7 @@ const back: BackWall = {
       for (let y = y0 + 1.2, r = 0; y < foot - 1.2; y += 1.9, r++) {
         p.rect(x0, y - 0.98, x1 - x0, 0.1, { h: 0.8, a: 0.22, t: SHELL });
         p.rect(x0, y - 0.84, x1 - x0, 0.04, { h: 0.8, a: 0.62 });
-        for (let x = x0 + 0.9; x < x1; x += 1.7) motif(p, x, y, 0.72, { h: 0.8, a: 0.62, t: r % 2 ? SHELL : SILK });
+        for (let x = x0 + 0.9; x < x1; x += 1.7) motif(p, x, y, 0.72, { h: 0.7, a: 0.59, t: r % 2 ? SHELL : SILK });
       }
       p.fade("C", x0, y0, x1 - x0, 1.8, 0, 0.4, 0);
       p.fade("C", x0, foot - 3.4, x1 - x0, 2.2, 0, 0, 0.34);
@@ -132,7 +132,7 @@ const back: BackWall = {
 };
 
 export const loom: Decor = {
-  silk: 1, doorSilk: 1, cables: true, parcels: true,
+  silk: 1, doorSilk: 1, quiet: 0.25, cables: true, parcels: true,
   picture, spill, hang, back,
   rooms: [spoolStore(2), dormitory(2), spoolStore(4)],
   course: { of: [OAK, SOOT, WALNUT], rows: 20, bite: 0.4, tone: 0.32, height: 0.6, uneven: 0.2, planks: true },

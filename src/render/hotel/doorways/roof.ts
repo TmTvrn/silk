@@ -20,10 +20,16 @@ export const winding: Picture = (p) => {
   }
   for (const [x, y] of [[-3.8, -9], [-0.4, -11], [4.4, -7]] as const) p.stain(x, y, 1.2, 2.6, RUST, 0.8);
   // Two doors that do not quite meet.
-  p.poly([[1.6, -12], [2.9, -12], [3.5, -0.9], [1.5, -0.9]], { h: 0.5, a: 1, e: 1, t: DAY });
+  const crack = new Path2D("M1.6 -12 L2.9 -12 L3.5 -0.9 L1.5 -0.9 Z");
+  p.fill(crack, { h: 0.5, a: 0.94, e: 0.9, t: DAY });
+  // Low sun: it comes in at the foot, and the top of the crack is only sky.
+  p.within(crack, () => {
+    p.fade("E", 1.4, -12, 2.2, 8, 0, 0.7, 0);
+    p.fade("C", 1.4, -12, 2.2, 8, 0, 0.3, 0);
+  });
   p.poly([[1.52, -4.4], [3.3, -4.4], [3.5, -0.9], [1.5, -0.9]], { a: 0.94, t: SHELL }, 0.5);
-  p.wash("E", 2.3, -6, 4.4, 7, 1, 0.5);
-  p.poly([[1.5, -0.9], [3.5, -0.9], [2.3, 0], [-3.4, 0]], { h: 0.5, a: 0.86, e: 0.56, t: SHELL });
+  p.wash("E", 2.3, -6, 4.4, 7, 1, 0.42);
+  p.poly([[1.5, -0.9], [3.5, -0.9], [2.3, 0], [-3.4, 0]], { h: 0.5, a: 0.7, e: 0.38, t: SHELL });
   for (const s of [-1, 1]) p.line([[s < 0 ? 1.56 : 2.95, -12], [s < 0 ? 1.46 : 3.55, -0.9]], 0.16, { h: 1, a: 0.5, e: 0.4, t: ZINC });
   const body: Ink = { h: 0.7, a: 0.12, e: 0, t: IRON };
   const edge: Ink = { h: 1, a: 0.46, e: 0.16, t: ZINC };

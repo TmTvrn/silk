@@ -82,7 +82,7 @@ const back: BackWall = {
       while (x < BACK_WIDTH - 3) {
         const w = p.rng.range(2.6, 5.2);
         const wash = [{ t: LINEN }, { t: BLUING }, { stripe: BLUING }, { t: SHELL }, { crest: true }][i++ % 5];
-        sheet(p, x, y, w, p.rng.range(3.2, 4.9), p.rng.range(0.5, 0.64), { lift: p.rng.range(-0.25, 0.25), ...wash });
+        sheet(p, x, y, w, p.rng.range(3.2, 4.9), p.rng.range(0.51, 0.59), { lift: p.rng.range(-0.25, 0.25), ...wash });
         x += w + p.rng.range(0.3, 1.7);
       }
     });
@@ -98,7 +98,7 @@ const back: BackWall = {
 };
 
 export const linen: Decor = {
-  silk: 0.22, doorSilk: 0.1, cables: true, parcels: false,
+  silk: 0.22, doorSilk: 0.1, quiet: 0.45, cables: true, parcels: false,
   picture, spill, hang, back,
   rooms: [laundry, shelves(false), bedroom],
   course: { of: [LIME, BLUING, LIME], rows: 60, bite: 0.7, tone: 0.46, height: 0.6, uneven: 0.1 },
