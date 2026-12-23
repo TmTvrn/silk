@@ -82,9 +82,9 @@ function limb(s: ShapeBatch, ax: number, ay: number, bx: number, by: number, bow
 }
 
 /** You held on. `t` counts from the moment you never let go. */
-export function drawKept(s: ShapeBatch, t: number, roof: number, moon: Rgb, clock: number, wx: number, wy: number): void {
+export function drawKept(s: ShapeBatch, t: number, roof: number, moon: Rgb, clock: number, wx: number, wy: number, calm: number): void {
   mend(s, t, roof);
-  drawShroud(s, t, clock, wx, wy, roof, FINALE.PERCH.x, FINALE.PERCH.y - 0.9);
+  drawShroud(s, t, clock, wx, wy, roof, FINALE.PERCH.x, FINALE.PERCH.y - 0.9, calm);
   // What is left of the light, through her work.
   s.glow(0, roof + 1.5, 9, moon, 0.1 * ease((t - 3) / 3));
   reach(s, t, clock);

@@ -21,12 +21,12 @@ const FOOT = -6;
 const TOP = 3.6;
 
 /** (wx, wy) is where she was when you began, `roof` what she hangs from after, (handX, handY) where the thread comes from. */
-export function drawShroud(s: ShapeBatch, t: number, clock: number, wx: number, wy: number, roof: number, handX: number, handY: number): void {
+export function drawShroud(s: ShapeBatch, t: number, clock: number, wx: number, wy: number, roof: number, handX: number, handY: number, calm: number): void {
   const k = clamp01((t - WRAP[0]) / (WRAP[1] - WRAP[0]));
   if (k <= 0) return;
   const aside = ease((t - WRAP[1]) / (WRAP[2] - WRAP[1]));
   const late = Math.max(0, t - WRAP[2]);
-  const swing = aside * (Math.sin((t - WRAP[1]) * 1.5) * 0.09 * Math.exp(-late * 0.35) + Math.sin(clock * 0.5) * 0.008);
+  const swing = calm * aside * (Math.sin((t - WRAP[1]) * 1.5) * 0.09 * Math.exp(-late * 0.35) + Math.sin(clock * 0.5) * 0.008);
   const size = 1 - 0.42 * aside;
   const x = lerp(wx, -5.6, aside);
   const y = lerp(wy, 4.9, aside);

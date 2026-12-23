@@ -18,6 +18,8 @@ export class FinaleView {
   /** Seconds of morning. */
   morning = 0;
   private readonly guest = new LastGuest();
+  /** How much anything may sway. */
+  private calm = 1;
 
   reset(): void {
     this.open = this.kept = this.morning = 0;
@@ -29,7 +31,8 @@ export class FinaleView {
     if (sim.kept) this.kept += dt;
     this.open += ((there ? 1 : 0) - this.open) * damp(1.9, dt);
     if (sim.act === "won" && !sim.kept) this.morning += dt;
-    if (this.open > 0.6) this.guest.update(this.kept, this.morning, reduced ? 0.3 : 1, dt);
+    this.calm = reduced ? 0.3 : 1;
+    if (this.open > 0.6) this.guest.update(this.kept, this.morning, this.calm, dt);
   }
 
   /** She is all silk by now, and there is nothing of her left to draw. */
@@ -55,7 +58,7 @@ export class FinaleView {
 
   /** What you did, if you held on. */
   drawKeeping(s: ShapeBatch, sim: Sim, moon: Rgb, t: number): void {
-    if (sim.kept) drawKept(s, this.kept, roofAt(this.open), moon, t, sim.weaver.x, sim.weaver.y);
+    if (sim.kept) drawKept(s, this.kept, roofAt(this.open), moon, t, sim.weaver.x, sim.weaver.y, this.calm);
   }
 
   /** What you did, if you let go. */
