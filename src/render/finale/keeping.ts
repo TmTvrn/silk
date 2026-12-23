@@ -10,6 +10,7 @@ import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { DOT, glintAt, writeWord } from "../line/wordmark.ts";
 import { BONE, INK, PALE } from "../palette.ts";
+import { drawShroud } from "./shroud.ts";
 
 /** Silk over the skylight, strand by strand. */
 function mend(s: ShapeBatch, t: number, y: number): void {
@@ -39,80 +40,54 @@ function mend(s: ShapeBatch, t: number, y: number): void {
   }
 }
 
-/** Legs, eight of them, though so far they are only thread. */
-function reach(s: ShapeBatch, t: number): void {
+/** Legs, eight of them, though so far they are only thread. They already know how: up and out, and down on to something. */
+function reach(s: ShapeBatch, t: number, clock: number): void {
   const { x, y } = FINALE.PERCH;
   for (let i = 0; i < 8; i++) {
     const side = i < 4 ? -1 : 1;
     const j = i % 4;
-    const k = ease((t - 5.4 - j * 0.35 - (side > 0 ? 0.17 : 0)) / 1.8);
+    const k = clamp01((t - 5.4 - j * 0.35 - (side > 0 ? 0.17 : 0)) / 1.8);
     if (k <= 0) continue;
+    const hx = x + side * 0.2;
+    const hy = y - 0.2 - j * 0.24;
     const kx = x + side * (3.2 + j * 0.7);
-    const ky = y + 1.5 - j * 1.55;
-    const fx = side * 10;
-    const fy = y - 0.6 - j * 3.1;
-    const a = Math.min(1, k * 2);
-    const b = Math.max(0, k * 2 - 1);
-    s.line(x + side * 0.2, y - 0.2 - j * 0.24, x + (kx - x) * a, y - 0.2 + (ky - y + 0.2) * a, 0.06, 0.045, BONE, 0.95, 0.12);
-    if (b > 0) {
-      s.line(kx, ky, kx + (fx - kx) * b, ky + (fy - ky) * b, 0.045, 0.03, BONE, 0.95, 0.12);
-      s.ball(kx, ky, 0.08, BONE, 0.6, 0.3);
-    }
+    const ky = y + 1.5 - j * 1.55 + Math.sin(clock * 0.7 + i) * 0.04;
+    const a = ease(k * 2);
+    const b = ease(k * 2 - 1);
+    limb(s, hx, hy, hx + (kx - hx) * a, hy + (ky - hy) * a, side * 0.3 * a, 0.065, 0.05);
+    if (b <= 0) continue;
+    const fx = kx + (side * 9.95 - kx) * b;
+    const fy = ky + (y - 0.6 - j * 3.1 - ky) * b;
+    limb(s, kx, ky, fx, fy, side * 0.42 * b, 0.05, 0.026);
+    s.ball(kx, ky, 0.09, BONE, 0.6, 0.3);
+    // A foot that shuts on what it finds.
+    const grip = ease(k * 8 - 7);
+    for (const o of [-1, 1]) s.line(fx, fy, fx + side * 0.05, fy + o * (0.26 - 0.1 * grip), 0.028, 0.01, BONE, 0.9 * b);
   }
 }
 
-/** When you begin on her, when you have finished, and when she is where she will stay. */
-const WRAP = [6.2, 9.4, 11.6] as const;
-/** She is all silk by now: there is nothing of her left to draw. */
-export const wrapped = (t: number): boolean => t > WRAP[1];
-
-/** You put her away as she did the others, from the feet up, and hang her where you can see her. */
-function tuck(s: ShapeBatch, t: number, wx: number, wy: number, roof: number, clock: number): void {
-  const k = clamp01((t - WRAP[0]) / (WRAP[1] - WRAP[0]));
-  if (k <= 0) return;
-  const aside = ease((t - WRAP[1]) / (WRAP[2] - WRAP[1]));
-  const breath = 1 + Math.sin(clock * 1.3) * 0.012;
-  const g = (1 - 0.42 * aside) * breath;
-  const x = wx + (-5.6 - wx) * aside;
-  const y = wy + (4.4 - wy) * aside + Math.sin(clock * 0.8) * 0.12 * aside;
-  const swing = Math.sin((t - WRAP[2]) * 1.5) * 0.5 * Math.exp(-Math.max(0, t - WRAP[2]) * 0.35) * aside;
-  const at = (v: number, o: number): [number, number] => [x + (o * girth(v) + swing * (0.5 - v)) * g, y - 0.7 * g + (v - 0.5) * 9.8 * g];
-  if (aside > 0) {
-    const [tx, ty] = at(1, 0);
-    s.line(tx, ty, tx * 0.98, ty + (roof - ty) * Math.min(1, aside * 3), 0.05, 0.05, BONE, 0.9, 0.08);
-  }
-  const bands = 26;
-  const done = k * bands;
-  const pale = mix3(BONE, INK, 0.16);
-  for (let i = 0; i < done; i++) {
-    const v = (i + 0.5) / bands;
-    const [cx, cy] = at(v, 0);
-    s.ball(cx, cy, girth(v) * g, pale, 0.55, 0.1, 0.06, Math.min(1, done - i));
-  }
-  // The threads themselves, crossing one way and then the other.
-  for (let i = 0; i < done; i++) {
-    const tilt = (i % 2 ? 1 : -1) * 0.055;
-    const v = (i + 0.5) / bands;
-    const end = Math.min(1, (done - i) * 1.2);
-    let [px, py] = at(v - tilt, -0.98);
-    for (let j = 1; j <= 7; j++) {
-      const u = (j / 7) * end;
-      const [qx, by] = at(v - tilt + 2 * tilt * u, -0.98 + 1.96 * u);
-      const qy = by - Math.sin(u * Math.PI) * 0.22 * g;
-      s.line(px, py, qx, qy, 0.075 * g, 0.075 * g, mix3(BONE, PALE, 0.3), 0.8, 0.06);
-      [px, py] = [qx, qy];
-    }
+/** One bone of it, bowed. */
+function limb(s: ShapeBatch, ax: number, ay: number, bx: number, by: number, bow: number, ra: number, rb: number): void {
+  const n = 4;
+  let px = ax;
+  let py = ay;
+  for (let i = 1; i <= n; i++) {
+    const u = i / n;
+    const x = ax + (bx - ax) * u;
+    const y = ay + (by - ay) * u + Math.abs(bow) * Math.sin(u * Math.PI);
+    s.line(px, py, x, y, ra + (rb - ra) * (u - 1 / n), ra + (rb - ra) * u, BONE, 0.95, 0.1);
+    px = x;
+    py = y;
   }
 }
-const girth = (v: number): number => 1.8 * Math.pow(Math.max(0.02, Math.sin(Math.PI * Math.min(1, Math.max(0, v * 0.9 + 0.05)))), 0.42);
 
 /** You held on. `t` counts from the moment you never let go. */
-export function drawKept(s: ShapeBatch, t: number, roof: number, moon: Rgb, clock: number, wx: number, wy: number): void {
+export function drawKept(s: ShapeBatch, t: number, roof: number, moon: Rgb, clock: number, wx: number, wy: number, calm: number): void {
   mend(s, t, roof);
-  tuck(s, t, wx, wy, roof, clock);
+  drawShroud(s, t, clock, wx, wy, roof, FINALE.PERCH.x, FINALE.PERCH.y - 0.9, calm);
   // What is left of the light, through her work.
   s.glow(0, roof + 1.5, 9, moon, 0.1 * ease((t - 3) / 3));
-  reach(s, t);
+  reach(s, t, clock);
 
   // And far below, a thread of your own goes tight.
   const k = ease((t - 10.6) / 2.6);

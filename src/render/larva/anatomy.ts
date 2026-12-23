@@ -10,21 +10,23 @@ import type { Rgb } from "../engine/colour.ts";
  * in it, and last a clear amber one with the wings already folded inside.
  */
 export const SEGMENTS = 8;
-/** Head to tail. */
-export const RADII = [0.43, 0.45, 0.46, 0.44, 0.41, 0.36, 0.29, 0.18] as const;
-export const CREASE: Rgb = [0.3, 0.22, 0.18];
+/** Head to tail: a round head, a neck to turn it on, a chest, and all the rest is stomach. */
+export const RADII = [0.445, 0.415, 0.44, 0.45, 0.425, 0.375, 0.3, 0.19] as const;
+export const CREASE: Rgb = [0.3, 0.2, 0.17];
 
-/** Each skin: how far apart its segments sit, how stout it is, what colour. */
+/** Each skin: how far apart its segments sit, how stout it is, how big its head is for it, and its colour, in the light and out of it. */
 export interface Skin {
   gap: number;
   fat: number;
+  head: number;
   tint: Rgb;
+  dusk: Rgb;
 }
 export const SKINS: readonly Skin[] = [
-  { gap: 0.2, fat: 0.94, tint: [0.88, 0.79, 0.66] },
-  { gap: 0.275, fat: 0.93, tint: [0.84, 0.78, 0.67] },
-  { gap: 0.325, fat: 0.96, tint: [0.92, 0.88, 0.81] },
-  { gap: 0.36, fat: 1.02, tint: [0.95, 0.5, 0.18] }
+  { gap: 0.205, fat: 0.92, head: 1.02, tint: [0.8, 0.7, 0.57], dusk: [0.46, 0.33, 0.27] },
+  { gap: 0.275, fat: 0.92, head: 0.99, tint: [0.79, 0.72, 0.61], dusk: [0.42, 0.33, 0.29] },
+  { gap: 0.325, fat: 0.95, head: 0.97, tint: [0.86, 0.81, 0.74], dusk: [0.44, 0.38, 0.38] },
+  { gap: 0.36, fat: 1.0, head: 0.95, tint: [0.92, 0.48, 0.17], dusk: [0.56, 0.2, 0.07] }
 ];
 
 /** When the old skin gives, and when it lets go of you, as parts of a moult. */
@@ -39,24 +41,38 @@ export const strainOf = (l: Larva): number => (l.state === "cling" ? clamp01(l.o
 /** How it is lying and what it is, for whoever is drawing part of it. */
 export interface Pose {
   readonly segments: readonly Point[];
+  /** The unit vector across the body at each segment, x and y in turn. Hanging head up, it points right. */
+  readonly across: Float64Array;
+  /** How much stouter than usual each segment is, for being squeezed or drawn out. */
+  readonly girth: Float64Array;
+  /** Which way round its own length it is turned: 0 with its feet toward you, a quarter turn with them toward the positive side of `across`. */
+  readonly roll: number;
+  /** Which way the crown of its head is, a unit long. */
+  readonly crown: Point;
   readonly skin: Skin;
   readonly instar: number;
-  /** How far it is squashed, from landing or being hit. */
-  readonly squash: number;
   /** 0 itself, 1 gone over to her kind. */
   readonly dark: number;
-  /** Looking about, -1 to 1. */
-  readonly glance: number;
 }
 
-export const radiusAt = (pose: Pose, i: number): number => (RADII[i] as number) * pose.skin.fat;
+export const radiusAt = (pose: Pose, i: number): number =>
+  (RADII[i] as number) * (i === 0 ? pose.skin.head : pose.skin.fat) * (pose.girth[i] as number);
 
-/** The unit vector across the body at one segment. */
-export function acrossAt({ segments }: Pose, i: number): [number, number] {
-  const a = segments[Math.max(0, i - 1)] as Point;
-  const b = segments[Math.min(SEGMENTS - 1, i + 1)] as Point;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const d = distance(dx, dy) || 1;
-  return [-dy / d, dx / d];
+/** How far to one side something this far round the body from its feet is seen, -1 to 1. */
+export const aside = (pose: Pose, angle: number): number => Math.sin(angle + pose.roll);
+/** Whether that is on the side toward you: 1 facing you, -1 round the back. */
+export const facing = (pose: Pose, angle: number): number => Math.cos(angle + pose.roll);
+
+/** Fills `across` from where the segments are. */
+export function measureAcross(segments: readonly Point[], across: Float64Array): void {
+  for (let i = 0; i < SEGMENTS; i++) {
+    const a = segments[Math.max(0, i - 1)] as Point;
+    const b = segments[Math.min(SEGMENTS - 1, i + 1)] as Point;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const d = distance(dx, dy);
+    if (d < 1e-4) continue;
+    across[i * 2] = -dy / d;
+    across[i * 2 + 1] = dx / d;
+  }
 }

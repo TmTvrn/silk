@@ -7,6 +7,7 @@
 import { retain } from "../../shared/lists.ts";
 import type { EventHandlers, SimEvent } from "../../sim/events.ts";
 import { dispatch } from "../../sim/events.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Compositor } from "../engine/compositor.ts";
 import type { GL } from "../engine/gl.ts";
@@ -48,6 +49,9 @@ export class Tenants {
   private readonly storeys: Storey[] = [];
   private jolt = 0;
 
+  private low = 0;
+  private high = 0;
+
   /** `shapes` is whatever the rest of the scene is drawn with. */
   constructor(gl: GL, shapes: ShapeBatch) {
     this.shapes = new ShapeBatch(gl, 2000, shapes);
@@ -65,8 +69,10 @@ export class Tenants {
   /** `stretches` is what can be seen of the back wall, and `view` the window. Time here is time in the room. */
   update(sim: Sim, stretches: readonly Stretch[], view: Float32Array, reduced: boolean, dt: number): void {
     const { storeys, watch } = this;
-    const low = (view[1] as number) - (view[3] as number) - 2;
-    const high = (view[1] as number) + (view[3] as number) + 2;
+    this.low = (view[1] as number) - (view[3] as number);
+    this.high = (view[1] as number) + (view[3] as number);
+    const low = this.low - 2;
+    const high = this.high + 2;
     for (const s of storeys) s.seen = false;
     for (const { floor, foot, top } of stretches) {
       for (let n = Math.max(1, Math.floor((low - foot) / STOREY_HEIGHT)); foot + n * STOREY_HEIGHT < Math.min(high, top); n++) {
@@ -92,10 +98,23 @@ export class Tenants {
     }
   }
 
+  /** Whoever is lifting his hat to you, and where. */
+  greeting(): Point | null {
+    for (const { who, y } of this.storeys) {
+      for (const one of who) {
+        const at = one.greeting?.();
+        if (at) return { x: at.x, y: at.y + y };
+      }
+    }
+    return null;
+  }
+
   draw(compositor: Compositor): void {
     const { shapes, watch } = this;
     this.storeys.forEach(({ floor, foot, top, who, y }, i) => {
       shapes.offsetY = y;
+      watch.low = this.low - y;
+      watch.high = this.high - y;
       for (const one of who) one.draw(shapes, watch);
       shapes.offsetY = 0;
       // A floor at a time, and never in front of its landing.

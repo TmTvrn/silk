@@ -85,6 +85,8 @@ export class FreedMoths {
 
   private fly(f: Flyer, larva: Larva, dt: number): void {
     const since = f.age - f.wakes;
+    // A little bob to you, and gone.
+    if (f.age >= f.leaves && f.age - dt < f.leaves) f.vy -= 9;
     f.spread += (1 - f.spread) * damp(7, dt);
     f.beat += dt * (21 + 16 * (1 - ease(since)));
     let ax = f.x + f.turn * 2;

@@ -1,98 +1,121 @@
 import { LINE } from "../../../sim/tuning.ts";
+import type { Rgb } from "../../engine/colour.ts";
 import { mix3 } from "../../engine/colour.ts";
 import { BONE, GOLD, INK, PALE, RED, WET } from "../../palette.ts";
 import { CHALK, MIST } from "../dust.ts";
 import type { Reactions } from "./reactions.ts";
 
+/** Broken mortar. */
+const GRIT: Rgb = [0.12, 0.12, 0.14];
+
 /** What the shaft does about you: every grip, leap, bite and bruise, as light, matter and a knock to the camera. */
 export const LARVA_REACTIONS: Reactions = {
-  cling(e, { larva, particles }) {
-    larva.bump(0.8);
-    particles.spray("dust", 5, e.x, e.y, -e.side, 0.2, { spread: 1.2, speed: [0.5, 2.5], life: 0.7, size: 0.9, colour: MIST, gravity: 0 });
-    particles.spray("shard", 3, e.x, e.y, -e.side, 0.4, { spread: 0.8, speed: [2, 6], life: 0.8, size: 0.07, colour: [0.12, 0.12, 0.14], gravity: -26, drag: 0.4 });
+  cling(e, { larva, particles, camera }) {
+    larva.jolt(-e.side * 2.4, -1.5);
+    camera.nudge(e.side * 0.09, -0.05);
+    // Knocked out from under it, up and down the wall.
+    for (const o of [-1, 1]) {
+      particles.spray("dust", 2, e.x + e.side * 0.3, e.y - 0.5 + o * 0.6, -e.side * 0.35, o, { spread: 0.3, speed: [1.5, 4], life: 0.55, size: 0.6, colour: MIST, gravity: -1, drag: 4 });
+    }
+    particles.spray("shard", 3, e.x + e.side * 0.3, e.y - 0.8, -e.side, 0.4, { spread: 0.8, speed: [2, 6], life: 0.8, size: 0.07, colour: GRIT, gravity: -26, drag: 0.4 });
   },
-  full(_e, { particles }, sim) {
-    particles.spray("spark", 7, sim.larva.x, sim.larva.y, -sim.larva.side, 1, { spread: 1.4, speed: [3, 9], life: 0.35, size: 0.05, colour: GOLD, gravity: 0, drag: 3 });
+  full(_e, { particles }, { larva: l }) {
+    // Three clear notes off the side of its head.
+    for (let i = -1; i <= 1; i++) {
+      const a = 0.35 + i * 0.5;
+      particles.add("spark", l.x - l.side * 0.6, l.y + 0.2 + i * 0.2, -l.side * Math.cos(a) * 7, Math.sin(a) * 7, { life: 0.3, size: 0.06, colour: GOLD, gravity: 0, drag: 7 });
+    }
   },
   slip(e, { larva, particles, camera }) {
-    larva.bump(1);
-    particles.spray("silk", 6, e.x, e.y, -Math.sign(e.x), 0.5, { spread: 1.2, speed: [2, 9], life: 0.9, size: 0.12, colour: BONE, gravity: -10 });
+    const off = -Math.sign(e.x);
+    larva.jolt(off * 5, 4);
+    // Four little scrapes, one after another down the wall.
+    for (let i = 0; i < 4; i++) {
+      particles.add("dust", e.x - off * 0.3, e.y - 0.3 - i * 0.35, off * 1.2, -2 - i, { life: 0.45 + i * 0.08, size: 0.5, colour: MIST, gravity: -2, drag: 3 });
+    }
+    particles.spray("silk", 5, e.x, e.y + 0.4, off, 0.9, { spread: 0.9, speed: [3, 9], life: 0.9, size: 0.12, colour: BONE, gravity: -8, drag: 2.4 });
     camera.shake(0.2);
   },
   leap(e, { particles }) {
-    particles.spray("dust", 5, e.x, e.y, -e.side, 0.4, { spread: 0.8, speed: [1, 4], life: 0.5, size: 0.9, colour: MIST, gravity: 0 });
+    particles.spray("dust", 3, e.x - e.side * 0.3, e.y - 0.6, e.side * 0.25, -1, { spread: 0.45, speed: [2, 5], life: 0.5, size: 0.65, colour: MIST, gravity: 0, drag: 4 });
   },
   fling(e, { trail, particles, lighting, camera }) {
     trail.clear();
     const k = e.power;
-    particles.spray("silk", 3 + Math.round(k * 6), e.x, e.y, e.side, -0.3, { spread: 1.2, speed: [2, 8], life: 0.8, size: 0.1, colour: BONE, gravity: -9 });
-    particles.spray("dust", 6, e.x, e.y, -e.side, -0.4, { spread: 1, speed: [1, 5], life: 0.6, size: 1.1, colour: CHALK, gravity: 0 });
-    if (k >= LINE.TAUT) lighting.flash(e.x, e.y, 4, 0.7 * k, mix3(PALE, GOLD, 0.5));
-    camera.shake(0.12 * k);
+    // The wall lets go of it: grit back the way it came, and what the feet had hold of.
+    particles.spray("dust", 2 + Math.round(k * 2), e.x - e.side * 0.2, e.y - 0.8, -e.side * 0.1, -1, { spread: 0.3, speed: [2, 6 + 8 * k], life: 0.55, size: 0.5 + 0.3 * k, colour: CHALK, gravity: 0, drag: 4 });
+    particles.spray("silk", 2 + Math.round(k * 4), e.x, e.y - 0.8, e.side, -0.6, { spread: 0.7, speed: [2, 7], life: 0.8, size: 0.1, colour: BONE, gravity: -7, drag: 2.4 });
+    if (k >= LINE.TAUT) lighting.flash(e.x, e.y - 0.8, 3.5, 0.38 * k, mix3(PALE, GOLD, 0.5));
+    camera.nudge(e.side * 0.16 * k, 0.12 * k);
   },
-  hit(e, { particles, camera, impact, lighting }) {
+  hit(e, { larva, particles, camera, impact, lighting }) {
     if (e.damage === 0) {
       // On the shell, and no harm done.
-      particles.spray("dust", 4, e.x, e.y, -e.dx, -e.dy, { spread: 1.2, speed: [1, 4], life: 0.4, size: 0.7, colour: [0.4, 0.4, 0.45], gravity: 0 });
-      camera.shake(0.1);
+      particles.spray("dust", 3, e.x, e.y, -e.dx, -e.dy, { spread: 0.9, speed: [2, 6], life: 0.4, size: 0.5, colour: MIST, gravity: 0, drag: 5 });
+      particles.spray("spark", 3, e.x, e.y, -e.dx, -e.dy, { spread: 0.7, speed: [5, 12], life: 0.2, size: 0.04, colour: PALE, gravity: -10, drag: 4 });
+      camera.nudge(e.dx * 0.1, e.dy * 0.1);
       return;
     }
     const k = e.damage / 4;
+    larva.gloat();
     impact.strike(e.x, e.y, 0.5 + k * 0.7, Math.atan2(e.dy, e.dx));
-    lighting.flash(e.x, e.y - 0.5, 7 + 5 * k, 1.1 + 1.6 * k, mix3(PALE, GOLD, 0.45));
+    lighting.flash(e.x + e.dx * 0.8, e.y + e.dy * 0.8, 6 + 4 * k, 0.5 + 0.7 * k, mix3(PALE, GOLD, 0.45));
     camera.kick(e.x, e.y, 0.35 + 0.65 * k);
-    camera.shake(0.28 + 0.5 * k);
-    particles.spray("spark", 12 + e.damage * 6, e.x, e.y, -e.dx, -e.dy, { spread: 1.25, speed: [8, 34], life: 0.5, size: 0.055, colour: mix3(PALE, GOLD, 0.6), gravity: -18, drag: 2.2 });
-    particles.spray("shard", 5 + e.damage * 3, e.x, e.y, e.dx, e.dy, { spread: 1.3, speed: [5, 20], life: 1.2, size: 0.17, colour: INK, gravity: -34, drag: 0.5 });
-    particles.spray("silk", 3 + e.damage * 2, e.x, e.y, -e.dx, e.dy, { spread: 1.6, speed: [3, 12], life: 1.1, size: 0.13, colour: BONE, gravity: -8 });
+    camera.nudge(e.dx * 0.3 * k, e.dy * 0.3 * k);
+    camera.shake(0.24 + 0.46 * k);
+    // Light goes on through her; pieces of her go with it; and your silk springs back.
+    particles.spray("spark", 6 + e.damage * 3, e.x, e.y, e.dx, e.dy, { spread: 0.7, speed: [14, 36], life: 0.42, size: 0.055, colour: mix3(PALE, GOLD, 0.6), gravity: -16, drag: 3.4 });
+    particles.spray("spark", 3 + e.damage * 2, e.x, e.y, -e.dx, -e.dy, { spread: 1.1, speed: [6, 16], life: 0.35, size: 0.045, colour: mix3(PALE, GOLD, 0.4), gravity: -18, drag: 3 });
+    particles.spray("shard", 4 + e.damage * 2, e.x, e.y, e.dx, e.dy, { spread: 1, speed: [6, 20], life: 1.2, size: 0.17, colour: INK, gravity: -34, drag: 0.5 });
+    particles.spray("silk", 2 + e.damage, e.x, e.y, -e.dx, e.dy, { spread: 1.3, speed: [3, 12], life: 1, size: 0.13, colour: BONE, gravity: -8, drag: 2.2 });
   },
   hurt(e, { larva, lighting, camera, streaks, particles }) {
     larva.hurt();
-    larva.bump(1);
     lighting.drain();
-    camera.shake(0.6);
+    camera.shake(0.55);
     camera.kick(e.x, e.y, 0.3);
-    lighting.flash(e.x, e.y, 5, 1.6, RED);
+    lighting.flash(e.x, e.y, 5, 0.6, RED);
     if (e.by === "barrier" || e.by === "lift") {
       // Stopped dead: everything you were carrying goes on without you.
       streaks.stop();
       camera.shake(0.4);
       camera.kick(e.x, e.y, 0.6);
-      particles.spray("shard", 14, e.x, e.y + 0.4, 0, -1, { spread: 1.8, speed: [4, 17], life: 1.2, size: 0.13, colour: [0.1, 0.09, 0.1], gravity: -34, drag: 0.4 });
-      particles.spray("spark", 14, e.x, e.y + 0.4, 0, -1, { spread: 1.7, speed: [8, 26], life: 0.5, size: 0.055, colour: mix3(PALE, RED, 0.5), gravity: -20, drag: 2 });
-      for (const o of [-1, 1]) particles.spray("dust", 6, e.x + o, e.y, o, -0.2, { spread: 0.6, speed: [3, 12], life: 0.9, size: 1.4, colour: [0.55, 0.52, 0.5], gravity: 0, drag: 2 });
+      particles.spray("shard", 10, e.x, e.y + 0.4, 0, -1, { spread: 1.8, speed: [4, 17], life: 1.2, size: 0.13, colour: GRIT, gravity: -34, drag: 0.4 });
+      particles.spray("spark", 9, e.x, e.y + 0.4, 0, -1, { spread: 1.7, speed: [8, 26], life: 0.5, size: 0.055, colour: mix3(PALE, RED, 0.5), gravity: -20, drag: 2 });
+      camera.nudge(0, 0.35);
+      for (const o of [-1, 1]) particles.spray("dust", 4, e.x + o, e.y + 0.3, o, -0.15, { spread: 0.3, speed: [5, 14], life: 0.7, size: 0.9, colour: CHALK, gravity: 0, drag: 3.5 });
     }
-    particles.spray("silk", 9, e.x, e.y, 0, 1, { spread: 3.1, speed: [3, 13], life: 1.1, size: 0.13, colour: BONE, gravity: -9 });
-    particles.spray("spark", 12, e.x, e.y, 0, 1, { spread: 3.1, speed: [5, 18], life: 0.4, size: 0.05, colour: RED, gravity: -10, drag: 2 });
+    particles.spray("silk", 6, e.x, e.y - 0.5, 0, 1, { spread: 1.6, speed: [3, 11], life: 1.1, size: 0.13, colour: BONE, gravity: -8, drag: 2 });
+    particles.spray("spark", 8, e.x, e.y, 0, 1, { spread: 3.1, speed: [7, 18], life: 0.3, size: 0.05, colour: RED, gravity: -8, drag: 3.5 });
   },
   dead(_e, { thread }) {
     thread.snap();
   },
   latch(e, { larva, particles, lighting }) {
-    larva.bump(1);
-    particles.spray("mote", 5, e.x, e.y, -e.side, 0, { spread: 1.4, speed: [1, 4], life: 0.6, size: 0.26, colour: GOLD, gravity: -2 });
-    lighting.flash(e.x, e.y, 4, 0.5, GOLD);
+    larva.jolt(-e.side * 3, -1);
+    particles.spray("mote", 4, e.x, e.y, -e.side, 0.6, { spread: 1.1, speed: [2, 5], life: 0.8, size: 0.3, colour: GOLD, gravity: 1, drag: 3 });
+    lighting.flash(e.x, e.y, 4, 0.35, GOLD);
   },
   burst(e, { lighting, camera, particles }, sim) {
     if (e.fed) {
-      lighting.flash(e.x, e.y, 6, 1.7, GOLD);
+      lighting.flash(e.x, e.y, 6, 0.9, GOLD);
       camera.kick(e.x, e.y, 0.3);
-      particles.spray("spark", 18, e.x, e.y, 0, 1, { spread: 3.1, speed: [6, 22], life: 0.55, size: 0.06, colour: mix3(GOLD, PALE, 0.3), gravity: -14, drag: 2 });
+      particles.spray("spark", 12, e.x, e.y, 0, 1, { spread: 3.1, speed: [8, 24], life: 0.45, size: 0.06, colour: mix3(GOLD, PALE, 0.3), gravity: -14, drag: 2 });
       // What was inside it finds its way to you.
-      for (let i = 0; i < 14; i++) {
-        const u = i / 14;
+      for (let i = 0; i < 10; i++) {
+        const u = i / 10;
         particles.add("mote", e.x + (sim.larva.x - e.x) * u, e.y + (sim.larva.y - e.y) * u, 0, 0, { life: 0.35 + u * 0.5, size: 0.34, colour: GOLD, gravity: 0, drag: 1 });
       }
     }
-    particles.spray("goo", 9, e.x, e.y, 0, 1, { spread: 3.1, speed: [4, 14], life: 0.8, size: 0.14, colour: [0.9, 0.5, 0.2], gravity: -30, drag: 1 });
-    particles.spray("shard", 9, e.x, e.y, 0, 1, { spread: 3.1, speed: [3, 13], life: 1, size: 0.13, colour: INK, gravity: -30, drag: 0.5 });
+    particles.spray("goo", 7, e.x, e.y, 0, 1, { spread: 2.2, speed: [4, 14], life: 0.8, size: 0.14, colour: [0.9, 0.5, 0.2], gravity: -30, drag: 1 });
+    particles.spray("shard", 7, e.x, e.y, 0, 1, { spread: 2.6, speed: [3, 13], life: 1, size: 0.13, colour: INK, gravity: -30, drag: 0.5 });
     particles.spray("silk", 5, e.x, e.y + 0.6, 0, 1, { spread: 2, speed: [2, 7], life: 1, size: 0.13, colour: BONE, gravity: -6 });
   },
   slimed(e, { larva, camera, lighting, particles }) {
-    larva.bump(1);
+    larva.jolt(Math.sign(e.x || 1) * 5, 0);
     camera.shake(0.25);
-    lighting.flash(e.x, e.y, 3.5, 0.6, PALE);
-    particles.spray("goo", 12, e.x, e.y, -Math.sign(e.x), 0.4, { spread: 2, speed: [3, 12], life: 0.7, size: 0.14, colour: WET, gravity: -26, drag: 1 });
+    lighting.flash(e.x, e.y, 3.5, 0.3, PALE);
+    particles.spray("goo", 10, e.x, e.y, -Math.sign(e.x), 0.4, { spread: 2, speed: [3, 12], life: 0.7, size: 0.14, colour: WET, gravity: -26, drag: 1 });
   },
   wriggle(e, { larva, camera, particles }) {
     larva.heave();
@@ -101,38 +124,42 @@ export const LARVA_REACTIONS: Reactions = {
     particles.spray("silk", 1, e.x, e.y - 0.6, 0, 1, { spread: 3.1, speed: [2, 6], life: 0.8, size: 0.12, colour: BONE, gravity: -10 });
   },
   tore(e, { larva, camera, lighting, particles }) {
-    larva.bump(1);
+    larva.jolt(0, 5);
     camera.shake(e.by === "spikes" ? 0.4 : 0.25);
-    lighting.flash(e.x, e.y, 4, 0.9, PALE);
-    particles.spray("goo", 16, e.x, e.y - 0.6, 0, 1, { spread: 3.1, speed: [5, 17], life: 0.7, size: 0.15, colour: WET, gravity: -28, drag: 1 });
+    lighting.flash(e.x, e.y, 4, 0.4, PALE);
+    particles.spray("goo", 12, e.x, e.y - 0.6, 0, 1, { spread: 3.1, speed: [5, 17], life: 0.7, size: 0.15, colour: WET, gravity: -28, drag: 1 });
     particles.spray("silk", 6, e.x, e.y - 0.6, 0, 1, { spread: 3.1, speed: [3, 10], life: 1, size: 0.13, colour: BONE, gravity: -8 });
   },
   mend(_e, { particles, lighting }, sim) {
-    particles.spray("mote", 9, sim.larva.x, sim.larva.y - 0.6, 0, 1, { spread: 3.1, speed: [0.5, 3], life: 0.9, size: 0.34, colour: GOLD, gravity: 2 });
-    lighting.flash(sim.larva.x, sim.larva.y, 4, 0.9, GOLD);
+    // It rises through it, from the tail to the head.
+    for (let i = 0; i < 8; i++) {
+      const o = i % 2 ? 1 : -1;
+      particles.add("mote", sim.larva.x + o * 0.4, sim.larva.y - 1.4 + i * 0.16, o * 0.8, 1.6 + i * 0.25, { life: 0.7 + i * 0.07, size: 0.3, colour: GOLD, gravity: 1.5, drag: 1.4 });
+    }
+    lighting.flash(sim.larva.x, sim.larva.y, 4, 0.5, GOLD);
   },
   soar(e, { trail, streaks, particles, lighting, camera }) {
     trail.clear();
     const k = Math.min(1.3, e.power);
     streaks.start(0.5 + 0.5 * k);
-    particles.spray("dust", 9, e.x, e.y, -e.side, -1.2, { spread: 0.9, speed: [2, 9], life: 0.8, size: 1.3, colour: CHALK, gravity: 0 });
-    particles.spray("silk", 4 + Math.round(k * 6), e.x, e.y, e.side * 0.2, -1, { spread: 0.9, speed: [3, 12], life: 0.9, size: 0.11, colour: BONE, gravity: -6 });
-    particles.spray("shard", 4, e.x + e.side * 0.4, e.y, -e.side, -0.6, { spread: 0.8, speed: [3, 9], life: 0.9, size: 0.08, colour: [0.13, 0.13, 0.14], gravity: -26, drag: 0.4 });
+    particles.spray("dust", 4, e.x, e.y - 0.8, -e.side * 0.1, -1, { spread: 0.3, speed: [4, 15], life: 0.65, size: 0.9, colour: CHALK, gravity: 0, drag: 3.5 });
+    particles.spray("silk", 2 + Math.round(k * 4), e.x, e.y - 0.8, e.side * 0.2, -1, { spread: 0.6, speed: [3, 12], life: 0.9, size: 0.11, colour: BONE, gravity: -6 });
+    particles.spray("shard", 4, e.x + e.side * 0.4, e.y, -e.side, -0.6, { spread: 0.8, speed: [3, 9], life: 0.9, size: 0.08, colour: GRIT, gravity: -26, drag: 0.4 });
     if (k >= LINE.TAUT) {
-      lighting.flash(e.x, e.y, 5, 0.9 * k, mix3(PALE, GOLD, 0.55));
+      lighting.flash(e.x, e.y - 0.8, 4.5, 0.45 * k, mix3(PALE, GOLD, 0.55));
       particles.spray("spark", Math.round(8 * k), e.x, e.y, 0, -1, { spread: 0.7, speed: [6, 22], life: 0.4, size: 0.05, colour: mix3(PALE, GOLD, 0.6), gravity: 0, drag: 2 });
     }
-    camera.shake(0.16 * k);
+    camera.nudge(0, 0.3 * k);
   },
   sink(e, { larva, lighting, camera, particles }) {
-    larva.bump(1);
-    lighting.flash(e.x, e.y, 5, 1, mix3(GOLD, RED, 0.3));
+    larva.jolt(0, 5);
+    lighting.flash(e.x, e.y, 5, 0.6, mix3(GOLD, RED, 0.3));
     camera.shake(0.3);
     particles.spray("shard", 6, e.x, e.y, 0, -1, { spread: 1.6, speed: [3, 11], life: 0.9, size: 0.12, colour: INK, gravity: -30, drag: 0.5 });
     particles.spray("spark", 8, e.x, e.y, 0, -1, { spread: 1.8, speed: [5, 15], life: 0.35, size: 0.05, colour: PALE, gravity: -12, drag: 2 });
   },
   chew(e, { larva, camera, particles }) {
-    larva.bump(0.7);
+    larva.jolt((e.n % 2 ? 1 : -1) * 4, 3);
     camera.kick(e.x, e.y, 0.14 + 0.05 * Math.min(4, e.n));
     camera.shake(0.14 + 0.04 * Math.min(4, e.n));
     particles.spray("shard", 4, e.x, e.y, 0, -1, { spread: 1.9, speed: [3, 12], life: 0.9, size: 0.13, colour: INK, gravity: -32, drag: 0.5 });
@@ -141,12 +168,13 @@ export const LARVA_REACTIONS: Reactions = {
   },
   zip(e, { trail, lighting, particles }) {
     trail.clear();
-    lighting.flash(e.x, e.y, 4, 0.7, PALE);
-    particles.spray("silk", 6, e.x, e.y, -e.side, 0, { spread: 0.6, speed: [4, 14], life: 0.7, size: 0.12, colour: BONE, gravity: -6 });
-    particles.spray("spark", 7, e.side * 9.8, e.y, -e.side, 0.2, { spread: 1.1, speed: [3, 12], life: 0.4, size: 0.045, colour: PALE, gravity: -10, drag: 2 });
+    lighting.flash(e.x, e.y, 3.5, 0.3, PALE);
+    particles.spray("silk", 4, e.x, e.y, -e.side, 0, { spread: 0.6, speed: [4, 14], life: 0.7, size: 0.12, colour: BONE, gravity: -6 });
+    particles.spray("spark", 5, e.side * 9.8, e.y, -e.side, 0.2, { spread: 1.1, speed: [3, 12], life: 0.4, size: 0.045, colour: PALE, gravity: -10, drag: 2 });
   },
   moult(_e, { lighting, particles }, sim) {
-    lighting.flash(sim.larva.x, sim.larva.y, 9, 1.5, mix3(PALE, GOLD, 0.35));
-    particles.spray("mote", 22, sim.larva.x, sim.larva.y - 0.6, 0, 1, { spread: 3.1, speed: [0.3, 3.4], life: 2.4, size: 0.26, colour: mix3(PALE, GOLD, 0.4), gravity: 1.2, drag: 0.8 });
+    // Not a bang: a breath let out. What was too small for it drifts off as light.
+    lighting.flash(sim.larva.x, sim.larva.y, 7, 0.5, mix3(PALE, GOLD, 0.35));
+    particles.spray("mote", 14, sim.larva.x, sim.larva.y - 0.7, 0, 1, { spread: 2.2, speed: [0.6, 3.6], life: 2.2, size: 0.24, colour: mix3(PALE, GOLD, 0.4), gravity: 1.2, drag: 1.4 });
   }
 };

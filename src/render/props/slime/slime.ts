@@ -1,14 +1,13 @@
 /** What it leaves on the brick: a skin with a life of its own, slowly on its way down. */
 import { retain } from "../../../shared/lists.ts";
 import { clamp, clamp01, ease, vary } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import { ARENA, SLIME } from "../../../sim/tuning.ts";
 import type { SlimePatch } from "../../../sim/types.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { PALE, WET } from "../../palette.ts";
 import { Memories } from "../memories.ts";
 import type { Senses } from "../senses.ts";
-import type { Spring } from "../spring.ts";
-import { pull, spring } from "../spring.ts";
 import type { View } from "../view.ts";
 
 const WALL = ARENA.HALF_WIDTH;
@@ -20,14 +19,14 @@ const DRYING = 0.5;
 class Skin {
   clock: number;
   /** How far it is pulled out toward you, where, and how it shivers. */
-  readonly pucker: Spring = spring();
-  readonly shiver: Spring = spring();
+  readonly pucker = new Spring();
+  readonly shiver = new Spring();
   at = 0;
 
   constructor(p: SlimePatch) {
     this.clock = vary(p.id, 9) * 10;
     // It has just hit the wall.
-    this.shiver.v = 9;
+    this.shiver.speed = 9;
   }
 
   update(p: SlimePatch, now: Senses): void {
@@ -36,9 +35,9 @@ class Skin {
     const off = WALL - Math.abs(now.youX);
     const near = p.side * now.youX > 0 && off < 2.4 && Math.abs(now.youY - p.y) < SLIME.PATCH_RADIUS + 0.5;
     if (near) this.at = clamp(now.youY - p.y, -0.8, 0.8);
-    this.shiver.v += now.jolt * 5;
-    pull(this.pucker, near ? 0.35 + clamp01((off - 0.6) / 1.6) : 0, near ? 160 : 210, near ? 20 : 7, dt);
-    pull(this.shiver, 0, 190, 5, dt);
+    this.shiver.speed += now.jolt * 5;
+    this.pucker.to(near ? 0.35 + clamp01((off - 0.6) / 1.6) : 0, dt, near ? 12.6 : 14.5, near ? 0.896 : 0.362);
+    this.shiver.to(0, dt, 13.8, 0.296);
   }
 }
 

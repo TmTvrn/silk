@@ -51,8 +51,8 @@ export function drawShield(s: ShapeBatch, posture: Posture, low: Rgb): void {
 
 /** Fine hairs along the brow and down the cheeks, that stir as she turns. */
 function drawWhiskers(s: ShapeBatch, posture: Posture): void {
-  const stir = posture.nodX.x * 0.8;
-  const drop = posture.nodY.x * 0.6;
+  const stir = posture.nodX.at * 0.8;
+  const drop = posture.nodY.at * 0.6;
   for (let i = 0; i < 5; i++) {
     for (const o of [-1, 1]) {
       const y = 0.72 + i * 0.17;

@@ -19,9 +19,8 @@ import { FinaleView } from "./finale/finaleView.ts";
 import { Hotel } from "./hotel/hotel.ts";
 import { LarvaRig } from "./larva/larvaRig.ts";
 import { Lighting } from "./lighting.ts";
+import { PLUCKS } from "./line/plucks.ts";
 import { Thread } from "./line/thread.ts";
-import { drawBarriers } from "./props/barriers.ts";
-import { drawLift } from "./props/lift.ts";
 import { Residents } from "./props/residents.ts";
 import { drawBolts } from "./props/slime/spitting.ts";
 import { Tenants } from "./tenants/tenants.ts";
@@ -83,6 +82,7 @@ export class Scene implements Cast {
 
   on(event: SimEvent, sim: Sim): void {
     dispatch(REACTIONS, event, this, sim);
+    dispatch(PLUCKS, event, this.thread, sim);
     this.residents.on(event);
     this.tenants.on(event);
   }
@@ -92,7 +92,7 @@ export class Scene implements Cast {
     const { camera, lighting, particles, streaks, weaver } = this;
     this.time += dt;
     weaver.update(sim, simDt);
-    this.larva.update(sim, simDt);
+    this.larva.update(sim, this.thread.lead, simDt);
 
     particles.update(simDt, sim.scrollV);
     streaks.update(sim.scrollV, dt);
@@ -106,10 +106,12 @@ export class Scene implements Cast {
 
     this.hotel.update(sim, dt);
     lighting.update(sim, dt);
-    this.finale.update(sim, dt);
+    this.finale.update(sim, camera.reduced, dt);
     camera.update(sim, streaks.rush, dt);
-    this.thread.update(sim, weaver.mouthHand, dt, simDt);
+    this.thread.update(sim, weaver.mouthHand, this.larva.hold, dt, simDt);
     this.tenants.update(sim, this.hotel.stretches(sim), camera.view, camera.reduced, dt);
+    const met = this.tenants.greeting();
+    if (met) this.larva.greet(met.x, met.y);
   }
 
   render(sim: Sim): void {
@@ -124,7 +126,7 @@ export class Scene implements Cast {
     this.tenants.draw(compositor);
     hotel.drawNear(sim, view);
     shapes.begin();
-    this.weaver.light(mood);
+    this.weaver.light(mood, camera.reduced);
     this.drawShapes(shapes, sim, mood.moon);
     shapes.flush(view, camera.pixel, mood, lights, time);
     hotel.drawForeground(sim);
@@ -145,8 +147,7 @@ export class Scene implements Cast {
 
     // What is fixed to the shaft goes past with the painted walls, not with the last step of the game.
     s.offsetY = lag;
-    if (sim.lift) drawLift(s, sim.lift, sim.floor, time, camera.y - camera.halfHeight);
-    drawBarriers(s, sim.barriers, sim.floor, time);
+    residents.drawWreckage(s, sim);
     residents.drawCocoons(s, sim);
     residents.drawBrood(s, sim);
     residents.drawThorns(s, sim);

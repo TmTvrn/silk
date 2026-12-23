@@ -9,11 +9,10 @@ import type { Sim } from "../../sim/sim.ts";
 import { sideOf, turnBetween } from "./anatomy.ts";
 import type { Leg } from "./legs/leg.ts";
 import type { Posture } from "./posture.ts";
-import { pull } from "./spring.ts";
 import type { Temper } from "./temper.ts";
 
 /** Modes in which her mind can wander. */
-const CALM = new Set(["perch", "prowl", "shift", "sleep"]);
+const CALM = new Set(["perch", "prowl", "shift", "sleep", "hang"]);
 
 export class Attention {
   /** Where her eyes are pointed, in the shaft. */
@@ -40,7 +39,7 @@ export class Attention {
     this.on.y += (to.y - this.on.y) * k;
 
     const quick = temper.startled || w.mode === "bitten" ? 17 : w.mode === "perch" ? 6.5 : 10;
-    pull(posture.head, this.turn(posture, sim, temper, t), quick, w.mode === "stagger" ? 0.3 : 0.66, dt);
+    posture.head.to(this.turn(posture, sim, temper, t), dt, quick, w.mode === "stagger" ? 0.3 : 0.66);
   }
 
   private wander({ weaver: w }: Sim, dt: number): void {
@@ -56,6 +55,8 @@ export class Attention {
     this.away = 0.5 + Math.random() * (w.mode === "perch" ? 1.1 : 0.4);
     this.there.x = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 4);
     this.there.y = -5 + Math.random() * 12;
+    // Hanging there, there is only you, and the light behind you that she was so afraid of.
+    if (w.mode === "hang") Object.assign(this.there, { x: 0, y: 22 });
   }
 
   private turn(posture: Posture, sim: Sim, temper: Temper, t: number): number {

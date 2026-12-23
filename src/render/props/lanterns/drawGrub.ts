@@ -21,6 +21,8 @@ export interface Look {
   blink: number;
   gazeX: number;
   gazeY: number;
+  /** Patting itself on the belly. */
+  pat: number;
 }
 
 /** Four wings from the shoulders at (0, v). `beat` is where they are in the stroke, `effort` how far they swing, `fold` how nearly they are shut. */
@@ -130,6 +132,8 @@ function drawHands(s: ShapeBatch, at: Frame, v: number, hu: number, hv: number, 
     go(o * 0.4, -0.12, o * 0.05 + fret, -0.12 + fret * o, look.dismay);
     go(o * 0.56, -0.12, o * 0.34, -0.34, look.pride);
     go(o * 0.42, 0.16, (hu / k) + o * 0.12, (hv - v) / k + 0.01, Math.min(1, look.shy * 1.6));
+    const slap = Math.abs(Math.sin(look.clock * 9)) * 0.12;
+    go(o * 0.58, -0.3, o * 0.3, -0.62 - slap, look.pat);
     at.limb(s, o * 0.17 * k, v - 0.02 * k, eu * k, v + ev * k, 0.055 * k, 0.045 * k, FACE, 1.1, 0.3);
     at.limb(s, eu * k, v + ev * k, fu * k, v + fv * k, 0.045 * k, 0.03 * k, FACE, 1.1, 0.3);
     if (look.shy > 0.3) at.ball(s, fu * k, v + fv * k, 0.05 * k, FACE, 1, 0.3);

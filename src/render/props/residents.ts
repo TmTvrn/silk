@@ -11,6 +11,8 @@ import { SlimeLife } from "./slime/slime.ts";
 import { Aim } from "./slime/spitting.ts";
 import { ThornLife } from "./thorns/thorns.ts";
 import { View } from "./view.ts";
+import { BarrierLife } from "./wreckage/barriers.ts";
+import { LiftLife } from "./wreckage/lift.ts";
 
 /** What shakes the building, and what frightens everybody in it. */
 const SHOCKS: EventHandlers<[now: Senses]> = {
@@ -46,6 +48,8 @@ const SHOCKS: EventHandlers<[now: Senses]> = {
 export class Residents {
   private readonly now = new Senses();
   private readonly view = new View();
+  private readonly barriers = new BarrierLife(this.now);
+  private readonly lift = new LiftLife(this.now);
   private readonly brood = new BroodLife(this.now);
   private readonly cocoons = new CocoonLife(this.now);
   private readonly lanterns = new LanternLife(this.now);
@@ -55,6 +59,8 @@ export class Residents {
 
   clear(): void {
     this.now.clear();
+    this.barriers.clear();
+    this.lift.clear();
     this.brood.clear();
     this.cocoons.clear();
     this.lanterns.clear();
@@ -65,12 +71,15 @@ export class Residents {
   on(event: SimEvent): void {
     dispatch(SHOCKS, event, this.now);
     if (event.type === "burst") this.lanterns.burst(event.fed);
+    else if (event.type === "tear") this.barriers.tear(event.x, event.y);
     else if (event.type === "tore") this.slime.tear(event.x, event.y);
   }
 
   /** `dt` is time in the fight. */
   update(sim: Sim, reduced: boolean, dt: number): void {
     this.now.update(sim, reduced, dt);
+    this.barriers.update(sim.barriers, sim.scrollV);
+    this.lift.update(sim.lift);
     this.brood.update(sim.brood, sim.scrollV);
     this.thorns.update(sim.thorns, sim.scrollV);
     this.lanterns.update(sim);
@@ -88,6 +97,10 @@ export class Residents {
   }
   drawAim(s: ShapeBatch, sim: Sim): void {
     this.aim.draw(s, sim);
+  }
+  drawWreckage(s: ShapeBatch, sim: Sim): void {
+    if (sim.lift) this.lift.draw(s, sim.lift, this.view);
+    this.barriers.draw(s, sim.barriers, this.view);
   }
   drawCocoons(s: ShapeBatch, sim: Sim): void {
     this.cocoons.draw(s, sim.cocoons, this.view);

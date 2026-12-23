@@ -56,7 +56,7 @@ export class Dropped {
       bearing.id = f.id;
       bearing.clock = f.age * 3.5;
       bearing.splay = 1 - flail * 0.3 * (0.5 + 0.5 * Math.sin(f.age * 26));
-      bearing.hide = bearing.reach = bearing.pose = bearing.tuck = bearing.reel = bearing.grip = bearing.lids = bearing.tap = 0;
+      bearing.hide = bearing.reach = bearing.beg = bearing.pose = bearing.tuck = bearing.reel = bearing.grip = bearing.lids = bearing.tap = 0;
       bearing.gazeX = 0;
       bearing.gazeY = 1;
       bearing.trail = Math.sin(f.age * 31) * 0.1 * flail;

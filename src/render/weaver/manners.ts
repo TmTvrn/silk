@@ -42,11 +42,12 @@ const folds: Manner = {
   length: 4.2,
   legs(r, u) {
     if (r.pair !== 0 || u > 3.8) return null;
-    const fold = u < 1.3 ? 1 : 0.5 + 0.5 * Math.cos((u - 1.3) * 2.6);
-    const shake = u > 0.7 && u < 1.3 ? Math.sin((u - 0.7) * 21) * 0.5 : 0;
+    // Her feet come together for it, and it falls open as they part.
+    const fold = u < 0.4 ? 0 : u < 0.9 ? ease((u - 0.4) * 2) : u < 1.3 ? 1 : 0.5 + 0.5 * Math.cos((u - 1.3) * 2.6);
+    const shake = u > 0.8 && u < 1.4 ? Math.sin((u - 0.8) * 21) * 0.5 : 0;
     return at(r, r.side * lerp(0.35, 2.7, fold), -5 + shake - 0.7 * (1 - fold), 17, 0.75);
   },
-  cloth: (u) => ease((u - 0.35) * 4) * ease((3.7 - u) * 4)
+  cloth: (u) => ease((u - 0.38) * 2.4) * ease((3.75 - u) * 4)
 };
 
 /** Kitchens: about so big. No: about so big. */
@@ -76,15 +77,17 @@ const waltz: Manner = {
   lean: (u) => 0.1 * Math.sin(((u * 1.55) / 3) * Math.PI * 2) * ease(u * 1.5) * ease((4.8 - u) * 1.5)
 };
 
-/** Winter Garden: the leg she carried you all in on. She strokes it. */
+/** Winter Garden: the leg she carried you all in on. She holds it out in front of her, and strokes it. */
 const strokes: Manner = {
   length: 4.6,
   legs(r, u) {
-    if (r.i === 0) return u < 4.2 ? at(r, -3.3, -4.6 - 0.2 * Math.sin(u * 1.4), 9, 0.8) : null;
-    if (r.i !== 4 || u < 0.5 || u > 4) return null;
-    const v = ((u - 0.5) * 0.62) % 1;
-    const k = v < 0.75 ? smooth(v / 0.75) : 1 - smooth((v - 0.75) / 0.25);
-    return at(r, lerp(-2.6, -3.7, k) + (v >= 0.75 ? 1.2 * Math.sin(((v - 0.75) / 0.25) * Math.PI) : 0), lerp(-0.6, -4, k), 14, 0.85);
+    if (r.i === 0) return u < 4.2 ? at(r, -0.4, -6.6 - 0.16 * Math.sin(u * 1.4), 9, 0.8) : null;
+    if (r.i !== 4 || u < 0.6 || u > 4) return null;
+    // Down along the shin of it, and back round for the next.
+    const v = ((u - 0.6) * 0.6) % 1;
+    const k = v < 0.72 ? smooth(v / 0.72) : 1 - smooth((v - 0.72) / 0.28);
+    const lift = v < 0.72 ? 0 : 1.1 * Math.sin(((v - 0.72) / 0.28) * Math.PI);
+    return at(r, lerp(-2.5, -0.1, k) + lift * 0.7, lerp(-4, -5.9, k) - lift, 14, 0.85);
   },
   lean: (u) => -0.09 * ease(u) * ease(4.4 - u),
   watches: { leg: 0, from: 0.3, to: 3.9 }

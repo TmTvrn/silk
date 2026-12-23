@@ -1,8 +1,8 @@
 import { approach, clamp, clamp01, damp, distance, ease, vary } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import type { Cocoon } from "../../../sim/types.ts";
+import { Act } from "../act.ts";
 import type { Senses } from "../senses.ts";
-import type { Spring } from "../spring.ts";
-import { pull, spring } from "../spring.ts";
 import type { Guest } from "./guests.ts";
 import { guestOf } from "./guests.ts";
 
@@ -23,13 +23,17 @@ export class Sleeper {
   /** Eyes screwed shut: she is about. */
   dread = 0;
   /** How it hangs, how it is bowed, and where it is pushing from inside, down it and across. */
-  readonly swing: Spring = spring();
-  readonly bow: Spring = spring();
-  readonly push: Spring = spring();
+  readonly swing = new Spring();
+  readonly bow = new Spring();
+  readonly push = new Spring();
   pushAt = 0;
   gazeX = 0;
   gazeY = 0;
   blink = 0;
+  /** A hand, worked out through the silk to wave with: how far out it is, and how far over. */
+  readonly hand = new Spring();
+  wave = 0;
+  private readonly hello: Act;
   private nearest = 0;
   private nextTry: number;
   private trying = 0;
@@ -46,6 +50,7 @@ export class Sleeper {
     this.y = c.y;
     this.clock = vary(c.id, 1) * 20;
     this.wake = this.guest.wakeful ? 0.8 : 0;
+    this.hello = new Act(4.4, 0.2 + vary(c.id, 7) * 0.8, 5);
     this.nextTry = 0.6 + vary(c.id, 2) * 2;
   }
 
@@ -61,6 +66,7 @@ export class Sleeper {
     const near = now.youLost ? 0 : clamp01(1.25 - d / 9);
     this.rouse(c, now, near);
     this.struggle(dt, near);
+    this.greet(dt, near);
     this.look(c, now, near);
   }
 
@@ -71,10 +77,10 @@ export class Sleeper {
     // One waltzes, one hums, one nods to a band that has stopped.
     const own = this.open ? Math.sin(this.clock * 1.1) * 0.05 : k === "bow" ? Math.sin(this.clock * 2.1) * 0.16 : k === "hum" ? Math.sin(this.clock * 1.4) * 0.1 : 0;
     const rush = clamp01(1 - now.toYou(c.x, c.y) / 4) * clamp(now.youVx * 0.05, -1, 1);
-    this.swing.v += now.jolt * (vary(this.id, 5) - 0.5) * 4 + rush * 9 * dt;
+    this.swing.speed += now.jolt * (vary(this.id, 5) - 0.5) * 4 + rush * 9 * dt;
     // It leans to you.
     const lean = clamp((now.youX - c.x) * 0.06, -0.2, 0.2) * this.hope;
-    pull(this.swing, (still + own) * sway + lean, 16, 1.7, dt);
+    this.swing.to((still + own) * sway + lean, dt, 4, 0.246);
   }
 
   private rouse(c: Cocoon, now: Senses, near: number): void {
@@ -107,12 +113,23 @@ export class Sleeper {
       if (Math.floor(this.trying / 0.22) !== was) {
         this.side = -this.side;
         this.pushAt = -0.1 - Math.random() * 0.65;
-        this.swing.v += this.side * 0.35;
+        this.swing.speed += this.side * 0.35;
       }
       to = this.side * (0.35 + 0.65 * clamp01(will));
     }
-    pull(this.bow, to * 0.2, 260, 13, dt);
-    pull(this.push, to, 330, 20, dt);
+    this.bow.to(to * 0.2, dt, 16.1, 0.537);
+    this.push.to(to, dt, 18.2, 0.702);
+  }
+
+  /** It has seen you. A shove or two, a hand, and it waves until you have gone by or she comes. */
+  private greet(dt: number, near: number): void {
+    const { hello } = this;
+    hello.update(dt, this.dread < 0.3 && this.wake > 0.45 && near > 0.02);
+    if (hello.hits(0.15, dt) || hello.hits(0.45, dt)) this.swing.speed += 0.5;
+    const out = Math.max(hello.part(0.6, 3.8, 0.3), this.forlorn * 0.8 * (1 - this.dread));
+    this.hand.to(out, dt, this.dread > 0.3 ? 30 : 15.5, this.dread > 0.3 ? 1 : 0.613);
+    // Waving at first; and if you go on up without it, only held out.
+    this.wave = Math.sin(this.clock * 10.5) * 0.5 * hello.part(0.8, 3.4, 0.25) * (1 - this.forlorn) - 0.55 * this.forlorn;
   }
 
   private look(c: Cocoon, now: Senses, near: number): void {

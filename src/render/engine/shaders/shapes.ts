@@ -149,6 +149,17 @@ float cutout(vec2 q, int kind, out float mark){
     mark = q.x * q.y > 0.0 ? 0.7 : q.y > 0.0 ? 0.0 : 0.3;
     return (abs(q.x) * 1.9 + abs(q.y) - 0.98) * 0.5;
   }
+  if (kind == 5) { // a suitcase: straps, a seam where it opens, and a handle
+    vec2 b = abs(q + vec2(0.0, 0.14)) - vec2(0.82, 0.5);
+    float body = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - 0.1;
+    float strap = smoothstep(0.1, 0.06, abs(abs(q.x) - 0.52));
+    float seam = smoothstep(0.05, 0.02, abs(q.y + 0.02));
+    float corner = smoothstep(0.02, 0.06, abs(q.x) + abs(q.y + 0.14) * 1.2 - 1.28);
+    mark = body > 0.0 ? 1.0 : max(max(strap * 1.5, seam), max(corner * 1.3, 0.8 * smoothstep(-0.09, -0.02, body)));
+    vec2 g = vec2(abs(q.x), q.y - 0.5);
+    float grip = max(abs(length(max(g - vec2(0.12, 0.12), 0.0)) - 0.16) - 0.05, -g.y);
+    return min(body, grip);
+  }
   // a key, bow up
   float k = abs(length(q - vec2(0.0, 0.6)) - 0.25) - 0.1;
   k = min(k, max(abs(q.x) - 0.09, abs(q.y + 0.3) - 0.66));
@@ -256,6 +267,24 @@ void main(){
     vec3 c = lit(alb, n, p, 0.0, 0.25 * vPar.y) + alb * uSky * 0.2;
     float al = cov * vTint.a;
     o = vec4(c * al, al);
+  } else if (type == 10) { // a cord of two strands
+    float w = max(r, uPx * 0.5);
+    float al = clamp((w - d) / uPx + 0.5, 0.0, 1.0) * min(1.0, r / (uPx * 0.5)) * vTint.a;
+    if (al <= 0.0) discard;
+    float len = sqrt(bb);
+    float v = dot(p - a, vec2(-ba.y, ba.x)) / (len * w);
+    float strand = abs(sin(((vPar.z + h * len) * vPar.w + v * 0.3) * 3.14159));
+    // From far off it is only a line.
+    float near = clamp(w / uPx * 0.45 - 0.5, 0.0, 1.0);
+    vec3 c = vTint.rgb * mix(1.0, (0.5 + 0.62 * sqrt(strand)) * (1.0 - 0.3 * v * v), near);
+    o = vec4(c * al, al * (1.0 - vPar.x));
+  } else if (type == 11) { // a piece of a ribbon of light
+    float along = dot(p - a, ba) / bb;
+    if (along < 0.0 || along > 1.0 || bb < 1e-5) discard; // a piece of no length has no sides
+    float w = max(mix(vDim.x, vDim.y, along), uPx * 0.5);
+    float v = abs(dot(p - a, vec2(-ba.y, ba.x))) / (sqrt(bb) * w);
+    float al = smoothstep(1.0, 0.25, v) * mix(vPar.y, vPar.z, along) * min(1.0, mix(vDim.x, vDim.y, along) / (uPx * 0.5));
+    o = vec4(vTint.rgb * al, al * (1.0 - vPar.x));
   } else if (type == 14) { // a cut-out, turning on its thread
     vec2 X = ba, Y = vDim.xy;
     float det = X.x * Y.y - X.y * Y.x;

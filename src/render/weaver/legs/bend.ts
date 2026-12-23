@@ -3,7 +3,9 @@ import { bonesOf, pairOf, sideOf } from "../anatomy.ts";
 import type { Leg } from "./leg.ts";
 
 /** Above these angles a leg is reaching up past her, and its knee has to come round the outside. */
-const OVER = [1.3, 0.95, 0.3, -9] as const;
+const OVER = [0, 0.95, 0.3, 0] as const;
+/** How much of the bend is out to the side, by pair; the rest of it is toward you. It is what keeps her thighs spread like fingers. */
+const THROW = [0.88, 1, 0.5, 1] as const;
 
 /**
  * Bends the leg from hip to foot. Thigh up and out, shin down: the front pairs
@@ -21,16 +23,19 @@ export function bendLeg(l: Leg, i: number, size: number, claw: number, dt: numbe
   let dx = l.x - hx;
   let dy = l.y - hy;
   let d = distance(dx, dy) || 1;
-  const steep = Math.atan2(dy, s * dx);
+  // Where it is about to be, if it is in the air: the knee has to be there first.
+  const soon = l.state === "free" ? 0.07 : 0;
+  const steep = Math.atan2(dy + l.vy * soon, s * (dx + l.vx * soon));
   const over = OVER[pairOf(i)] as number;
-  // Straight down past her head the angle runs out and begins again: that is still "down".
-  const want = steep < -2.4 ? 1 : clamp((over - steep) / 0.16, -1, 1);
-  l.bulge += clamp(want - l.bulge, -8 * dt, 8 * dt);
+  // Reaching across under her chin the angle runs out and begins again: that is still "down".
+  const want = Math.abs(steep) > 2.2 ? 1 : clamp((over - steep) / 0.16, -1, 1);
+  const quick = (8 + Math.min(12, Math.abs(l.vx) + Math.abs(l.vy)) * 0.7) * dt;
+  l.bulge += clamp(want - l.bulge, -quick, quick);
   const side = l.bulge < 0 ? -smooth(-l.bulge) : smooth(l.bulge);
   const nx = (-dy / d) * s * side;
   const ny = (dx / d) * s * side;
   // The last joint comes down on to the hold like a needle, and gives as it takes the weight.
-  const hook = (0.5 + l.give.x * 0.5) * (1 - claw * 0.7);
+  const hook = (0.5 + l.give.at * 0.5) * (1 - claw * 0.7);
   const ax = l.x + (-(dx / d) * Math.cos(hook) + nx * Math.sin(hook)) * n;
   const ay = l.y + (-(dy / d) * Math.cos(hook) + ny * Math.sin(hook)) * n;
   dx = ax - hx;
@@ -47,7 +52,21 @@ export function bendLeg(l: Leg, i: number, size: number, claw: number, dt: numbe
   const cos = clamp((f * f + d * d - t * t) / (2 * f * d), -1, 1);
   const along = f * cos;
   // Folded tight, it comes toward you as much as out to the side.
-  const off = f * Math.sqrt(1 - cos * cos) * (0.45 + 0.55 * Math.min(1, d / (max * 0.72))) * side;
-  l.knee[0] = hx + (dx / d) * along - (dy / d) * s * off;
-  l.knee[1] = hy + (dy / d) * along + (dx / d) * s * off;
+  const off = f * Math.sqrt(1 - cos * cos) * (side < 0 && pairOf(i) === 0 ? 1.05 : THROW[pairOf(i)] as number) * (0.4 + 0.6 * Math.min(1, d / (max * 0.75))) * side;
+  const kx = (dx / d) * along - (dy / d) * s * off;
+  // Never across the middle of her.
+  settle(l, s * Math.max(0.35, kx * s), (dy / d) * along + (dx / d) * s * off, dt);
+}
+
+/** The fastest a knee can come round, in units a second. A foot can whip past the hip; a thigh cannot. */
+const KNEE_SPEED = 62;
+
+function settle(l: Leg, x: number, y: number, dt: number): void {
+  const [kx, ky] = l.bent;
+  const far = distance(x - kx, y - ky);
+  const k = dt <= 0 ? 0 : far > KNEE_SPEED * dt ? (KNEE_SPEED * dt) / far : 1;
+  l.bent[0] = kx + (x - kx) * k;
+  l.bent[1] = ky + (y - ky) * k;
+  l.knee[0] = l.hip[0] + l.bent[0];
+  l.knee[1] = l.hip[1] + l.bent[1];
 }

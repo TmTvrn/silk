@@ -21,10 +21,10 @@ function lobby(shelf: number): Tenant {
     me: new Traveller(-3.4, shelf, 1),
     act: (_t, w, me) => {
       if (met > 0 || passing(w, me)) met += w.dt;
-      const greets = met > 0.2 && met < 1.7;
-      if (met < 2.1) me.dir = w.youX > me.x ? 1 : -1;
+      const greets = met > 0.2 && met < 2.2;
+      if (met < 2.7) me.dir = w.youX > me.x ? 1 : -1;
       me.hold({ hat: greets ? 1 : 0 }, w.dt);
-      return met > 2.1 && !me.walkTo(AWAY, 1.7, w.dt);
+      return met > 2.7 && !me.walkTo(AWAY, 1.7, w.dt);
     }
   });
 }

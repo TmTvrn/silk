@@ -40,8 +40,8 @@ const at = new Frame();
 const across: number[] = [0, 0, 0, 0, 0, 0];
 const wide: number[] = [0, 0, 0, 0, 0, 0];
 
-export function drawWrapped(s: ShapeBatch, w: Watch, kind: Kind, b: Bed, alpha = 1): void {
-  const k = b.size;
+export function drawWrapped(s: ShapeBatch, w: Watch, kind: Kind, b: Bed, alpha = 1, k = b.size): void {
+  if (!w.shows(b.x, b.y - k, 2.6 * k)) return;
   at.set(b.x, b.y, b.angle, k);
   s.shade(b.x, b.y - k * 0.9, 1.25 * k, 0.34 * alpha);
   const shape = SHAPE[kind];

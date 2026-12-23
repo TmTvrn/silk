@@ -11,6 +11,7 @@ import { BONE } from "../palette.ts";
 import type { Pair } from "./anatomy.ts";
 import { HIPS, LEG_COUNT, isArm, isHung, isPulling, pairOf, sideOf, tiredness } from "./anatomy.ts";
 import { Attention } from "./attention.ts";
+import { drawCloth } from "./cloth.ts";
 import { Dragline } from "./dragline.ts";
 import { drawEyes } from "./eyes.ts";
 import { drawBead, drawHips, drawHoods, drawJaws, drawShield } from "./head.ts";
@@ -24,7 +25,7 @@ import { clawOf, goalOf } from "./legs/goals.ts";
 import type { Leg } from "./legs/leg.ts";
 import { newLeg } from "./legs/leg.ts";
 import { SeveredLegs } from "./legs/severedLegs.ts";
-import { drawCracks, drawStump } from "./legs/wounds.ts";
+import { drawCracks, drawStump, stumpSwing } from "./legs/wounds.ts";
 import { Palps } from "./palps.ts";
 import { Posture } from "./posture.ts";
 import { drawSpunThread } from "./spinning.ts";
@@ -85,12 +86,13 @@ export class WeaverRig {
     this.posture.jolt(7, sideOf(i) * 9);
   }
 
-  /** The light of the place. Lamplight is only a breath of colour on her: gold on her has to mean something. */
-  light({ warm, lamps }: Mood): void {
+  /** What comes back up from the floor below, with a breath of the lamps in it. Only a breath: gold on her has to mean something. */
+  light({ low, warm, lamps }: Mood, still: boolean): void {
+    this.posture.still = still;
     const grey = (warm[0] + warm[1] + warm[2]) / 3;
-    const k = 0.08 + 0.15 * lamps;
+    const k = 0.07 * lamps;
     const c = mix3(warm, [grey, grey, grey], 0.5);
-    this.low = [c[0] * k, c[1] * k, c[2] * k];
+    this.low = [c[0] * k + low[0] * 0.9, c[1] * k + low[1] * 0.9, c[2] * k + low[2] * 0.9];
   }
 
   update(sim: Sim, dt: number): void {
@@ -153,9 +155,12 @@ export class WeaverRig {
       const [hx, hy] = HIPS[pair] as Pair;
       leg.hip = posture.onBody(side * hx, hy);
       if ((w.legHp[i] as number) <= 0) return;
+      const hurt = hurtOf(sim, i);
       if (dt > 0) {
+        // It shakes when there is weight on it.
+        if (!posture.still) leg.give.speed += Math.sin(t * 37 + i) * hurt * hurt * leg.load * dt * 110;
         const goal = goalOf({
-          i, side, pair, arm: isArm(w.legHp, i), hip: leg.hip, sim, posture, temper, palm: this.mouthHand, tip, k, hurt: hurtOf(sim, i), t
+          i, side, pair, arm: isArm(w.legHp, i), hip: leg.hip, sim, posture, temper, palm: this.mouthHand, tip, k, hurt, sting: this.crackFlash[i] as number, t
         });
         if (stepLeg(this.legs, w.legHp, i, goal, posture.moved, stride) && !leg.rope) this.footfalls.push({ x: leg.x, y: leg.y, hard });
       }
@@ -195,6 +200,7 @@ export class WeaverRig {
     drawHips(s, posture, low);
     // The forelegs come out from under the shield and over everything else.
     for (const i of [0, 4]) this.drawLimb(s, sim, i);
+    drawCloth(s, this.legs[0] as Leg, this.legs[4] as Leg, temper.manner?.cloth?.(temper.mannerTime) ?? 0, t);
     drawShield(s, posture, low);
     this.palps.draw(s, posture, low);
     drawJaws(s, sim, posture, temper, t, low);
@@ -226,9 +232,7 @@ export class WeaverRig {
     const leg = this.legs[i] as Leg;
     const side = sideOf(i);
     if ((w.legHp[i] as number) <= 0) {
-      // It still tries to walk.
-      const swing = isHung(w.mode) ? 0 : 0.35 * Math.sin(w.stride * Math.PI * 2 + i);
-      drawStump(s, leg.hip, side, this.posture.roll + swing, this.stumpGlow[i] as number, this.low, BONE);
+      drawStump(s, leg.hip, side, this.posture.roll + stumpSwing(w, i, this.t), this.stumpGlow[i] as number, this.low, BONE);
       return;
     }
     drawLeg(s, leg, { claw: clawOf(sim, this.temper, i), side, size: 0.7 + 0.3 * this.open, low: this.low });

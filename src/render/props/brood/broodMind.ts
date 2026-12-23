@@ -1,14 +1,20 @@
 import { approach, clamp, clamp01, damp, distance, ease, vary } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import { LINE } from "../../../sim/tuning.ts";
 import type { Brood } from "../../../sim/types.ts";
+import { Act } from "../act.ts";
 import type { Senses } from "../senses.ts";
-import type { Spring } from "../spring.ts";
-import { pull, spring } from "../spring.ts";
 import type { Temper } from "./temper.ts";
 import { temperOf } from "./temper.ts";
 
 /** Seconds of a climb home: up in three hitches, a look down, and back. */
 const CLIMB = 3.1;
+
+/** Those who still ask to be picked up. */
+const HOPEFUL: readonly Temper[] = ["nosy", "mimic", "climber", "dancer"];
+
+/** Seconds into asking. */
+const JUMPS = [1.1, 1.5, 1.9];
 
 /** One of her young: what it is up to, and how its body takes it. The game has where it hangs; none of this moves that. */
 export class BroodMind {
@@ -19,9 +25,9 @@ export class BroodMind {
   x: number;
   y: number;
   /** The angle it hangs at, how far it has bounced, and how far its feet trail it. */
-  readonly swing: Spring = spring();
-  readonly bob: Spring = spring();
-  readonly trail: Spring = spring();
+  readonly swing = new Spring();
+  readonly bob = new Spring();
+  readonly trail = new Spring();
   /** 0 at its ease, 1 every foot flung out. */
   fear = 0;
   /** How far its front feet are out to you, over its eyes, or up like hers. */
@@ -39,7 +45,13 @@ export class BroodMind {
   /** The foot it is tapping, and how far that is off its place, 0 to 1. */
   foot = 0;
   tap = 0;
+  /** How far it has turned itself up toward her with its arms out, 0 to 1. She has never once stopped. */
+  asking = 0;
+  arms = 0;
+  /** Which way round it goes to do it. */
+  round = 1;
 
+  private readonly up: Act;
   private nextBlink: number;
   private nextTap: number;
   private tapping = 0;
@@ -56,6 +68,7 @@ export class BroodMind {
     this.y = b.y;
     this.clock = vary(b.id, 1) * 20;
     this.doze = this.temper === "sleeper" ? 1 : 0;
+    this.up = new Act(4.2, 0.5 + vary(b.id, 12) * 5, 7);
     this.nextBlink = 1 + vary(b.id, 4) * 4;
     this.nextTap = 0.4 + vary(b.id, 5) * 2;
     this.nextClimb = 0.5 + vary(b.id, 6) * 3;
@@ -70,6 +83,7 @@ export class BroodMind {
     this.hang(b, now, near);
     this.look(b, now, other, near);
     this.act(now, near);
+    this.ask(b, now, near);
     this.fidget(dt);
     this.x = b.x;
     this.y = b.y;
@@ -94,11 +108,11 @@ export class BroodMind {
     const wind = now.floor === 7 ? Math.sin(this.clock * 1.1 + b.x * 0.3) * 0.16 : 0;
     // The rush of you going by, and whatever shook the building.
     const rush = clamp01(1 - now.toYou(b.x, b.y) / 5) * clamp(now.youVx * 0.05, -1, 1);
-    this.swing.v += now.jolt * (vary(this.id, 7) - 0.5) * 9 + rush * 22 * dt;
-    pull(this.swing, (lean + (dance + wind) * now.sway - vx * 0.2) * (1 - this.fear * 0.5), 46, 3.4, dt);
-    this.bob.v -= now.jolt * 2.2;
-    pull(this.bob, 0, 120, 5, dt);
-    pull(this.trail, -this.swing.v * 0.05 - vx * 0.06, 90, 7, dt);
+    this.swing.speed += now.jolt * (vary(this.id, 7) - 0.5) * 9 + rush * 22 * dt;
+    this.swing.to((lean + (dance + wind) * now.sway - vx * 0.2) * (1 - this.fear * 0.5), dt, 6.78, 0.307);
+    this.bob.speed -= now.jolt * 2.2;
+    this.bob.to(0, dt, 11, 0.32);
+    this.trail.to(-this.swing.speed * 0.05 - vx * 0.06, dt, 9.49, 0.448);
   }
 
   /** At you, mostly. Then anywhere else. */
@@ -146,9 +160,25 @@ export class BroodMind {
     if (temper === "climber") this.climb(calm, dt);
   }
 
+  /** Up, please. Up. Up. Oh. */
+  private ask(b: Brood, now: Senses, near: number): void {
+    const { up } = this;
+    up.update(now.dt, HOPEFUL.includes(this.temper) && this.climbing <= 0 && this.fear < 0.15 && near < 0.55 && now.herY > b.y + 1);
+    this.asking += (up.part(0.35, 3.3, 0.4) - this.asking) * damp(this.fear > 0.15 ? 20 : 10, now.dt);
+    this.arms += (up.part(0.55, 2.5, 0.35) - this.arms) * damp(this.fear > 0.15 ? 20 : 9, now.dt);
+    if (up.t <= 0) return;
+    if (up.hits(0, now.dt)) this.round = now.herX < b.x ? -1 : 1;
+    // Three little jumps, as if that would do it.
+    for (const at of JUMPS) if (up.hits(at, now.dt)) this.bob.speed += 2.1;
+    if (up.hits(3, now.dt)) this.bob.speed -= 0.9;
+    if (up.t < 2.7) this.face(now.herX - b.x, now.herY - b.y);
+    else this.face(0, -1);
+    this.glance = 0.4;
+  }
+
   private climb(calm: number, dt: number): void {
     if (this.climbing <= 0) {
-      this.nextClimb -= dt;
+      if (this.up.t <= 0) this.nextClimb -= dt;
       if (this.nextClimb < 0) this.climbing = CLIMB;
     }
     let to = 0;
@@ -162,7 +192,7 @@ export class BroodMind {
     const was = this.climbed;
     this.climbed += (to - this.climbed) * damp(to < this.climbed ? 20 : 26, dt);
     // The end of the slide: it stops, its body does not.
-    if (was - this.climbed > 0.02 && this.climbed < 0.2) this.bob.v -= 0.5;
+    if (was - this.climbed > 0.02 && this.climbed < 0.2) this.bob.speed -= 0.5;
   }
 
   private fidget(dt: number): void {

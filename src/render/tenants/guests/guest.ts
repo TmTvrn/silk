@@ -1,7 +1,6 @@
 import { clamp01, damp, distance, ease, vary } from "../../../shared/math.ts";
+import { Spring } from "../../../shared/spring.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
-import type { Spring } from "../../props/spring.ts";
-import { pull, spring } from "../../props/spring.ts";
 import type { Tenant } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
 import { Arm } from "./arm.ts";
@@ -41,7 +40,7 @@ export class Guest implements Tenant, Bed {
   full: number;
   readonly id: number;
   private readonly stay: Stay;
-  private readonly swing: Spring = spring();
+  private readonly swing = new Spring();
   private readonly arm: Arm | null;
   private readonly nurse: Nurse | null;
   /** Counts down to the next try, then up through it. */
@@ -90,7 +89,7 @@ export class Guest implements Tenant, Bed {
 
     const still = stay.hangs ? Math.sin(w.time * 0.7 + id) * 0.035 * w.calm : 0;
     const to = still + (stay.hangs ? 1 : 0.35) * this.effort * Math.sin(this.clock * 4.3) * 0.3 + w.jolt * 0.2 * (id % 2 ? 1 : -1);
-    pull(this.swing, to, stay.hangs ? 22 : 60, stay.hangs ? 1.6 : 7, w.dt);
+    this.swing.to(to, w.dt, stay.hangs ? 4.69 : 7.75, stay.hangs ? 0.21 : 0.516);
     this.angle = this.swing.at;
     this.arm?.update(w, this);
   }
@@ -101,7 +100,7 @@ export class Guest implements Tenant, Bed {
     // Breathing, if you wait.
     const breath = 1 + 0.02 * Math.sin(this.clock * 1.1) * clamp01(this.full * 2 - 0.6);
     const { size } = this;
-    drawWrapped(s, w, this.stay.kind, breath === 1 ? this : { ...this, size: size * breath });
+    drawWrapped(s, w, this.stay.kind, this, 1, size * breath);
     this.nurse?.draw(s, w);
   }
 

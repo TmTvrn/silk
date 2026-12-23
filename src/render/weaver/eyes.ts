@@ -18,11 +18,11 @@ export function drawEyes(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temp
   // Where it is, as her head sees it.
   const gx = on.x - posture.x;
   const gy = on.y - posture.y;
-  const a = posture.roll + posture.head.x;
+  const a = posture.roll + posture.head.at;
   const d = Math.max(6, distance(gx, gy));
   const lookX = ((gx * Math.cos(a) + gy * Math.sin(a)) / d) * 0.062;
   const lookY = ((gx * Math.sin(a) - gy * Math.cos(a)) / d) * 0.04;
-  const doze = w.mode === "kept" ? ease((w.modeTime - 2.8) / 1.4) : 0;
+  const doze = dozing(sim);
   const kind = kindness(sim);
   const heavy = Math.max(temper.dim * 0.55, tiredness(sim) * 0.32 * (1 - menace), doze);
   const calm = mix3([0.72, 0.78, 0.74], [0.95, 0.82, 0.62], kind * 0.7);
@@ -53,4 +53,12 @@ export function drawEyes(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temp
       if (menace > 0.05) s.glow(ix, iy, r * 4.4, RED, menace * 0.2);
     }
   }
+}
+
+/** How far she has let them shut for good. */
+function dozing({ weaver: { mode, modeTime: t } }: Sim): number {
+  // One more look at you, on the way down.
+  if (mode === "fall") return ease((t - 0.5) / 0.55);
+  // And one before the silk gets that far.
+  return mode === "kept" ? ease((t - 2.8) / 1.4) * (1 - 0.62 * ease((t - 7.2) / 0.5) * ease((8.7 - t) / 0.4)) : 0;
 }

@@ -182,6 +182,13 @@ export class Pad {
     c.globalAlpha = 1;
     c.fill(path);
   }
+  /** The same for a line, all of it alike: twigs, threads. */
+  loosen(path: Path2D, width: number, k: number): void {
+    this.stirs = true;
+    this.S.lineWidth = width;
+    this.S.strokeStyle = grey(k);
+    this.S.stroke(path);
+  }
 }
 
 const grey = (v: number): string => {

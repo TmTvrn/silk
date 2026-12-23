@@ -4,14 +4,18 @@ import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { BONE, GOLD } from "../../palette.ts";
 import { Frame } from "../frame.ts";
 import { drawFace } from "./drawFace.ts";
+import type { Keepsake } from "./guests.ts";
 import { KEEPSAKES } from "./keepsakes.ts";
 import type { Sleeper } from "./sleeper.ts";
 
 const SILK: Rgb = [0.72, 0.63, 0.51];
 const DULL: Rgb = [0.36, 0.335, 0.31];
+const SKIN: Rgb = [0.84, 0.74, 0.61];
 const DARK: Rgb = [0.045, 0.036, 0.034];
 /** Where the window is, up the body. */
 const WINDOW = 0.3;
+/** What would be in the way of a hand on the right. */
+const CLUTTERED: readonly Keepsake[] = ["key", "tassel", "twin", "leaf"];
 
 const at = new Frame();
 
@@ -45,13 +49,35 @@ function drawFull(s: ShapeBatch, m: Sleeper): void {
     const u = Math.sign(p) * (r * 0.62 + Math.abs(p) * 0.2) + b * 0.7;
     s.wound(at.X(u * 0.8, m.pushAt - 0.05), at.Y(u * 0.8, m.pushAt - 0.05), at.X(u, m.pushAt), at.Y(u, m.pushAt), 0.24, 0.17, silk, 0.7, turn + 0.4, warm + 0.08, 9);
   }
+  if (m.hand.at > 0.05) drawHand(s, m, r, silk, warm);
   KEEPSAKES[g.keep]?.(s, at, m);
   drawFace(s, at, WINDOW, m);
 }
 
+/** On whichever side has nothing hanging off it. */
+function drawHand(s: ShapeBatch, m: Sleeper, r: number, silk: Rgb, warm: number): void {
+  const o = CLUTTERED.includes(m.guest.keep) ? -1 : 1;
+  const out = m.hand.at;
+  const u = o * r * 0.86;
+  const v = -0.14;
+  // The sleeve it has made of the silk, the arm, and four fingers and a thumb if you were near enough to count.
+  const a = 0.75 + m.wave;
+  const wu = u + o * Math.cos(a) * 0.34 * out;
+  const wv = v + Math.sin(a) * 0.34 * out;
+  const hu = wu + o * Math.cos(a + m.wave * 0.8) * 0.2 * out;
+  const hv = wv + Math.sin(a + m.wave * 0.8) * 0.2 * out;
+  at.limb(s, u, v, wu, wv, 0.085, 0.07, SKIN, 0.7, 0.1, 0.1);
+  for (let i = -1; i <= 1; i++) {
+    const f = a + m.wave * 0.8 + i * 0.5;
+    at.limb(s, hu, hv, hu + o * Math.cos(f) * 0.13 * out, hv + Math.sin(f) * 0.13 * out, 0.05, 0.034, SKIN, 0.7, 0.1, 0.12);
+  }
+  at.ball(s, hu, hv, 0.095, SKIN, 0.7, 0.1, 0.12);
+  s.wound(at.X(u - o * 0.16, v - 0.05), at.Y(u - o * 0.16, v - 0.05), at.X(u + o * 0.1 * out, v + 0.07 * out), at.Y(u + o * 0.1 * out, v + 0.07 * out), 0.2, 0.12, silk, 0.7, 1, warm, 9);
+}
+
 /** Someone who got out on another climb. She has not taken it down. */
 function drawEmpty(s: ShapeBatch, m: Sleeper): void {
-  const flap = m.swing.v * 0.12;
+  const flap = m.swing.speed * 0.12;
   const stir = Math.sin(m.clock * 1.3 + m.id) * 0.03;
   s.shade(at.x, at.y, 1.1, 0.35);
   s.wound(at.X(0, 0.9), at.Y(0, 0.9), at.X(0, 0.5), at.Y(0, 0.5), 0.09, 0.34, DULL, 0.6, m.id, 0, 9);

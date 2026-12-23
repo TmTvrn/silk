@@ -1,5 +1,6 @@
 /** What you have done to a leg, and what is left when it has gone. */
 import { distance } from "../../../shared/math.ts";
+import type { Weaver } from "../../../sim/types.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { GOLD } from "../../palette.ts";
@@ -33,7 +34,14 @@ export function drawCracks(s: ShapeBatch, l: Leg, hurt: number, flash: number, s
   s.glow(kx, ky, 1.15, GOLD, g * 0.34);
 }
 
-/** She has wound the end of it in silk, and it still tries to walk. `glow` is how lately it went. */
+/** It still tries to walk. Hanging from you, they all try, one after another, and less and less. */
+export function stumpSwing({ mode, modeTime, stride }: Weaver, i: number, t: number): number {
+  if (mode === "hang" || mode === "slip") return (mode === "hang" ? Math.exp(-modeTime * 0.4) : 1) * 0.42 * Math.sin(t * 5 + i * 0.9);
+  if (mode === "fall" || mode === "kept") return -0.3;
+  return 0.35 * Math.sin(stride * Math.PI * 2 + i);
+}
+
+/** She has wound the end of it in silk. `glow` is how lately it went. */
 export function drawStump(s: ShapeBatch, [hx, hy]: Pair, side: number, angle: number, glow: number, low: Rgb, silk: Rgb): void {
   const ux = side * Math.cos(angle) - 0.22 * Math.sin(angle);
   const uy = side * Math.sin(angle) + 0.22 * Math.cos(angle);

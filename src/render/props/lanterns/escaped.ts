@@ -35,7 +35,7 @@ export class Escaped {
     this.items.push({
       x: m.x, y: m.y + 0.6, vx: m.lean.at * -4, vy: fed ? 8 : -1, clock: m.clock, age: 0, beat: m.beat, fed,
       heading: 1.57, turn: m.id % 2 ? 1 : -1,
-      dismay: 1, shy: 0, pride: 0, doze: 0, dread: fed ? 0 : 1, blink: 0, gazeX: 0, gazeY: 1
+      dismay: 1, shy: 0, pride: 0, doze: 0, dread: fed ? 0 : 1, blink: 0, pat: 0, gazeX: 0, gazeY: 1
     });
   }
   clear(): void {
