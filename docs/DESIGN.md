@@ -198,6 +198,12 @@ picture readable:
 - **One invitation at a time.** One resident doing something on each side, at most.
   If the gentleman is about, everybody else keeps still for him.
 - **A doorway matters while you hang in front of it**, and goes dim as you leave it.
+- **She is drawn by another hand.** The hotel is modelled in soft light; the Weaver
+  is pen, ink and dirty water (after the pen drawings in Amanita Design's *Creaks*:
+  the technique, not the creatures). So she never belongs to the wall behind her.
+  Her outline wavers, her shadows are strokes that close up into black, and her
+  wash takes half of the floor's colour at most. No shine: the only bright things
+  on her are her eyes, her silk, and the red and gold that tell you something.
 - **The squint test.** Make it grey and blur it. What is left should be you, her
   and what is about to happen. If a lamp or a window is still there, it is too
   loud.

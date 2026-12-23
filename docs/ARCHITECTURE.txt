@@ -203,6 +203,13 @@ does more of the work, she swings more heavily, and less and less silk is left
 on the core. With none left there is nothing to climb with, and she hangs from
 you instead.
 
+How she is drawn: with a pen, and nobody else is. render/engine/shaders/pen.ts
+has the nib, the strokes and the stain; carapace.ts, shell.ts and spool.ts next
+to it are what is drawn with them: her body and face, her legs, her silk. Places
+are measured on her, not on the screen, so the strokes go with her as she moves.
+What each drawing needs to know comes from render/weaver/, through carved(),
+drawn() and spool() in shapeBatch.ts.
+
 
 FAIRNESS IN THE SHAFT
   - Every climb can be done unhurt while freeing everyone on it. That is a test,

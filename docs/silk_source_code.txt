@@ -2,7 +2,7 @@
 │                    PROJECT SILK                  │
 │              TypeScript + WebGL 2                │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/23/2026, 2:50:19 PM
+ [SYSTEM] Generated: 12/23/2026, 3:47:06 PM
  [BASELINE]: TypeScript 6, WebGL 2, Web Audio, Vite 8. No runtime dependencies.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -417,8 +417,12 @@
 │   │   │   └── trail.ts
 │   │   ├── engine/
 │   │   │   ├── shaders/
+│   │   │   │   ├── carapace.ts
+│   │   │   │   ├── pen.ts
 │   │   │   │   ├── post.ts
 │   │   │   │   ├── shapes.ts
+│   │   │   │   ├── shell.ts
+│   │   │   │   ├── spool.ts
 │   │   │   │   └── wall.ts
 │   │   │   ├── colour.ts
 │   │   │   ├── compositor.ts
@@ -1373,6 +1377,13 @@ does more of the work, she swings more heavily, and less and less silk is left
 on the core. With none left there is nothing to climb with, and she hangs from
 you instead.
 
+How she is drawn: with a pen, and nobody else is. render/engine/shaders/pen.ts
+has the nib, the strokes and the stain; carapace.ts, shell.ts and spool.ts next
+to it are what is drawn with them: her body and face, her legs, her silk. Places
+are measured on her, not on the screen, so the strokes go with her as she moves.
+What each drawing needs to know comes from render/weaver/, through carved(),
+drawn() and spool() in shapeBatch.ts.
+
 
 FAIRNESS IN THE SHAFT
   - Every climb can be done unhurt while freeing everyone on it. That is a test,
@@ -1627,6 +1638,12 @@ picture readable:
 - **One invitation at a time.** One resident doing something on each side, at most.
   If the gentleman is about, everybody else keeps still for him.
 - **A doorway matters while you hang in front of it**, and goes dim as you leave it.
+- **She is drawn by another hand.** The hotel is modelled in soft light; the Weaver
+  is pen, ink and dirty water (after the pen drawings in Amanita Design's *Creaks*:
+  the technique, not the creatures). So she never belongs to the wall behind her.
+  Her outline wavers, her shadows are strokes that close up into black, and her
+  wash takes half of the floor's colour at most. No shine: the only bright things
+  on her are her eyes, her silk, and the red and gold that tell you something.
 - **The squint test.** Make it grey and blur it. What is left should be you, her
   and what is about to happen. If a lamp or a window is still there, it is too
   loud.
@@ -7898,6 +7915,288 @@ export interface Relief {
 
 
 
+● ./src/render/engine/shaders/carapace.ts
+────────────────────────────────────────────────────
+/**
+ * The pieces of her that are drawn whole: what she has for a body, and for a face. All of it might have been found at the
+ * bottom of a workbasket: a dented thimble, turned black wood, horn, a clothes peg, bone needles, a hood cut out
+ * with a blunt knife. It uses the pen, and `lit`.
+ */
+
+/** The kinds. */
+export const LID = 0;
+export const TURNED = 1;
+export const HOOD = 2;
+export const HOLLOW = 3;
+export const BROW = 4;
+export const EYE = 5;
+export const JAW = 6;
+export const NEEDLE = 7;
+export const PEG = 8;
+
+/** x, y toward her head, and how high that corner stands. */
+type Corner = readonly [number, number, number];
+
+/** Her back, from the left of her head round by the right. The high corners are where the ridges run out, one to each hip. */
+const LID_EDGE: readonly Corner[] = [
+  [-0.3, 1.0, 0.1], [0.34, 1.02, 0.1], [0.94, 0.94, 0.2], [1.06, 0.52, 0.05], [1.37, 0.32, 0.2], [1.21, -0.04, 0.05], [1.31, -0.44, 0.2], [1.06, -0.68, 0.05],
+  [0.9, -1.08, 0.2], [0.02, -1.14, 0.12], [-0.98, -0.98, 0.2], [-1.12, -0.54, 0.05], [-1.39, -0.26, 0.2], [-1.16, 0.06, 0.05],
+  [-1.29, 0.44, 0.2], [-1.02, 0.58, 0.05], [-0.86, 0.97, 0.2]
+];
+/** The hood, the same way about. Its corners droop, one lower than the other. */
+const HOOD_EDGE: readonly Corner[] = [
+  [-0.42, 0.1, 0.1], [0.36, 0.03, 0.16], [0.86, 0.5, 0.16], [0.98, 0.98, 0.1], [1.24, 1.36, 0.12], [1.13, 1.62, 0.02], [0.8, 1.42, 0.1],
+  [0.02, 1.38, 0.3], [-0.78, 1.44, 0.1], [-1.05, 1.74, 0.02], [-1.17, 1.4, 0.12], [-0.95, 0.94, 0.1], [-0.8, 0.46, 0.16]
+];
+/** Half a brow, from where it hinges, at her temple, to where the two nearly meet. */
+const BROW_EDGE: readonly Corner[] = [
+  [-0.16, 0.02, 0.0], [0.3, -0.3, 0.02], [0.96, -0.27, 0.04], [1.06, 0.06, 0.12], [0.9, 0.26, 0.0], [0.42, 0.13, 0.02], [-0.12, 0.31, 0.0]
+];
+
+const num = (v: number): string => v.toFixed(3);
+
+/**
+ * A thing cut in planes: one from each side of its edge up to a smaller, flatter top, all with their own slope. The
+ * functions it writes give how far in b is, and by reference the plane's lean, how far that is up from the middle to
+ * the edge, how near the line between two planes, and which plane it is.
+ */
+const cut = (name: string, edge: readonly Corner[], [cx, cy]: readonly [number, number], top: number, high: number): string => `
+const vec3 ${name}_EDGE[${edge.length}] = vec3[${edge.length}](${edge.map((e) => `vec3(${e.map(num).join(", ")})`).join(", ")});
+float ${name}(vec2 b, out vec3 lean, out float m, out float ridge, out float plane){
+  const vec2 mid = vec2(${num(cx)}, ${num(cy)});
+  float d = 1e3, s = 1.0;
+  lean = vec3(0.0, 0.0, 1.0); m = 0.0; ridge = 1.0; plane = 0.0;
+  vec3 A = ${name}_EDGE[${edge.length - 1}];
+  for (int i = 0; i < ${edge.length}; i++) {
+    vec3 B = ${name}_EDGE[i];
+    vec2 e = A.xy - B.xy, w = b - B.xy;
+    float t = clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+    vec2 off = w - e * t;
+    d = min(d, dot(off, off));
+    bvec3 c = bvec3(b.y >= B.y, b.y < A.y, e.x * w.y > e.y * w.x);
+    if (all(c) || all(not(c))) s = -s;
+    vec2 ca = A.xy - mid, cb = B.xy - mid, cp = b - mid;
+    float whole = ca.x * cb.y - ca.y * cb.x;
+    float u = (cp.x * cb.y - cp.y * cb.x) / whole, v = (ca.x * cp.y - ca.y * cp.x) / whole;
+    if (u >= 0.0 && v > 0.0) {
+      m = u + v;
+      ridge = min(u * abs(whole) / length(cb), v * abs(whole) / length(ca));
+      plane = float(i);
+      lean = cross(vec3(ca * ${num(1 - top)}, A.z - ${num(high)}), vec3(cb * ${num(top)} - ca * ${num(top)}, 0.0));
+      lean = normalize(lean * sign(lean.z));
+    }
+    A = B;
+  }
+  return -s * sqrt(d);
+}
+`;
+
+export const CARAPACE = `
+${cut("lid", LID_EDGE, [-0.06, -0.14], 0.46, 0.5)}
+${cut("hood", HOOD_EDGE, [0.03, 0.88], 0.56, 0.45)}
+${cut("brow", BROW_EDGE, [0.5, -0.03], 0.6, 0.2)}
+
+vec2 swung(vec2 q, float a){ float c = cos(a), s = sin(a); return vec2(q.x * c + q.y * s, q.y * c - q.x * s); }
+
+// One plane of her: the stain, and the strokes laid over it. q is the place, strokes along x; n the way it faces; dark is
+// added to the shadow, and tone to what is left pale.
+vec3 planed(vec2 q, vec3 n, float in1, float dark, float tone, float gap, float seed, vec2 p, vec3 low){
+  float up = dot(n, vec3(-0.42, 0.74, 0.52));
+  float shade = clamp(0.98 - up * 1.05 + dark + (mottle(q * vec2(0.8, 1.5) + seed) - 0.5) * 0.5, 0.0, 1.15);
+  float ink = shadowed(q, gap, shade, seed);
+  // Finer ones between, and a stray scratch or two even where the light is.
+  ink = max(ink, 0.7 * hatch(swung(q, 0.16), gap * 0.55, 0.42 * smoothstep(0.25, 0.7, shade), seed + 5.0));
+  ink = max(ink, 0.55 * hatch(swung(q, -0.5), gap * 2.3, 0.07, seed + 9.0));
+  vec3 alb = mix(vec3(0.035, 0.04, 0.05), vec3(0.34, 0.385, 0.38) * (0.4 + tone), smoothstep(0.0, 0.95, up)) * stain(q, in1, seed);
+  // The water was dirty, and ran.
+  alb *= mix(vec3(0.7, 0.74, 0.78), vec3(1.28, 1.24, 1.16), smoothstep(0.25, 0.75, mottle(q * 1.7 + seed * 3.0)));
+  vec3 c = soot(lit(alb, n, p, 0.0, 0.0)) + low * 0.12 * max(0.0, -n.y);
+  return mix(c, NIB, ink * 0.95);
+}
+
+// X and Y are which way the square lies in the shaft; par.yzw are whatever that kind needs. Places are in her own measure, as the hips are.
+vec4 carapace(vec2 q, vec2 X, vec2 Y, float scale, int kind, vec2 p, vec3 low, vec4 par){
+  const float U = 1.16;
+  vec2 on = q * vec2(length(vSeg.zw - vSeg.xy), length(vDim.xy)), b = on / U;
+  float d = 0.0, m, ridge, plane;
+  vec3 lean, c = NIB;
+
+  if (kind == ${LID} || kind == ${HOOD} || kind == ${BROW}) {
+    bool isLid = kind == ${LID}, isBrow = kind == ${BROW};
+    b += (vec2(mottle(on * 2.2), mottle(on * 2.2 + 20.0)) - 0.5) * 0.075 + (vec2(mottle(on * 8.0), mottle(on * 8.0 + 20.0)) - 0.5) * 0.022; // not a ruled line among them
+    d = isLid ? lid(b, lean, m, ridge, plane) : isBrow ? brow(b - par.yz, lean, m, ridge, plane) : hood(b + vec2(0.0, 0.85), lean, m, ridge, plane);
+    float top = isLid ? 0.46 : isBrow ? 0.6 : 0.56;
+    float seed = plane + 2.0;
+    vec2 out2 = isLid ? b - vec2(-0.06, -0.14) : isBrow ? b - par.yz - vec2(0.5, -0.03) : b - vec2(0.03, 0.03);
+    float an = atan(out2.y, out2.x) + 9.0;
+    // Chipped, here and there.
+    d -= 0.16 * max(0.0, mottle(vec2(an * 3.7, 4.0)) - 0.72);
+    bool flat1 = m < top;
+    if (flat1) { lean = normalize(vec3(-0.12, -0.16, 1.0)); seed = 1.0; }
+    vec3 n = normalize(vec3(X * lean.x + Y * lean.y, lean.z));
+    // Down the slope of each plane, as you would shade it.
+    vec2 way = flat1 ? vec2(0.94, 0.34) : normalize(lean.xy + 1e-4);
+    vec2 s = vec2(dot(on, way), dot(on, vec2(-way.y, way.x)));
+    float dark = (hash(vec2(plane, 3.0)) - 0.5) * 0.24 + (flat1 ? 0.0 : 0.3 * smoothstep(0.75, 1.0, m)) + par.w;
+    if (!isLid) dark += 0.8 * max(0.0, lean.y); // the front of a brow is always in its own shadow
+    if (isLid) dark += 0.28 * smoothstep(0.1, 1.0, b.x) + 0.6 * smoothstep(1.3, 0.95, length(b - vec2(0.06, 0.95))); // what the head keeps the light off
+    c = planed(s, n, m, dark, 0.5, isLid ? 0.13 : 0.105, seed, p, low);
+    float ink = 0.0;
+    if (!flat1) {
+      float w = 0.03 * (0.1 + 1.2 * mottle(vec2(m * 5.0, seed))) * (1.15 - 0.5 * m);
+      ink = clamp((w - ridge * U) / uPx + 0.5, 0.0, 1.0);
+    }
+    float brim = abs(m - top) * length(out2) / max(m, 0.1) * U;
+    ink = max(ink, clamp((0.03 * (0.3 + mottle(vec2(an * 2.7, 2.0)) * 1.2) - brim) / uPx + 0.5, 0.0, 1.0));
+    if (isLid) {
+      // A thimble once: the dimples are in rings, and half worn away.
+      float ring = floor(m / 0.11), k = floor(ring * 5.0 + 3.0);
+      float turn = atan(out2.y, out2.x) * 0.15915 * k + ring * 0.4;
+      vec2 pit = vec2((fract(turn) - 0.5) * 6.283 * length(out2) / k, (fract(m / 0.11) - 0.5) * 0.11 * length(out2) / max(m, 0.05));
+      float hole = length(pit * vec2(1.0, 1.25)) - 0.04 * (0.6 + 0.5 * hash(vec2(floor(turn), ring)));
+      float there = step(m, 0.42) * step(0.3, mottle(out2 * 3.0 + 5.0)) * smoothstep(0.03, 0.012, uPx);
+      ink = max(ink, there * clamp(-hole * U / uPx + 0.5, 0.0, 1.0) * (0.5 + 0.5 * step(0.0, dot(X * pit.x + Y * pit.y, vec2(-0.5, 0.86)))));
+      // And a rolled edge, with a line round inside it.
+      ink = max(ink, 0.9 * clamp((0.016 - abs(d - 0.1 - 0.03 * mottle(vec2(an * 2.0, 1.0))) * U) / uPx + 0.5, 0.0, 1.0) * step(0.35, mottle(vec2(an * 2.3, 6.0))));
+    }
+    c = mix(c, NIB, max(ink, contour(d * U, an, isBrow ? 0.05 : isLid ? 0.062 : 0.08, 2.0)));
+  } else if (kind == ${HOLLOW}) {
+    // Nothing in it but ink, and a few scratches where somebody looked for a face.
+    float w = 0.93 - 0.62 * smoothstep(-0.1, 0.62, b.y) + 0.05 * mottle(vec2(b.y * 5.0, b.x > 0.0 ? 1.0 : 9.0));
+    d = min(w - abs(b.x), 0.62 + 0.05 * mottle(vec2(b.x * 6.0, 3.0)) - abs(b.y));
+    float cheek = smoothstep(0.32, 0.02, d) * smoothstep(-0.3, 0.3, b.y);
+    float pale = hatch(swung(on, b.x > 0.0 ? 1.1 : 2.0), 0.09, 0.34 * cheek, 4.0);
+    c = mix(NIB, soot(lit(vec3(0.2, 0.23, 0.24), normalize(vec3(sign(b.x) * X * 0.5, 0.6)), p, 0.0, 0.0)), pale * 0.6);
+  } else if (kind == ${EYE}) {
+    // Paper, left bare. y is how open, z how brightly it burns, w which one it is; low is the colour of it.
+    float R = scale / U;
+    b /= R;
+    float an = atan(b.y, b.x), open = par.y;
+    float r = length(b * vec2(1.0, 1.0 + 0.1 * hash(vec2(par.w, 1.0)))) + (mottle(vec2(an * 1.3 + par.w, 2.0)) - 0.5) * 0.12;
+    float lid2 = b.y + 0.8 - 1.7 * (1.0 - open) + 0.12 * b.x * b.x; // it comes down from the brow
+    d = min(0.74 - r, open > 0.98 ? 1.0 : lid2);
+    d = min(d, open > 0.98 ? 1.0 : 0.8 - 0.35 * (1.0 - open) - b.y);
+    float shut = smoothstep(0.14, 0.06, open);
+    float seam = 0.055 - abs(b.y - 0.18 + 0.32 * b.x * b.x) - 0.05 * abs(b.x);
+    d = mix(d, min(seam, 0.72 - abs(b.x)), shut) * R * U;
+    float wash = smoothstep(0.35, 0.8, r) * 0.22 + 0.2 * hatch(b * vec2(0.6, 1.0) * R * U, 0.05, 0.5 * smoothstep(0.1, 0.7, b.y), par.w);
+    c = low * par.z * (1.0 - wash) * mix(1.0, 0.45, shut);
+  } else {
+    // The rest are all one thing after another down a middle: y runs from the root of it to the end, 0 to 1.
+    float y = q.y * 0.5 + 0.5, x = on.x, len = length(vDim.xy) * 2.0, w = 0.0, cx = 0.0, dark = 0.0, tone = 0.4, ink = 0.0;
+    float gap = 0.11, seed = par.y + float(kind);
+    if (kind == ${TURNED}) {
+      // Turned on a lathe, by a man in a hurry: a cup, a neck, and beads.
+      float bead = abs(sin(y * 6.6 + 0.9));
+      w = par.z * (0.74 + 0.26 * bead + 0.12 * smoothstep(0.6, 0.95, y));
+      ink = smoothstep(0.26, 0.12, bead);
+      dark = 0.16 + par.w;
+    } else if (kind == ${JAW}) {
+      // A fat root, a joint, and a hook of old horn.
+      float f = smoothstep(0.5, 0.56, y);
+      cx = 0.1 * sin(y * 3.0) - 0.2 * y * y * y;
+      w = mix(0.25 * pow(sin(clamp(y * 1.5 + 0.26, 0.0, 1.0) * 3.0), 0.5), 0.145 * pow(max(0.0, (1.0 - y) * 2.1), 0.75), f);
+      ink = 0.95 * smoothstep(0.022, 0.01, abs(y - 0.53 + x * 0.12));
+      // Rings round the horn, as there are on a ram's.
+      ink = max(ink, f * 0.8 * step(0.42, mottle(vec2(y * 40.0, x * 9.0))) * smoothstep(0.2, 0.06, abs(fract(y * 17.0 + x * x * 14.0 + 0.2 * mottle(on * 8.0)) - 0.5)));
+      tone = mix(0.12, 2.1, f); dark = mix(0.24, -0.3, f); gap = 0.075;
+    } else if (kind == ${NEEDLE}) {
+      // Bone, with an eye in it, and your line goes through the eye.
+      float e = (1.0 - y) * len;
+      w = 0.045 + 0.035 * smoothstep(0.55, 0.1, e) + 0.03 * smoothstep(0.35, 0.0, y * len);
+      w *= sqrt(clamp(e / 0.07, 0.0, 1.0));
+      ink = clamp((0.022 - length(vec2(x, max(0.0, abs(e - 0.2) - 0.08)))) / uPx + 0.5, 0.0, 1.0);
+      tone = 0.75; dark = -0.05; gap = 0.06;
+    } else {
+      // Half a clothes peg: a groove for the line, a notch for the spring.
+      w = 0.105 + 0.05 * smoothstep(0.0, 0.5, y) - 0.05 * smoothstep(0.035, 0.0, abs(y - 0.62) - 0.02) - 0.03 * smoothstep(0.9, 1.0, y);
+      ink = smoothstep(0.014, 0.006, abs(x + 0.03 * sin(y * 5.0)) ) * step(0.7, y);
+      ink = max(ink, smoothstep(0.02, 0.01, abs(abs(y - 0.62) - 0.05)));
+      tone = 0.42; dark = 0.05; gap = 0.07;
+    }
+    w += (mottle(vec2(y * len * 5.0, x > cx ? 3.0 : 9.0) + seed) - 0.5) * 0.04;
+    float v = x - cx;
+    d = min(w - abs(v), min(y, 1.0 - y) * len);
+    // Whittled: three faces, not a round.
+    float face = v / max(w, 1e-3), side = face < -0.38 ? -0.75 : face > 0.3 ? 0.75 : 0.0;
+    vec3 n = normalize(vec3(X * side, 0.8));
+    c = planed(vec2(v, y * len + v * 0.5), n, abs(face), dark, tone, gap, seed + side, p, low);
+    ink = max(ink, 0.7 * smoothstep(0.03, 0.01, min(abs(face + 0.38), abs(face - 0.3)) * w) * step(0.5, mottle(vec2(y * len * 6.0, side + seed))));
+    c = mix(c, NIB, max(ink, contour(d, y * len, min(0.042, w * 0.4), seed)));
+  }
+  return vec4(c, clamp(d / uPx + 0.5, 0.0, 1.0));
+}
+`;
+
+
+
+● ./src/render/engine/shaders/pen.ts
+────────────────────────────────────────────────────
+/**
+ * A steel nib, a bottle of ink and a saucer of dirty water. Whatever is drawn with
+ * these looks as if it had been drawn: the line is never the same weight twice, the
+ * shadow is made of strokes, and the colour is a stain with the paper coming through.
+ * It goes after `uPx` and `hash` in a fragment shader.
+ *
+ * Everything takes a place on the thing itself, never on the screen, so that the
+ * drawing goes with her when she moves.
+ */
+export const PEN = `
+const vec3 NIB = vec3(0.0035, 0.0035, 0.006); // the ink, dry
+
+// Her wash is a dirty grey. It takes how bright the floor is, and only some of the colour.
+vec3 soot(vec3 c){ return mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.5) * vec3(0.98, 1.0, 1.03); }
+
+float mottle(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// One pass of strokes. They run along x, gap apart, each its own length and weight, and swell in the middle as a
+// nib does. dark, 0 to 1, is how much of the paper they cover. Too far off to count, they are a grey.
+float hatch(vec2 q, float gap, float dark, float seed){
+  if (dark <= 0.0) return 0.0;
+  q.y += (mottle(q * vec2(0.55, 0.3) / gap * 0.4 + seed * 7.3) - 0.5) * gap * 1.5;
+  float row = floor(q.y / gap), y = abs(fract(q.y / gap) - 0.5);
+  float own = hash(vec2(row, seed));
+  float x = q.x / (gap * (6.0 + 6.0 * own)) + own * 7.0;
+  float press = pow(sin(fract(x) * 3.14159), 0.4);
+  float w = 0.5 * dark * press * (0.55 + 0.75 * hash(vec2(row, floor(x) + seed)));
+  float px = uPx / gap;
+  float ink = clamp((w - y) / px + 0.5, 0.0, 1.0) * min(1.0, w / (px * 0.5));
+  return mix(dark * 0.72, ink, clamp(0.55 / px - 0.7, 0.0, 1.0));
+}
+
+// Shadow, as it is built up: nothing in the light, then one pass, then another laid across it, then nearly black.
+float shadowed(vec2 q, float gap, float dark, float seed){
+  float one = hatch(q, gap, smoothstep(0.12, 0.8, dark) * 0.8, seed);
+  vec2 r = vec2(q.x * 0.8 + q.y * 0.6, q.y * 0.8 - q.x * 0.6);
+  float two = hatch(r, gap * 1.1, smoothstep(0.5, 1.0, dark) * 0.85, seed + 3.0);
+  return max(max(one, two), smoothstep(0.86, 1.06, dark) * 0.9);
+}
+
+// How strong a stain is at q: it settles in the hollows of the paper, and dries darker at its edge. in1 is 0 in the middle and 1 there.
+float stain(vec2 q, float in1, float seed){
+  float pool = mottle(q * 0.9 + seed) * 0.65 + mottle(q * 2.7 - seed) * 0.35;
+  float grain = mottle(q * 17.0) * 0.6 + hash(floor(q * 34.0)) * 0.4;
+  return (0.62 + 0.7 * pool) * (0.86 + 0.28 * grain) * (1.0 - 0.28 * smoothstep(0.7, 0.95, in1));
+}
+
+// A contour: how much ink there is this far in from the edge of the thing. at is how far along the edge.
+float contour(float into, float at, float w, float seed){
+  float weight = w * (0.55 + 0.9 * mottle(vec2(at * 1.6, seed)));
+  float line = clamp((weight - into) / uPx + 0.5, 0.0, 1.0);
+  // Gone over again, not quite in the same place, and not all the way.
+  float again = w * (1.5 + 1.5 * mottle(vec2(at * 0.9 + 9.0, seed)));
+  float thin = max(w * 0.13, uPx * 0.5);
+  float second = clamp((thin - abs(into - again)) / uPx + 0.5, 0.0, 1.0) * smoothstep(0.42, 0.56, mottle(vec2(at * 0.7, seed + 5.0)));
+  return max(line, second * 0.75);
+}
+`;
+
+
+
 ● ./src/render/engine/shaders/post.ts
 ────────────────────────────────────────────────────
 /** What happens to the picture once it is drawn: bloom, down and up again, and then the grade. */
@@ -7951,6 +8250,11 @@ void main(){
 
 ● ./src/render/engine/shaders/shapes.ts
 ────────────────────────────────────────────────────
+import { CARAPACE } from "./carapace.ts";
+import { PEN } from "./pen.ts";
+import { SHELL } from "./shell.ts";
+import { SPOOL } from "./spool.ts";
+
 /** Every living or moving thing: one signed-distance shape to a quad, a dozen or so kinds of it, shaded as if round. */
 export const SHAPE_VERTEX = `
 layout(location=0) in vec2 corner;
@@ -7971,7 +8275,7 @@ void main(){
   vec2 c = mix(a, b, corner.x * 0.5 + 0.5) + u * corner.x * pad + vec2(-u.y, u.x) * corner.y * pad;
   if (dim.w > 6.5 && dim.w < 7.5) // a wing: root, one axis to seg.zw, the other in dim.xy
     c = a + d * (corner.x * 0.65 + 0.5) + dim.xy * corner.y * 1.15;
-  if (dim.w > 13.5 && dim.w < 14.5) // a cut-out: its middle, and half of it each way
+  if (dim.w > 13.5) // a cut-out, or a piece of her drawn whole: its middle, and half of it each way
     c = a + d * corner.x * 1.1 + dim.xy * corner.y * 1.1;
   vP = c; vSeg = seg; vDim = dim; vTint = tint; vPar = par;
   gl_Position = vec4((c - uView.xy) / uView.zw, 0.0, 1.0);
@@ -7991,7 +8295,7 @@ uniform float uFar;      // how much of that is in the way: none, for whatever i
 out vec4 o;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-
+${PEN}
 vec3 lit(vec3 alb, vec3 n, vec2 p, float rim, float gloss){
   vec3 c = alb * uAmb * (0.6 + 0.4 * n.y);
   vec3 l = normalize(vec3(0.12, 0.86, 0.36));
@@ -8118,40 +8422,7 @@ float cutout(vec2 q, int kind, out float mark){
   k = min(k, max(abs(q.x) - 0.09, abs(q.y + 0.3) - 0.66));
   return min(k, max(abs(q.x - 0.2) - 0.2, min(abs(q.y + 0.86), abs(q.y + 0.56)) - 0.08));
 }
-// Her shell: black lacquer, with a thin cold light along the edge the moon finds and a thin
-// low one along the edge it does not, so that she never quite goes into the wall behind her.
-vec4 shell(vec2 p, vec2 a, vec2 ba, vec2 q, float r, float d, vec3 low, vec4 par){
-  float l = max(sqrt(dot(ba, ba)), 1e-3);
-  vec2 t = ba / l, no = vec2(-t.y, t.x);
-  float s = dot(p - a, t), v = dot(p - a, no);
-  bool link = par.z > 0.0;
-  vec2 nn = link ? no * clamp(v / max(r, 1e-4), -1.0, 1.0) : q / max(r, 1e-4);
-  float in1 = length(nn);
-  nn *= min(1.0, 0.995 / max(in1, 1e-4));
-  vec3 n = vec3(nn, sqrt(max(0.0, 1.0 - dot(nn, nn))));
-  float cov = clamp((r - d) / uPx + 0.5, 0.0, 1.0);
-  float band = min(max(0.045, 1.6 * uPx), r * 0.42);
-  float edge = smoothstep(band * 1.7, 0.0, r * (1.0 - in1)) * smoothstep(0.02, 0.13, r);
-  float up = dot(nn, vec2(-0.42, 0.91));
-  vec3 c = lit(vec3(0.022, 0.02, 0.03), n, p, par.x * 0.62, par.y);
-  c += uSky * edge * smoothstep(0.05, 0.85, up) * par.x * 0.42;
-  c += low * edge * smoothstep(0.05, 0.85, -up);
-  float al = cov;
-  float e = abs(v) - r;
-  if (link && cov < 1.0 && e < par.z && s > 0.0 && s < l) {
-    // Hair, lying toward the foot.
-    float k = (s + par.w - max(e, 0.0) * 0.9) / 0.12, id = floor(k);
-    float len = par.z * (0.3 + 0.7 * hash(vec2(id, v > 0.0 ? 3.0 : 7.0)));
-    float w = 0.017 * max(0.0, 1.0 - max(e, 0.0) / len);
-    float fine = max(w, uPx * 0.5);
-    float hair = clamp((fine - abs(fract(k) - 0.5) * 0.12) / uPx + 0.5, 0.0, 1.0) * min(1.0, w / (uPx * 0.5)) * 0.85;
-    vec3 hc = uSky * (0.03 + 0.12 * max(0.0, up)) + vec3(0.012);
-    c = mix(hc, c, cov);
-    al = max(cov, hair);
-  }
-  return vec4(c, al);
-}
-
+${SHELL}${CARAPACE}${SPOOL}
 void main(){
   vec2 a = vSeg.xy, b = vSeg.zw, p = vP;
   vec2 ba = b - a; float bb = max(dot(ba, ba), 1e-6);
@@ -8299,7 +8570,7 @@ void main(){
     float al = cov * vTint.a;
     o = vec4(c * al, al);
   } else if (type == 8) {
-    vec4 c = shell(p, a, ba, q, r, d, vTint.rgb, vPar);
+    vec4 c = shell(p, a, ba, q, r, d, vDim.z, vTint.rgb, vPar);
     float al = c.a * vTint.a;
     if (al <= 0.0) discard;
     o = vec4(c.rgb * al, al);
@@ -8308,48 +8579,18 @@ void main(){
     float f = 1.0 - x * x;
     float al = f * f * vTint.a * mix(1.0, vPar.x, h);
     o = vec4(vTint.rgb * al, al);
-  } else { // the spool: a wound spindle of silk
-    float len = sqrt(bb);
-    vec2 ax = ba / len, no = vec2(-ax.y, ax.x);
-    float u = dot(p - a, ax) / len;      // 0 at the waist, 1 at the tip
-    float v = dot(p - a, no);
-    float prof = pow(clamp(u, 0.0, 1.0), 0.66) * pow(clamp(1.0 - u, 0.0, 1.0), 0.60) * 1.90;
-    float rr = vDim.x * prof;
-    float cov = clamp((rr - abs(v)) / uPx + 0.5, 0.0, 1.0) * step(0.0, u) * step(u, 1.0);
-    if (cov <= 0.0) discard;
-    float s = clamp(v / max(rr, 1e-3), -1.0, 1.0);
-    float ang = asin(s);
-    float spin = vPar.x, gold = vPar.y, wear = vPar.z, tens = vPar.w;
-    // Two crossed helices of thread, thinning as she loses it.
-    float k = 21.0, th = ang + spin; // it turns about its own length
-    float p1 = u * k + th * 1.15, p2 = u * k * 0.86 - th * 1.3;
-    float w1 = sin(p1 * 6.2831), w2 = sin(p2 * 6.2831);
-    // Broad passes laid over one another, as on a real bobbin.
-    float over = smoothstep(-0.25, 0.25, sin((u * 2.6 + th * 0.22) * 6.2831));
-    float wind = mix(w1, w2, over);
-    float seam = 1.0 - 0.45 * exp(-pow(sin((u * 2.6 + th * 0.22) * 6.2831) * 3.2, 2.0));
-    float soft = smoothstep(0.0, 0.9, abs(s));
-    float fine = mix(smoothstep(-0.9, 1.0, wind), 0.62, soft * 0.5) * seam;
-    float wound = smoothstep(0.13, 0.17, u + 0.02 * sin(th * 9.0)) * smoothstep(0.9, 0.86, u + 0.02 * sin(th * 7.0));
-    float lay = u * 5.0 + 0.3 * sin(th + 0.6) + 0.1 * sin(th * 3.0);
-    float cell = floor(lay), into = fract(lay);
-    float keep0 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell, 3.0)));
-    float keep1 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell + 1.0, 3.0)));
-    float fray = into + 0.055 * wind;
-    wound *= mix(keep0, keep1, smoothstep(0.90, 0.96, fray));
-    vec3 n3 = vec3(no * s + ax * (u - 0.5) * 0.35, 0.0);
-    n3 += vec3(ax * cos(mix(p1, p2, step(0.5, over)) * 6.2831) * 0.16 * wound, 0.0);
-    n3.z = sqrt(max(0.02, 1.0 - min(0.98, dot(n3.xy, n3.xy))));
-    n3 = normalize(n3);
-    vec3 silk = mix(vec3(0.17, 0.145, 0.135), vTint.rgb * 0.92, fine);
-    silk *= 1.0 - 0.42 * smoothstep(0.35, 0.95, sin(th * 2.0 + u * 2.2)); // uneven, so you can see it turn
-    vec3 alb = mix(vec3(0.018, 0.016, 0.024), silk, wound);
-    vec3 c = lit(alb, n3, p, mix(0.9, 0.35, wound), mix(0.5, 0.05, wound));
-    // Light held inside the winding.
-    float core = pow(max(0.0, cos(ang)), 1.6) * wound;
-    c += mix(vec3(0.9, 0.8, 0.66) * 0.05, vec3(1.0, 0.56, 0.16) * 0.9, gold) * core * (0.45 + 0.75 * (1.0 - fine)) ;
-    c += vec3(1.0, 0.72, 0.36) * tens * core * fine * 0.12;
-    o = vec4(c * cov, cov);
+  } else if (type == 15) {
+    vec2 X = ba, Y = vDim.xy;
+    float det = X.x * Y.y - X.y * Y.x;
+    det = abs(det) < 1e-4 ? 1e-4 : det;
+    vec2 w = vec2((p.x - a.x) * Y.y - (p.y - a.y) * Y.x, X.x * (p.y - a.y) - X.y * (p.x - a.x)) / det;
+    vec4 c = carapace(w, normalize(X), normalize(Y), sqrt(abs(det)), int(vPar.x + 0.5), p, vTint.rgb, vPar);
+    if (c.a <= 0.0) discard;
+    o = vec4(c.rgb * c.a, c.a);
+  } else {
+    vec4 c = spool(p, a, ba, vDim.x, vTint.rgb, vPar);
+    if (c.a <= 0.0) discard;
+    o = vec4(c.rgb * c.a, c.a);
   }
 
   if (uFar > 0.0) { // it belongs to the wall behind, and is as far away
@@ -8359,6 +8600,417 @@ void main(){
     o.rgb = mix(o.rgb * (0.3 + 0.7 * up2), air * o.a, uFar);
   }
 }`;
+
+
+
+● ./src/render/engine/shaders/shell.ts
+────────────────────────────────────────────────────
+/**
+ * Her limbs, and whatever else of her is a rounded link. It uses the pen, and `lit`.
+ *
+ * A palp or a small plate is a plain `shell` or `plate`. The long bones of a leg are
+ * whole drawings, one to a piece: see `ShapeBatch.carved`, and weaver/legs/drawLeg.ts.
+ */
+export const SHELL = `
+// The edge of a shadow, as a pen leaves it: strokes let in from the dark side, one beside the next, each as far as it happens to go.
+float combed(float f, float at, float gap, float reach, float seed){
+  at += (mottle(vec2(at * 2.0, seed)) - 0.5) * gap * 3.0 + f * f * gap * 1.6;
+  float row = floor(at / gap), own = hash(vec2(row, seed)), tip = reach - 0.1 + 0.95 * own * own;
+  float w = 0.5 * clamp((tip - f) / 0.7, 0.0, 1.0) * (0.4 + 0.5 * hash(vec2(row, seed + 3.0)));
+  float px = uPx / gap;
+  float stroke = clamp((w - abs(fract(at / gap) - 0.5)) / px + 0.5, 0.0, 1.0) * min(1.0, w / (px * 0.5));
+  return mix(smoothstep(reach + 0.55, reach - 0.1, f) * 0.85, stroke, clamp(0.55 / px - 0.7, 0.0, 1.0));
+}
+
+// Ink on a long thing that has been whittled to an edge: worn pale on the side of the light, and black on the other.
+// f is 1 at the edge nearest the light and -1 at the far one; g is a place on it, across and then along.
+vec3 whittled(float f, vec2 g, float r, float tone, float into, float seed, vec2 p, out float ink){
+  // It is worn in some places and not in others.
+  float worn = mottle(vec2(g.y * 0.75, seed + 4.0));
+  float reach = 0.32 - 0.5 * worn - 0.2 * tone + (mottle(vec2(g.y * 2.2, seed)) - 0.5) * 0.5;
+  float slant = g.y + g.x * 0.4;
+  ink = smoothstep(reach - 0.06, reach - 0.2, f + 0.14 * mottle(vec2(g.y * 9.0, seed)));
+  ink = max(ink, combed(f, slant, 0.07, reach, seed));
+  ink = max(ink, combed(f, g.y + g.x * 0.15, 0.045, reach + 0.05, seed + 8.0) * 0.85);
+  // The grain, scratched along the pale of it.
+  ink = max(ink, hatch(vec2(g.y, g.x), 0.05, 0.36 * (1.25 - worn), seed + 2.0) * 0.7);
+  float face = smoothstep(reach - 0.4, reach + 0.3, f);
+  vec3 alb = mix(vec3(0.05, 0.055, 0.065), vec3(0.33, 0.335, 0.315) * (0.4 + tone * 0.8) * (0.4 + 0.9 * worn) * (0.55 + 0.65 * smoothstep(0.1, 0.8, f) + 0.7 * worn * smoothstep(0.45, 0.8, f)), face);
+  vec3 n = normalize(vec3(-0.42 * f, 0.75 * f + 0.1, 0.75));
+  ink = max(ink, contour(into, g.y, clamp(r * 0.24, 0.028, 0.05), seed));
+  return soot(lit(alb * stain(g * 1.6, 0.0, seed), n, p, 0.0, 0.0));
+}
+
+float swell(float u, float c, float w){ u = (u - c) / w; return exp(-u * u); }
+// A step in the turning: sharp on one side, and dying away on the other.
+float lip(float u, float c, float away){ return smoothstep(c - 0.012, c, u) * exp(-max(0.0, u - c) * away); }
+
+// Half as thick as each bone is, from one end to the other, off a lathe with a bad bearing. cuts is where the chisel went in.
+float lathe(int kind, float u, vec3 own, out vec3 cuts){
+  if (kind == 7) { // a hook
+    cuts = vec3(-1.0);
+    return 0.075 * pow(1.0 - u, 0.7) + 0.004;
+  }
+  if (kind == 2) { // the thigh: a baluster
+    cuts = vec3(0.15 + 0.06 * own.x, 0.58 + 0.14 * own.y, 0.9);
+    return 0.135 + 0.15 * swell(u, 0.3 + 0.1 * own.z, 0.19) + 0.06 * lip(u, cuts.y, 7.0) + 0.05 * lip(-u, -cuts.x, 14.0) + 0.09 * smoothstep(0.89, 0.97, u);
+  }
+  if (kind == 3) { // the shin: bamboo
+    cuts = vec3(0.075, 0.36 + 0.12 * own.x, 0.68 + 0.1 * own.y);
+    return 0.115 - 0.045 * u + 0.09 * lip(-u, -0.075, 9.0) + 0.075 * swell(u, 0.21 + 0.05 * own.z, 0.1) + 0.045 * lip(u, cuts.y, 9.0) + 0.04 * lip(u, cuts.z, 11.0) + 0.03 * swell(u, 1.0, 0.03);
+  }
+  cuts = vec3(0.09, 0.2 + 0.1 * own.x, -1.0); // the needle
+  return mix(0.075, 0.012, pow(u, 0.8)) + 0.035 * swell(u, 0.03, 0.05) + 0.025 * lip(u, cuts.y, 6.0);
+}
+
+vec4 longBone(vec2 p, vec2 a, vec2 t, float l, float k, float tone, vec3 low, vec4 par){
+  int kind = int(par.x + 0.5);
+  vec2 no = vec2(-t.y, t.x);
+  float s = dot(p - a, t), v = dot(p - a, no), u = clamp(s / l, 0.0, 1.0);
+  vec3 own = vec3(hash(vec2(par.w, 1.7)), hash(vec2(par.w, 2.3)), hash(vec2(par.w, 3.1)));
+  vec3 cuts;
+  float r = lathe(kind, u, own, cuts) * k;
+  if (kind == 4) r += 0.055 * tone * k * (1.0 - u); // it is a sickle now
+  // Bowed, and then crooked where it was cut, like a twig at the joint.
+  float node = kind == 7 ? 0.5 : cuts.y;
+  v -= 4.0 * u * (1.0 - u) * par.y + min(u / node, (1.0 - u) / (1.0 - node)) * (own.x > 0.5 ? 1.0 : -1.0) * (0.05 + 0.07 * own.z) * k * (kind == 4 ? 0.5 : kind == 7 ? 0.0 : 1.0);
+  float over = s - clamp(s, 0.0, l), d = length(vec2(over, v));
+  if (d > r + 0.3 * k) return vec4(0.0);
+  float at = s + par.w * 11.0, seed = par.w + float(kind) * 3.0;
+  float way = v > 0.0 ? 1.0 : -1.0;
+  float R = r * (1.0 + 0.34 * (mottle(vec2(at * 1.5, seed + way)) - 0.5)) + (mottle(vec2(at * 5.0, seed - way)) - 0.5) * 0.02 * k;
+  float cov = clamp((R - d) / uPx + 0.5, 0.0, 1.0);
+  float x = clamp(v / R, -1.0, 1.0);
+  // Which way round the light is. A leg that hangs straight still has a pale side.
+  float toward = dot(no, vec2(-0.42, 0.91));
+  toward /= abs(toward) * 0.65 + 0.35;
+  float ink;
+  vec2 g = vec2(v, at);
+  vec3 c;
+  if (kind == 7) {
+    c = soot(lit(vec3(0.56, 0.53, 0.46) * stain(g * 2.0, 0.0, seed), vec3(0.0, 0.5, 0.86), p, 0.0, 0.0));
+    // Its root is still wet with ink, and so is its far side.
+    ink = max(contour(R - d, at, 0.014, seed), smoothstep(0.02, -0.02, u - 0.16 - 0.1 * x));
+    ink = max(ink, clamp((-0.35 - x * toward) * R / uPx + 0.5, 0.0, 1.0) * 0.85);
+  } else if (kind == 4) {
+    // Ink at the ankle, horn at the point; and when she means it, red to the root. low is then the red.
+    float horn = max(smoothstep(0.58, 0.95, u + (mottle(g * vec2(9.0, 5.0)) - 0.5) * 0.3) , tone * 0.9);
+    c = whittled(x * toward, g, r, 0.6, R - d, seed, p, ink);
+    ink = mix(max(ink, 0.82), ink * 0.45, horn);
+    c = mix(c, soot(lit(vec3(0.62, 0.58, 0.5) * stain(g, 0.0, seed), vec3(0.0, 0.5, 0.86), p, 0.0, 0.0)), horn);
+    c = mix(c, low * (0.75 + 0.5 * mottle(g * vec2(14.0, 4.0))), tone);
+    ink *= 1.0 - 0.75 * tone;
+  } else {
+    c = whittled(x * toward, g, r, tone, R - d, seed, p, ink);
+    c += low * smoothstep(-0.5, -0.9, x * toward) * 0.5;
+  }
+  // The cuts go round it, twice, and a little past the edge.
+  vec3 to = abs((u - cuts) * l - 0.22 * k * (0.5 - x * x) * r / 0.15 * 0.3);
+  float near = min(to.x, min(to.y, to.z));
+  vec3 again = abs(to - 0.065 * k);
+  float wide = 0.02 * k * (0.6 + 0.9 * mottle(vec2(v * 9.0, seed)));
+  float cut = clamp((wide - near) / uPx + 0.5, 0.0, 1.0);
+  cut = max(cut, clamp((wide * 0.5 - min(again.x, min(again.y, again.z))) / uPx + 0.5, 0.0, 1.0) * 0.7) * (kind == 4 ? 1.0 - tone : 1.0);
+  ink = max(ink, cut);
+  float past = cut * clamp((R + 0.028 * k - abs(v)) / uPx + 0.5, 0.0, 1.0);
+  c = mix(c, NIB, ink * 0.95);
+  float al = max(cov, over == 0.0 ? past : 0.0);
+  float e = abs(v) - R;
+  if (kind < 4 && cov < 1.0 && over == 0.0 && e > -uPx) {
+    // Bristles: a tuft at the knee, a few strays along the underside, nothing much anywhere else. They lie toward the foot.
+    float knee = kind == 2 ? smoothstep(0.8, 0.88, u) : smoothstep(0.24, 0.08, u);
+    float tuft = max(knee * 0.8, smoothstep(0.56, 0.68, mottle(vec2(at * 1.1, seed + way * 5.0))) * (toward * way < 0.0 ? 0.75 : 0.25));
+    float q = (at - max(e, 0.0) * (0.7 + 1.8 * e / k)) / (0.1 * k), id = floor(q);
+    float h1 = hash(vec2(id, seed + way)), h2 = hash(vec2(id, seed + way * 2.0 + 9.0));
+    float len = k * (0.06 + 0.2 * h2 * h2) * step(h1, tuft);
+    float w = 0.014 * k * max(0.0, 1.0 - max(e, 0.0) / max(len, 1e-3));
+    float hair = clamp((max(w, uPx * 0.5) - abs(fract(q) - 0.3 - 0.4 * h2) * 0.1 * k) / uPx + 0.5, 0.0, 1.0) * min(1.0, w / (uPx * 0.5));
+    c = mix(NIB, c, max(cov, 0.0));
+    al = max(al, hair);
+  }
+  return vec4(c, al);
+}
+
+// A knuckle: a burr of the same wood, pared down with a knife and not very evenly. t is out, away from the crook of the leg.
+vec4 knuckle(vec2 q, vec2 t, float r, vec3 low, float seed){
+  vec2 no = vec2(-t.y, t.x), w = vec2(dot(q, t), dot(q, no)) / r;
+  float o1 = hash(vec2(seed, 5.0)), o2 = hash(vec2(seed, 6.0));
+  float th = atan(w.y, w.x), far = length(w);
+  // A spur outward, and where the knife has been, flat.
+  float rim = 0.78 + 0.2 * pow(max(0.0, cos(th - 0.5 * (o1 - 0.5))), 5.0) + 0.07 * cos(th * 3.0 + o1 * 6.3) + 0.05 * abs(sin(th * 2.5 + o2 * 6.3));
+  float into = (rim - far) * r;
+  float cov = clamp(into / uPx + 0.5, 0.0, 1.0);
+  if (cov <= 0.0) return vec4(0.0);
+  vec2 lamp = vec2(dot(t, vec2(-0.42, 0.91)), dot(no, vec2(-0.42, 0.91)));
+  // Two planes, and the edge between them a little bent.
+  float f = dot(w, lamp) + 0.22 * dot(w, vec2(-lamp.y, lamp.x)) * (o2 - 0.3);
+  float edge = f + 0.06 - 0.12 * o1;
+  float face = smoothstep(-0.05, 0.05, edge);
+  float dark = mix(1.0 - 0.25 * smoothstep(-0.2, 0.0, edge), 0.45 - 0.45 * smoothstep(0.0, 0.7, edge), face);
+  float ink = shadowed(vec2(dot(w, lamp), dot(w, vec2(-lamp.y, lamp.x)) + 0.3 * f) * r, 0.07, dark, seed);
+  ink = max(ink, clamp((0.013 * face * step(o1 * 0.5, mottle(w * 3.0 + seed)) - abs(edge - 0.01) * r) / uPx + 0.5, 0.0, 1.0));
+  // The rings of it, on the pared side.
+  vec2 heart = w - lamp * (0.12 + 0.14 * o2);
+  float ring = length(heart * vec2(1.0, 1.25)) + 0.1 * mottle(w * 4.0 + seed);
+  float near = min(abs(ring - 0.09), min(abs(ring - 0.26), abs(ring - 0.44)));
+  ink = max(ink, face * clamp((0.009 - near * r) / uPx + 0.5, 0.0, 1.0) * smoothstep(0.25, 0.5, mottle(vec2(th * 1.5, ring * 6.0 + seed))) * 0.85);
+  ink = max(ink, contour(into, th * r * 2.0, 0.045, seed));
+  vec3 n = vec3((t * w.x + no * w.y) * 0.5, 0.8);
+  vec3 c = soot(lit(mix(vec3(0.05), vec3(0.4, 0.4, 0.37), face) * stain(q * 2.0 + seed, 0.0, seed), n, vP, 0.0, 0.0));
+  c += low * smoothstep(-0.45, -0.8, f) * 0.5;
+  return vec4(mix(c, NIB, ink * 0.95), cov);
+}
+
+// What she has bound a stump with: turns of thread, each laid a little crooked on the last. low is the silk.
+vec4 binding(vec2 p, vec2 a, vec2 t, float l, float ra, float rb, vec3 low, float seed){
+  vec2 no = vec2(-t.y, t.x);
+  float s = dot(p - a, t), v = dot(p - a, no);
+  float r = mix(ra, rb, clamp(s / l, 0.0, 1.0));
+  float x = v / r;
+  float turns = max(2.0, floor(l / 0.1));
+  float lean = 0.05 * x + 0.05 * (1.0 - x * x);
+  float row = clamp(floor((s - lean) / l * turns), 0.0, turns - 1.0);
+  float own = hash(vec2(row, seed)), y = (s - lean) / l * turns - row - 0.5 + x * (own - 0.5) * 0.7;
+  float R = r * (0.93 + 0.16 * own);
+  float into = min((0.56 - abs(y)) * l / turns, R - abs(v));
+  float cov = clamp(into / uPx + 0.5, 0.0, 1.0);
+  if (cov <= 0.0) return vec4(0.0);
+  float toward = dot(no, vec2(-0.42, 0.91)) * x;
+  float ink = combed(toward, s + v * 0.2, 0.04, -0.35, seed + row);
+  ink = max(ink, contour(into, v * 3.0 + row, 0.02, seed + row));
+  vec3 c = low * (0.72 + 0.35 * own) * stain(vec2(v, s) * 3.0, 0.0, seed) * 0.72;
+  return vec4(mix(c, NIB, ink * 0.88), cov);
+}
+
+// A handkerchief hung by two corners, and let down as far as drop. slack is how near together they are; low is the linen.
+vec4 linen(vec2 p, vec2 a, vec2 t, float l, float drop, float slack, float t0, vec3 low){
+  float s = dot(p - a, t), u = s / l;
+  float down = -dot(p - a, vec2(-t.y, t.x)) - sin(clamp(u, 0.0, 1.0) * 3.14159) * (0.12 + slack * 0.5);
+  float fall = clamp(down / drop, 0.0, 1.0);
+  // The folds start together at the corners, spread, and wander.
+  float lie = u + fall * (0.05 * sin(t0 * 2.1 + u * 6.0) + 0.02 * sin(u * 19.0)) / max(1.0, l * 0.4);
+  float fold = lie * 5.5 + 0.35 * mottle(vec2(lie * 5.0, 3.0)), wave = sin(fold * 6.2831853);
+  float into = min(min(down, drop + 0.07 * wave * (0.5 + slack) - down), min(lie, 1.0 - lie) * l + 0.03 * sin(down * 5.0));
+  float cov = clamp(into / uPx + 0.5, 0.0, 1.0);
+  if (cov <= 0.0) return vec4(0.0);
+  // Down each fold a stroke or two from the top, and some up from the hem that never reach it.
+  float ink = combed(1.0 - 2.0 * fall, lie * l, 0.075, -0.1 - 0.5 * wave, 2.0) * 0.8;
+  ink = max(ink, combed(2.0 * fall - 1.0, lie * l, 0.055, -0.35 - 0.55 * wave, 5.0) * 0.8);
+  ink = max(ink, clamp((0.02 * smoothstep(1.0, 0.2, fall * (0.7 + 0.6 * hash(vec2(floor(fold), 4.0)))) - abs(fract(fold) - 0.75) * l / 5.5) / uPx + 0.5, 0.0, 1.0));
+  // A hem, and the stitches in it.
+  float stitch = step(0.4, fract((into == down || into > drop - down - 0.2 ? s : down) * 7.0));
+  ink = max(ink, stitch * clamp((0.012 - abs(into - 0.13)) / uPx + 0.5, 0.0, 1.0) * 0.8);
+  ink = max(ink, contour(into, s + down, 0.04, 3.0));
+  vec3 c = soot(lit(low * (0.42 + 0.16 * wave) * stain(vec2(s, down), 0.0, 6.0), vec3(0.0, 0.3, 0.95), p, 0.0, 0.0));
+  return vec4(mix(c, NIB, ink * 0.9), cov);
+}
+
+vec4 shell(vec2 p, vec2 a, vec2 ba, vec2 q, float r, float d, float tone, vec3 low, vec4 par){
+  float l = max(sqrt(dot(ba, ba)), 1e-3);
+  vec2 t = dot(ba, ba) > 1e-6 ? ba / l : vec2(0.0, 1.0);
+  if (par.x > 1.5) {
+    if (par.x > 7.5) return linen(p, a, t, l, par.y, tone, par.w, low);
+    if (par.x > 5.5 && par.x < 6.5) return binding(p, a, t, l, vDim.x, vDim.y, low, par.w);
+    if (par.x > 4.5 && par.x < 5.5) return knuckle(p - a, t, vDim.x, low, par.w);
+    return longBone(p, a, t, l, vDim.x / 0.42, tone, low, par);
+  }
+  // A plain one. Thin where it is in the middle, and knobbed at the ends if it is a link.
+  vec2 no = vec2(-t.y, t.x);
+  float s = dot(p - a, t), v = dot(p - a, no);
+  bool link = par.z > 0.0;
+  float at = s + par.w, seed = link ? 1.0 + par.w : 2.0, way = v > 0.0 ? 1.0 : -1.0;
+  float u = clamp(s / l, 0.0, 1.0);
+  float R = r * (link ? 0.8 + 0.3 * swell(u, 0.0, 0.1) + 0.3 * swell(u, 0.96, 0.05) + 0.16 * lip(u, 0.42, 4.0) : 1.0);
+  R += (mottle(vec2(at * 2.6, 7.0 + way * 4.0)) - 0.5) * min(0.09, r * 0.3);
+  float cov = clamp((R - d) / uPx + 0.5, 0.0, 1.0);
+  float x = link ? v / max(R, 1e-4) : dot(q, vec2(-0.42, 0.91)) / max(R, 1e-4);
+  float toward = link ? dot(no, vec2(-0.42, 0.91)) : 1.0;
+  toward /= abs(toward) * 0.5 + 0.5;
+  float ink;
+  vec3 c = whittled(clamp(x, -1.0, 1.0) * toward, vec2(v, at), r, tone * 0.6, R - d, seed, p, ink);
+  if (link) ink = max(ink, clamp((0.012 - min(abs(u - 0.42), abs(u - 0.9)) * l) / uPx + 0.5, 0.0, 1.0));
+  c += low * smoothstep(-0.5, -0.9, x * toward) * 0.5;
+  c = mix(c, NIB, ink * 0.95);
+  float al = cov, e = abs(v) - R;
+  if (link && cov < 1.0 && e < par.z && s > 0.0 && s < l) {
+    float k = (at - max(e, 0.0) * 0.9) / 0.1, id = floor(k), own = hash(vec2(id, 5.0 + way * 2.0));
+    float len = par.z * own * 1.3 * step(0.5, hash(vec2(id, 15.0 + way)));
+    float w = 0.013 * max(0.0, 1.0 - max(e, 0.0) / max(len, 1e-3));
+    c = mix(NIB, c, cov);
+    al = max(cov, clamp((max(w, uPx * 0.5) - abs(fract(k) - 0.3 - 0.4 * own) * 0.1) / uPx + 0.5, 0.0, 1.0) * min(1.0, w / (uPx * 0.5)));
+  }
+  return vec4(c, al);
+}
+`;
+
+
+
+● ./src/render/engine/shaders/spool.ts
+────────────────────────────────────────────────────
+/** The spool: a cage of ribs, and dirty silk wound on it by hand. It uses the pen, and `lit`. */
+export const SPOOL = `
+// One pass of thread laid round the spool, in bands of about n, or no more than most. y counts threads across it and x goes round.
+// Gives how much of it is here, the ink on it, how pale this thread is, and the shadow it drops on the pass below.
+vec4 laid(float y, float x, float n, float have, float most, float dark, float seed, float px){
+  y += (mottle(vec2(x * 0.9 + seed, y * 0.13)) - 0.5) * 3.4;
+  float id = floor(y / n), t = y - id * n;
+  float lo = 0.5 + n * 0.16 * hash(vec2(id, seed)), hi = min(lo + most, n - 0.4 - n * 0.2 * hash(vec2(id, seed + 1.0)));
+  float in1 = min(t - lo, hi - t), here = step(hash(vec2(id, seed + 2.0)), have);
+  float cov = clamp(in1 / px + 0.5, 0.0, 1.0) * here;
+  float i = floor(t - lo) + id * n;
+  float g = 0.5 - abs(fract(t - lo) - 0.5);
+  // The line between one thread and the next: here and there it is not drawn, and in the dark it runs together.
+  float w = 0.27 * smoothstep(0.2, 0.75, mottle(vec2(x * 1.9 + i * 5.3, i))) + 0.24 * dark * hash(vec2(i, 5.0)) + 0.02;
+  float line = clamp((w - g) / px + 0.5, 0.0, 1.0) * min(1.0, w / (px * 0.5));
+  line = mix(min(0.8, w * 1.5), line, clamp(1.7 - px * 2.6, 0.0, 1.0));
+  float edge = clamp((0.13 + 0.24 * mottle(vec2(x * 1.7, id + seed)) - in1) / px + 0.5, 0.0, 1.0);
+  return vec4(cov, max(line, edge), 0.7 + 0.42 * hash(vec2(i, seed)), here * (1.0 - cov) * exp(-max(0.0, -in1) * 1.1));
+}
+
+float spindle(float u){ return pow(clamp(u, 0.0, 1.0), 0.66) * pow(clamp(1.0 - u, 0.0, 1.0), 0.60) * 1.90; }
+
+// How much silk is left at this place. It comes off a lay at a time.
+float silkLeft(float u, float th, float wear){
+  float rag = 0.012 * sin(th * 9.0) + 0.022 * (mottle(vec2(th * 2.6, floor(u * 34.0))) - 0.5);
+  float lay = u * 5.0 + 0.3 * sin(th + 0.6) + 0.1 * sin(th * 3.0) + rag * 6.0;
+  float cell = floor(lay);
+  float keep0 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell, 3.0)));
+  float keep1 = smoothstep(wear - 0.03, wear + 0.03, hash(vec2(cell + 1.0, 3.0)));
+  return smoothstep(0.12, 0.135, u + rag) * smoothstep(0.9, 0.885, u + rag) * mix(keep0, keep1, smoothstep(0.92, 0.95, fract(lay)));
+}
+
+vec4 spool(vec2 p, vec2 a, vec2 ba, float r, vec3 tint, vec4 par){
+  float len = sqrt(max(dot(ba, ba), 1e-6));
+  vec2 ax = ba / len, no = vec2(-ax.y, ax.x);
+  float u = dot(p - a, ax) / len;      // 0 at the waist, 1 at the tip
+  float v = dot(p - a, no);
+  if (u <= 0.0 || u >= 1.0) return vec4(0.0);
+  float spin = par.x, gold = par.y, wear = par.z, tens = par.w;
+  // Hers, or one of the little ones: fewer threads on those, and a finer nib.
+  bool big = r > 1.2;
+  float more = big ? 1.0 : max(1.0, floor(len / 1.3)); // a shuttle's is long and thin
+  float N = big ? 33.0 : 13.0 * more, nib = big ? 1.0 : 0.42;
+  vec2 size = big ? vec2(1.75, 4.6) : vec2(0.35, more);
+  float prof = spindle(u), side = v > 0.0 ? 1.0 : -1.0;
+
+  // Where the outline is, the silk is seen edge on: thick here, thin there, and it changes as she turns.
+  float rim = spin + side * 1.5708;
+  float lump = (mottle(vec2(u * 7.0, rim * 1.3)) - 0.5) * 0.15 + (mottle(vec2(u * 21.0, rim * 1.9 + 7.0)) - 0.5) * 0.09;
+  float rs = r * prof * (1.0 + lump) + 0.03 * nib * abs(sin(u * N * 3.1416 + side));
+  float rc = r * prof * 0.84;
+
+  float s = clamp(v / max(rs, 1e-3), -1.0, 1.0);
+  float ang = asin(s), th = ang + spin; // it turns about its own length
+  float wound = silkLeft(u, th, wear) * clamp((rs - abs(v)) / uPx + 0.5, 0.0, 1.0);
+  float cov = 0.0;
+  vec3 c = NIB;
+  // A small light in the middle of it while your line is tight; the whole of it alight when she can be hurt.
+  float lamp = exp(-(u - 0.52) * (u - 0.52) * 14.0);
+  vec3 warm = mix(vec3(1.0, 0.78, 0.46) * 0.2 * tens * lamp * lamp, vec3(1.0, 0.42, 0.07) * 2.0 * (0.25 + 0.75 * lamp), gold);
+
+  if (wound < 1.0 && abs(v) < rc + uPx) {
+    // What it is wound on: ribs, hooped like a petticoat, and nothing in between.
+    float sc = clamp(v / max(rc, 1e-3), -1.0, 1.0), ac = asin(sc), tc = ac + spin;
+    cov = clamp((rc - abs(v)) / uPx + 0.5, 0.0, 1.0);
+    float face = max(0.05, cos(ac)), wide = rc * face / 1.75;
+    float k = tc * 1.75, off = abs(fract(k) - 0.5) * wide, id = floor(k);
+    float bone = (0.21 + 0.05 * hash(vec2(id, 2.0)) + 0.05 * (mottle(vec2(u * 9.0, id)) - 0.5)) * wide;
+    float hoop = abs(fract(u * 4.0 + 0.03 * sin(tc * 2.0) + 0.1) - 0.5) * len / 4.0;
+    float band = big ? 0.085 : 0.04;
+    float rib = clamp((bone - off) / uPx + 0.5, 0.0, 1.0), ring = clamp((band - hoop) / uPx + 0.5, 0.0, 1.0);
+    vec3 n = normalize(vec3(no * sc * 0.9 + ax * (u - 0.5) * 0.7, max(0.2, cos(ac))));
+    float up = dot(n, vec3(-0.36, 0.78, 0.52));
+    vec2 on = vec2(u * size.y, tc * size.x);
+    float dark = clamp(0.8 - up * 0.75 + (mottle(on * 1.7) - 0.5) * 0.5, 0.0, 1.0);
+    float ink = shadowed(on, 0.13 * nib, dark, 4.0);
+    ink = max(ink, clamp((0.035 * nib - min(abs(bone - off), rib > 0.5 ? 9.0 : abs(band - hoop))) / uPx + 0.5, 0.0, 1.0));
+    ink = max(ink, contour(rc - abs(v), u * size.y, 0.05 * nib, 6.0));
+    vec3 wood = soot(lit(vec3(0.3, 0.31, 0.32) * stain(on, 0.0, 3.0), n, p, 0.0, 0.0));
+    // Through the gaps, the far side of it, going the other way.
+    float back = (3.1416 - ac + spin) * 1.75;
+    float far = clamp((0.15 * wide - abs(fract(back) - 0.5) * wide) / uPx + 0.5, 0.0, 1.0);
+    vec3 hollow = mix(NIB + warm * pow(face, 3.0) * (1.0 - 0.75 * hatch(on.yx, 0.17 * nib, 0.42, 9.0)), NIB + wood * 0.13, far * 0.8);
+    c = mix(hollow, mix(wood, NIB, ink * 0.95), max(rib, ring));
+    // The last of the silk hangs over the edge of what has gone, and keeps the light off.
+    float eave = max(silkLeft(u + 0.035, th, wear), silkLeft(u - 0.02, th, wear));
+    c = mix(c, NIB, eave * 0.65);
+  }
+
+  if (wound > 0.0) {
+    float face = sqrt(max(0.03, 1.0 - s * s));
+    vec3 n = normalize(vec3(no * s * 0.95 + ax * (u - 0.5) * 1.25, face));
+    float up = dot(n, vec3(-0.5, 0.62, 0.6));
+    vec2 on = vec2(th * size.x, u * size.y);
+    float blot = mottle(vec2(th * 1.1 + 3.0, u * 4.6)), blot2 = mottle(vec2(th * 2.7, u * 11.0 + 5.0));
+    float dark = 0.58 - up * 0.86 + (blot - 0.5) * 0.4;
+    dark += 0.7 * smoothstep(0.27, 0.12, u) + 0.55 * smoothstep(0.82, 0.93, u) + 0.3 * smoothstep(0.8, 1.0, abs(s)) + 0.35 * smoothstep(0.35, 0.95, dot(no, vec2(0.92, -0.38)) * s);
+    dark = clamp(dark, 0.0, 1.1);
+    // Three passes, each at its own slant, and each over the last; then a few thick threads by themselves, to hold it.
+    float ink = 1.0, pale = 0.7, gap = 1.0;
+    for (int i = 0; i < 4; i++) {
+      vec4 way = i == 0 ? vec4(0.9, 9.0, 1.0, 9.0) : i == 1 ? vec4(5.2, 7.0, 0.55, 9.0) : i == 2 ? vec4(-7.4, 5.0, 0.42, 9.0) : vec4(6.6, 9.0, 0.62, 1.0);
+      float fat = i == 3 ? 0.62 : 1.0;
+      float px = uPx * fat * length(vec2(N / len, way.x / (rs * face)));
+      vec4 t = laid((u * N + th * way.x) * fat, th, way.y, way.z, way.w, clamp(dark, 0.0, 1.0), 11.0 + float(i) * 6.0, px);
+      ink = mix(max(ink, t.w * (i == 3 ? 0.95 : 0.72)), t.y, t.x);
+      gap = mix(gap, t.y * (i < 2 ? 1.0 : 0.12), t.x); // the last on are black against the light
+      pale = mix(pale, i == 3 ? 1.35 : t.z + 0.1 * float(i), t.x);
+    }
+    // A knot, where a thread broke and she tied it.
+    vec2 kc = vec2(th * 1.15, u * 6.0 * more), ki = floor(kc);
+    if (hash(ki + 0.5) > 0.6) {
+      vec2 at = ki + 0.3 + 0.4 * vec2(hash(ki + 3.0), hash(ki + 8.0));
+      vec2 e = (kc - at) * vec2(size.x / 1.15 * face, size.y / 6.0 / more) / nib;
+      float d = length(e * vec2(0.8, 1.15)) - 0.075;
+      float tail = abs(e.y + 0.9 * e.x + 0.5 * sin(e.x * 9.0) * 0.2) - 0.02;
+      tail = max(tail, abs(e.x - 0.02) - 0.26);
+      d = min(d, tail);
+      float ep = uPx / nib;
+      ink = mix(max(ink, clamp((0.045 - d) / ep + 0.5, 0.0, 1.0)), 0.0, clamp(-d / ep + 0.5, 0.0, 1.0));
+      pale = mix(pale, 1.2, clamp(-d / ep + 0.5, 0.0, 1.0));
+    }
+    float strokes = shadowed(vec2(on.y * 0.8 + on.x * 0.6, on.x * 0.8 - on.y * 0.6), 0.15 * nib, dark * 0.95, 8.0);
+    // Bone, gone cold and grey in the shade of itself, and tea where it was wet once and dried with an edge.
+    vec3 silk = mix(tint * vec3(1.55, 1.36, 1.2), tint * vec3(0.5, 0.58, 0.64), smoothstep(0.2, 0.85, dark + (blot2 - 0.5) * 0.5));
+    float wet = smoothstep(0.5, 0.62, blot * 0.7 + blot2 * 0.3);
+    float tide = wet * (1.0 - smoothstep(0.62, 0.7, blot * 0.7 + blot2 * 0.3));
+    silk *= mix(vec3(1.0), vec3(0.74, 0.62, 0.47), wet * 0.62 + tide * 0.38);
+    silk *= pale * stain(on, abs(s), 2.0);
+    vec3 w = lit(silk, n, p, 0.0, 0.0);
+    float edge = contour(rs - abs(v), u * size.y, 0.07 * nib, 1.0);
+    float cut = 1.0 - smoothstep(0.5, 0.9, silkLeft(u + 0.008, th, wear) * silkLeft(u - 0.008, th, wear));
+    w = mix(w, NIB, max(max(ink, strokes), max(edge, cut)) * 0.94);
+    // Light held inside the winding: it comes out between the threads, and a little through them.
+    float core = pow(face, mix(3.6, 1.7, gold));
+    w *= 1.0 - 0.78 * gold * core; // against the light
+    w += warm * core * mix(0.13, 0.95 - 0.6 * hatch(on, 0.16 * nib, 0.6, 9.0), gap) * (1.0 - 0.55 * strokes);
+    c = mix(c, w, wound);
+    cov = max(cov, wound);
+  }
+
+  // Slack: a thread that has lifted off, seen against the wall.
+  float over = abs(v) - r * prof;
+  if (cov < 1.0) {
+    float al = 0.0, core = 0.0;
+    for (int i = 0; i < 2; i++) {
+      float f = float(i), many = (5.0 + f * 3.0) * more;
+      float k = u * many + f * 0.4 + side * 0.23, id = floor(k), x = fract(k);
+      float turn = rim * 0.8 + hash(vec2(id, 20.0 + f));
+      float high = (hash(vec2(id + side * 9.0, floor(turn) + f)) - 0.35) * sin(fract(turn) * 3.1416) * (big ? 0.62 : 0.16);
+      float arc = high * sin(3.1416 * pow(x, 0.75));
+      float slope = high * 3.1416 * cos(3.1416 * x) * many / len;
+      float d = abs(over - arc) / sqrt(1.0 + slope * slope);
+      float on = step(0.02, high) * silkLeft(max(0.0, id - f * 0.4 - side * 0.23) / many, rim, wear) * silkLeft((id + 1.0 - f * 0.4 - side * 0.23) / many, rim, wear);
+      core = max(core, on * clamp((0.026 * nib - d) / uPx + 0.5, 0.0, 1.0));
+      al = max(al, on * clamp((0.058 * nib - d) / uPx + 0.5, 0.0, 1.0));
+    }
+    vec3 loose = mix(NIB, lit(tint * 0.85, vec3(0.0, 0.6, 0.8), p, 0.0, 0.0), core);
+    c = mix(loose, c, cov / max(1e-3, max(cov, al)));
+    cov = max(cov, al);
+  }
+  return vec4(c, cov);
+}
+`;
 
 
 
@@ -8528,13 +9180,13 @@ export class ShapeBatch {
 
   private put(
     ax: number, ay: number, bx: number, by: number, ra: number, rb: number, type: number,
-    c: Rgb, a: number, p0: number, p1: number, p2: number, p3: number
+    c: Rgb, a: number, p0: number, p1: number, p2: number, p3: number, more = 0
   ): void {
     if (this.n >= this.max) return;
     const d = this.data;
     let i = this.n++ * FLOATS;
     d[i++] = ax; d[i++] = ay + this.offsetY; d[i++] = bx; d[i++] = by + this.offsetY;
-    d[i++] = ra; d[i++] = rb; d[i++] = 0; d[i++] = type;
+    d[i++] = ra; d[i++] = rb; d[i++] = more; d[i++] = type;
     d[i++] = c[0]; d[i++] = c[1]; d[i++] = c[2]; d[i++] = a;
     d[i++] = p0; d[i++] = p1; d[i++] = p2; d[i] = p3;
   }
@@ -8580,13 +9232,21 @@ export class ShapeBatch {
     const wide = Math.cos(turn);
     this.put(x, y, x + ca * wide, y + sa * wide, -sa, ca, 14, c, alpha, kind, gloss, self, Math.sin(turn));
   }
-  /** One link of her, black, from joint to joint. `low` is the light that catches its underside; `along` is how far down the limb it begins, for the hair. */
-  shell(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number, hair: number, along: number): void {
-    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, Math.max(hair, 1e-3), along);
+  /** One link of her, in pen and wash, from joint to joint. `low` is the light that catches its underside; `along` is how far down the limb it begins, so that the strokes carry on from the last one; `tone` is how much of it is left pale. */
+  shell(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number, hair: number, along: number, tone = 0.5): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, Math.max(hair, 1e-3), along, tone);
   }
   /** The same, with rounded ends: a plate of her rather than a limb. */
-  plate(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number): void {
-    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, -1e-3, 0);
+  plate(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number, tone = 0.5): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, -1e-3, 0, tone);
+  }
+  /** A long piece of her drawn whole, from root to tip: a bone, a knuckle, a hook, a binding, a cloth. The kinds are in shaders/shell.ts. `r` is the paper to either side of it, `bow` how far it bends (or how far a cloth hangs), `over` what that adds to the paper, and `own` which of them it is: no two were cut alike. */
+  carved(kind: number, ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, bow: number, over: number, own: number, tone = 0.5): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, kind, bow, Math.max(over, 1e-3), own, tone);
+  }
+  /** A piece of her drawn whole. (xx, xy) is half of it across and (yx, yy) half of it toward her head; what `b`, `c` and `d` mean is in shaders/carapace.ts, with the kinds. */
+  drawn(kind: number, x: number, y: number, xx: number, xy: number, yx: number, yy: number, low: Rgb, b = 0, c = 0, d = 0): void {
+    this.put(x, y, x + xx, y + xy, yx, yy, 15, low, 1, kind, b, c, d);
   }
   /** What a long thin thing keeps the light off. `fade` is how much of it is left at the far end. */
   cast(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, a: number, fade = 1): void {
@@ -17642,6 +18302,8 @@ import type { Mood } from "./engine/mood.ts";
  *   red  - what will hurt you: her intent, and the tips of quills
  */
 export const INK: Rgb = [0.022, 0.02, 0.03];
+/** The ink itself, dry. shaders/pen.ts has the same. */
+export const NIB: Rgb = [0.0035, 0.0035, 0.006];
 export const BONE: Rgb = [0.84, 0.77, 0.66];
 export const PALE: Rgb = [1.0, 0.94, 0.84];
 export const GOLD: Rgb = [1.0, 0.55, 0.15];
@@ -24302,40 +24964,18 @@ export function towardYou({ weaver: w, larva: l }: Sim): readonly [number, numbe
 /** A sheet the size of a handkerchief. It is silk, of course; it is all silk. */
 import { distance } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
-import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE } from "../palette.ts";
 
-const SHEET: Rgb = [BONE[0] * 0.46, BONE[1] * 0.5, BONE[2] * 0.58];
-const DEEP: Rgb = [SHEET[0] * 0.5, SHEET[1] * 0.5, SHEET[2] * 0.54];
-const HEM: Rgb = [BONE[0] * 0.72, BONE[1] * 0.75, BONE[2] * 0.8];
-const FOLDS = 9;
+/** The drawing of it, in shaders/shell.ts. */
+const LINEN = 8;
 
 /** Hung between two feet, and let down as far as `there`, 0 to 1. The nearer they come together the deeper it folds. */
 export function drawCloth(s: ShapeBatch, a: Point, b: Point, there: number, t: number): void {
   if (there <= 0.02) return;
-  const wide = distance(b.x - a.x, b.y - a.y);
-  const slack = Math.max(0, 1 - wide / 5.4);
+  const slack = Math.max(0, 1 - distance(b.x - a.x, b.y - a.y) / 5.4);
   const drop = (2.7 - slack * 1.2) * there;
-  const r = (wide / FOLDS) * 0.6 + 0.05;
-  const top = (u: number): [number, number] => [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * (0.12 + slack * 0.5)];
-  const stir = (u: number): number => Math.sin(t * 2.1 + u * 6) * 0.06 + (u - 0.5) * slack * 0.4;
-  // Every other fold lies behind.
-  for (const back of [1, 0]) {
-    for (let i = back; i < FOLDS; i += 2) {
-      const u = (i + 0.5) / FOLDS;
-      const [x, y] = top(u);
-      s.tube(x, y - r * 0.8 * there, x + stir(u), y - drop + r * 0.8 * there, r, r * 1.05, back ? DEEP : SHEET, 0.18, 0);
-    }
-  }
-  const n = FOLDS;
-  for (let i = 0; i < n; i++) {
-    const [ax, ay] = top(i / n);
-    const [bx, by] = top((i + 1) / n);
-    const wave = 0.05 * (i % 2 ? 1 : -1);
-    s.line(ax, ay, bx, by, 0.035, 0.035, HEM, 0.9);
-    s.line(ax + stir(i / n), ay - drop - wave, bx + stir((i + 1) / n), by - drop + wave, 0.045, 0.045, HEM, 0.9);
-  }
+  s.carved(LINEN, a.x, a.y, b.x, b.y, 0.4, 0.4, BONE, drop, drop + slack * 0.5, t, slack);
 }
 
 
@@ -24354,7 +24994,7 @@ import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import type { Bead } from "../engine/verlet.ts";
 import { beadAt, coast } from "../engine/verlet.ts";
-import { BONE, PALE } from "../palette.ts";
+import { BONE, NIB, PALE } from "../palette.ts";
 
 /** Above the top of the tallest window. */
 const TOP = 31;
@@ -24363,6 +25003,8 @@ const PITCH = 0.62;
 const KNOT = 5.2;
 const R = 0.115;
 const GROOVE: Rgb = [0.2, 0.165, 0.145];
+/** How far up it she is drawn with a pen. Past that it is only a line. */
+const NEAR = 11;
 const HISTORY = 96;
 const TAIL = 16;
 const LINK = 0.46;
@@ -24479,31 +25121,56 @@ export class Dragline {
     const r = R * (1 - 0.3 * this.slack);
     const body = mix3(BONE, PALE, 0.2 + 0.3 * this.load);
     const pts = Array.from({ length: n + 1 }, (_, i) => this.at((h1 * i) / n));
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 1; i <= n; i++) {
-        const p = pts[i - 1] as Point;
-        const q = pts[i] as Point;
-        if (pass === 0) s.line(p.x, p.y, q.x, q.y, r + 0.09, r + 0.09, [0.004, 0.005, 0.008], 0.5);
-        else s.tube(p.x, p.y, q.x, q.y, r, r, body, 0.5, 0.35, 0.16 + 0.1 * this.load);
-      }
-    }
-    // Two plies, laid round each other.
+    const near = (h: number): number => Math.min(1, Math.max(0, (NEAR - h) / 4));
     const base = this.y + scroll;
+    for (let i = 1; i <= n; i++) {
+      const p = pts[i - 1] as Point;
+      const q = pts[i] as Point;
+      const k = near((h1 * i) / n);
+      if (k < 1) s.line(p.x, p.y, q.x, q.y, r + 0.09, r + 0.09, NIB, 0.5 * (1 - k));
+      if (k > 0) s.line(p.x, p.y, q.x, q.y, r + 0.05, r + 0.05, NIB, 0.95 * k);
+    }
+    for (let i = 1; i <= n; i++) {
+      const p = pts[i - 1] as Point;
+      const q = pts[i] as Point;
+      s.tube(p.x, p.y, q.x, q.y, r, r, body, 0.1, 0.05, 0.22 + 0.1 * this.load);
+    }
+    // Two plies, laid round each other: a stroke for each turn, and close to her the bulge of it breaks the outline.
     for (let k = Math.ceil((base + 0.12) / PITCH); k * PITCH < base + h1; k++) {
-      const c = this.at(k * PITCH - base);
-      s.line(c.x - r * 0.92, c.y - 0.15, c.x + r * 0.92, c.y + 0.15, 0.028, 0.028, GROOVE, 0.85);
+      const h = k * PITCH - base;
+      const c = this.at(h);
+      const pen = near(h);
+      const own = hash(k * 91.7 + 1.3);
+      const ink = mix3(GROOVE, NIB, pen);
+      s.line(c.x - r * 1.1, c.y - 0.19, c.x, c.y + 0.01, 0.024 + 0.02 * own * pen, 0.036, ink, 0.9);
+      s.line(c.x, c.y + 0.01, c.x + r * 1.1, c.y + 0.13, 0.036, 0.024 + 0.03 * pen, ink, 0.9);
+      if (pen <= 0) continue;
+      // A fibre along the shaded side of it, not on every turn.
+      if (own > 0.35) s.line(c.x + r * 0.45, c.y - 0.16, c.x + r * 0.62, c.y - 0.42, 0.018, 0.006, NIB, 0.7 * pen);
+      if (own > 0.72) s.line(c.x - r, c.y - 0.05, c.x - r - 0.13, c.y - 0.24, 0.02, 0.006, BONE, 0.85 * pen);
     }
     // Where it has frayed and she has tied it off.
     for (let k = Math.floor(base / KNOT); k * KNOT < base + h1; k++) {
       const h = (k + hash(k * 127.1 + 3.7) * 0.6) * KNOT - base;
       if (h < 0.05 || h > h1) continue;
-      const c = this.at(h);
-      s.limb(c.x, c.y - 0.13, c.x, c.y + 0.13, r + 0.1, r + 0.07, body, 0.7, 0.3, 0.2);
-      // One loose end, stirring.
-      const o = hash(k * 3 * 127.1 + 3.7) > 0.5 ? 1 : -1;
-      const w = Math.sin(this.t * 2.6 + k * 2) * 0.1;
-      s.line(c.x + o * r, c.y + 0.05, c.x + o * 0.38, c.y - 0.06 + w, 0.03, 0.024, BONE, 0.85);
-      s.line(c.x + o * 0.38, c.y - 0.06 + w, c.x + o * 0.5, c.y - 0.42 + w * 2, 0.024, 0.008, BONE, 0.85);
+      this.drawKnot(s, this.at(h), r, k, body);
+    }
+  }
+
+  /** Three turns round it, pulled tight, and the end left. */
+  private drawKnot(s: ShapeBatch, c: Point, r: number, k: number, body: Rgb): void {
+    const o = hash(k * 3 * 127.1 + 3.7) > 0.5 ? 1 : -1;
+    const w = Math.sin(this.t * 2.6 + k * 2) * 0.1;
+    for (const ink of [0.035, 0]) {
+      const colour = ink ? NIB : BONE;
+      s.line(c.x + o * r, c.y + 0.05, c.x + o * 0.4, c.y - 0.06 + w, 0.036 + ink, 0.03 + ink, colour, 1);
+      s.line(c.x + o * 0.4, c.y - 0.06 + w, c.x + o * 0.52, c.y - 0.45 + w * 2, 0.03 + ink, 0.01 + ink * 0.6, colour, 1);
+    }
+    for (const i of [-1, 0, 1]) {
+      const wide = r + (i ? 0.05 : 0.1);
+      const y = c.y + i * 0.135;
+      s.line(c.x - wide, y - 0.05, c.x + wide, y + 0.05, 0.105, 0.095, NIB, 1);
+      s.limb(c.x - wide, y - 0.05, c.x + wide, y + 0.05, 0.07, 0.06, body, 0.1, 0, 0.22);
     }
   }
 
@@ -24518,16 +25185,23 @@ export class Dragline {
         const u = i / 18;
         const x = this.from.x + Math.sin(u * 9 + t * 22) * 1.5 * (1 - u) * Math.min(1, t * 6);
         const y = y0 + (TOP - y0) * u;
-        s.limb(px, py, x, y, R * 0.8, R * 0.8, BONE, 0.5, 0.3, 0.15);
+        s.line(px, py, x, y, R * 0.8 + 0.05, R * 0.8 + 0.05, NIB, 0.6);
+        s.limb(px, py, x, y, R * 0.8, R * 0.8, BONE, 0.1, 0.05, 0.2);
         px = x;
         py = y;
       }
     }
-    for (let i = 1; i < this.tail.length; i++) {
-      const p = this.tail[i - 1] as Bead;
-      const q = this.tail[i] as Bead;
-      const r = R * (1 - (i / TAIL) * 0.55);
-      s.limb(p.x, p.y, q.x, q.y, r, r * 0.95, BONE, 0.5, 0.3, 0.12);
+    for (const ink of [true, false]) {
+      for (let i = 1; i < this.tail.length; i++) {
+        const p = this.tail[i - 1] as Bead;
+        const q = this.tail[i] as Bead;
+        const r = R * (1 - (i / TAIL) * 0.55);
+        if (ink) s.line(p.x, p.y, q.x, q.y, r + 0.05, r + 0.045, NIB, 0.95);
+        else {
+          s.limb(p.x, p.y, q.x, q.y, r, r * 0.95, BONE, 0.1, 0.05, 0.18);
+          s.line(p.x - r * 0.8, p.y - 0.08, p.x + r * 0.8, p.y + 0.08, 0.018, 0.026, NIB, 0.85);
+        }
+      }
     }
   }
 }
@@ -24540,15 +25214,16 @@ export class Dragline {
 import { distance, ease } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { mix3 } from "../engine/colour.ts";
+import { EYE } from "../engine/shaders/carapace.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, PALE, RED } from "../palette.ts";
+import { BONE, RED } from "../palette.ts";
 import { kindness, tiredness } from "./anatomy.ts";
 import type { Attention } from "./attention.ts";
 import type { Posture } from "./posture.ts";
 import type { Temper } from "./temper.ts";
 
-/** Across her face, down it, and how big: the great pair, the pair beside it, and four she hardly uses. */
-const EYES = [[0.21, 1.5, 0.165], [0.52, 1.3, 0.105], [0.19, 1.06, 0.06], [0.42, 0.86, 0.052]] as const;
+/** Across her face, down it, and how big: the great pair, the pair beside it, and four she hardly uses, away in the corners. */
+const EYES = [[0.27, 1.6, 0.215], [0.63, 1.62, 0.085], [0.8, 1.78, 0.042], [0.57, 1.86, 0.038]] as const;
 
 export function drawEyes(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temper, { on }: Attention): void {
   const w = sim.weaver;
@@ -24563,32 +25238,20 @@ export function drawEyes(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temp
   const doze = dozing(sim);
   const kind = kindness(sim);
   const heavy = Math.max(temper.dim * 0.55, tiredness(sim) * 0.32 * (1 - menace), doze);
-  const calm = mix3([0.72, 0.78, 0.74], [0.95, 0.82, 0.62], kind * 0.7);
-  const colour = mix3(calm, RED, menace);
-  const power = (0.42 + menace * 0.75) * (1 - temper.dim * 0.8);
+  const calm = mix3([0.74, 0.86, 0.88], [0.95, 0.82, 0.62], kind * 0.7);
+  // A little deeper than her claws: burning this bright, RED would turn to gold.
+  const colour = mix3(calm, [RED[0], RED[1] * 0.4, RED[2] * 0.6], menace);
+  const power = (0.8 + menace * 0.15) * (1 - temper.dim * 0.8);
   for (let i = 0; i < EYES.length; i++) {
     const [ex, ey, r] = EYES[i] as (typeof EYES)[number];
     for (const o of [-1, 1]) {
-      const [x, y] = posture.onHead(o * ex, ey);
-      s.ball(x, y, r * 1.36, [0.004, 0.004, 0.006], 0.35, 0.5);
       const shut = w.mode === "sleep" ? 0.93 : Math.max(temper.lid(i * 2 + (o > 0 ? 1 : 0)), heavy);
-      if (shut > 0.9) {
-        const p = posture.onHead(o * ex - r * 0.75, ey - r * 0.1);
-        const q = posture.onHead(o * ex, ey + r * 0.18);
-        const e = posture.onHead(o * ex + r * 0.75, ey - r * 0.1);
-        s.line(p[0], p[1], q[0], q[1], 0.014, 0.018, BONE, 0.35);
-        s.line(q[0], q[1], e[0], e[1], 0.018, 0.014, BONE, 0.35);
-        continue;
-      }
-      const [ix, iy] = posture.onHead(o * ex + lookX * (r / 0.15), ey + lookY);
-      const open = 1 - shut;
-      s.limb(ix - r * 0.35 * shut, iy, ix + r * 0.35 * shut, iy, r * open, r * open, colour, 0, 0, power);
-      // Darker toward the bottom of it, and wet.
-      if (r > 0.09) {
-        s.ball(ix - lookX * 0.5, iy - r * 0.3 * open, r * 0.5 * open, mix3(colour, [0.02, 0.02, 0.03], 0.55), 0, 0, power * 0.3, 0.5 * (1 - menace * 0.6));
-        s.ball(ix + 0.03, iy + r * 0.38 * open, r * 0.25, PALE, 0, 0, 1.4 * open);
-      }
-      if (menace > 0.05) s.glow(ix, iy, r * 4.4, RED, menace * 0.2);
+      const open = shut > 0.9 ? 0 : 1 - shut;
+      // No two the same.
+      const big = r * (o > 0 ? 0.93 : 1.04) * 1.35;
+      const [x, y] = posture.onHead(o * ex + lookX * (0.5 + r * 2.4) * open, ey + lookY * open);
+      const [xx, xy] = posture.onHead(o * ex + lookX * (0.5 + r * 2.4) * open + big, ey + lookY * open);
+      s.drawn(EYE, x, y, xx - x, xy - y, xy - y, x - xx, open ? colour : BONE, open, open ? power : 0.6, i * 2 + o);
     }
   }
 }
@@ -24605,67 +25268,75 @@ function dozing({ weaver: { mode, modeTime: t } }: Sim): number {
 
 ● ./src/render/weaver/head.ts
 ────────────────────────────────────────────────────
-/** The front of her: the shield, the jaws, and what they give away. Her eyes are in eyes.ts. */
+/** The front of her: her back, her hood and her jaws, and what they give away. Her eyes are in eyes.ts. */
 import type { Sim } from "../../sim/sim.ts";
 import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { GOLD, PALE } from "../palette.ts";
+import { BROW, HOLLOW, HOOD, JAW, LID, TURNED } from "../engine/shaders/carapace.ts";
+import { GOLD, PALE, RED } from "../palette.ts";
 import type { Pair } from "./anatomy.ts";
-import { BODY_SCALE, HIPS, LEG_COUNT, kindness, pairOf, sideOf } from "./anatomy.ts";
+import { HIPS, LEG_COUNT, kindness, pairOf, sideOf } from "./anatomy.ts";
 import type { Posture } from "./posture.ts";
 import type { Temper } from "./temper.ts";
 
 type Place = (x: number, y: number) => [number, number];
 
-const GROOVE: Rgb = [0.002, 0.002, 0.004];
-const SHEEN: Rgb = [0.11, 0.12, 0.14];
+/** Hair, or what does for it: black thread, stiff with age. */
+const THREAD: Rgb = [0.012, 0.012, 0.018];
+/** A pin somebody lost in her. */
+const PIN: Rgb = [0.13, 0.15, 0.17];
+/** Where they went in, and which way they lean. */
+const PINS = [[-0.52, -0.42, -0.95, -0.98], [-0.36, -0.5, -0.5, -1.2], [0.62, 0.1, 1.0, -0.3]] as const;
 
-/** One link of the shell, measured on her rather than in the shaft. */
-function plate(s: ShapeBatch, at: Place, x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, rim: number, gloss: number, low: Rgb): void {
-  const [ax, ay] = at(x0, y0);
-  const [bx, by] = at(x1, y1);
-  s.plate(ax, ay, bx, by, r0 * BODY_SCALE, r1 * BODY_SCALE, low, rim, gloss);
+/** One piece of her, drawn whole. (`x`, `y`) is its middle on whichever part of her `at` measures, `w` and `h` half its size, and `turn` how far it leans. */
+function piece(s: ShapeBatch, kind: number, at: Place, x: number, y: number, w: number, h: number, turn: number, low: Rgb, b = 0, c = 0, d = 0): void {
+  const [mx, my] = at(x, y);
+  const [xx, xy] = at(x + w * Math.cos(turn), y + w * Math.sin(turn));
+  const [yx, yy] = at(x - Math.abs(h) * Math.sin(turn), y + h * Math.cos(turn));
+  s.drawn(kind, mx, my, xx - mx, xy - my, yx - mx, yy - my, low, b, c, d);
 }
 
-/** The roots of the legs. */
+/** The roots of the legs: turned black wood, like the feet of a chest. */
 export function drawHips(s: ShapeBatch, posture: Posture, low: Rgb): void {
   const on: Place = (x, y) => posture.onBody(x, y);
+  piece(s, TURNED, on, 0, -1.02, 0.5, 0.34, Math.PI, low, 9, 0.38, 0.4);
   for (let i = 0; i < LEG_COUNT; i++) {
     const [hx, hy] = HIPS[pairOf(i)] as Pair;
-    plate(s, on, sideOf(i) * hx * 0.5, hy * 0.7, sideOf(i) * hx, hy, 0.4, 0.3, 0.9, 0.3, low);
+    const x = sideOf(i) * hx;
+    piece(s, TURNED, on, x * 0.86, hy * 0.92, 0.5, 0.42, Math.atan2(-x * 0.5, hy * 0.3), low, i, 0.31, 0.05);
   }
 }
 
-/** Broad carapace, grooved outward from the middle, and the head in front of it. */
+/** Her back, and the dark under the hood. */
 export function drawShield(s: ShapeBatch, posture: Posture, low: Rgb): void {
   const on: Place = (x, y) => posture.onBody(x, y);
-  plate(s, on, -0.28, -0.42, 0.28, -0.42, 0.78, 0.78, 1.0, 0.25, low);
-  plate(s, on, -0.3, 0.12, 0.3, 0.12, 0.92, 0.92, 1.0, 0.45, low);
-  for (let i = 0; i < LEG_COUNT; i++) {
-    const o = sideOf(i);
-    const [hx, hy] = HIPS[pairOf(i)] as Pair;
-    const a = on(o * 0.1, -0.12);
-    const b = on(o * hx * 0.86, hy * 0.92 - 0.04);
-    s.line(a[0], a[1], b[0], b[1], 0.05, 0.02, GROOVE, 0.8);
-    s.line(a[0], a[1] - 0.05, b[0], b[1] - 0.05, 0.016, 0.008, SHEEN, 0.55);
+  piece(s, LID, on, 0, 0, 1.45, 1.25, 0, low);
+  for (const [ax, ay, bx, by] of PINS) {
+    const a = on(ax, ay);
+    const m = on(ax * 0.35 + bx * 0.65 + 0.04, ay * 0.35 + by * 0.65);
+    const b = on(bx, by);
+    s.line(a[0], a[1], m[0], m[1], 0.014, 0.018, PIN, 1);
+    s.line(m[0], m[1], b[0], b[1], 0.018, 0.02, PIN, 1);
+    s.ball(b[0], b[1], 0.055, THREAD, 0, 0);
   }
-  plate(s, (x, y) => posture.onHead(x, y), 0, 0.66, 0, 1.2, 0.8, 0.74, 0.95, 0.16, low);
-  const a = on(0, 0.2);
-  const b = posture.onHead(0, 0.95);
-  s.line(a[0], a[1], b[0], b[1], 0.045, 0.008, GROOVE, 0.7);
-  drawWhiskers(s, posture);
+  piece(s, HOLLOW, (x, y) => posture.onHead(x, y), 0, 1.44, 1.05, 0.68, 0, low);
 }
 
-/** Fine hairs along the brow and down the cheeks, that stir as she turns. */
-function drawWhiskers(s: ShapeBatch, posture: Posture): void {
+/** Bristles along her temples, bent like old pins. They stir as she turns. */
+function drawBristles(s: ShapeBatch, posture: Posture): void {
   const stir = posture.nodX.at * 0.8;
   const drop = posture.nodY.at * 0.6;
   for (let i = 0; i < 5; i++) {
     for (const o of [-1, 1]) {
-      const y = 0.72 + i * 0.17;
-      const [ax, ay] = posture.onHead(o * (0.86 - i * 0.035), y);
-      const [bx, by] = posture.onHead(o * (1.1 + (i % 2) * 0.09) + stir, y + 0.16 - drop);
-      s.line(ax, ay, bx, by, 0.018, 0.005, SHEEN, 0.8);
+      const odd = Math.sin(i * 7.3 + o * 2.1);
+      const y = 0.42 + i * 0.2 + odd * 0.05;
+      const out = 0.72 + i * 0.09;
+      const long = 0.24 + 0.14 * Math.abs(odd);
+      const [ax, ay] = posture.onHead(o * out, y);
+      const [mx, my] = posture.onHead(o * (out + long) + stir * 0.4, y - 0.12 - odd * 0.05);
+      const [bx, by] = posture.onHead(o * (out + long * 1.35) + stir, y + 0.06 + odd * 0.12 - drop);
+      s.line(ax, ay, mx, my, 0.026, 0.016, THREAD, 1);
+      s.line(mx, my, bx, by, 0.016, 0.006, THREAD, 1);
     }
   }
 }
@@ -24675,12 +25346,9 @@ export function drawJaws(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temp
   const at: Place = (x, y) => posture.onHead(x, y);
   const gape = gapeOf(sim, temper, t);
   for (const o of [-1, 1]) {
-    plate(s, at, o * 0.25, 1.62, o * (0.31 + gape), 2.02, 0.29, 0.2, 1.1, 0.6, low);
-    const a = at(o * (0.33 + gape), 2.06);
-    const m = at(o * (0.3 + gape), 2.36);
-    const b = at(o * (0.08 + gape * 0.6), 2.56);
-    s.limb(a[0], a[1], m[0], m[1], 0.12, 0.08, [0.2, 0.17, 0.15], 0.9, 0.6, 0.05);
-    s.limb(m[0], m[1], b[0], b[1], 0.08, 0.012, [0.42, 0.36, 0.3], 0.9, 0.6, 0.1);
+    // It swings from the root, and the points all but meet where your line goes in.
+    const x = o * (0.29 + gape * 0.55);
+    piece(s, JAW, at, x, 2.12, o * 0.5, 0.5, -o * gape * 0.75, low, o);
   }
 }
 
@@ -24696,15 +25364,21 @@ function gapeOf(sim: Sim, temper: Temper, t: number): number {
   return temper.jaw(t) * 0.2;
 }
 
-/** A hood over each eye gives the stare a temper, or takes it away. */
+/** The hood comes down over a stare, and lifts when there is nothing left to be angry about. Each half of the brow has a mind of its own. */
 export function drawHoods(s: ShapeBatch, sim: Sim, posture: Posture, { menace }: Temper, low: Rgb): void {
   const at: Place = (x, y) => posture.onHead(x, y);
   const kind = kindness(sim);
-  const k = menace * 0.07 - kind * 0.05;
+  const down = -kind * 0.1;
+  drawBristles(s, posture);
+  piece(s, HOOD, at, 0, 0.85 + down * 0.5, 1.28, 0.98, 0, low, 0, 0, -0.1);
   for (const o of [-1, 1]) {
-    plate(s, at, o * 0.1, 1.4 + k, o * 0.4, 1.24 + kind * 0.03, 0.055, 0.085, 1.2, 0.5, low);
-    plate(s, at, o * 0.4, 1.24 + kind * 0.03, o * 0.68, 1.16 + kind * 0.1, 0.085, 0.05, 1.2, 0.5, low);
+    const lean = menace * 0.2 - kind * 0.34 + (o > 0 ? 0.03 : -0.02);
+    // Hinged at the temple.
+    const x = o * (0.98 - 0.45 * Math.cos(lean));
+    piece(s, BROW, at, x, 1.3 + down + 0.45 * Math.sin(lean), -o * 0.75, 0.42, -o * lean, low, -0.45, 0, o > 0 ? 0 : -0.15);
   }
+  // What gets out from under it.
+  if (menace > 0.05) for (const o of [-1, 1]) s.glow(...at(o * 0.3, 1.55), 1.1, RED, menace * 0.15);
 }
 
 /** A bead of silk swells in her jaws: hit it before it leaves. */
@@ -24860,109 +25534,66 @@ function settle(l: Leg, x: number, y: number, dt: number): void {
 
 ● ./src/render/weaver/legs/drawLeg.ts
 ────────────────────────────────────────────────────
+import { distance } from "../../../shared/math.ts";
 import type { Rgb } from "../../engine/colour.ts";
-import { mix3 } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
-import { INK, PALE, RED } from "../../palette.ts";
+import { RED } from "../../palette.ts";
 import type { Pair } from "../anatomy.ts";
 import { drawFoot } from "./foot.ts";
 import type { Leg } from "./leg.ts";
 
-/** Whether the end of it is a weapon, how big it is, and the light that comes from under it. */
+/** Whether the end of it is a weapon, how big it is, and the light that comes from under it. `index` is which leg it is: no two were turned alike. */
 export interface LegLook {
   claw: number;
   side: number;
   size: number;
   low: Rgb;
+  index: number;
 }
 
-/** Thickness along each bone, from one joint to the next. A thigh swells; a shin only tapers. */
-const THIGH = [0.27, 0.385, 0.39, 0.33, 0.25] as const;
-const SHIN = [0.24, 0.235, 0.205, 0.17, 0.13] as const;
-const FOOT = [0.125, 0.1, 0.075, 0.05] as const;
-/** How much of each bone the kneecap covers. */
-const CAP = 0.055;
-/** The band of paler joint between them. */
-const BAND: Rgb = [0.075, 0.072, 0.085];
-const NEEDLE: Rgb = [0.3, 0.28, 0.26];
-
-const between = ([ax, ay]: Pair, [bx, by]: Pair, u: number): Pair => [ax + (bx - ax) * u, ay + (by - ay) * u];
-
-/** One bone, bowed a little like bone rather than pipe. */
-function bone(s: ShapeBatch, [x0, y0]: Pair, [x1, y1]: Pair, girth: readonly number[], bow: number, k: number, low: Rgb, hair: number, along: number): void {
-  const n = girth.length - 1;
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  let px = x0;
-  let py = y0;
-  for (let i = 1; i <= n; i++) {
-    const u = i / n;
-    const b = 4 * u * (1 - u) * bow;
-    const x = x0 + dx * u - dy * b;
-    const y = y0 + dy * u + dx * b;
-    s.shell(px, py, x, y, (girth[i - 1] as number) * k, (girth[i] as number) * k, low, 1, 0.5, hair * k, along + i * 1.27);
-    px = x;
-    py = y;
-  }
-}
-
-/** The knee: a cap over the end of either bone, a ring of paler skin where it meets them, and the light on it. */
-function knee(s: ShapeBatch, a: Pair, [kx, ky]: Pair, b: Pair, k: number, low: Rgb): void {
-  s.shell(a[0], a[1], kx, ky, 0.255 * k, 0.265 * k, low, 1, 0.5, 0.1, 1);
-  s.shell(kx, ky, b[0], b[1], 0.265 * k, 0.245 * k, low, 1, 0.5, 0.1, 2);
-  for (const [x, y] of [a, b]) {
-    const dx = x - kx;
-    const dy = y - ky;
-    const r = (0.25 * k) / (Math.sqrt(dx * dx + dy * dy) || 1);
-    s.line(x + dy * r, y - dx * r, x - dy * r, y + dx * r, 0.024, 0.024, BAND, 0.75);
-  }
-  s.ball(kx - 0.06 * k, ky + 0.13 * k, 0.045 * k, PALE, 0, 0, 0.34, 0.5);
-}
+/** The drawings of a leg in shaders/shell.ts, one to a piece. */
+const THIGH = 2;
+const SHIN = 3;
+const NEEDLE = 4;
+const KNUCKLE = 5;
+/** The paper each is drawn on is this much to either side. */
+const PAPER = 0.42;
+/** What a claw is when she means it: hot all through. */
+const CLAW: Rgb = [RED[0] * 1.7, RED[1] * 1.7, RED[2] * 1.7];
+/** How far each bone is bowed, for its length. */
+export const BOW = { thigh: 0.035, shin: 0.05, needle: -0.06 } as const;
 
 /** What it keeps the light off: sharp and close where the foot meets the wall, and loose where the knee stands away from it. */
 export function castLeg(s: ShapeBatch, l: Leg, size: number): void {
   const up = l.state === "plant" ? 0.06 : 0.42;
   const [kx, ky] = l.knee;
   const [ax, ay] = l.ankle;
-  s.cast(l.x + up * 0.5, l.y - up, ax + 0.3, ay - 0.5, 0.26 * size, 0.46 * size, 0.5, 0.8);
-  s.cast(ax + 0.3, ay - 0.5, kx + 0.6, ky - 1, 0.46 * size, 0.8 * size, 0.4, 0.5);
+  s.cast(l.x + up * 0.5, l.y - up, ax + 0.3, ay - 0.5, 0.18 * size, 0.36 * size, 0.5, 0.8);
+  s.cast(ax + 0.3, ay - 0.5, kx + 0.6, ky - 1, 0.36 * size, 0.66 * size, 0.4, 0.5);
 }
 
 export function drawLeg(s: ShapeBatch, l: Leg, o: LegLook): void {
-  const { claw, side, low } = o;
-  const { hip, ankle } = l;
+  const { claw, side, low, index } = o;
+  const { hip, knee, ankle } = l;
   // Coming toward you, it is a little bigger.
   const k = o.size * (1.1 - 0.1 * Math.abs(l.bulge));
-  const b = side * l.bulge;
-  const above = between(l.knee, hip, CAP);
-  const below = between(l.knee, ankle, CAP);
-  bone(s, hip, above, THIGH, 0.035 * b, k, low, 0.15, 0);
-  bone(s, below, ankle, SHIN, 0.05 * b, k, low, 0.2, 7);
-  knee(s, above, l.knee, below, k, low);
-  drawNeedle(s, ankle, [l.x, l.y], -0.05 * b, k, claw);
+  const own = index + 1;
+  const [kx, ky] = knee;
+  const bone = (kind: number, [ax, ay]: Pair, [bx, by]: Pair, bow: number, glow: Rgb, tone: number): void => {
+    const off = bow * side * l.bulge * distance(bx - ax, by - ay);
+    s.carved(kind, ax, ay, bx, by, PAPER * k, PAPER * k, glow, off, Math.abs(off) + 0.1 * k, own, tone);
+  };
+  bone(SHIN, knee, ankle, BOW.shin, low, 0.5);
+  bone(THIGH, hip, knee, BOW.thigh, low, 0.5);
+  // Out of the crook of it, which is where a knuckle points.
+  const a = distance(hip[0] - kx, hip[1] - ky) || 1;
+  const b = distance(ankle[0] - kx, ankle[1] - ky) || 1;
+  const ox = (kx - hip[0]) / a + (kx - ankle[0]) / b;
+  const oy = (ky - hip[1]) / a + (ky - ankle[1]) / b;
+  s.carved(KNUCKLE, kx, ky, kx + ox * 0.01, ky + oy * 0.01, 0.3 * k, 0.3 * k, low, 0, 0, own);
+  bone(NEEDLE, ankle, [l.x, l.y], BOW.needle, CLAW, claw);
   if (claw < 0.5) drawFoot(s, l, side, k);
   if (claw > 0.05) s.glowLine(ankle[0], ankle[1], l.x, l.y, 0.62, 0.3, RED, claw * 0.5);
-}
-
-/** The last joint: ink at the ankle, horn at the point, and red when she means it. */
-function drawNeedle(s: ShapeBatch, [x0, y0]: Pair, [x1, y1]: Pair, bow: number, k: number, claw: number): void {
-  const n = FOOT.length - 1;
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const tip = mix3(NEEDLE, RED, claw);
-  let px = x0;
-  let py = y0;
-  for (let i = 1; i <= n; i++) {
-    const u = i / n;
-    const b = 4 * u * (1 - u) * bow;
-    const x = x0 + dx * u - dy * b;
-    const y = y0 + dy * u + dx * b;
-    const horn = Math.max(claw * 0.9, 0) * u + (1 - claw) * u * u * 0.8;
-    const end = i === n ? 0.05 - claw * 0.035 : (FOOT[i] as number);
-    s.tube(px, py, x, y, (FOOT[i - 1] as number) * k, end * k, mix3(INK, tip, horn), 1.1, 0.5, horn * (0.05 + claw * 2.2));
-    px = x;
-    py = y;
-  }
 }
 
 
@@ -24971,12 +25602,14 @@ function drawNeedle(s: ShapeBatch, [x0, y0]: Pair, [x1, y1]: Pair, bow: number, 
 ────────────────────────────────────────────────────
 /** The end of a leg: two hooks and a pad that sticks. */
 import { distance } from "../../../shared/math.ts";
-import { mix3 } from "../../engine/colour.ts";
+import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
-import { BONE, INK } from "../../palette.ts";
+import { BONE } from "../../palette.ts";
 import type { Leg } from "./leg.ts";
 
-const HORN = mix3(INK, [0.5, 0.46, 0.41], 0.85);
+/** The drawing of a hook, in shaders/shell.ts. */
+const HOOK = 7;
+const NONE: Rgb = [0, 0, 0];
 
 export function drawFoot(s: ShapeBatch, l: Leg, side: number, k: number): void {
   const { x, y, load } = l;
@@ -25010,8 +25643,12 @@ export function drawFoot(s: ShapeBatch, l: Leg, side: number, k: number): void {
     const ky = y + (oy * (1 - held) + cy * held) * k;
     const ex = kx + ((ix * 0.17 - iy * q * 0.02) * (1 - held) + (ax * 0.13 + tx * q * -0.07) * held) * k;
     const ey = ky + ((iy * 0.17 + ix * q * 0.02) * (1 - held) + (ay * 0.13 + ty * q * -0.07 - 0.07) * held) * k;
-    s.limb(x - ix * 0.1, y - iy * 0.1, kx, ky, 0.062 * k, 0.044 * k, HORN, 1, 0.6, 0.05);
-    s.limb(kx, ky, ex, ey, 0.044 * k, 0.012 * k, HORN, 1, 0.6, 0.06);
+    // One stroke of horn from root to point, through the bend.
+    const rx = x - ix * 0.06;
+    const ry = y - iy * 0.06;
+    const across = distance(ex - rx, ey - ry) || 1;
+    const bow = ((ex - rx) * (ky - ry) - (ey - ry) * (kx - rx)) / across;
+    s.carved(HOOK, rx, ry, ex, ey, 0.42 * k, 0.42 * k, NONE, bow, Math.abs(bow), q + 3, 1);
   }
 }
 
@@ -25887,6 +26524,7 @@ interface Severed {
   /** How long each bone is, and which way each pair of them still wants to shut. */
   bones: readonly number[];
   side: number;
+  index: number;
   /** The same thing, as something to draw. */
   leg: Leg;
   age: number;
@@ -25903,7 +26541,7 @@ export class SeveredLegs {
     const out = sideOf(i);
     const { femur, tibia, tarsus } = bonesOf(i);
     this.items.push({
-      bones: [femur, tibia, tarsus], side: out, leg: { ...newLeg(i), bulge: leg.bulge },
+      bones: [femur, tibia, tarsus], side: out, index: i, leg: { ...newLeg(i), bulge: leg.bulge },
       joints: joints.map(([x, y], k) => ({ x, y, px: x - (out * (5 + k * 2.4) + dx * 6) / 120, py: y - (13 - k * 5) / 120 })),
       age: 0
     });
@@ -25919,7 +26557,7 @@ export class SeveredLegs {
   }
 
   draw(s: ShapeBatch, low: Rgb): void {
-    for (const { joints, leg, side, age } of this.items) {
+    for (const { joints, leg, side, index, age } of this.items) {
       const [a, b, c, d] = joints as [Bead, Bead, Bead, Bead];
       const glow = Math.max(0, 1 - age * 0.7);
       leg.hip = [a.x, a.y];
@@ -25927,8 +26565,17 @@ export class SeveredLegs {
       leg.ankle = [c.x, c.y];
       leg.x = d.x;
       leg.y = d.y;
-      drawLeg(s, leg, { claw: 0, side, size: 1, low });
-      s.ball(a.x, a.y, 0.28, GOLD, 0, 0, glow * 1.5);
+      drawLeg(s, leg, { claw: 0, side, size: 1, low, index });
+      if (glow <= 0) continue;
+      // Torn off, not sawn: splinters, with the light still in them.
+      const long = distance(a.x - b.x, a.y - b.y) || 1;
+      const ux = (a.x - b.x) / long;
+      const uy = (a.y - b.y) / long;
+      for (let i = 0; i < 4; i++) {
+        const o = (i - 1.5) * 0.09;
+        const far = 0.02 + 0.34 * Math.abs(Math.sin(i * 4.1 + index));
+        s.line(a.x - uy * o - ux * 0.1, a.y + ux * o - uy * 0.1, a.x - uy * o * 0.8 + ux * far, a.y + ux * o * 0.8 + uy * far, 0.07, 0, GOLD, glow * 1.5, 0.6);
+      }
       s.glow(a.x, a.y, 1.3, GOLD, glow * 0.7);
     }
   }
@@ -26017,30 +26664,41 @@ import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { GOLD } from "../../palette.ts";
 import type { Pair } from "../anatomy.ts";
+import { BOW } from "./drawLeg.ts";
 import type { Leg } from "./leg.ts";
 
-/** Split chitin at the knee: light, not lightning. `flash` is how lately you hit it. */
+const GOUGE: Rgb = [0.002, 0.002, 0.004];
+const STEPS = 7;
+
+/** Split along the grain from the knee, and the light coming out: a gouge of ink, and gold in it. `flash` is how lately you hit it. */
 export function drawCracks(s: ShapeBatch, l: Leg, hurt: number, flash: number, side: number): void {
   if (hurt < 0.01 && flash < 0.01) return;
   const [kx, ky] = l.knee;
   const g = Math.min(1.8, hurt * 1.1 + flash * 1.8);
   const reach = 0.16 + hurt * 0.4;
-  for (const [ox, oy] of [l.hip, l.ankle]) {
-    const dx = (ox - kx) * reach;
-    const dy = (oy - ky) * reach;
+  for (const [end, bow] of [[l.hip, -BOW.thigh], [l.ankle, BOW.shin]] as const) {
+    const dx = end[0] - kx;
+    const dy = end[1] - ky;
     const d = distance(dx, dy) || 1;
-    let qx = kx;
-    let qy = ky;
-    for (let i = 1; i <= 7; i++) {
-      const u = i / 7;
-      const j = Math.sin(i * 23.7 + side * 3) * 0.085 * (1 - u * 0.4);
-      const nx = kx + dx * u - (dy / d) * j;
-      const ny = ky + dy * u + (dx / d) * j;
-      const w0 = 0.05 * (1 - (i - 1) / 7);
-      s.line(qx, qy, nx, ny, w0, w0 * 0.75, GOLD, g, 0.6);
-      if (i % 3 === 1) s.line(nx, ny, nx - (dy / d) * j * 2.6 + dx * 0.05, ny + (dx / d) * j * 2.6 + dy * 0.05, 0.018, 0.004, GOLD, g * 0.8, 0.6);
-      qx = nx;
-      qy = ny;
+    const at = (i: number): Pair => {
+      const u = i / STEPS;
+      const v = u * reach;
+      const j = Math.sin(i * 23.7 + side * 3) * 0.085 * (1 - u * 0.4) + 4 * v * (1 - v) * bow * side * l.bulge * d;
+      return [kx + dx * v - (dy / d) * j, ky + dy * v + (dx / d) * j];
+    };
+    // All the ink first, so that none of it lies over the gold.
+    for (const gold of [false, true]) {
+      for (let i = 1; i <= STEPS; i++) {
+        const [qx, qy] = at(i - 1);
+        const [nx, ny] = at(i);
+        const w = 0.055 * (1 - (i - 1) / STEPS);
+        if (gold) s.line(qx, qy, nx, ny, w, w * 0.75, GOLD, g, 0.6);
+        else s.line(qx, qy, nx, ny, w + 0.045, w * 0.75 + 0.04, GOUGE, Math.min(1, g * 2));
+        // A splinter has lifted, now on this side and now on that.
+        if (!gold || i % 3 !== 1) continue;
+        const o = (i % 2 ? 0.17 : -0.17) / d;
+        s.line(nx, ny, nx + dx * 0.05 - dy * o, ny + dy * 0.05 + dx * o, 0.02, 0.004, GOLD, g * 0.8, 0.6);
+      }
     }
   }
   s.glow(kx, ky, 1.15, GOLD, g * 0.34);
@@ -26053,24 +26711,36 @@ export function stumpSwing({ mode, modeTime, stride }: Weaver, i: number, t: num
   return 0.35 * Math.sin(stride * Math.PI * 2 + i);
 }
 
+/** The drawing of a binding, in shaders/shell.ts. */
+const BINDING = 6;
+
 /** She has wound the end of it in silk. `glow` is how lately it went. */
-export function drawStump(s: ShapeBatch, [hx, hy]: Pair, side: number, angle: number, glow: number, low: Rgb, silk: Rgb): void {
+export function drawStump(s: ShapeBatch, [hx, hy]: Pair, side: number, angle: number, glow: number, low: Rgb, silk: Rgb, index: number): void {
   const ux = side * Math.cos(angle) - 0.22 * Math.sin(angle);
   const uy = side * Math.sin(angle) + 0.22 * Math.cos(angle);
-  const ex = hx + ux * 0.56;
-  const ey = hy + uy * 0.56;
-  s.plate(hx, hy, ex, ey, 0.34, 0.23, low, 1, 0.3);
-  // Bandaged, once it has stopped shining.
+  const at = (u: number, v = 0): Pair => [hx + ux * u - uy * v, hy + uy * u + ux * v];
+  const [ex, ey] = at(0.62);
+  s.shell(hx, hy, ex, ey, 0.25, 0.23, low, 1, 0, 0.06, 1);
+  // Bound, once it has stopped shining: turn after turn, toward the end, and a tail of it left over.
   const bound = 1 - Math.min(1, glow * 2);
-  if (bound > 0) for (let i = 0; i < 3; i++) {
-    const u = 0.62 + i * 0.17;
-    const r = 0.26 - i * 0.025;
-    const x = hx + ux * 0.56 * u;
-    const y = hy + uy * 0.56 * u;
-    s.line(x - uy * r, y + ux * r, x + uy * r + ux * 0.05, y - ux * r + uy * 0.05, 0.04, 0.034, silk, 0.62 * bound);
+  if (bound > 0) {
+    const [ax, ay] = at(0.24);
+    const [bx, by] = at(0.24 + 0.52 * bound);
+    s.carved(BINDING, ax, ay, bx, by, 0.285, 0.2, silk, 0, 0, index + 1);
+    // Some of them longer than others, and one or two with none.
+    const tail = bound * Math.abs(Math.sin(index * 2.2 + 0.4));
+    const [cx, cy] = at(0.6, -0.2 * side);
+    const [dx, dy] = [cx + 0.07 * side, cy - 0.32 * tail];
+    s.line(cx, cy, dx, dy, 0.024, 0.02, silk, 0.7 * bound);
+    s.line(dx, dy, dx - (0.13 * tail - 0.05) * side, dy - 0.26 * tail, 0.02, 0.006, silk, 0.7 * bound);
   }
   if (glow <= 0) return;
-  s.ball(ex, ey, 0.17, GOLD, 0, 0, glow * 1.4);
+  // Snapped, and not cleanly: splinters, with the light still in them.
+  for (let q = -1; q <= 1; q++) {
+    const [ax, ay] = at(0.5, q * 0.1);
+    const [bx, by] = at(0.76 + 0.16 * Math.sin(index * 3.1 + q * 2.3), q * 0.13);
+    s.line(ax, ay, bx, by, 0.075, 0, GOLD, glow * 1.4, 0.6);
+  }
   s.glow(ex, ey, 0.9, GOLD, glow * 0.5);
 }
 
@@ -26082,9 +26752,10 @@ export function drawStump(s: ShapeBatch, [hx, hy]: Pair, side: number, angle: nu
 import { clamp } from "../../shared/math.ts";
 import { Spring } from "../../shared/spring.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE } from "../palette.ts";
+import { BONE, NIB } from "../palette.ts";
 
-const LINKS = 6;
+const LINKS = 9;
+const PIECES = 16;
 
 export class LooseEnd {
   /** How far each link of it is swung from hanging straight, each following the one above. */
@@ -26093,7 +26764,7 @@ export class LooseEnd {
   update(movedX: number, rise: number, dt: number): void {
     let to = clamp(-movedX / Math.max(dt, 1e-3) * 0.09, -1.2, 1.2);
     this.links.forEach((l, i) => {
-      to = clamp(l.to(to, dt, 9 - i, 0.42), -1.3, 1.3);
+      to = clamp(l.to(to, dt, 9 - i * 0.65, 0.42), -1.3, 1.3);
     });
     // Going up fast, it streams straight; falling, it flies.
     const last = this.links[LINKS - 1] as Spring;
@@ -26103,18 +26774,32 @@ export class LooseEnd {
   /** From this point on the spool, `long` in all, `out` the side of her it falls on; thrown up over her when she drops. */
   draw(s: ShapeBatch, x: number, y: number, long: number, out: number, up: number): void {
     const step = long / LINKS;
-    let px = x;
-    let py = y;
-    for (let i = 0; i < LINKS; i++) {
+    const pts: [number, number][] = [[x, y]];
+    this.links.forEach((l, i) => {
       // It has been wound so long that it keeps the curl.
-      const a = (this.links[i] as Spring).at + out * (0.62 - i * 0.3);
-      const qx = px + Math.sin(a) * step;
-      const qy = py - Math.cos(a) * step * (1 - 2 * up);
-      const w = 0.038 * (1 - i / LINKS) + 0.012;
-      s.line(px, py, qx, qy, w, w * 0.85, BONE, 0.8 - i * 0.07);
-      px = qx;
-      py = qy;
+      const a = l.at + out * (0.75 * Math.cos(i * 0.62) + 0.12 * Math.sin(i * 2.7));
+      const [px, py] = pts[i] as [number, number];
+      pts.push([px + Math.sin(a) * step, py - Math.cos(a) * step * (1 - 2 * up)]);
+    });
+    // Silk has no corners: go from the middle of each link to the middle of the next, by way of the end between them.
+    const round = (k: number): [number, number] => {
+      const i = Math.min(LINKS - 1, Math.max(1, Math.round(k)));
+      const f = k - i + 0.5;
+      const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]] as [[number, number], [number, number], [number, number]];
+      const [u, v, w] = [(1 - f) * (1 - f) * 0.5, 0.5 + f * (1 - f), f * f * 0.5];
+      return [a[0] * u + b[0] * v + c[0] * w, a[1] * u + b[1] * v + c[1] * w];
+    };
+    for (const ink of [true, false]) {
+      for (let i = 1; i <= PIECES; i++) {
+        const [px, py] = round(((i - 1) / PIECES) * LINKS);
+        const [qx, qy] = round((i / PIECES) * LINKS);
+        const w = 0.036 * Math.min(1, i / 3) * (1 - i / PIECES) + 0.016 + 0.009 * Math.sin(i * 1.3);
+        s.line(px, py, qx, qy, ink ? w + 0.03 : w, ink ? w + 0.026 : w * 0.9, ink ? NIB : BONE, 1);
+      }
     }
+    // It has split at the end.
+    const [ex, ey] = round(LINKS);
+    for (const o of [-1, 1]) s.line(ex, ey, ex + o * 0.1, ey - 0.17 * (1 - 2 * up), 0.018, 0.008, BONE, 0.9);
   }
 }
 
@@ -26280,6 +26965,7 @@ import type { Sim } from "../../sim/sim.ts";
 import { WEAVER } from "../../sim/tuning.ts";
 import type { Weaver } from "../../sim/types.ts";
 import type { Rgb } from "../engine/colour.ts";
+import { NEEDLE, PEG } from "../engine/shaders/carapace.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BODY_SCALE } from "./anatomy.ts";
 import type { Posture } from "./posture.ts";
@@ -26314,16 +27000,25 @@ export class Palps {
   draw(s: ShapeBatch, posture: Posture, low: Rgb): void {
     this.hands.forEach((h, i) => {
       const o = i ? 1 : -1;
-      const a = posture.onHead(o * 0.56, 1.2);
-      const e = posture.onHead(o * 1.12, 1.82);
+      const a = posture.onHead(o * 0.68, 1.5);
+      const e = posture.onHead(o * 1.16, 1.96);
       const far = clamp01((distance(h.x - a[0], h.y - a[1]) - 1.9) / 2);
       const ex = lerp(e[0], (a[0] + h.x) / 2 + (e[0] - a[0]) * 0.35, far);
       const ey = lerp(e[1], (a[1] + h.y) / 2, far);
-      s.shell(a[0], a[1], ex, ey, 0.19, 0.15, low, 1, 0.4, 0.09, i * 3);
-      s.plate(ex, ey, ex, ey, 0.155, 0.155, low, 1, 0.6);
-      s.shell(ex, ey, h.x, h.y, 0.15, 0.06, low, 1, 0.4, 0.11, i * 5);
+      // A bone needle, with your line through the eye of it, held in half a clothes peg.
+      link(s, NEEDLE, ex, ey, h.x, h.y, 0.2, 0.05, low, i * 5);
+      link(s, PEG, a[0], a[1], ex, ey, 0.3, 0.1, low, i * 3 + 1);
     });
   }
+}
+
+/** One piece from joint to joint, and `past` each of them. */
+function link(s: ShapeBatch, kind: number, ax: number, ay: number, bx: number, by: number, half: number, past: number, low: Rgb, seed: number): void {
+  const l = distance(bx - ax, by - ay) || 1;
+  const ux = (bx - ax) / l;
+  const uy = (by - ay) / l;
+  const long = l / 2 + past;
+  s.drawn(kind, (ax + bx) / 2, (ay + by) / 2, uy * half, -ux * half, ux * long, uy * long, low, seed);
 }
 
 /** `o` is which hand, `rest` where it would be with nothing to do, `d` how far away you are. */
@@ -26520,25 +27215,31 @@ import type { Point } from "../../shared/point.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Weaver } from "../../sim/types.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, GOLD, PALE } from "../palette.ts";
+import { BONE, GOLD, NIB, PALE } from "../palette.ts";
 
 /** Barbed thread, tied off at the wall she started from and still coming out of her. */
 export function drawSpunThread(s: ShapeBatch, w: Weaver, from: -1 | 1, hand: Point, tip: Point, t: number): void {
   const k = Math.min(1, w.modeTime / 0.2);
   const end = { x: lerp(hand.x, from * ARENA.HALF_WIDTH, k), y: lerp(hand.y, w.y - 1.2, k) };
+  s.line(tip.x, tip.y, hand.x, hand.y, 0.08, 0.08, NIB, 0.9);
   s.line(tip.x, tip.y, hand.x, hand.y, 0.045, 0.045, PALE, 0.95);
   const sag = 0.5 + 1.9 * (1 - w.modeTime / w.modeLength) * Math.min(1, w.modeTime * 3) + Math.sin(t * 19) * 0.12;
   const n = 18;
-  let px = hand.x;
-  let py = hand.y;
-  for (let i = 1; i <= n; i++) {
+  const pts = Array.from({ length: n + 1 }, (_, i) => {
     const u = i / n;
-    const x = lerp(hand.x, end.x, u);
-    const y = lerp(hand.y, end.y, u) - Math.sin(u * Math.PI) * sag + Math.sin(u * 14 - t * 26) * 0.09 * (1 - u);
-    s.line(px, py, x, y, 0.05, 0.05, BONE, 0.95);
-    if (i % 2 && i < n) for (const o of [-1, 1]) s.line(x, y, x + 0.16 * o, y + 0.3 * o, 0.035, 0.008, BONE, 0.9);
-    px = x;
-    py = y;
+    return {
+      x: lerp(hand.x, end.x, u),
+      y: lerp(hand.y, end.y, u) - Math.sin(u * Math.PI) * sag + Math.sin(u * 14 - t * 26) * 0.09 * (1 - u)
+    };
+  });
+  for (const ink of [0.035, 0]) {
+    const colour = ink ? NIB : BONE;
+    for (let i = 1; i <= n; i++) {
+      const p = pts[i - 1] as Point;
+      const q = pts[i] as Point;
+      s.line(p.x, p.y, q.x, q.y, 0.05 + ink, 0.05 + ink, colour, 0.95);
+      if (i % 2 && i < n) for (const o of [-1, 1]) s.line(q.x, q.y, q.x + 0.16 * o, q.y + 0.3 * o, 0.035 + ink, 0.008 + ink * 0.7, colour, 0.95);
+    }
   }
   s.glow(tip.x, tip.y, 1.2, GOLD, 0.3);
 }
@@ -26557,15 +27258,20 @@ import type { Sim } from "../../sim/sim.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, GOLD, PALE } from "../palette.ts";
+import { BONE, GOLD, NIB } from "../palette.ts";
 import { LEG_COUNT, SPOOL_LENGTH, isHung, isPulling, tiredness, turnBetween } from "./anatomy.ts";
 import type { Dragline } from "./dragline.ts";
 import { LooseEnd } from "./looseEnd.ts";
 import type { Posture } from "./posture.ts";
 
 const RADIUS = 2.3;
-const BAND = mix3([0, 0, 0], BONE, 0.72);
-const SHADOW: Rgb = [0.03, 0.026, 0.03];
+const NEEDLE: Rgb = [0.42, 0.42, 0.4];
+const SILK = mix3([0, 0, 0], BONE, 0.8);
+/** Her fingers, across the end of it: where each begins, how long it is, and how thick. No two are a pair. */
+const FINGERS = [[-1.55, 0.86, 0.14], [-0.8, 1.1, 0.17], [0.05, 0.94, 0.15], [0.75, 1.16, 0.165], [1.5, 0.8, 0.13]] as const;
+
+/** How wide it is at `u` of the way from the waist to the tip. */
+const girth = (u: number): number => Math.pow(u, 0.66) * Math.pow(1 - u, 0.6) * 1.9;
 
 export class Spool {
   /** Where it points: 0 is straight up. */
@@ -26629,76 +27335,59 @@ export class Spool {
     s.plate(...posture.onBody(0, -0.3), bx, by, 0.36, 0.28, low, 1, 0.3);
     const radius = (RADIUS + this.squash * 0.8) * (1 + breath) * (0.8 + 0.2 * open);
     s.spool(bx, by, tx, ty, radius, BONE, this.spin, gold, wear * 0.72 - 0.05, sim.larva.tension);
-    this.drawCrossings(s, bx, by, ux, uy, d, radius, wear);
     if (hanging) this.drawNewTurns(s, bx, by, tx, ty, ux, uy, d, radius);
     // Where the wound part ends, on the edge of her.
     const u = 0.32 + wear * 0.42;
-    const edge = radius * Math.pow(u, 0.66) * Math.pow(1 - u, 0.6) * 1.86;
+    const edge = radius * girth(u) * 0.98;
     this.loose.draw(s, bx + ux * d * u - uy * edge, by + uy * d * u + ux * edge, 1.3 + wear * 2.4, -1, this.thrown);
     this.drawSpinnerets(s, tx, ty, ux, uy, low);
     if (gold > 0.02) s.glow((bx + tx) / 2, (by + ty) / 2, 3.4, GOLD, gold * 0.16);
   }
 
-  /** Two bands laid over the rest the other way, each with its shadow under it. They go round as it goes round. */
-  private drawCrossings(s: ShapeBatch, bx: number, by: number, ux: number, uy: number, d: number, radius: number, wear: number): void {
-    const from = 0.24 + wear * 0.5;
-    for (const j of [0, 1]) {
-      let qx = 0;
-      let qy = 0;
-      let was = 0;
-      for (let i = 0; i <= 8; i++) {
-        const u = from + (0.9 - from) * (i / 8);
-        const a = this.spin * 0.5 + j * Math.PI + i * 0.36;
-        const near = Math.cos(a);
-        const r = radius * Math.pow(u, 0.66) * Math.pow(1 - u, 0.6) * 1.9 * Math.sin(a) * 0.96;
-        const x = bx + ux * d * u - uy * r;
-        const y = by + uy * d * u + ux * r;
-        const seen = clamp(Math.min(near, was) * 3, 0, 1);
-        if (i > 0 && seen > 0) {
-          s.line(qx + 0.05, qy - 0.1, x + 0.05, y - 0.1, 0.1, 0.1, SHADOW, 0.34 * seen);
-          s.line(qx, qy, x, y, 0.062, 0.062, BAND, 0.8 * seen);
-        }
-        was = near;
-        qx = x;
-        qy = y;
-      }
-    }
-  }
-
-  /** The turns going on at the top of it, from the line she hangs by. */
+  /** The turn going on at the top of it, from the line she hangs by. */
   private drawNewTurns(s: ShapeBatch, bx: number, by: number, tx: number, ty: number, ux: number, uy: number, d: number, radius: number): void {
-    const silk = mix3(BONE, PALE, 0.4);
-    for (let j = 0; j < 3; j++) {
-      let qx = tx;
-      let qy = ty;
-      let front = true;
-      for (let i = 1; i <= 7; i++) {
-        const u = 1 - i * 0.042;
-        const a = this.spin + j * 2.094 + i * 0.5;
-        const r = radius * Math.pow(u, 0.66) * Math.pow(1 - u, 0.6) * 1.9 * Math.sin(a) * 0.98;
-        const x = bx + ux * d * u - uy * r;
-        const y = by + uy * d * u + ux * r;
-        const near = Math.cos(a) > -0.1;
-        if (near && front) {
-          s.line(qx + 0.03, qy - 0.08, x + 0.03, y - 0.08, 0.07, 0.07, SHADOW, 0.4);
-          s.line(qx, qy, x, y, 0.045, 0.045, silk, 0.85);
-        }
-        front = near;
-        qx = x;
-        qy = y;
-      }
+    const n = 22;
+    const pts: [number, number, number][] = [[tx, ty, 1]];
+    for (let i = 1; i <= n; i++) {
+      const u = 1 - i * 0.013;
+      const a = i * 0.42 - this.spin;
+      // Round the bare end of what it is wound on, then down on to the silk.
+      const r = radius * girth(u) * Math.sin(a) * (u > 0.89 ? 0.85 : 1.02);
+      pts.push([bx + ux * d * u - uy * r, by + uy * d * u + ux * r, clamp(Math.cos(a) * 6 + 1, 0, 1) * Math.min(1, (n - i) / 3)]);
     }
+    drawThread(s, pts, 0.036, SILK, 0.06);
   }
 
-  /** Kneading the line in. */
+  /** Little turned fingers with a bone needle in each, kneading the line in. */
   private drawSpinnerets(s: ShapeBatch, tx: number, ty: number, ux: number, uy: number, low: Rgb): void {
-    for (const o of [-1.4, -0.5, 0.5, 1.4]) {
-      const v = o * 0.15;
-      const k = 0.1 * Math.sin(this.spin * 1.5 + o * 2);
-      const mx = tx + ux * (0.16 + k) - uy * v * 1.7;
-      const my = ty + uy * (0.16 + k) + ux * v * 1.7;
-      s.plate(tx - ux * 0.42 - uy * v * 1.5, ty - uy * 0.42 + ux * v * 1.5, mx, my, 0.17, 0.11, low, 0.5, 0.4);
-      s.plate(mx, my, tx + ux * (0.52 + k) - uy * v * 0.55, ty + uy * (0.52 + k) + ux * v * 0.55, 0.11, 0.05, low, 0.5, 0.4);
+    FINGERS.forEach(([o, long, thick], i) => {
+      const at = (along: number, across: number): [number, number] => [tx + ux * along - uy * across, ty + uy * along + ux * across];
+      const beat = this.spin * 1.5 + i * 2.3;
+      const reach = 0.1 * Math.sin(beat);
+      const side = o * 0.2;
+      const knuckle = at(long * 0.2 + reach, side * 1.75 + 0.05 * Math.cos(beat));
+      const wrist = at(long * 0.55 + reach, side * 0.95);
+      const point = at(long * 0.98 + reach * 1.4, side * 0.1);
+      s.line(...wrist, ...point, 0.082, 0.04, NIB, 1);
+      s.line(...wrist, ...point, 0.05, 0.012, NEEDLE, 1);
+      s.plate(...at(-0.42, side * 1.1), ...knuckle, thick * 0.8, thick * 0.68, low, 0, 0, 0.3);
+      s.plate(...knuckle, ...wrist, thick * 0.95, thick * 0.5, low, 0, 0, 0.55);
+    });
+  }
+}
+
+/** A thread with an ink edge to it, heavier underneath. Each point has how much of it is on this side. */
+function drawThread(s: ShapeBatch, pts: readonly (readonly [number, number, number])[], w: number, c: Rgb, under: number): void {
+  for (const ink of [true, false]) {
+    for (let i = 1; i < pts.length; i++) {
+      const [px, py, was] = pts[i - 1] as readonly [number, number, number];
+      const [x, y, is] = pts[i] as readonly [number, number, number];
+      const seen = Math.min(was, is);
+      if (seen <= 0) continue;
+      // Pressed on harder at one place than the next.
+      const own = 0.82 + 0.36 * Math.abs(Math.sin(i * 1.9));
+      if (ink) s.line(px, py - under * 0.4, x, y - under * 0.4, w * own + 0.035, w * own + 0.035, NIB, 0.95 * seen);
+      else s.line(px, py, x, y, w * own, w * own, c, seen);
     }
   }
 }
@@ -27043,9 +27732,10 @@ export class WeaverRig {
     drawShield(s, posture, low);
     this.palps.draw(s, posture, low);
     drawJaws(s, sim, posture, temper, t, low);
+    // Under her eyes, or its gold would get into the red of them.
+    drawBead(s, sim, posture, t);
     drawEyes(s, sim, posture, temper, this.attention);
     drawHoods(s, sim, posture, temper, low);
-    drawBead(s, sim, posture, t);
   }
 
   drawSevered(s: ShapeBatch): void {
@@ -27071,10 +27761,10 @@ export class WeaverRig {
     const leg = this.legs[i] as Leg;
     const side = sideOf(i);
     if ((w.legHp[i] as number) <= 0) {
-      drawStump(s, leg.hip, side, this.posture.roll + stumpSwing(w, i, this.t), this.stumpGlow[i] as number, this.low, BONE);
+      drawStump(s, leg.hip, side, this.posture.roll + stumpSwing(w, i, this.t), this.stumpGlow[i] as number, this.low, BONE, i);
       return;
     }
-    drawLeg(s, leg, { claw: clawOf(sim, this.temper, i), side, size: 0.7 + 0.3 * this.open, low: this.low });
+    drawLeg(s, leg, { claw: clawOf(sim, this.temper, i), side, size: 0.7 + 0.3 * this.open, low: this.low, index: i });
     drawCracks(s, leg, hurtOf(sim, i), this.crackFlash[i] as number, side);
   }
 }
