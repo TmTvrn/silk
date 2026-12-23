@@ -5,7 +5,7 @@ import type { Ink, Pad } from "../paint/pad.ts";
 import { BRASS, DAY, LINEN, SHELL, SOOT, WALNUT } from "../paint/pigments.ts";
 import { cobweb } from "../paint/surfaces.ts";
 import { fiddle } from "../paint/traces.ts";
-import { eyes, lamplight } from "./company.ts";
+import { eyes, lamplight, railing } from "./company.ts";
 import type { Room } from "./room.ts";
 import { EDGE, farEnd, frame, METAL, tableLamp, WOOD } from "./room.ts";
 
@@ -54,6 +54,7 @@ export const musicRoom: Room = {
   },
   stir: (b) => {
     lamplight(b, 10.6, 7.42);
+    railing(b, 10.06, 5, 13);
     // One of the portraits is of somebody who is standing behind it.
     const seen = ease((3.4 - Math.abs(b.above + 7)) / 1.2);
     if (seen > 0) eyes(b, 7.8, 8.06, 0.12, 0.05, 6, seen);

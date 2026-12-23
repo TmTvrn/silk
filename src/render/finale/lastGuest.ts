@@ -5,15 +5,20 @@
  * his hat back on, and goes in again.
  */
 import { clamp01, ease } from "../../shared/math.ts";
+import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { Traveller } from "../tenants/traveller/traveller.ts";
 import { Watch } from "../tenants/watch.ts";
 
-/** Where he comes in, and where he stops, along the beam. */
-const OUT = 13;
+/** The door he comes out of, in the pier at the end of the beam, and where he stops along it. */
+const DOOR = 11;
+const OUT = DOOR + 0.5;
 const SPOT = 7;
 /** How far the top of the beam is above the middle of it. */
 const TOP = 0.32;
+
+const IRON: Rgb = [0.075, 0.085, 0.1];
+const INSIDE: Rgb = [0.008, 0.009, 0.014];
 
 /** Seconds of morning: his hat goes back on; he lifts it to you; he tries his wings; he tries them again. */
 const HAT_ON = 1.5;
@@ -92,13 +97,23 @@ export class LastGuest {
   /** `beam` is the height of the one he stands on. */
   draw(s: ShapeBatch, beam: number): void {
     const { me, open, watch } = this;
-    if (this.gone || me.x >= OUT) return;
     const was = s.offsetY;
     s.offsetY = was + beam + TOP;
-    if (open > 0.02) drawWings(s, watch, me, open, this.beat);
-    me.draw(s, watch);
+    drawDoor(s);
+    if (!this.gone && me.x < OUT) {
+      if (open > 0.02) drawWings(s, watch, me, open, this.beat);
+      // It is dark in there, and he is a dark man.
+      me.draw(s, watch, clamp01((OUT - me.x) / 0.9));
+    }
     s.offsetY = was;
   }
+}
+
+/** For whoever used to oil the wheels: a hole with an iron lip, and a sill that is worn on one side. */
+function drawDoor(s: ShapeBatch): void {
+  s.limb(DOOR, 0.95, DOOR, 2.35, 1.13, 1.13, IRON, 0.9, 0.5);
+  s.limb(DOOR, 0.92, DOOR, 2.33, 0.97, 0.97, INSIDE, 0, 0);
+  s.limb(DOOR - 1, 0.02, DOOR + 1.2, -0.03, 0.12, 0.09, IRON, 1.1, 0.5);
 }
 
 /** Two hard cases, lifted out of the way; and under them the wings themselves, going too fast to see. */
