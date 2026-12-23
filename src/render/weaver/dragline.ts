@@ -23,11 +23,18 @@ const HISTORY = 96;
 const TAIL = 16;
 const LINK = 0.46;
 
+interface Pinch {
+  h: number;
+  aside: number;
+}
+
 export class Dragline {
   /** 0 taut, 1 running loose off the spool. */
   slack = 0;
   /** How hard it is ringing. */
   ring = 0;
+  /** Where each of her last feet has hold of it, and how far aside it draws it. */
+  readonly pinches: readonly [Pinch, Pinch] = [{ h: 0, aside: 0 }, { h: 0, aside: 0 }];
   /** Seconds since it parted, or -1 while it holds. */
   parted = -1;
   private t = 0;
@@ -112,7 +119,9 @@ export class Dragline {
     const ring = Math.sin(up * 0.72) * Math.sin(this.t * 47) * 0.62 * this.ring * free;
     const s = this.slack;
     const loose = s > 0.01 ? (Math.sin(up * 0.62 + this.t * 11) * 1.45 + Math.sin(up * 1.45 - this.t * 17) * 0.55) * s * free : 0;
-    return { x: this.x + (this.top - this.x) * (up / 48) + bow + hum + ring + loose, y: this.y + h };
+    let held = 0;
+    for (const p of this.pinches) if (p.aside !== 0) held += p.aside * free * Math.exp(-Math.abs(up - p.h) * 1.1);
+    return { x: this.x + (this.top - this.x) * (up / 48) + bow + hum + ring + loose + held, y: this.y + h };
   }
 
   draw(s: ShapeBatch, scroll: number): void {
