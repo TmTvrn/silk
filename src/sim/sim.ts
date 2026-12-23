@@ -744,6 +744,9 @@ export class Sim {
     const l = this.larva;
     if (l.instar < 2 || this.zips < 1 || l.gum > 0 || (l.state !== "air" && l.state !== "soar")) return;
     if (this.scene !== "fight") return;
+    // Two quick nudges near a beam were not a wish to be thrown into it.
+    const wall = dir * ARENA.W;
+    if (this.spars.some((n) => Math.abs(n.y - l.y) < 1.5 && Math.max(n.x0, Math.min(l.x, wall)) < Math.min(n.x1, Math.max(l.x, wall)))) return;
     this.zips--;
     this.stats.zips++;
     l.vx = dir * ZIP.SPEED;

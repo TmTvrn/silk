@@ -178,6 +178,6 @@ export const COCOON = { R: 1.45 } as const;
 /** Holding a direction as you hit her sinks your teeth in. */
 export const BITE = { EVERY: 0.3, SHUT: 1.2, OPEN: 1.8, TELL: 0.36, REACH: 1.9 } as const;
 /** Tapping the same way twice in the air throws a thread to that wall. */
-export const ZIP = { TAP: 0.28, SPEED: 62, JOLT: 0.35 } as const;
+export const ZIP = { TAP: 0.23, SPEED: 62, JOLT: 0.35 } as const;
 /** Finale: hold on this long and you never let go. */
 export const KEEP = 11;
