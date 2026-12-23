@@ -5,15 +5,19 @@
  * making for is painted a few milliseconds a frame while you are busy with the
  * one you are on, so arriving never costs a frame.
  */
+import type { Job } from "../../shared/job.ts";
+import { runJob } from "../../shared/job.ts";
+import { wrap } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA } from "../../sim/tuning.ts";
+import type { Compositor, Danger, Layer } from "../engine/compositor.ts";
+import type { Light } from "../engine/lights.ts";
+import type { Mood } from "../engine/mood.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { PALE } from "../palette.ts";
 import { paintBack, paintRig, paintWall } from "./dress.ts";
 import { LANDING, dialAngle, paintDoor, paintLanding } from "./landing.ts";
-import type { Job } from "./painter.ts";
-import { finish, paintNear } from "./painter.ts";
-import { PALE } from "../palette.ts";
-import type { Light, Shapes } from "../engine/shapes.ts";
-import type { Danger, Layer, Mood, Stage } from "../engine/stage.ts";
+import { paintNear } from "./painter.ts";
 
 /** How fast each depth goes by, next to the walls you climb. */
 const DEEP = 0.62;
@@ -33,7 +37,7 @@ interface Set {
 export class Hotel {
   /** 0 shut, 1 as far open as she lets them go. */
   open = 0;
-  private stage: Stage;
+  private stage: Compositor;
   private q: number;
   private sets = new Map<number, Set>();
   private job: { floor: number; run: Job<Set> } | null = null;
@@ -45,19 +49,19 @@ export class Hotel {
   private below: { floor: number; origin: number; open: number } | null = null;
   private dial = 0;
 
-  constructor(stage: Stage, quality: number) {
+  constructor(stage: Compositor, quality: number) {
     this.stage = stage;
     this.q = quality;
-    this.near = finish(stage.layer(paintNear(9)));
-    this.leaf = finish(stage.layer(finish(paintDoor(Math.round(34 * quality)))));
+    this.near = runJob(stage.upload(paintNear(9)));
+    this.leaf = runJob(stage.upload(runJob(paintDoor(Math.round(34 * quality)))));
   }
 
   private *make(floor: number): Job<Set> {
     const { stage, q } = this;
-    const back = yield* stage.layer(yield* paintBack(floor, Math.round(30 * q)));
-    const rig = yield* stage.layer(yield* paintRig(floor, Math.round(32 * q)));
-    const wall = yield* stage.layer(yield* paintWall(floor, Math.round(32 * q)));
-    const door = yield* stage.layer(yield* paintLanding(floor, Math.round(38 * q)));
+    const back = yield* stage.upload(yield* paintBack(floor, Math.round(30 * q)));
+    const rig = yield* stage.upload(yield* paintRig(floor, Math.round(32 * q)));
+    const wall = yield* stage.upload(yield* paintWall(floor, Math.round(32 * q)));
+    const door = yield* stage.upload(yield* paintLanding(floor, Math.round(38 * q)));
     return { floor, back, rig, wall, door };
   }
 
@@ -66,7 +70,7 @@ export class Hotel {
     if (have) return have;
     const run = this.job?.floor === floor ? this.job.run : this.make(floor);
     if (this.job?.floor === floor) this.job = null;
-    const made = finish(run);
+    const made = runJob(run);
     this.sets.set(floor, made);
     return made;
   }
@@ -118,7 +122,7 @@ export class Hotel {
     if (!this.below || this.below.floor === this.floor) {
       for (const [f, s] of this.sets) {
         if (f === this.floor || f === next) continue;
-        for (const l of [s.back, s.rig, s.wall, s.door]) this.stage.drop(l);
+        for (const l of [s.back, s.rig, s.wall, s.door]) this.stage.release(l);
         this.sets.delete(f);
       }
       this.work(next, 2.5);
@@ -139,7 +143,7 @@ export class Hotel {
   light(sim: Sim, mood: Mood): Light | null {
     const y = this.sill(sim) + LANDING.SILL + 5;
     if (this.open < 0.02 || y < -26 || y > 24) return null;
-    return { x: 0, y, r: 6.5, k: 1.5 * this.open * mood.lamps, c: [mood.warm[0] * 1.05, mood.warm[1] * 1.45, mood.warm[2] * 2.2] };
+    return { x: 0, y, radius: 6.5, strength: 1.5 * this.open * mood.lamps, colour: [mood.warm[0] * 1.05, mood.warm[1] * 1.45, mood.warm[2] * 2.2] };
   }
 
   draw(sim: Sim, view: Float32Array, mood: Mood, lights: readonly Light[], danger: Danger, t: number, still: boolean): void {
@@ -155,7 +159,7 @@ export class Hotel {
         f(this.need(this.floor), -cut, cut, FAR);
       } else f(this.need(this.floor), -cut, -FAR, FAR);
     };
-    each(DEEP, (s, scroll, y0, y1) => st.draw(s.back, view, mood, { left: -14, scroll: wrap(scroll, s.back.uh), bump: 3.2, fog: 0.36, light: 0.95, lamps: 1, clip: [-FAR, FAR, y0, y1] }, lights, danger, t));
+    each(DEEP, (s, scroll, y0, y1) => st.draw(s.back, view, mood, { left: -14, scroll: wrap(scroll, s.back.height), bump: 3.2, fog: 0.36, light: 0.95, lamps: 1, clip: [-FAR, FAR, y0, y1] }, lights, danger, t));
 
     const landing = (s: Set, y: number, open: number): void => {
       if (Math.abs(y - (view[1] as number)) > (view[3] as number) + LANDING.H) return;
@@ -172,20 +176,20 @@ export class Hotel {
     if (this.below) landing(this.need(this.below.floor), SILL_Y + (this.below.origin - sim.scroll) * DEEP, this.below.open);
     landing(this.need(this.floor), seam(DEEP), this.open);
 
-    each(RIG, (s, scroll, y0, y1) => st.draw(s.rig, view, mood, { left: -12, scroll: wrap(scroll, s.rig.uh), bump: 3, fog: 0.22, light: 0.92, lamps: 0.5, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }, lights, danger, t));
+    each(RIG, (s, scroll, y0, y1) => st.draw(s.rig, view, mood, { left: -12, scroll: wrap(scroll, s.rig.height), bump: 3, fog: 0.22, light: 0.92, lamps: 0.5, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }, lights, danger, t));
     const edge = ARENA.HALF_WIDTH - 0.7;
     // Very wide windows see into the next rooms along.
     const wide = (view[2] as number) + 1 > edge + 22;
     each(1, (s, scroll, y0, y1) => {
       for (const mirror of [false, true]) {
-        st.draw(s.wall, view, mood, { left: mirror ? -edge : edge, mirror, scroll: wrap(scroll + (mirror ? 26 : 0), s.wall.uh), bump: 3.4, fog: 0.05, light: 0.85, lamps: 0.42, clip: [mirror ? -FAR : edge, mirror ? -edge : FAR, y0, y1] }, lights, danger, t);
-        if (wide) st.draw(s.wall, view, mood, { left: mirror ? edge + 44 : -edge - 44, mirror, scroll: wrap(scroll + (mirror ? 0 : 26), s.wall.uh), bump: 3.4, fog: 0.05, light: 0.7, lamps: 0.42, clip: [-FAR, FAR, y0, y1] }, lights, danger, t);
+        st.draw(s.wall, view, mood, { left: mirror ? -edge : edge, mirror, scroll: wrap(scroll + (mirror ? 26 : 0), s.wall.height), bump: 3.4, fog: 0.05, light: 0.85, lamps: 0.42, clip: [mirror ? -FAR : edge, mirror ? -edge : FAR, y0, y1] }, lights, danger, t);
+        if (wide) st.draw(s.wall, view, mood, { left: mirror ? edge + 44 : -edge - 44, mirror, scroll: wrap(scroll + (mirror ? 0 : 26), s.wall.height), bump: 3.4, fog: 0.05, light: 0.7, lamps: 0.42, clip: [-FAR, FAR, y0, y1] }, lights, danger, t);
       }
     });
   }
 
   /** The needle over the doors, still finding the floor as you hang there. */
-  needle(s: Shapes, sim: Sim, t: number): void {
+  needle(s: ShapeBatch, sim: Sim, t: number): void {
     const at = (y: number, floor: number, lit: number): void => {
       if (y < -28 || y > 32) return;
       const a = dialAngle(floor) + Math.sin(t * 9) * 0.012;
@@ -203,4 +207,3 @@ export class Hotel {
   }
 }
 
-const wrap = (v: number, n: number): number => ((v % n) + n) % n;

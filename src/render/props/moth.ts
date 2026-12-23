@@ -2,20 +2,21 @@
  * What all of this was for: a silk moth. A heavy furred body that the wings can
  * hardly lift, so it falls a little on every upstroke and is thrown up on the down.
  */
-import { PALE, mix3 } from "../palette.ts";
-import type { Rgb, Shapes } from "../engine/shapes.ts";
+import { lerp } from "../../shared/math.ts";
+import type { Rgb } from "../engine/colour.ts";
+import { mix3 } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { PALE } from "../palette.ts";
 
 const CREAM: Rgb = [0.68, 0.635, 0.575];
 const HEM: Rgb = [0.36, 0.27, 0.2];
 const FUR: Rgb = [0.78, 0.735, 0.67];
 
-const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
-
 /**
  * One moth. `spread` 0 is a wet crumple on the back and 1 fully open; `beat` is the
  * angle of the wingbeat in radians, two pi to a beat; `alpha` lets it be far away.
  */
-export function drawMoth(s: Shapes, x: number, y: number, scale: number, spread: number, beat: number, alpha: number): void {
+export function drawMoth(s: ShapeBatch, x: number, y: number, scale: number, spread: number, beat: number, alpha: number): void {
   const k = scale;
   // Far off, nobody counts the hairs.
   const fine = k > 0.8;

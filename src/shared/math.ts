@@ -15,3 +15,14 @@ export const damp = (rate: number, dt: number): number => 1 - Math.exp(-rate * d
 /** Slow in, slow out. Expects 0..1; use `ease` when it might be handed anything else. */
 export const smooth = (k: number): number => k * k * (3 - 2 * k);
 export const ease = (v: number): number => smooth(clamp01(v));
+
+/** The remainder, never negative: where `v` is on something that repeats every `n`. */
+export const wrap = (v: number, n: number): number => ((v % n) + n) % n;
+
+/** A steady pseudo-random number in 0..1 for any number at all: the same one every time you ask. */
+export const hash = (n: number): number => {
+  const v = Math.sin(n) * 43758.5453;
+  return v - Math.floor(v);
+};
+/** The same for the `i`th thing about somebody. */
+export const vary = (id: number, i: number): number => hash(id * 127.1 + i * 311.7);

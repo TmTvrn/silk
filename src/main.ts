@@ -90,9 +90,9 @@ function start(): void {
 
   const applyOptions = (): void => {
     const o = save.data.options;
-    scene.jolt = o.shake ? 1 : 0;
-    scene.glare = o.flashes ? 1 : 0.2;
-    scene.reduced = !o.shake;
+    scene.camera.jolt = o.shake ? 1 : 0;
+    scene.lighting.glare = o.flashes ? 1 : 0.2;
+    scene.camera.reduced = !o.shake;
     hints.on = o.hints;
     audio.setLevels(o);
   };
@@ -152,7 +152,7 @@ function start(): void {
     sim = new Sim(++seed, { floor: climb.floor, difficulty: climb.ease, freed: climb.freed, ...how });
     scene.reset(sim);
     title = toTitle;
-    if (!toTitle) scene.unravel = 1;
+    if (!toTitle) scene.thread.straighten();
     over = -1;
     eager = false;
     gate = null;
@@ -180,7 +180,7 @@ function start(): void {
   /** The first pull on the line. */
   const setOff = (): void => {
     title = false;
-    scene.pull();
+    scene.thread.pull();
     ui.title(false);
     if (sim.act === "sleep") return;
     if (climb.duel) sim.begin("duel");
@@ -372,7 +372,7 @@ function start(): void {
         audio.company = climb.freed.length;
         keep();
         {
-          const at = scene.project(e.x, e.y);
+          const at = scene.camera.project(e.x, e.y);
           const line = FREED[e.id] ?? "";
           voice.free(line, at);
           audio.squeak(utter(line, 0.115), e.id);
@@ -486,16 +486,15 @@ function start(): void {
       if (sim.act === "won" && was < 9 + told() && over >= 9 + told()) ui.ask(input.touch ? "tap to go on" : "any key to go on");
     }
     blended(a, (simDt) => {
-      scene.setScroll(sim.scroll);
       scene.update(sim, dt, simDt);
       if (draw) scene.render(sim);
       if (title && menu.open) return;
-      ui.wall(scene.project(-11.9, 0).x * innerWidth);
+      ui.wall(scene.camera.project(-11.9, 0).x * innerWidth);
       // Words hang below you in the air, and beside you on a wall, where there is always room.
       const l = sim.larva;
       const w = sim.weaver;
       const lean: Dir = sim.act === "finale" ? 1 : l.state === "cling" ? (-l.side as Dir) : 0;
-      const at = scene.project(l.x + lean * 1.5, l.y - (lean ? 1.1 : 3.1));
+      const at = scene.camera.project(l.x + lean * 1.5, l.y - (lean ? 1.1 : 3.1));
       const want = gate && gate.side !== 0 ? (input.touch ? "hold on" : gate.side < 0 ? "hold  ←" : "hold  →")
         : title && sim.act !== "sleep" ? (input.touch ? "hold either side" : "hold  ←  or  →")
         : hints.want(sim, dt, input.touch);
@@ -503,7 +502,7 @@ function start(): void {
       // Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame.
       const end = sim.act === "finale" || sim.act === "won";
       const off = end ? -9.4 : w.y > 8.5 ? -5.4 : 5.2;
-      voice.frame(dt, scene.project(w.x, w.y + off), 62, word, end ? null : scene.project(w.x, w.y).y);
+      voice.frame(dt, scene.camera.project(w.x, w.y + off), 62, word, end ? null : scene.camera.project(w.x, w.y).y);
     });
     audio.frame(sim, title, menu.open && !title);
   };
@@ -516,7 +515,7 @@ function start(): void {
 
   if (query.has("floor") && !qa) {
     title = false;
-    scene.unravel = 1;
+    scene.thread.straighten();
     ui.title(false);
     greet(1);
   } else ui.title(true, climb.floor);

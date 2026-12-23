@@ -3,8 +3,11 @@
  * everything on it (its twist, the knots where she has mended it) goes past with
  * the masonry and disappears on to the spool: that is what lifts her.
  */
-import { BONE, PALE, mix3 } from "../palette.ts";
-import type { Rgb, Shapes } from "../engine/shapes.ts";
+import { hash } from "../../shared/math.ts";
+import type { Rgb } from "../engine/colour.ts";
+import { mix3 } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { BONE, PALE } from "../palette.ts";
 
 export interface Pt {
   x: number;
@@ -25,11 +28,6 @@ const GROOVE: Rgb = [0.2, 0.165, 0.145];
 const HISTORY = 96;
 const TAIL = 16;
 const LINK = 0.46;
-
-const hash = (n: number): number => {
-  const v = Math.sin(n * 127.1 + 3.7) * 43758.5453;
-  return v - Math.floor(v);
-};
 
 export class Dragline {
   /** 0 taut, 1 running loose off the spool. */
@@ -130,7 +128,7 @@ export class Dragline {
     return { x: this.x + (this.top - this.x) * (up / 48) + bow + hum + ring + loose, y: this.y + h };
   }
 
-  draw(s: Shapes, scroll: number): void {
+  draw(s: ShapeBatch, scroll: number): void {
     if (this.parted >= 0) {
       this.drawParted(s);
       return;
@@ -157,19 +155,19 @@ export class Dragline {
     }
     // Where it has frayed and she has tied it off.
     for (let k = Math.floor(base / KNOT); k * KNOT < base + h1; k++) {
-      const h = (k + hash(k) * 0.6) * KNOT - base;
+      const h = (k + hash(k * 127.1 + 3.7) * 0.6) * KNOT - base;
       if (h < 0.05 || h > h1) continue;
       const c = this.at(h);
       s.limb(c.x, c.y - 0.13, c.x, c.y + 0.13, r + 0.1, r + 0.07, body, 0.7, 0.3, 0.2);
       // One loose end, stirring.
-      const o = hash(k * 3) > 0.5 ? 1 : -1;
+      const o = hash(k * 3 * 127.1 + 3.7) > 0.5 ? 1 : -1;
       const w = Math.sin(this.t * 2.6 + k * 2) * 0.1;
       s.line(c.x + o * r, c.y + 0.05, c.x + o * 0.38, c.y - 0.06 + w, 0.03, 0.024, BONE, 0.85);
       s.line(c.x + o * 0.38, c.y - 0.06 + w, c.x + o * 0.5, c.y - 0.42 + w * 2, 0.024, 0.008, BONE, 0.85);
     }
   }
 
-  private drawParted(s: Shapes): void {
+  private drawParted(s: ShapeBatch): void {
     // The rest of it goes back up the shaft like something let go of.
     const t = this.parted;
     const y0 = this.from.y + t * 9 + t * t * 34;

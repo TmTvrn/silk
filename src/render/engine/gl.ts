@@ -1,11 +1,11 @@
 /** Thin WebGL2 helpers. */
-import type { Job } from "../hotel/painter.ts";
+import type { Job } from "../../shared/job.ts";
 
 export type GL = WebGL2RenderingContext;
 
 export interface Program {
   handle: WebGLProgram;
-  u: Record<string, WebGLUniformLocation>;
+  uniforms: Record<string, WebGLUniformLocation>;
 }
 
 export function createContext(canvas: HTMLCanvasElement): GL {
@@ -33,7 +33,7 @@ export function program(gl: GL, vs: string, fs: string): Program {
   if (!gl.getProgramParameter(handle, gl.LINK_STATUS) && !gl.isContextLost()) {
     throw new Error(gl.getProgramInfoLog(handle) ?? "link");
   }
-  const u: Program["u"] = {};
+  const u: Program["uniforms"] = {};
   const n = gl.getProgramParameter(handle, gl.ACTIVE_UNIFORMS) as number;
   for (let i = 0; i < n; i++) {
     const info = gl.getActiveUniform(handle, i);
@@ -41,14 +41,14 @@ export function program(gl: GL, vs: string, fs: string): Program {
     const loc = gl.getUniformLocation(handle, info.name);
     if (loc) u[info.name.replace("[0]", "")] = loc;
   }
-  return { handle, u };
+  return { handle, uniforms: u };
 }
 
 export interface Target {
-  tex: WebGLTexture;
-  fbo: WebGLFramebuffer;
-  w: number;
-  h: number;
+  texture: WebGLTexture;
+  framebuffer: WebGLFramebuffer;
+  width: number;
+  height: number;
 }
 
 export function target(gl: GL, w: number, h: number, hdr: boolean): Target {
@@ -63,12 +63,12 @@ export function target(gl: GL, w: number, h: number, hdr: boolean): Target {
   const fbo = gl.createFramebuffer() as WebGLFramebuffer;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-  return { tex, fbo, w, h };
+  return { texture: tex, framebuffer: fbo, width: w, height: h };
 }
 
 export function dispose(gl: GL, t: Target): void {
-  gl.deleteTexture(t.tex);
-  gl.deleteFramebuffer(t.fbo);
+  gl.deleteTexture(t.texture);
+  gl.deleteFramebuffer(t.framebuffer);
 }
 
 /** Uploads packed relief data (height, albedo, warmth, coverage), tiling vertically. Yields between bands. */

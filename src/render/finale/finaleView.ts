@@ -1,0 +1,66 @@
+import { clamp01, damp } from "../../shared/math.ts";
+import type { Sim } from "../../sim/sim.ts";
+import type { Rgb } from "../engine/colour.ts";
+import type { Light } from "../engine/lights.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { drawKept, wrapped } from "./keeping.ts";
+import { drawFirstFlight, drawFlock } from "./morning.ts";
+import { drawSkylight, roofAt } from "./skylight.ts";
+
+/** The roof, and the two ways it can end up there. */
+export class FinaleView {
+  /** How far the roof has come into view, 0 to 1. */
+  private open = 0;
+  /** Seconds since you never let go. */
+  private kept = 0;
+  /** Seconds of morning. */
+  morning = 0;
+
+  reset(): void {
+    this.open = this.kept = this.morning = 0;
+  }
+
+  update(sim: Sim, dt: number): void {
+    const there = sim.act === "finale" || sim.act === "won";
+    if (sim.kept) this.kept += dt;
+    this.open += ((there ? 1 : 0) - this.open) * damp(1.9, dt);
+    if (sim.act === "won" && !sim.kept) this.morning += dt;
+  }
+
+  /** She is all silk by now, and there is nothing of her left to draw. */
+  hidesWeaver(sim: Sim): boolean {
+    return sim.kept && wrapped(this.kept);
+  }
+  /** You have come out of your skin for the last time. */
+  hidesLarva(sim: Sim): boolean {
+    return this.morning >= 1.1 && !sim.kept;
+  }
+
+  light(sim: Sim, moon: Rgb): Light | null {
+    if (this.open <= 0.02) return null;
+    const k = sim.kept ? 0.75 - 0.5 * clamp01(this.kept / 5) : bright(sim) ? 1.0 : 0.75;
+    return { x: 0, y: 14, radius: 13, strength: this.open * k, colour: moon };
+  }
+
+  drawRoof(s: ShapeBatch, sim: Sim, moon: Rgb): void {
+    const lit = sim.kept ? 1 - 0.88 * clamp01((this.kept - 1) / 4.5) : 1;
+    drawSkylight(s, this.open, lit, bright(sim) && !sim.kept, moon);
+  }
+
+  /** What you did, if you held on. */
+  drawKeeping(s: ShapeBatch, sim: Sim, moon: Rgb, t: number): void {
+    if (sim.kept) drawKept(s, this.kept, roofAt(this.open), moon, t, sim.weaver.x, sim.weaver.y);
+  }
+
+  /** What you did, if you let go. */
+  drawMorning(s: ShapeBatch, sim: Sim, moon: Rgb): void {
+    const w = sim.weaver;
+    if (w.mode === "fall") {
+      const t = this.morning + Math.min(2.4, w.modeTime);
+      if (t > 0) for (const front of [false, true]) drawFlock(s, sim.freed, t, front);
+    }
+    if (sim.act === "won" && !sim.kept) drawFirstFlight(s, this.morning, moon);
+  }
+}
+
+const bright = (sim: Sim): boolean => sim.act === "won" || sim.weaver.mode === "fall";

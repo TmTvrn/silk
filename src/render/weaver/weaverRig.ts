@@ -7,17 +7,18 @@
  * This file is how she acts and how she is drawn. weaverLegs.ts is how she walks,
  * dragline.ts what she hangs from.
  */
+import { FLOORS, LEG_ORDER } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { FLOORS } from "../../sim/floors.ts";
-import { LEG_ORDER } from "../../sim/floors.ts";
-import type { WeaverMode } from "../../sim/types.ts";
 import { ARENA, WEAVER } from "../../sim/tuning.ts";
-import { Dragline } from "./dragline.ts";
+import type { WeaverMode } from "../../sim/types.ts";
+import type { Rgb } from "../engine/colour.ts";
+import { mix3 } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { BONE, GOLD, INK, PALE, RED } from "../palette.ts";
 import type { Pt } from "./dragline.ts";
-import { BONE, GOLD, INK, PALE, RED, mix3 } from "../palette.ts";
-import type { Rgb, Shapes } from "../engine/shapes.ts";
-import { PAIR, SIDE, FEMUR, TARSUS, TIBIA, drawLeg, moveLeg, newLeg, solveLeg } from "./weaverLegs.ts";
+import { Dragline } from "./dragline.ts";
 import type { Goal, Leg, Stride } from "./weaverLegs.ts";
+import { FEMUR, PAIR, SIDE, TARSUS, TIBIA, drawLeg, moveLeg, newLeg, solveLeg } from "./weaverLegs.ts";
 
 const LENGTHS = [FEMUR, TIBIA, TARSUS] as const;
 /** Body scale. */
@@ -514,7 +515,7 @@ export class WeaverRig {
 
   // ── Drawing ─────────────────────────────────────────────────────────────
 
-  drawBehind(s: Shapes, sim: Sim): void {
+  drawBehind(s: ShapeBatch, sim: Sim): void {
     this.line.draw(s, sim.scroll);
     if (sim.weaver.mode === "weaveWind") this.drawStrand(s, sim);
     // Nothing crosses in front of the spool: it is what is doing the lifting.
@@ -523,7 +524,7 @@ export class WeaverRig {
   }
 
   /** Barbed thread, tied off at the wall she started from and still coming out of her. */
-  private drawStrand(s: Shapes, sim: Sim): void {
+  private drawStrand(s: ShapeBatch, sim: Sim): void {
     const w = sim.weaver;
     const k = Math.min(1, w.modeTime / 0.2);
     const legs = [7, 3].filter((i) => (w.legHp[i] as number) > 0).map((i) => this.legs[i] as Leg);
@@ -549,7 +550,7 @@ export class WeaverRig {
     s.glow(tx, ty, 1.2, GOLD, 0.3);
   }
 
-  private one(s: Shapes, sim: Sim, i: number): void {
+  private one(s: ShapeBatch, sim: Sim, i: number): void {
     const w = sim.weaver;
     const hp = w.legHp[i] as number;
     const l = this.legs[i] as Leg;
@@ -581,7 +582,7 @@ export class WeaverRig {
     return [bx - Math.sin(this.abdomen) * len, by + Math.cos(this.abdomen) * len];
   }
 
-  private drawAbdomen(s: Shapes, sim: Sim): void {
+  private drawAbdomen(s: ShapeBatch, sim: Sim): void {
     const w = sim.weaver;
     const breath = Math.sin(this.t * (w.mode === "sleep" ? 1.3 : 2.6 + this.tired(sim) * 2)) * (0.02 + 0.02 * this.tired(sim));
     const [bx, by] = this.local(0, -0.9);
@@ -628,7 +629,7 @@ export class WeaverRig {
     if (this.gold > 0.02) s.glow((bx + tx) / 2, (by + ty) / 2, 3.4, GOLD, this.gold * 0.16);
   }
 
-  drawFront(s: Shapes, sim: Sim): void {
+  drawFront(s: ShapeBatch, sim: Sim): void {
     const w = sim.weaver;
     const wind = sim.windingUp;
     const link = (P: (x: number, y: number) => [number, number]) =>
@@ -710,7 +711,7 @@ export class WeaverRig {
     return m === "kept" || m === "hang" || m === "fall" ? 1 : m === "perch" ? 0.4 + 0.6 * this.tired(sim) : 0;
   }
 
-  private drawEyes(s: Shapes, sim: Sim, P: (x: number, y: number) => [number, number]): void {
+  private drawEyes(s: ShapeBatch, sim: Sim, P: (x: number, y: number) => [number, number]): void {
     const w = sim.weaver;
     const l = sim.larva;
     // Where you are, as her head sees it; or the leg she has just felt go.
@@ -752,7 +753,7 @@ export class WeaverRig {
     }
   }
 
-  drawSevered(s: Shapes): void {
+  drawSevered(s: ShapeBatch): void {
     for (const leg of this.severed) {
       const [a, b, c, d] = leg.pts as unknown as [Pt, Pt, Pt, Pt];
       const g = Math.max(0, 1 - leg.t * 0.7);

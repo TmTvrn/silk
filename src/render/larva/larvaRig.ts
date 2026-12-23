@@ -6,9 +6,11 @@
  */
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA, SHAFT, SLIME } from "../../sim/tuning.ts";
-import { BONE, GOLD, INK, PALE, mix3 } from "../palette.ts";
+import type { Rgb } from "../engine/colour.ts";
+import { mix3 } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { BONE, GOLD, INK, PALE } from "../palette.ts";
 import { WET } from "../props/creatures.ts";
-import type { Rgb, Shapes } from "../engine/shapes.ts";
 
 const N = 8;
 const RADII = [0.43, 0.45, 0.46, 0.44, 0.41, 0.36, 0.29, 0.18] as const;
@@ -319,7 +321,7 @@ export class LarvaRig {
 
   // ── Drawing ─────────────────────────────────────────────────────────────
 
-  draw(s: Shapes, sim: Sim, time: number): void {
+  draw(s: ShapeBatch, sim: Sim, time: number): void {
     const l = sim.larva;
     const ghost = l.invulnerable > 0 && l.hp > 0 && this.hurtT <= 0.3 && sim.act === "fight" && sim.stats.hurts > 0 && l.invulnerable < 1.2 && l.state !== "bite";
     const flick = ghost ? 0.72 + 0.28 * Math.sin(time * 38) : 1;
@@ -365,14 +367,14 @@ export class LarvaRig {
   }
 
   /** What light does to somebody you can see through. */
-  private drawInside(s: Shapes, k: number, strain: number): void {
+  private drawInside(s: ShapeBatch, k: number, strain: number): void {
     for (let i = 1; i < N - 1; i++) {
       const a = this.seg[i] as P;
       s.ball(a.x, a.y, this.radius(i) * 0.8, [0.5, 0.24, 0.1], 0, 0, (0.55 + strain * 1.2) * k, k);
     }
   }
 
-  private drawBuds(s: Shapes, time: number, k: number): void {
+  private drawBuds(s: ShapeBatch, time: number, k: number): void {
     // Laid along the back, small as buds: the same wings the moth will have.
     const a = this.seg[1] as P;
     const b = this.seg[5] as P;
@@ -388,7 +390,7 @@ export class LarvaRig {
     }
   }
 
-  private drawMarks(s: Shapes, time: number, charge: number, strain: number, clear: number): void {
+  private drawMarks(s: ShapeBatch, time: number, charge: number, strain: number, clear: number): void {
     const light = 1 - this.dark;
     for (let i = 1; i < N - 1; i++) {
       const a = this.seg[i] as P;
@@ -421,7 +423,7 @@ export class LarvaRig {
     }
   }
 
-  private drawFace(s: Shapes, sim: Sim, time: number): void {
+  private drawFace(s: ShapeBatch, sim: Sim, time: number): void {
     const l = sim.larva;
     // Looks along the line, at her.
     const m = sim.act === "finale" || sim.act === "won" ? sim.weaver : sim.mouth;
@@ -483,7 +485,7 @@ export class LarvaRig {
   }
 
   /** A thread of your own, shot across to the wall ahead of you. It is a snap, not a climb. */
-  private drawZip(s: Shapes, sim: Sim, time: number): void {
+  private drawZip(s: ShapeBatch, sim: Sim, time: number): void {
     const z = this.zip;
     if (!z) return;
     const l = sim.larva;
@@ -509,7 +511,7 @@ export class LarvaRig {
   }
 
   /** Down the back it goes, with the new one bright underneath. */
-  private drawSplit(s: Shapes, u: number): void {
+  private drawSplit(s: ShapeBatch, u: number): void {
     const k = ease((u - OPENS * 0.45) / (OPENS * 0.6));
     if (k <= 0) return;
     const last = 1 + k * (N - 3);
@@ -526,7 +528,7 @@ export class LarvaRig {
     s.glow((this.seg[2] as P).x, (this.seg[2] as P).y, 1.6, PALE, 0.25 * k);
   }
 
-  private drawHusk(s: Shapes, u: number): void {
+  private drawHusk(s: ShapeBatch, u: number): void {
     const h = this.husk;
     if (!h) return;
     // Empty, papery, still ringed where you were.
@@ -552,7 +554,7 @@ export class LarvaRig {
   }
 
   /** The slime you are in, with one band of silk round you for every wriggle still to go. */
-  private drawWrap(s: Shapes, sim: Sim, time: number): void {
+  private drawWrap(s: ShapeBatch, sim: Sim, time: number): void {
     const l = sim.larva;
     const wet = WET;
     if (l.state === "cling") {

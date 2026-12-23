@@ -1,89 +1,117 @@
 /** Short-lived matter: sparks, silk, chitin, dust. Purely cosmetic. */
-import type { Rgb, Shapes } from "../engine/shapes.ts";
+import { retain } from "../../shared/lists.ts";
 import { ARENA } from "../../sim/tuning.ts";
+import type { Rgb } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
 
-type Kind = "spark" | "mote" | "shard" | "dust" | "silk" | "goo";
-interface Bit {
-  k: Kind;
+export type Matter = "spark" | "mote" | "shard" | "dust" | "silk" | "goo";
+
+/** What a bit of matter is like. */
+interface Nature {
+  life: number;
+  size: number;
+  colour: Rgb;
+  gravity?: number;
+  drag?: number;
+}
+export interface Spray extends Nature {
+  /** Half the angle of the fan, in radians; 3.1 is every way at once. */
+  spread: number;
+  speed: readonly [lo: number, hi: number];
+}
+
+interface Particle extends Required<Nature> {
+  kind: Matter;
   x: number;
   y: number;
   vx: number;
   vy: number;
-  t: number;
-  life: number;
-  r: number;
-  c: Rgb;
-  g: number;
-  drag: number;
-  a: number;
-  w: number;
+  age: number;
+  angle: number;
+  spin: number;
 }
 
-const rnd = (lo: number, hi: number): number => lo + (hi - lo) * Math.random();
+const MOST = 700;
+const between = (lo: number, hi: number): number => lo + (hi - lo) * Math.random();
 
-export class Fx {
-  bits: Bit[] = [];
+export class Particles {
+  private items: Particle[] = [];
 
-  add(k: Kind, x: number, y: number, vx: number, vy: number, life: number, r: number, c: Rgb, g = 0, drag = 1.5): void {
-    if (this.bits.length > 700) this.bits.shift();
-    this.bits.push({ k, x, y, vx, vy, t: 0, life, r, c, g, drag, a: rnd(0, 6.28), w: rnd(-9, 9) });
+  clear(): void {
+    this.items.length = 0;
+  }
+
+  add(kind: Matter, x: number, y: number, vx: number, vy: number, { life, size, colour, gravity = 0, drag = 1.5 }: Nature): void {
+    if (this.items.length > MOST) this.items.shift();
+    this.items.push({ kind, x, y, vx, vy, age: 0, life, size, colour, gravity, drag, angle: between(0, 6.28), spin: between(-9, 9) });
   }
 
   /** A fan of matter thrown along (dx, dy). */
-  spray(k: Kind, n: number, x: number, y: number, dx: number, dy: number, spread: number, lo: number, hi: number, life: number, r: number, c: Rgb, g = -20, drag = 1.6): void {
+  spray(kind: Matter, count: number, x: number, y: number, dx: number, dy: number, o: Spray): void {
     const base = Math.atan2(dy, dx);
-    for (let i = 0; i < n; i++) {
-      const a = base + rnd(-spread, spread);
-      const v = rnd(lo, hi);
-      this.add(k, x, y, Math.cos(a) * v, Math.sin(a) * v, life * rnd(0.5, 1.15), r * rnd(0.6, 1.3), c, g, drag);
+    const { colour, gravity = -20, drag = 1.6 } = o;
+    for (let i = 0; i < count; i++) {
+      const a = base + between(-o.spread, o.spread);
+      const v = between(o.speed[0], o.speed[1]);
+      this.add(kind, x, y, Math.cos(a) * v, Math.sin(a) * v, { life: o.life * between(0.5, 1.15), size: o.size * between(0.6, 1.3), colour, gravity, drag });
     }
   }
 
-  update(dt: number, scroll: number): void {
-    for (const b of this.bits) {
-      b.t += dt;
-      b.vx *= Math.exp(-b.drag * dt);
-      b.vy = b.vy * Math.exp(-b.drag * dt) + b.g * dt;
-      b.x += b.vx * dt;
-      b.y += (b.vy - scroll * (b.k === "dust" ? 0.8 : 0.35)) * dt;
-      b.a += b.w * dt;
-      if (b.k === "shard" && Math.abs(b.x) > ARENA.HALF_WIDTH) {
-        b.x = Math.sign(b.x) * ARENA.HALF_WIDTH;
-        b.vx *= -0.4;
+  update(dt: number, scrollSpeed: number): void {
+    for (const p of this.items) {
+      const slow = Math.exp(-p.drag * dt);
+      p.age += dt;
+      p.vx *= slow;
+      p.vy = p.vy * slow + p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += (p.vy - scrollSpeed * (p.kind === "dust" ? 0.8 : 0.35)) * dt;
+      p.angle += p.spin * dt;
+      if (p.kind === "shard" && Math.abs(p.x) > ARENA.HALF_WIDTH) {
+        p.x = Math.sign(p.x) * ARENA.HALF_WIDTH;
+        p.vx *= -0.4;
       }
     }
-    this.bits = this.bits.filter((b) => b.t < b.life);
+    retain(this.items, (p) => p.age < p.life);
   }
 
-  draw(s: Shapes): void {
-    for (const b of this.bits) {
-      const u = 1 - b.t / b.life;
-      if (b.k === "spark") {
-        const k = 0.028;
-        s.line(b.x, b.y, b.x - b.vx * k, b.y - b.vy * k, b.r * u, b.r * 0.2 * u, b.c, 1.5 * u * Math.min(1, Math.hypot(b.vx, b.vy) / 5), 0.9, 0.1);
-      } else if (b.k === "mote") s.glow(b.x, b.y, b.r * (0.6 + u), b.c, u * 0.8);
-      else if (b.k === "dust") s.glow(b.x, b.y, b.r * (1.9 - u), b.c, u * u * 0.045);
-      else if (b.k === "goo") {
-        // Heavy drops that string out as they fly.
-        const r = b.r * Math.min(1, u * 2.2);
-        s.limb(b.x, b.y, b.x - b.vx * 0.022, b.y - b.vy * 0.022, r, r * 0.35, b.c, 0.5, 1.2, 0.12, 0.92);
-      } else if (b.k === "shard") {
-        const cx = Math.cos(b.a) * b.r;
-        const cy = Math.sin(b.a) * b.r;
-        s.limb(b.x - cx, b.y - cy, b.x + cx, b.y + cy, b.r * 0.62 * Math.min(1, u * 3), b.r * 0.2 * Math.min(1, u * 3), b.c, 1.1, 0.6);
-      } else {
-        // Curl of loose silk.
-        let px = b.x;
-        let py = b.y;
-        for (let i = 1; i <= 5; i++) {
-          const a = b.a + i * 0.55;
-          const nx = px + Math.cos(a) * b.r;
-          const ny = py + Math.sin(a) * b.r;
-          s.line(px, py, nx, ny, 0.03, 0.03, b.c, Math.min(1, u * 2) * 0.75, 0.2);
-          px = nx;
-          py = ny;
-        }
-      }
-    }
+  draw(s: ShapeBatch): void {
+    for (const p of this.items) DRAW[p.kind](s, p, 1 - p.age / p.life);
   }
 }
+
+/** `u` is what is left of its life, 1 to 0. */
+const DRAW: Readonly<Record<Matter, (s: ShapeBatch, p: Particle, u: number) => void>> = {
+  spark(s, p, u) {
+    const k = 0.028;
+    s.line(p.x, p.y, p.x - p.vx * k, p.y - p.vy * k, p.size * u, p.size * 0.2 * u, p.colour, 1.5 * u * Math.min(1, Math.hypot(p.vx, p.vy) / 5), 0.9, 0.1);
+  },
+  mote(s, p, u) {
+    s.glow(p.x, p.y, p.size * (0.6 + u), p.colour, u * 0.8);
+  },
+  dust(s, p, u) {
+    s.glow(p.x, p.y, p.size * (1.9 - u), p.colour, u * u * 0.045);
+  },
+  goo(s, p, u) {
+    // Heavy drops that string out as they fly.
+    const r = p.size * Math.min(1, u * 2.2);
+    s.limb(p.x, p.y, p.x - p.vx * 0.022, p.y - p.vy * 0.022, r, r * 0.35, p.colour, 0.5, 1.2, 0.12, 0.92);
+  },
+  shard(s, p, u) {
+    const cx = Math.cos(p.angle) * p.size;
+    const cy = Math.sin(p.angle) * p.size;
+    s.limb(p.x - cx, p.y - cy, p.x + cx, p.y + cy, p.size * 0.62 * Math.min(1, u * 3), p.size * 0.2 * Math.min(1, u * 3), p.colour, 1.1, 0.6);
+  },
+  silk(s, p, u) {
+    // A curl of it, come loose.
+    let px = p.x;
+    let py = p.y;
+    for (let i = 1; i <= 5; i++) {
+      const a = p.angle + i * 0.55;
+      const nx = px + Math.cos(a) * p.size;
+      const ny = py + Math.sin(a) * p.size;
+      s.line(px, py, nx, ny, 0.03, 0.03, p.colour, Math.min(1, u * 2) * 0.75, 0.2);
+      px = nx;
+      py = ny;
+    }
+  }
+};

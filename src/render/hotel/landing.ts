@@ -7,8 +7,10 @@
  * Nursery, where one cradle is empty because it is yours, and the Loom, where
  * you hang exactly where the moth she is weaving still has no body.
  */
+import type { Job } from "../../shared/job.ts";
+import type { Relief } from "../engine/relief.ts";
 import { branch, cradle, parcel, pot, sheet, shine, star, wheel } from "./dress.ts";
-import type { Ink, Job, Relief } from "./painter.ts";
+import type { Ink } from "./painter.ts";
 import { Pad, cobweb, strand } from "./painter.ts";
 
 /** Size of a landing, and of the opening in it, in world units. The opening stands on the sill. */

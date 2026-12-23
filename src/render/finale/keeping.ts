@@ -1,50 +1,18 @@
 /**
- * The two ways it can end.
- *
- * You let go: morning, and everyone you freed is already out in it.
  * You hold on: she mends the roof, and it is quiet, and it is not right. The
  * last picture is the first one again with you in her place: somebody hanging
  * from a thread in a shaft, and somebody very small beginning to pull.
  */
+import { clamp01, ease } from "../../shared/math.ts";
 import { FINALE } from "../../sim/tuning.ts";
-import { drawMoth } from "../props/moth.ts";
-import { BONE, INK, PALE, mix3 } from "../palette.ts";
-import type { Rgb, Shapes } from "../engine/shapes.ts";
-import { DOT, writeWord } from "../line/wordmark.ts";
-
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-const ease = (v: number): number => {
-  const k = clamp01(v);
-  return k * k * (3 - 2 * k);
-};
-const vary = (i: number, k: number): number => {
-  const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
-  return v - Math.floor(v);
-};
-
-/** Everyone who got out before you, going round and round in the light. `t` counts from the moment she falls. */
-export function drawFlock(s: Shapes, freed: readonly number[], t: number, front: boolean): void {
-  for (const id of freed) {
-    const deep = vary(id, 1);
-    if (deep > 0.5 !== front) continue;
-    const come = ease((t - 0.4 - vary(id, 2) * 2.6) / 2.4);
-    if (come <= 0) continue;
-    // Wide loops round the light, no two alike, drifting in from over the edge of the roof.
-    const turn = t * (0.34 + vary(id, 3) * 0.3) * (vary(id, 4) > 0.5 ? 1 : -1) + id * 2.399;
-    const rx = 3.4 + vary(id, 5) * 6.4;
-    const ry = 1.6 + vary(id, 6) * 5;
-    const cy = 4.4 + (vary(id, 7) - 0.5) * 13;
-    const x = Math.cos(turn) * rx + Math.sin(t * 2.1 + id) * 0.35;
-    const y = cy + Math.sin(turn) * ry * 0.7 + Math.sin(t * 3.3 + id * 1.7) * 0.3 + (1 - come) * 14;
-    const beat = t * (15 + vary(id, 8) * 7) + id;
-    const size = front ? 0.2 + deep * 0.24 : 0.1 + deep * 0.24;
-    s.glow(x, y, size * 1.7, PALE, 0.09 * come);
-    drawMoth(s, x, y, size, 1, beat, come * (front ? 1 : 0.75));
-  }
-}
+import type { Rgb } from "../engine/colour.ts";
+import { mix3 } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { DOT, glintAt, writeWord } from "../line/wordmark.ts";
+import { BONE, INK, PALE } from "../palette.ts";
 
 /** Silk over the skylight, strand by strand. */
-function mend(s: Shapes, t: number, y: number): void {
+function mend(s: ShapeBatch, t: number, y: number): void {
   const spokes = 17;
   for (let i = 0; i < spokes; i++) {
     const k = ease((t - 0.8 - i * 0.14) / 0.9);
@@ -72,7 +40,7 @@ function mend(s: Shapes, t: number, y: number): void {
 }
 
 /** Legs, eight of them, though so far they are only thread. */
-function reach(s: Shapes, t: number): void {
+function reach(s: ShapeBatch, t: number): void {
   const { x, y } = FINALE.PERCH;
   for (let i = 0; i < 8; i++) {
     const side = i < 4 ? -1 : 1;
@@ -99,7 +67,7 @@ const WRAP = [6.2, 9.4, 11.6] as const;
 export const wrapped = (t: number): boolean => t > WRAP[1];
 
 /** You put her away as she did the others, from the feet up, and hang her where you can see her. */
-function tuck(s: Shapes, t: number, wx: number, wy: number, roof: number, clock: number): void {
+function tuck(s: ShapeBatch, t: number, wx: number, wy: number, roof: number, clock: number): void {
   const k = clamp01((t - WRAP[0]) / (WRAP[1] - WRAP[0]));
   if (k <= 0) return;
   const aside = ease((t - WRAP[1]) / (WRAP[2] - WRAP[1]));
@@ -139,7 +107,7 @@ function tuck(s: Shapes, t: number, wx: number, wy: number, roof: number, clock:
 const girth = (v: number): number => 1.8 * Math.pow(Math.max(0.02, Math.sin(Math.PI * Math.min(1, Math.max(0, v * 0.9 + 0.05)))), 0.42);
 
 /** You held on. `t` counts from the moment you never let go. */
-export function drawKept(s: Shapes, t: number, roof: number, moon: Rgb, clock: number, wx: number, wy: number): void {
+export function drawKept(s: ShapeBatch, t: number, roof: number, moon: Rgb, clock: number, wx: number, wy: number): void {
   mend(s, t, roof);
   tuck(s, t, wx, wy, roof, clock);
   // What is left of the light, through her work.
@@ -157,7 +125,7 @@ export function drawKept(s: Shapes, t: number, roof: number, moon: Rgb, clock: n
   for (let i = 1; i < shown; i++) {
     const v = i / 259;
     const sway = Math.sin(clock * 1.1 + v * 9) * 0.03;
-    const glint = Math.exp(-Math.pow((((clock * 0.16) % 1.3) - v) * 14, 2));
+    const glint = glintAt(v, clock);
     s.line((word[i * 2 - 2] as number) + sway, (word[i * 2 - 1] as number) + sway * 0.6, (word[i * 2] as number) + sway, (word[i * 2 + 1] as number) + sway * 0.6, 0.05, 0.05, mix3(BONE, PALE, glint), 0.85, glint * 0.3);
   }
   const dot = ease((t - 12.6) / 0.6);

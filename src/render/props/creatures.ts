@@ -2,19 +2,16 @@
  * What lives in the shaft with you. They share one vocabulary: ink bodies, and
  * long quills with red tips on every surface that must not be touched.
  */
-import type { Brood, Cocoon, Dir, Lantern, SlimePatch, Thorn } from "../../sim/types.ts";
+import { vary } from "../../shared/math.ts";
 import { ARENA, LANTERN } from "../../sim/tuning.ts";
-import { BONE, GOLD, INK, PALE, RED, mix3 } from "../palette.ts";
-import type { Rgb, Shapes } from "../engine/shapes.ts";
-
-/** A steady pseudo-random number in 0..1 for a creature's id. */
-const vary = (id: number, i: number): number => {
-  const v = Math.sin(id * 127.1 + i * 311.7) * 43758.5453;
-  return v - Math.floor(v);
-};
+import type { Brood, Cocoon, Dir, Lantern, SlimePatch, Thorn } from "../../sim/types.ts";
+import type { Rgb } from "../engine/colour.ts";
+import { mix3 } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { BONE, GOLD, INK, PALE, RED } from "../palette.ts";
 
 /** One curved spine: dark at the root, hot at the point. */
-function quill(s: Shapes, x: number, y: number, a: number, len: number, bend: number, hot: number): void {
+function quill(s: ShapeBatch, x: number, y: number, a: number, len: number, bend: number, hot: number): void {
   const mx = x + Math.cos(a) * len * 0.55;
   const my = y + Math.sin(a) * len * 0.55;
   const tx = mx + Math.cos(a + bend) * len * 0.45;
@@ -31,7 +28,7 @@ function quill(s: Shapes, x: number, y: number, a: number, len: number, bend: nu
  * A spiked crawler. (nx, ny) points off whatever it is standing on; `near` is
  * 0..1 as you come within reach, and raises its quills.
  */
-export function drawThorn(s: Shapes, x: number, y: number, nx: number, ny: number, side: Dir, id: number, t: number, near: number): void {
+export function drawThorn(s: ShapeBatch, x: number, y: number, nx: number, ny: number, side: Dir, id: number, t: number, near: number): void {
   const fx = -ny * side;
   const fy = nx * side;
   const px = (u: number, v: number): number => x + fx * u + nx * v;
@@ -67,7 +64,7 @@ export function drawThorn(s: Shapes, x: number, y: number, nx: number, ny: numbe
   for (let i = 0; i < 4; i++) fan(i, 4, false);
 }
 
-export function drawThorns(s: Shapes, thorns: readonly Thorn[], you: { x: number; y: number }): void {
+export function drawThorns(s: ShapeBatch, thorns: readonly Thorn[], you: { x: number; y: number }): void {
   for (const n of thorns) {
     const near = Math.max(0, 1 - Math.hypot(n.side * ARENA.HALF_WIDTH - you.x, n.y - you.y) / 8);
     drawThorn(s, n.side * ARENA.HALF_WIDTH, n.y, -n.side, 0, n.side, n.id, n.age, near);
@@ -75,7 +72,7 @@ export function drawThorns(s: Shapes, thorns: readonly Thorn[], you: { x: number
 }
 
 /** A paper-bellied grub on moth wings, lit from inside. `load` is how tight your line is, 0 when nobody holds it. */
-export function drawLantern(s: Shapes, b: Lantern, t: number, held: boolean, load: number): void {
+export function drawLantern(s: ShapeBatch, b: Lantern, t: number, held: boolean, load: number): void {
   const R = LANTERN.RADIUS;
   const { x, y } = b;
   const work = held ? 1 : 0;
@@ -157,12 +154,12 @@ export function drawLantern(s: Shapes, b: Lantern, t: number, held: boolean, loa
 export const WET: Rgb = [0.62, 0.74, 0.74];
 
 /** Slime on brick: soaked into the wall and slowly running down it. */
-export function drawPatch(s: Shapes, p: SlimePatch): void {
+export function drawSlimePatch(s: ShapeBatch, p: SlimePatch): void {
   s.shade(p.side * ARENA.HALF_WIDTH, p.y - 0.2, 1.7, 0.4);
   s.slime(p.side * ARENA.HALF_WIDTH, p.y, -p.side, vary(p.id, 1) * 40, p.age, Math.min(1, p.age * 6), WET);
 }
 
-export function drawBrood(s: Shapes, brood: readonly Brood[]): void {
+export function drawBrood(s: ShapeBatch, brood: readonly Brood[]): void {
   for (const b of brood) {
     s.line(b.x, b.y + 0.3, b.x + Math.sin(b.age) * 0.1, Math.max(31, b.y + 8), 0.022, 0.018, BONE, 0.5);
     const kick = Math.sin(b.age * 9);
@@ -185,7 +182,7 @@ export function drawBrood(s: Shapes, brood: readonly Brood[]): void {
  * One of the other twenty-four, put away. A small face, and something warm
  * still going on inside. `near` is 0..1 as you come up to it.
  */
-export function drawCocoon(s: Shapes, c: Cocoon, t: number, near: number): void {
+export function drawCocoon(s: ShapeBatch, c: Cocoon, t: number, near: number): void {
   const breath = Math.sin(t * 1.5 + c.id * 1.7);
   const turn = Math.sin(t * 0.7 + c.id * 2.3) * 0.1;
   const { y } = c;

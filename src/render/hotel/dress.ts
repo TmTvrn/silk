@@ -7,8 +7,10 @@
  * the more of her work: `SILK` grows with the floor, and by the Loom it is what
  * the place is made of. On the Roof it thins out again, because there is sky.
  */
+import type { Job } from "../../shared/job.ts";
 import { Rng } from "../../sim/rng.ts";
-import type { Ink, Job, Pts, Relief } from "./painter.ts";
+import type { Relief } from "../engine/relief.ts";
+import type { Ink, Pts } from "./painter.ts";
 import { Pad, cobweb, masonry, strand } from "./painter.ts";
 
 const STOREY = 13;

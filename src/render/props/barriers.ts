@@ -4,21 +4,21 @@
  * All of it is spiked the same way, ink with red points, so that it reads at a
  * glance on every floor and at any speed. What it is made of belongs to the floor.
  */
-import type { Lift, Barrier } from "../../sim/types.ts";
+import { hash } from "../../shared/math.ts";
 import { ARENA, BARRIER, WEB } from "../../sim/tuning.ts";
-import { BONE, GOLD, INK, PALE, RED, mix3 } from "../palette.ts";
-import type { Rgb, Shapes } from "../engine/shapes.ts";
+import type { Barrier, Lift } from "../../sim/types.ts";
+import type { Rgb } from "../engine/colour.ts";
+import { mix3 } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { BONE, GOLD, INK, PALE, RED } from "../palette.ts";
 
-const vary = (id: number, i: number): number => {
-  const v = Math.sin(id * 91.7 + i * 217.3) * 43758.5453;
-  return v - Math.floor(v);
-};
+const vary = (id: number, i: number): number => hash(id * 91.7 + i * 217.3);
 const IRON: Rgb = [0.045, 0.043, 0.055];
 const EDGE: Rgb = [0.42, 0.43, 0.48];
 const WALL = ARENA.HALF_WIDTH;
 
 /** A short thorn: dark where it is rooted, red where it matters. */
-function barb(s: Shapes, x: number, y: number, a: number, len: number, hot: number): void {
+function barb(s: ShapeBatch, x: number, y: number, a: number, len: number, hot: number): void {
   const tx = x + Math.cos(a) * len;
   const ty = y + Math.sin(a) * len;
   const mx = x + Math.cos(a) * len * 0.5;
@@ -29,7 +29,7 @@ function barb(s: Shapes, x: number, y: number, a: number, len: number, hot: numb
 }
 
 /** The thing itself, from x0 to x1, before it is wrapped. Each floor breaks something of its own. */
-function timber(s: Shapes, floor: number, x0: number, x1: number, y: number, id: number, swing: number): void {
+function timber(s: ShapeBatch, floor: number, x0: number, x1: number, y: number, id: number, swing: number): void {
   const w = x1 - x0;
   const bar = (dy: number, r: number, c: Rgb = IRON): void => {
     s.limb(x0, y + dy, x1, y + dy, r, r, c, 1, 0.35);
@@ -122,13 +122,13 @@ function timber(s: Shapes, floor: number, x0: number, x1: number, y: number, id:
 }
 
 /** Where it is held by the wall. */
-function bracket(s: Shapes, side: number, y: number): void {
+function bracket(s: ShapeBatch, side: number, y: number): void {
   s.limb(side * (WALL - 0.16), y - 0.85, side * (WALL - 0.16), y + 0.85, 0.22, 0.22, IRON, 1.1, 0.4);
   s.limb(side * (WALL - 0.2), y - 0.75, side * (WALL - 1.3), y - 0.1, 0.13, 0.1, IRON, 1, 0.3);
   for (const o of [-0.58, 0.58]) s.ball(side * (WALL - 0.34), y + o, 0.13, EDGE, 0.8, 1);
 }
 /** Where it snapped: torn grain, a last bright point, wire let loose. */
-function stump(s: Shapes, x: number, y: number, dir: number, id: number, t: number): void {
+function stump(s: ShapeBatch, x: number, y: number, dir: number, id: number, t: number): void {
   for (let i = 0; i < 5; i++) {
     const o = (i - 2) * 0.15;
     const l = 0.35 + vary(id, i + 60) * 0.55;
@@ -147,7 +147,7 @@ function stump(s: Shapes, x: number, y: number, dir: number, id: number, t: numb
   }
 }
 
-function wrapped(s: Shapes, n: Barrier, floor: number, swing: number, hot: number): void {
+function wrapped(s: ShapeBatch, n: Barrier, floor: number, swing: number, hot: number): void {
   const { x0, x1, y, id } = n;
   for (let x = x0 + 0.6; x < x1; x += 1.7) s.shade(x, y, 1.7, 0.42);
   s.glowLine(x0, y, x1, y, 0.85, 0.85, RED, 0.05 + 0.05 * hot);
@@ -164,7 +164,7 @@ function wrapped(s: Shapes, n: Barrier, floor: number, swing: number, hot: numbe
   }
 }
 
-function slide(s: Shapes, n: Barrier, floor: number, t: number): void {
+function slide(s: ShapeBatch, n: Barrier, floor: number, t: number): void {
   const half = (n.x1 - n.x0) / 2;
   const mid = (n.x0 + n.x1) / 2;
   const room = WALL - half;
@@ -217,7 +217,7 @@ function slide(s: Shapes, n: Barrier, floor: number, t: number): void {
 }
 
 /** Barbed thread, run out from the wall as she passes. */
-function web(s: Shapes, n: Barrier, t: number): void {
+function web(s: ShapeBatch, n: Barrier, t: number): void {
   const k = Math.min(1, n.age / WEB.SET_TIME);
   const side = n.x0 <= -WALL + 0.01 ? -1 : 1;
   const from = side * WALL;
@@ -255,7 +255,7 @@ function web(s: Shapes, n: Barrier, t: number): void {
   }
 }
 
-export function drawSpars(s: Shapes, spars: readonly Barrier[], floor: number, t: number): void {
+export function drawBarriers(s: ShapeBatch, spars: readonly Barrier[], floor: number, t: number): void {
   for (const n of spars) {
     if (n.kind === "slide") slide(s, n, floor, t);
     else if (n.kind === "web") web(s, n, t);
@@ -271,7 +271,7 @@ export function drawSpars(s: Shapes, spars: readonly Barrier[], floor: number, t
 }
 
 /** Its light comes up the shaft well before it does. */
-export function drawCar(s: Shapes, n: Lift, floor: number, t: number, bottom: number): void {
+export function drawLift(s: ShapeBatch, n: Lift, floor: number, t: number, bottom: number): void {
   const real = floor === 7;
   const glow: Rgb = real ? [1, 0.74, 0.46] : [1, 0.42, 0.13];
   const rattle = Math.min(1, Math.abs(n.speed) / 6);

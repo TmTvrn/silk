@@ -8,9 +8,10 @@
  * belongs to whatever it is holding, and moves only as that moves.
  */
 import { ARENA } from "../../sim/tuning.ts";
+import { mix3 } from "../engine/colour.ts";
+import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { GOLD, INK, RED } from "../palette.ts";
 import type { Dragline } from "./dragline.ts";
-import { GOLD, INK, RED, mix3 } from "../palette.ts";
-import type { Shapes } from "../engine/shapes.ts";
 
 export const SIDE = (i: number): -1 | 1 => (i < 4 ? -1 : 1);
 export const PAIR = (i: number): number => i % 4;
@@ -227,7 +228,7 @@ export interface LegLook {
 
 type V = readonly [number, number];
 
-export function drawLeg(s: Shapes, hip: V, knee: V, ankle: V, fx: number, fy: number, o: LegLook): void {
+export function drawLeg(s: ShapeBatch, hip: V, knee: V, ankle: V, fx: number, fy: number, o: LegLook): void {
   const { hurt, flash, claw, side, size } = o;
   const [hx, hy] = hip;
   const [kx, ky] = knee;

@@ -8,19 +8,11 @@
  * next floor is made while you are busy with this one. What is painted is in
  * dress.ts (the shaft) and landing.ts (the doorways).
  */
+import type { Job } from "../../shared/job.ts";
+import { runJob } from "../../shared/job.ts";
+import { smooth } from "../../shared/math.ts";
 import { Rng } from "../../sim/rng.ts";
-
-export interface Relief {
-  data: Uint8Array;
-  w: number;
-  h: number;
-  /** Size in world units. */
-  uw: number;
-  uh: number;
-}
-
-/** Something painted a little at a time: every yield is a place to stop for this frame. */
-export type Job<T> = Generator<undefined, T>;
+import type { Relief } from "../engine/relief.ts";
 
 type Ctx = CanvasRenderingContext2D;
 export type Pts = readonly (readonly [number, number])[];
@@ -196,15 +188,7 @@ export class Pad {
       }
       if (y % 48 === 47) yield;
     }
-    return { data: out, w, h, uw: this.uw, uh: this.uh };
-  }
-}
-
-/** Runs a job to its end, now. */
-export function finish<T>(job: Job<T>): T {
-  for (;;) {
-    const r = job.next();
-    if (r.done) return r.value;
+    return { data: out, cols: w, rows: h, width: this.uw, height: this.uh };
   }
 }
 
@@ -243,7 +227,6 @@ function mottle(): Float32Array {
   }
   return (mottled = out);
 }
-const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 export function masonry(p: Pad, x0: number, x1: number, bw: number, bh: number, base: number, jitter: number): void {
   const rows = Math.round(p.uh / bh);
@@ -301,9 +284,9 @@ export function paintNear(px: number): Relief {
     p.line([[-1, 44], [27, 47.5]], 0.8, { h: 0.2, a: 0.05 }, 0.7);
     strand(p, -1, 12, 27, 7, 4, 0.12, 0.16);
   });
-  const r = finish(p.bake(0));
+  const r = runJob(p.bake(0));
   // Cheap separable blur on coverage: these are far inside the focal plane.
-  const { w, h, data } = r;
+  const { cols: w, rows: h, data } = r;
   const rad = Math.round(px * 0.22);
   for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
     const src = data.slice();
