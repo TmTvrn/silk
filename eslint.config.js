@@ -11,7 +11,7 @@ export default defineConfig([
     languageOptions: { globals: globals.browser }
   },
   {
-    files: ["scripts/**/*.{js,cjs,mjs}"],
+    files: ["scripts/**/*.js"],
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...globals.browser } }
   }

@@ -13,8 +13,10 @@
     "check": "tsc && eslint .",
     "test": "node --test test/*.test.ts",
     "balance": "node scripts/balance.ts",
+    "routes": "node scripts/routes.ts",
     "format": "prettier --write \"src/**/*.{ts,css}\"",
-    "qa:capture": "node scripts/qa/capture.cjs --url http://localhost:4173/ --out qa-captures/latest"
+    "qa:capture": "node scripts/qa/capture.js --url http://localhost:4173/ --out qa-captures/latest",
+    "qa:strip": "node scripts/qa/strip.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

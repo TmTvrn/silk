@@ -45,7 +45,7 @@ export class Spool {
     const pump = mode === "bitten" ? Math.sin(t * 13) * 60 : 0;
     this.angleV += (turnBetween(this.angle, target) * (hung ? 40 : 60) + push * 0.06 + pump * 0.2 - this.angleV * (hung ? 3 : 7)) * dt;
     this.angle += this.angleV * dt;
-    const press = wind === "spit" ? 0.28 : mode === "dropWind" ? 0.42 : mode === "dropped" ? 0.22 * Math.exp(-w.modeTime * 5)
+    const press = wind === "spit" ? 0.28 : mode === "dropWindup" ? 0.42 : mode === "dropped" ? 0.22 * Math.exp(-w.modeTime * 5)
       : mode === "drop" ? -0.3 : pulling ? -0.05 + 0.07 * Math.sin(w.stride * Math.PI * 4) : 0;
     this.squash += (press - this.squash) * damp(mode === "drop" ? 20 : 9, dt);
   }

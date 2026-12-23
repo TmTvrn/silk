@@ -85,7 +85,7 @@ function fillLine(sim: Sim, glued: boolean, dt: number): void {
 function strainGrip(sim: Sim, glued: boolean, dt: number): boolean {
   const { larva: l } = sim;
   // While she is hauling on the line you cannot lose your grip.
-  if (l.tension > 0.965 && sim.weaver.mode !== "yankWind" && !glued) l.strainTime += dt;
+  if (l.tension > 0.965 && sim.weaver.mode !== "yankWindup" && !glued) l.strainTime += dt;
   else l.strainTime = Math.max(0, l.strainTime - dt * 1.5);
   if (l.strainTime <= LINE.GRIP_TIME || sim.act !== "fight") return false;
   sim.stats.slips++;

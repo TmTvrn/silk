@@ -8,5 +8,5 @@ dist/
 # Generated at build time by scripts/create_source_context.js
 public/silk_source_code.txt
 
-# Gauntlet capture output (regenerated every run; curated copies live in docs/gauntlet/)
+# What npm run qa:capture photographs
 qa-captures/

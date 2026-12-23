@@ -57,7 +57,7 @@ import type { WeaverMind } from "./weaver/weaver.ts";
 import { createMind, createWeaver, stepWeaver } from "./weaver/weaver.ts";
 
 const WINDUPS: Partial<Record<Weaver["mode"], Attack>> = {
-  spitWind: "spit", dropWind: "drop", yankWind: "yank", weaveWind: "weave"
+  spitWindup: "spit", dropWindup: "drop", yankWindup: "yank", weaveWindup: "weave"
 };
 
 export class Sim {

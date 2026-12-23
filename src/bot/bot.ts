@@ -23,9 +23,9 @@ interface Seen {
   lantern: { x: number; y: number; armour: Dir; shyTime: number } | null;
 }
 
-const isDrop = (mode: WeaverMode): boolean => mode === "dropWind" || mode === "drop";
+const isDrop = (mode: WeaverMode): boolean => mode === "dropWindup" || mode === "drop";
 /** She is busy with something that cannot hurt whoever is stuck to a wall. */
-const CALM: readonly WeaverMode[] = ["prowl", "spit", "stagger", "yankWind"];
+const CALM: readonly WeaverMode[] = ["prowl", "spit", "stagger", "yankWindup"];
 
 export class Bot {
   private readonly mind: BotMind;
@@ -140,15 +140,15 @@ export class Bot {
     const { mind } = this;
     const { side } = l;
     const taut = l.tension >= LINE.TAUT;
-    if (!l.lanternId && thornAbove(side) < 3.4 && mode !== "yankWind") return taut && !isDrop(mode) ? 0 : mind.go(-side);
+    if (!l.lanternId && thornAbove(side) < 3.4 && mode !== "yankWindup") return taut && !isDrop(mode) ? 0 : mind.go(-side);
     switch (mode) {
-      case "yankWind":
+      case "yankWindup":
         return side;
-      case "dropWind":
+      case "dropWindup":
       case "drop":
         return Math.abs(l.x - seen.aimX) < DROP.HALF_WIDTH + 0.4 ? mind.go(-side) : side;
-      case "weaveWind":
-      case "spitWind":
+      case "weaveWindup":
+      case "spitWindup":
         if (taut) return 0;
         return seen.frac > 0.55 ? mind.go(-side) : side;
       case "dropped":
@@ -172,7 +172,7 @@ export class Bot {
     if (thornAbove(mind.want) < 6 && thornAbove(-mind.want as Dir) > 6) mind.go(-mind.want);
     // A lantern within reach, soft side facing: worth the detour.
     const lamp = seen.lantern;
-    const free = !this.misread && !isDrop(mode) && mode !== "yankWind";
+    const free = !this.misread && !isDrop(mode) && mode !== "yankWindup";
     if (lamp && lamp.shyTime <= 0 && free && Math.abs(lamp.y - l.y) < LANTERN.RADIUS + (l.hp < 4 ? 4 : 2)) {
       const to = lamp.x > l.x ? 1 : -1;
       if (lamp.armour !== -to) mind.go(to);

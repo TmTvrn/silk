@@ -62,7 +62,7 @@ export class Thread {
     this.snapped = Math.max(0, this.snapped - dt * 0.5);
 
     this.gold += ((l.state === "cling" ? clamp01((l.tension - 0.2) / 0.66) : 0) - this.gold) * damp(12, dt);
-    if (w.mode === "yankWind") this.red = clamp01((w.modeTime / w.modeLength) * 1.04);
+    if (w.mode === "yankWindup") this.red = clamp01((w.modeTime / w.modeLength) * 1.04);
     else if (w.mode === "yank") this.red = 1;
     else if (w.mode === "reel" && l.slime > 0) this.red = 0.25 + 0.75 * clamp01(1 - distance(sim.mouth.x - l.x, sim.mouth.y - l.y) / LINE.HANG);
     else this.red *= Math.exp(-9 * dt);
@@ -103,7 +103,7 @@ export class Thread {
     const width = 0.036 + 0.014 * tense + 0.03 * beyond;
     const { red, path } = this;
     // Her intent runs down it before she hauls, and is all along it once she does.
-    const coming = mode === "yankWind";
+    const coming = mode === "yankWindup";
     const anger = coming || mode === "yank" ? 1 : mode === "reel" ? 0.35 + 0.65 * red : red;
     for (let i = 0; i < ROPE - 1; i++) {
       const [x0, y0, x1, y1] = [path[i * 2], path[i * 2 + 1], path[i * 2 + 2], path[i * 2 + 3]] as [number, number, number, number];

@@ -87,7 +87,7 @@ test("holding the wall fills the line; a tighter line hits harder", () => {
 
 test("spit is answered by letting go first", () => {
   const f = only(0, "spit");
-  f.until(1, (s) => s.weaver.mode === "spitWind" && s.weaver.modeTime > 0.3 && s.larva.tension >= LINE.TAUT);
+  f.until(1, (s) => s.weaver.mode === "spitWindup" && s.weaver.modeTime > 0.3 && s.larva.tension >= LINE.TAUT);
   f.hold(0, () => f.all("hit").length > 0);
   assert.equal(f.all("hit")[0]?.counter, true);
   assert.equal(f.sim.weaver.mode, "stagger");
@@ -96,7 +96,7 @@ test("spit is answered by letting go first", () => {
 
 test("a drop punishes staying and spares leaving", () => {
   const stay = only(1, "drop");
-  stay.until(1, (s) => s.weaver.mode === "dropWind" && s.larva.state === "cling");
+  stay.until(1, (s) => s.weaver.mode === "dropWindup" && s.larva.state === "cling");
   stay.hold(1, (s) => {
     s.larva.strainTime = 0; // not a test of grip
     return stay.all("land").length > 0;
@@ -105,7 +105,7 @@ test("a drop punishes staying and spares leaving", () => {
   assert.ok(stay.sim.larva.y < -12, "even right at the bottom of the wall");
 
   const go = only(1, "drop");
-  go.until(1, (s) => s.weaver.mode === "dropWind" && s.larva.state === "cling" && s.weaver.modeTime > 0.25);
+  go.until(1, (s) => s.weaver.mode === "dropWindup" && s.larva.state === "cling" && s.weaver.modeTime > 0.25);
   go.hold(-1, () => go.all("land").length > 0);
   assert.equal(go.all("hurt").length, 0);
   assert.equal(go.sim.exposed, true, "and leaves her open at the bottom");
@@ -113,7 +113,7 @@ test("a drop punishes staying and spares leaving", () => {
 
 test("flinging into bared claws hurts you, not her", () => {
   const f = only(1, "drop");
-  f.until(1, (s) => s.weaver.mode === "dropWind" && s.weaver.modeTime > 0.3 && s.larva.tension > 0.3);
+  f.until(1, (s) => s.weaver.mode === "dropWindup" && s.weaver.modeTime > 0.3 && s.larva.tension > 0.3);
   f.hold(0, () => f.all("hurt").length > 0);
   assert.equal(f.all("hurt")[0]?.by, "claws");
 });
@@ -121,7 +121,7 @@ test("flinging into bared claws hurts you, not her", () => {
 test("a yank is answered by holding on", () => {
   const yank = (): Fight => {
     const f = only(2, "yank");
-    f.until(1, (s) => s.weaver.mode === "yankWind" && s.larva.state === "cling" && s.weaver.modeTime > 0.2);
+    f.until(1, (s) => s.weaver.mode === "yankWindup" && s.larva.state === "cling" && s.weaver.modeTime > 0.2);
     return f;
   };
   const held = yank();
@@ -288,7 +288,7 @@ test("her web leaves a way through, and a hard fling tears it at a price", () =>
   assert.ok(Math.abs(open - WEB.GAP) < 0.01);
 
   const caught = only(6, "weave");
-  caught.until(1, (s) => s.weaver.mode === "weaveWind" && s.weaver.modeTime > 0.4 && s.larva.tension >= LINE.TAUT);
+  caught.until(1, (s) => s.weaver.mode === "weaveWindup" && s.weaver.modeTime > 0.4 && s.larva.tension >= LINE.TAUT);
   caught.hold(0, () => caught.all("hit").length > 0);
   assert.equal(caught.all("hit")[0]?.counter, true, "she is open while she strings it");
 
@@ -309,7 +309,7 @@ test("nothing of hers takes the gap in her web away from you", () => {
       for (let i = 0; i < 120 * 50 && sim.floor === floor && sim.act === "fight"; i++) {
         sim.step(bot.decide(sim));
         const near = sim.barriers.some((n) => n.y > sim.larva.y);
-        for (const e of sim.drain()) if (near && e.type === "wind") assert.equal(e.attack, "spit", `floor ${floor}, seed ${seed}`);
+        for (const e of sim.drain()) if (near && e.type === "windup") assert.equal(e.attack, "spit", `floor ${floor}, seed ${seed}`);
       }
     }
   }
@@ -333,7 +333,7 @@ test("she never says hold on when a thorn says leave", () => {
       for (let i = 0; i < 120 * 60 && sim.floor === floor && sim.act === "fight"; i++) {
         sim.step(bot.decide(sim));
         const l = sim.larva;
-        const yanked = sim.drain().some((e) => e.type === "wind" && e.attack === "yank");
+        const yanked = sim.drain().some((e) => e.type === "windup" && e.attack === "yank");
         if (!yanked || l.state !== "cling" || l.lanternId) continue;
         const near = sim.thorns.filter((n) => n.side === l.side && n.y > l.y - 1.5 && n.y < l.y + 8);
         assert.equal(near.length, 0, `floor ${floor}, seed ${seed} at ${sim.time.toFixed(1)}s`);

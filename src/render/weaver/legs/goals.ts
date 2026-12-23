@@ -59,7 +59,7 @@ function haulIn({ side, pair, sim, grip: m, t }: Reach, speed: number): Goal | n
 const GOALS: { readonly [M in WeaverMode]?: (r: Reach) => Goal | null } = {
   sleep: (r) => free(r, 0.3 + r.pair * 0.12, -2.9 + r.pair * 0.5, 9),
 
-  spitWind(r) {
+  spitWindup(r) {
     // Reared, arms wide round what she is about to say to you.
     const w = r.sim.weaver;
     const k = w.modeTime / w.modeLength;
@@ -67,7 +67,7 @@ const GOALS: { readonly [M in WeaverMode]?: (r: Reach) => Goal | null } = {
   },
   spit: (r) => (r.pair === 0 && r.sim.weaver.modeTime < 0.24 ? free(r, 6.6, 1.6, 26) : null),
 
-  dropWind(r) {
+  dropWindup(r) {
     if (r.arm) return free(r, 1.55, -5.4 + Math.sin(r.t * 31 + r.i) * 0.1, 15);
     // The last thing to let go is her hold on the line.
     if (r.pair === 3) return r.sim.weaver.aimLocked ? free(r, 3.1, 9.6, 16) : null;
@@ -82,7 +82,7 @@ const GOALS: { readonly [M in WeaverMode]?: (r: Reach) => Goal | null } = {
     return r.pair < 3 && k > 0.07 && k < 0.5 ? free(r, 2.6 + r.pair * 1.0, -6.4 + r.pair * 1.5 + Math.sin(r.t * 20 + r.i) * 0.2, 13) : null;
   },
 
-  yankWind: (r) => haulIn(r, 2.3),
+  yankWindup: (r) => haulIn(r, 2.3),
   reel: (r) => haulIn(r, 1.35),
 
   stagger(r) {
@@ -107,7 +107,7 @@ const GOALS: { readonly [M in WeaverMode]?: (r: Reach) => Goal | null } = {
     return { kind: "free", x, y, rate: u > 0.85 ? 6 : 9 };
   },
 
-  weaveWind({ pair, side, sim, tip, t }) {
+  weaveWindup({ pair, side, sim, tip, t }) {
     if (pair !== 3) return null;
     // Drawing it out of herself in long pulls, one leg and then the other.
     const v = (t * 2.6 + (side > 0 ? 0.5 : 0)) % 1;
@@ -127,6 +127,6 @@ export function clawOf(sim: Sim, temper: Temper, i: number): number {
   const { mode, legHp } = sim.weaver;
   const arm = isArm(legHp, i);
   if (temper.rake > 0) return arm ? 1 : 0;
-  if (mode === "dropWind" || mode === "drop") return arm ? temper.menace : 0;
+  if (mode === "dropWindup" || mode === "drop") return arm ? temper.menace : 0;
   return sim.clawing && (arm || pairOf(i) === 1) ? temper.menace : 0;
 }

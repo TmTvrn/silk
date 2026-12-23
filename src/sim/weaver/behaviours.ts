@@ -82,7 +82,7 @@ export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
     else windUp(sim, chooseAttack(sim));
   },
 
-  spitWind(sim, to, _dt, done) {
+  spitWindup(sim, to, _dt, done) {
     const { larva: l, weaver: w, mind } = sim;
     to.speed *= 0.35;
     if (w.modeTime < w.modeLength - SPIT.LOCK_TIME) leadTarget(sim);
@@ -122,7 +122,7 @@ export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
     goProwl(sim, 0.8);
   },
 
-  dropWind(sim, to, dt, done) {
+  dropWindup(sim, to, dt, done) {
     const { weaver: w } = sim;
     if (w.modeTime < w.modeLength - DROP.LOCK_TIME) {
       w.aimX = approach(w.aimX, clamp(sim.larva.x, -DROP.X_LIMIT, DROP.X_LIMIT), DROP.CHASE_SPEED * dt);
@@ -143,7 +143,7 @@ export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
     if (done) setWeaverMode(sim, "climbBack", DROP.RETURN_TIME);
   },
 
-  weaveWind(sim, to, _dt, done) {
+  weaveWindup(sim, to, _dt, done) {
     const { weaver: w, mind } = sim;
     // From one wall to the other, paying thread out behind her.
     to.x = mind.weaveFrom * WEAVER.X_LIMIT * Math.cos((Math.PI * w.modeTime) / w.modeLength);
@@ -158,7 +158,7 @@ export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
     if (done) goProwl(sim);
   },
 
-  yankWind(sim, to, _dt, done) {
+  yankWindup(sim, to, _dt, done) {
     const { larva: l, weaver: w } = sim;
     to.speed *= 0.3;
     to.y = WEAVER.HOME_Y + 0.9;

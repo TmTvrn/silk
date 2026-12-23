@@ -52,5 +52,5 @@ function flinchFrom(sim: Sim, counter: boolean): void {
   else if (w.mode === "stagger") goProwl(sim, 0.7);
   // A plain hit buys a breath, not a reset: she cannot be juggled.
   else if (w.mode === "prowl") w.modeLength = Math.max(w.modeLength, w.modeTime + 0.55);
-  else if (w.mode === "dropWind" || w.mode === "yankWind") goProwl(sim, 0.6);
+  else if (w.mode === "dropWindup" || w.mode === "yankWindup") goProwl(sim, 0.6);
 }

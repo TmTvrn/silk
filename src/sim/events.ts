@@ -38,7 +38,7 @@ export type SimEvent =
   | { type: "weave"; y: number; gap: number }
   /** You went through her web instead of round it. */
   | { type: "tear"; x: number; y: number }
-  | { type: "wind"; attack: Attack }
+  | { type: "windup"; attack: Attack }
   | { type: "spit"; x: number; y: number }
   | { type: "splat"; x: number; y: number }
   | { type: "slimed"; x: number; y: number; wall: boolean }

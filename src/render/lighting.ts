@@ -62,7 +62,7 @@ export class Lighting {
     this.drained += (low - this.drained) * damp(this.drained > low ? 2.6 : 3, dt);
 
     const falling = w.mode === "drop";
-    const winding = w.mode === "dropWind";
+    const winding = w.mode === "dropWindup";
     const want = winding ? 0.25 + 0.75 * Math.pow(w.modeTime / w.modeLength, 1.4) : falling ? 1 : 0;
     this.danger += (want - this.danger) * damp(want > this.danger ? 16 : 7, dt);
     if (winding || falling) this.dangerX += ((falling ? w.x : w.aimX) - this.dangerX) * damp(22, dt);

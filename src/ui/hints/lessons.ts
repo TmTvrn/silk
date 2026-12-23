@@ -54,7 +54,7 @@ export class Lessons {
   }
 
   private static readonly HANDLERS: EventHandlers<[me: Lessons, sim: Sim]> = {
-    wind(e, me) {
+    windup(e, me) {
       me.wound = e.attack;
       me.caught = false;
     },

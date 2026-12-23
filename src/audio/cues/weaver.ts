@@ -7,7 +7,7 @@ export const WEAVER_CUES: Cues = {
     s.clip("shriek", 0.55, { rate: 0.85, wet: 0.5, dur: 2.4 });
     s.tone("sine", 60, 30, 1.6, 0.7, { wet: 0.4 });
   },
-  wind(e, { s }, sim) {
+  windup(e, { s }, sim) {
     soundWindup(s, e.attack, sim.weaver.modeLength);
   },
   spit(_e, { s }) {

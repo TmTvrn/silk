@@ -146,7 +146,7 @@ export class WeaverRig {
   drawBehind(s: ShapeBatch, sim: Sim): void {
     const { posture, spool, line, t } = this;
     line.draw(s, sim.scroll);
-    if (sim.weaver.mode === "weaveWind") this.drawSpinning(s, sim);
+    if (sim.weaver.mode === "weaveWindup") this.drawSpinning(s, sim);
     // Nothing crosses in front of the spool: it is what is doing the lifting.
     for (const i of [3, 7, 2, 6, 1, 5]) this.drawLimb(s, sim, i);
     spool.draw(s, sim, posture, this.open, this.temper.gold, line.parted < 0, t);

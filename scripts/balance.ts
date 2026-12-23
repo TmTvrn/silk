@@ -13,7 +13,7 @@ const ONLY = process.argv[3];
 const LIMIT = 120 * 300;
 
 const mid = (xs: number[]): string =>
-  xs.length ? (xs.toSorted((a, b) => a - b)[Math.floor(0.5 * (xs.length - 1))] ?? 0).toFixed(0) : "-";
+  xs.length ? ([...xs].sort((a, b) => a - b)[Math.floor(0.5 * (xs.length - 1))] ?? 0).toFixed(0) : "-";
 
 for (const [name, skill] of Object.entries(BOT_SKILLS)) {
   if (ONLY && ONLY !== name) continue;

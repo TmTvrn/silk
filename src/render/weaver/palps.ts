@@ -53,7 +53,7 @@ export class Palps {
 /** `o` is which hand, `rest` where it would be with nothing to do, `d` how far away you are. */
 function holdFor(w: Weaver, o: -1 | 1, rest: number, d: number, t: number): Hold {
   switch (w.mode) {
-    case "yankWind":
+    case "yankWindup":
     case "yank":
       return [rest + o * Math.sin(t * 15) * 0.42, 0];
     case "reel":

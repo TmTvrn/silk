@@ -61,7 +61,7 @@ export function stepWeaver(sim: Sim, dt: number): void {
 function steer(sim: Sim, to: Steering, dt: number): void {
   const { weaver: w, mind } = sim;
   const { speed } = to;
-  const limit = w.mode === "dropWind" ? DROP.X_LIMIT : WEAVER.X_LIMIT;
+  const limit = w.mode === "dropWindup" ? DROP.X_LIMIT : WEAVER.X_LIMIT;
   const wantX = clamp((clamp(to.x, -limit, limit) - w.x) * 6, -speed, speed);
   const wantY = clamp((to.y - w.y) * 5, w.mode === "enter" ? -34 : -14, w.mode === "shift" || w.mode === "away" ? 24 : 14);
   const k = damp(9, dt);

@@ -112,7 +112,7 @@ export class Temper {
         return you * 0.8 + this.cock;
       case "weave":
         return -sim.mind.weaveFrom * 0.6;
-      case "weaveWind":
+      case "weaveWindup":
         return sim.mind.weaveFrom * 0.3 + Math.sin(t * 7) * 0.08;
       case "bitten":
         return Math.sin(t * 21) * 0.24;

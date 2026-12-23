@@ -36,20 +36,20 @@ export function windUp(sim: Sim, attack: Attack, again = false): void {
   const k = sim.patience * (again ? 0.74 : 1);
   mind.lastAttack = attack;
   if (!again) mind.chain = chainOf(sim, attack);
-  sim.emit({ type: "wind", attack });
+  sim.emit({ type: "windup", attack });
   switch (attack) {
     case "spit":
-      setWeaverMode(sim, "spitWind", plan.spitWindup * k);
+      setWeaverMode(sim, "spitWindup", plan.spitWindup * k);
       break;
     case "drop":
-      setWeaverMode(sim, "dropWind", plan.dropWindup * k);
+      setWeaverMode(sim, "dropWindup", plan.dropWindup * k);
       break;
     case "yank":
-      setWeaverMode(sim, "yankWind", plan.yankWindup * k);
+      setWeaverMode(sim, "yankWindup", plan.yankWindup * k);
       break;
     case "weave":
       mind.weaveFrom = weaver.x > 0 ? 1 : -1;
-      setWeaverMode(sim, "weaveWind", WEB.WINDUP * k);
+      setWeaverMode(sim, "weaveWindup", WEB.WINDUP * k);
   }
   weaver.aimX = attack === "drop" ? clamp(larva.x, -DROP.X_LIMIT, DROP.X_LIMIT) : larva.x;
   weaver.aimY = larva.y;

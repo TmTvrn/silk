@@ -34,18 +34,18 @@ function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
   // Punish only flings released after the tell was there to read.
   const fair = w.modeTime - l.stateTime > 0.16;
   // Bared claws: the one moment she must not be touched.
-  if ((w.mode === "dropWind" && fair) || w.mode === "drop") {
+  if ((w.mode === "dropWindup" && fair) || w.mode === "drop") {
     bounceOff(l, nx, ny, 0.6);
     hurt(sim, "claws");
     return;
   }
   // She already has the line: you only deliver yourself.
-  if (w.mode === "yankWind" && fair) {
+  if (w.mode === "yankWindup" && fair) {
     startHaul(sim);
     return;
   }
 
-  const counter = (w.mode === "spitWind" || w.mode === "weaveWind") && power >= LINE.TAUT;
+  const counter = (w.mode === "spitWindup" || w.mode === "weaveWindup") && power >= LINE.TAUT;
   const open = sim.exposed || counter;
   const damage = damageOf(sim, power, open);
   sim.emit({ type: "hit", x: w.x - nx * 1.4, y: w.y - ny * 1.4, dx: nx, dy: ny, power, damage, counter, open });

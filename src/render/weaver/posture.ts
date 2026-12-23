@@ -71,7 +71,7 @@ export class Posture {
       this.roll = w.tilt + this.sway * 0.22 + writhe;
       this.rollV = 0;
     }
-    const shake = w.aimLocked && w.mode === "dropWind" ? Math.sin(t * 70) * 0.045 : 0;
+    const shake = w.aimLocked && w.mode === "dropWindup" ? Math.sin(t * 70) * 0.045 : 0;
     this.moveTo(w.x + this.sway + shake, w.y + this.bob);
   }
 
