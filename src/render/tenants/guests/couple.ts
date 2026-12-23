@@ -16,7 +16,7 @@ export class Couple implements Tenant {
   private readonly beds: readonly [Bed, Bed];
   private turn: number;
 
-  constructor(id: number, x: number, y: number, kinds: readonly [Kind, Kind], size = 0.95) {
+  constructor(id: number, x: number, y: number, kinds: readonly [Kind, Kind], size = 1.2) {
     this.id = id;
     this.x = x;
     this.y = y;
@@ -33,7 +33,7 @@ export class Couple implements Tenant {
     this.beds.forEach((b, i) => {
       const a = this.turn + i * Math.PI;
       b.clock += w.dt;
-      b.x = this.x + Math.cos(a) * 0.52 + sway * 2;
+      b.x = this.x + Math.cos(a) * 0.62 + sway * 2;
       b.y = this.y - i * 0.08;
       b.angle = sway - Math.cos(a) * 0.09;
     });
@@ -49,7 +49,7 @@ export class Couple implements Tenant {
     if (Math.sin(this.turn) <= 0) drawWrapped(s, w, kinds[1], b);
     drawWrapped(s, w, kinds[0], a);
     if (Math.sin(this.turn) > 0) drawWrapped(s, w, kinds[1], b);
-    const y = this.y - 0.75;
-    for (let i = 0; i < 3; i++) s.line(Math.min(a.x, b.x) - 0.36, y - i * 0.24, Math.max(a.x, b.x) + 0.36, y - 0.1 - i * 0.24, 0.026, 0.026, w.silk, 0.7);
+    const y = this.y - 0.95;
+    for (let i = 0; i < 3; i++) s.line(Math.min(a.x, b.x) - 0.46, y - i * 0.3, Math.max(a.x, b.x) + 0.46, y - 0.12 - i * 0.3, 0.026, 0.026, w.silk, 0.7);
   }
 }

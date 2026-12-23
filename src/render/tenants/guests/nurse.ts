@@ -31,7 +31,7 @@ export class Nurse implements Crawl {
     this.homeY = y + size * (0.5 + vary(id, 33) * 0.7);
     this.x = this.homeX;
     this.y = this.homeY;
-    this.size = 0.36 + vary(id, 34) * 0.08;
+    this.size = 0.5 + vary(id, 34) * 0.1;
   }
 
   update(w: Watch, wanted: boolean, g: Guest): void {

@@ -20,8 +20,8 @@ export class Unwinding implements Tenant {
     this.id = id;
     this.kind = kind;
     this.side = side;
-    this.bed = { x, y, size: 1.05, angle: 0, effort: 0, clock: vary(id, 1) * 9, pushAt: 0, pushSide: 1, push: 0, full };
-    this.hand = { x: x + side * 3.5, y: y - 1.5, heading: side * 1.25, size: 0.4, walked: 0, tuck: 0.1, paws: 1, beat: 0 };
+    this.bed = { x, y, size: 1.3, angle: 0, effort: 0, clock: vary(id, 1) * 9, pushAt: 0, pushSide: 1, push: 0, full };
+    this.hand = { x: x + side * 3.5, y: y - 1.5, heading: side * 1.25, size: 0.52, walked: 0, tuck: 0.1, paws: 1, beat: 0 };
   }
 
   update(w: Watch): void {

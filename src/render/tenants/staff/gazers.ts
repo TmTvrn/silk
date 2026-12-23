@@ -15,7 +15,7 @@ export class Gazers implements Tenant {
     this.id = id;
     this.floor = y;
     this.row = Array.from({ length: many }, (_, i) => ({
-      x: x + (i - (many - 1) / 2) * 1.05 + (vary(id, i) - 0.5) * 0.3, y, heading: 0, size: 0.4 + vary(id, i + 9) * 0.12, walked: vary(id, i + 5), tuck: 0.2, paws: 0, beat: vary(id, i) * 6
+      x: x + (i - (many - 1) / 2) * 1.35 + (vary(id, i) - 0.5) * 0.3, y, heading: 0, size: 0.54 + vary(id, i + 9) * 0.14, walked: vary(id, i + 5), tuck: 0.2, paws: 0, beat: vary(id, i) * 6
     }));
   }
 

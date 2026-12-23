@@ -54,7 +54,7 @@ export class Guest implements Tenant, Bed {
     this.x = x;
     this.y = y;
     this.stay = stay;
-    this.size = stay.size ?? 0.85 + vary(id, 1) * 0.35;
+    this.size = stay.size ?? 1.15 + vary(id, 1) * 0.35;
     this.full = stay.full ?? 1;
     this.clock = vary(id, 2) * 20;
     this.next = 0.8 + vary(id, 3) * 2.4;
@@ -89,7 +89,7 @@ export class Guest implements Tenant, Bed {
     this.push += (shove - this.push) * damp(shove ? 7 : 3, w.dt);
 
     const still = stay.hangs ? Math.sin(w.time * 0.7 + id) * 0.035 * w.calm : 0;
-    const to = still + (stay.hangs ? 1 : 0.35) * this.effort * Math.sin(this.clock * 4.3) * 0.24 + w.jolt * 0.2 * (id % 2 ? 1 : -1);
+    const to = still + (stay.hangs ? 1 : 0.35) * this.effort * Math.sin(this.clock * 4.3) * 0.3 + w.jolt * 0.2 * (id % 2 ? 1 : -1);
     pull(this.swing, to, stay.hangs ? 22 : 60, stay.hangs ? 1.6 : 7, w.dt);
     this.angle = this.swing.at;
     this.arm?.update(w, this);

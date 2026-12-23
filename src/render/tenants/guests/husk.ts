@@ -17,7 +17,7 @@ export class Husk implements Tenant {
   private readonly size: number;
   private readonly swing: Spring = spring();
 
-  constructor(id: number, x: number, y: number, size = 0.8 + vary(id, 1) * 0.4) {
+  constructor(id: number, x: number, y: number, size = 1.05 + vary(id, 1) * 0.4) {
     this.id = id;
     this.x = x;
     this.y = y;

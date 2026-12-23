@@ -23,7 +23,7 @@ export class Traveller {
   y: number;
   /** Which way he faces, and how far round he has turned: -1 to 1. */
   dir: 1 | -1;
-  size = 1.36;
+  size = 1.8;
   /** Whether he has his case with him. */
   luggage = true;
   /** How far his hat is off; how far down he crouches; a finger to his lips; hand over hand up something. All 0 to 1. */

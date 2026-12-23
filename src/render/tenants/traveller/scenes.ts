@@ -56,7 +56,7 @@ function linen(): Tenant {
         s.line(sway(y, w) - 0.12, y - 0.1, sway(y, w) + 0.1, y + 0.12, 0.026, 0.026, w.dusk, 0.8);
       }
       const x = me.x + Math.sin(w.time * 1.9) * 0.16 * w.calm;
-      s.line(me.x, me.y + 0.5, x, me.y - 0.9, 0.024, 0.024, w.silk, 0.9);
+      s.line(me.x, me.y + 0.7, x, me.y - 0.9, 0.024, 0.024, w.silk, 0.9);
       drawCase(s, w, x, me.y - 0.85, me.size, (me.x - x) * 0.7);
     }
   });
@@ -68,7 +68,7 @@ function kitchens(shelf: number): Tenant {
   const y = shelf + 0.45;
   return new Scene({
     me,
-    cast: [new Errand(71, [[-AWAY - 1, y], [AWAY, y]], { size: 0.52, pace: 4.4, bold: true, after: 1.4 }, 4)],
+    cast: [new Errand(71, [[-AWAY - 1, y], [AWAY, y]], { size: 0.66, pace: 3.7, bold: true, after: 1.4 }, 4)],
     act: (t, w) => {
       // One look behind him, which he regrets.
       const looks = t > 2.7 && t < 3.5;
@@ -81,29 +81,30 @@ function kitchens(shelf: number): Tenant {
 
 /** And a little further up, on his way to the larder. They have brought his things. */
 function larder(shelf: number): Tenant {
-  const me = new Traveller(-AWAY, shelf + 0.95, 1);
+  const LIFTED = shelf + 1.3;
+  const me = new Traveller(-AWAY, LIFTED, 1);
   me.luggage = false;
   me.laid = 1.45;
   const y = shelf + 0.4;
   const pace = 1.5;
   return new Scene({
     me,
-    cast: [new Errand(72, [[-AWAY - 2, y], [AWAY + 2, y]], { size: 0.5, pace: 3.05, bold: true }, 4)],
+    cast: [new Errand(72, [[-AWAY - 2, y], [AWAY + 2, y]], { size: 0.6, pace: 2.55, bold: true }, 4)],
     act: (t, w) => {
       me.x = -AWAY + t * pace;
-      me.y = shelf + 0.95 + Math.sin(t * 6) * 0.03;
+      me.y = LIFTED + Math.sin(t * 6) * 0.03;
       me.back = Math.sin(t * 1.4) > 0.6 ? 1 : 0;
       me.hold({ hat: passing(w, me) ? 0.8 : 0 }, w.dt);
       return false;
     },
-    before: (s, w) => drawCase(s, w, me.x - 2.9, shelf + 1.35, me.size, Math.sin(w.time * 5) * 0.06)
+    before: (s, w) => drawCase(s, w, me.x - 3.7, shelf + 1.65, me.size, Math.sin(w.time * 5) * 0.06)
   });
 }
 
 /** Ballroom. Somebody has been kind enough to leave him his hat. */
 class PutToBed implements Tenant {
   private readonly shelf: number;
-  private readonly guest = new Guest(333, 4.9, 6.2, { kind: "beetle", how: "reaches", size: 1.2 });
+  private readonly guest = new Guest(333, 4.9, 6.2, { kind: "beetle", how: "reaches", size: 1.55 });
 
   constructor(shelf: number) {
     this.shelf = shelf;
@@ -116,8 +117,8 @@ class PutToBed implements Tenant {
     const { guest: g } = this;
     g.draw(s, w);
     const over = g.angle + g.effort * 0.5 * Math.sin(g.clock * 9);
-    drawHat(s, w, g.x - Math.sin(g.angle) * 0.2, g.y + 0.26, 1.36, Math.cos(over), Math.sin(over));
-    drawCase(s, w, 6.6, this.shelf + 0.6, 1.36, 0);
+    drawHat(s, w, g.x - Math.sin(g.angle) * 0.2, g.y + 0.32, 1.8, Math.cos(over), Math.sin(over));
+    drawCase(s, w, 6.6, this.shelf + 0.84, 1.8, 0);
   }
 }
 
@@ -164,8 +165,8 @@ function loom(shelf: number): Tenant {
   return new Scene({
     me: new Traveller(0.1, shelf, -1),
     cast: [
-      ...[-3.2, -1.3, 1.5, 3.3].map((x, i) => new Husk(660 + i, x, shelf + 3.1 + (i % 2) * 0.4, 1.05)),
-      new Errand(66, [[AWAY, y], [-AWAY, y]], { size: 0.5, pace: 4, after: 0.8 }, 2)
+      ...[-3.8, -1.6, 1.8, 4].map((x, i) => new Husk(660 + i, x, shelf + 3.7 + (i % 2) * 0.5, 1.35)),
+      new Errand(66, [[AWAY, y], [-AWAY, y]], { size: 0.62, pace: 3.3, after: 0.8 }, 2)
     ],
     act: (t, w, me) => {
       const safe = t > 6.4;
@@ -178,7 +179,7 @@ function loom(shelf: number): Tenant {
 
 /** Roof. He has all his things with him, and the sun is nearly up. After you. */
 function roof(shelf: number): Tenant {
-  const me = new Traveller(0.4, shelf + 0.32, 1);
+  const me = new Traveller(0.4, shelf + 0.44, 1);
   me.luggage = false;
   return new Scene({
     me,
@@ -188,7 +189,7 @@ function roof(shelf: number): Tenant {
       me.hold({ low: 1, hat: greets ? 1 : 0.12 }, w.dt);
       return false;
     },
-    behind: (s, w) => drawCase(s, w, me.x - 0.1, shelf + 0.6, 1.2, 0)
+    behind: (s, w) => drawCase(s, w, me.x - 0.1, shelf + 0.72, 1.6, 0)
   });
 }
 

@@ -17,10 +17,10 @@ export class Procession implements Tenant {
     const from = side * (NEAR_WALL + 1);
     for (let i = 0; i < many; i++) {
       const last = i === many - 1;
-      const size = 0.52 + vary(id, i) * 0.1 - (last ? 0.12 : 0);
+      const size = 0.6 + vary(id, i) * 0.1 - (last ? 0.16 : 0);
       const y = shelf + 0.45 + vary(id, i + 10) * 0.16;
       const route = new Route([[from, y], [side * 3, y + 0.08], [-side * 3, y - 0.05], [-from, y]]);
-      const habits = { size, pace: 2.9 + (last ? 0.9 : 0), after: i * 1.05 + (last ? 1 : 0), again: 9 };
+      const habits = { size, pace: 2.9 + (last ? 0.9 : 0), after: i * 1.2 + (last ? 1 : 0), again: 9 };
       this.line.push({ who: new Walker(id * 7 + i, route, habits, Math.max(0, start - i * 2)), what: last && many > 2 ? null : new Cargo(load) });
     }
   }

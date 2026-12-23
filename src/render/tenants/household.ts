@@ -36,7 +36,7 @@ const passes = (load: Load, many: number, id: number, shelf: number): Tenant => 
 
 const lobby: Household = (id, n, shelf) => {
   // One of them, put away in a corner, a long time ago.
-  if (n % 3 === 0) return [new Guest(id, -5.6, 8.4, { kind: "beetle", how: "sleeps", size: 0.9 })];
+  if (n % 3 === 0) return [new Guest(id, -5.6, 8.4, { kind: "beetle", how: "sleeps", size: 1.2 })];
   return n > 3 && n % 3 === 1 ? [passes("spoon", 2, id, shelf)] : [];
 };
 
@@ -51,7 +51,7 @@ const kitchens: Household = (id, n, shelf) => {
   if (n % 3 === 0) {
     const restless = Math.floor(vary(id, 5) * 4);
     return [-5.1, -1.7, 1.7, 5.1].map((x, i): Tenant => new Guest(id + i, x, 9.2 - vary(id, i) * 0.8, {
-      kind: KINDS[(i + n) % KINDS.length] as Kind, hangs: true, how: i === restless ? "fights" : "sleeps", size: 0.95 + vary(id, i + 7) * 0.3
+      kind: KINDS[(i + n) % KINDS.length] as Kind, hangs: true, how: i === restless ? "fights" : "sleeps", size: 1.15 + vary(id, i + 7) * 0.3
     }));
   }
   return n > 4 && n % 3 === 1 ? [passes("spoon", 3, id, shelf)] : [];
@@ -60,13 +60,13 @@ const kitchens: Household = (id, n, shelf) => {
 const ballroom: Household = (id, n, shelf) => {
   const pairs: readonly (readonly [Kind, Kind])[] = [["moth", "moth"], ["cricket", "moth"], ["beetle", "snail"], ["moth", "grub"]];
   if (n % 3 === 1) return [passes("wing", 4, id, shelf), new Couple(id, either(id, 6) * 4.6, 7.4, pick(pairs, id, 7))];
-  return n === 2 ? [] : [new Couple(id, -5, 7.8, pick(pairs, id, 8)), new Couple(id + 1, 4.8, 6.4, pick(pairs, id, 9), 0.85)];
+  return n === 2 ? [] : [new Couple(id, -5, 7.8, pick(pairs, id, 8)), new Couple(id + 1, 4.8, 6.4, pick(pairs, id, 9), 1.05)];
 };
 
 const garden: Household = (id, n, shelf) => {
   const side = either(id, 3);
   if (n % 3 === 2) return [passes("leaf", 4, id, shelf)];
-  return n === 3 ? [] : [new Guest(id, side * 5.2, 7.6, { kind: pick(KINDS, id, 4), how: "reaches", size: 0.95 }), passes("egg", 3, id, shelf)];
+  return n === 3 ? [] : [new Guest(id, side * 5.2, 7.6, { kind: pick(KINDS, id, 4), how: "reaches", size: 1.3 }), passes("egg", 3, id, shelf)];
 };
 
 const nursery: Household = (id, n, shelf) => {
@@ -95,8 +95,16 @@ const HOUSEHOLDS: readonly Household[] = [lobby, linen, kitchens, ballroom, gard
 function errands(id: number, holes: readonly Place[]): Tenant[] {
   const [a, b] = holes;
   if (!a || !b) return [];
-  const habits = { size: 0.42, pace: 3.4, from: true, into: true, after: vary(id, 11) * 3, again: 6 };
+  const habits = { size: 0.54, pace: 3, from: true, into: true, after: vary(id, 11) * 3, again: 6 };
   return [new Errand(id, [[a.x, a.y], [(a.x * 2 + b.x) / 3, a.y + 1.4], [b.x, (a.y + b.y) / 2], [b.x, b.y]], habits, 2)];
+}
+
+/** One of the grown ones, on its rounds. It comes in at the side, goes up the wall seeing that everybody is where they were put, and out. */
+function rounds(id: number): Tenant[] {
+  if (vary(id, 14) > 0.62) return [];
+  const o = either(id, 15);
+  const way = [[11.4, 1.6], [7.6, 2.6], [6.4, 5.2], [7.5, 7.4], [5.6, 9.6], [7.8, 11.4], [11.4, 12]] as const;
+  return [new Errand(id + 50, way.map(([x, y]) => [x * o, y] as const), { size: 0.82, pace: 1.9, after: vary(id, 16) * 2.5, again: 3 })];
 }
 
 /** Everyone on one storey, from the ledge up, counting from the landing. The doorway takes up the first and most of the second. */
@@ -111,6 +119,7 @@ export function householdOf(floor: number, storey: number): Tenant[] {
   if (storey === 1) return them;
   const shelf = SHELVES[floor] as number;
   const him = travellerOn(floor, storey, shelf);
+  if (floor < 7) them.push(...rounds(id));
   return [...them, ...errands(id, holes), ...(HOUSEHOLDS[floor] as Household)(id, storey, shelf), ...(him ? [him] : [])];
 }
 

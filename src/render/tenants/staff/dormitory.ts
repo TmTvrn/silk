@@ -21,7 +21,7 @@ export class Dormitory implements Tenant {
       const place = row === 0 ? i - (many * 0.6 - 1) / 2 : i - many * 0.6 - (many * 0.4 - 1) / 2;
       return {
         x: x + place * 0.62 + (vary(id, i) - 0.5) * 0.2, y: y + row * 0.42 + vary(id, i + 20) * 0.14,
-        heading: (vary(id, i + 40) - 0.5) * 3, size: 0.44 + vary(id, i + 60) * 0.1, walked: vary(id, i + 80), tuck: 1, paws: 0, beat: 0
+        heading: (vary(id, i + 40) - 0.5) * 3, size: 0.5 + vary(id, i + 60) * 0.12, walked: vary(id, i + 80), tuck: 1, paws: 0, beat: 0
       };
     });
     this.rest = this.heap.map((c) => c.size);
