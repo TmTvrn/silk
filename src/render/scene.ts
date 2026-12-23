@@ -25,6 +25,7 @@ import { drawBarriers } from "./props/barriers.ts";
 import { drawCocoon } from "./props/cocoon.ts";
 import { drawLift } from "./props/lift.ts";
 import { Residents } from "./props/residents.ts";
+import { Tenants } from "./tenants/tenants.ts";
 import { drawAim, drawBolts, drawSlimePatch } from "./props/slime.ts";
 import { WeaverRig } from "./weaver/weaverRig.ts";
 
@@ -45,6 +46,8 @@ export class Scene implements Cast {
   readonly fallingThorns = new FallingThorns();
   readonly freedMoths = new FreedMoths();
   readonly residents = new Residents();
+  /** Those on the other side of the wall. */
+  private readonly tenants: Tenants;
   /** How far the drawn shaft is behind the simulated one, between two steps of it. */
   lag = 0;
   private readonly finale = new FinaleView();
@@ -59,6 +62,7 @@ export class Scene implements Cast {
     this.compositor = new Compositor(gl);
     this.shapes = new ShapeBatch(gl);
     this.hotel = new Hotel(gl, this.compositor, this.shapes, quality);
+    this.tenants = new Tenants(gl, this.shapes);
   }
 
   resize(w: number, h: number): void {
@@ -73,7 +77,7 @@ export class Scene implements Cast {
     this.camera.reset();
     this.thread.reset();
     this.finale.reset();
-    for (const effect of [this.particles, this.trail, this.impact, this.fallingThorns, this.freedMoths, this.residents]) effect.clear();
+    for (const effect of [this.particles, this.trail, this.impact, this.fallingThorns, this.freedMoths, this.residents, this.tenants]) effect.clear();
     this.streaks.stop();
     this.hotel.reset(sim);
     this.lighting.reset(sim);
@@ -82,6 +86,7 @@ export class Scene implements Cast {
   on(event: SimEvent, sim: Sim): void {
     dispatch(REACTIONS, event, this, sim);
     this.residents.on(event);
+    this.tenants.on(event);
   }
 
   /** `dt` is time in the room; `simDt` is time in the fight, which stops for a blow. */
@@ -106,6 +111,7 @@ export class Scene implements Cast {
     this.finale.update(sim, dt);
     camera.update(sim, streaks.rush, dt);
     this.thread.update(sim, weaver.mouthHand, dt, simDt);
+    this.tenants.update(sim, this.hotel.stretches(sim), camera.view, camera.reduced, dt);
   }
 
   render(sim: Sim): void {
@@ -117,6 +123,7 @@ export class Scene implements Cast {
 
     compositor.begin({ view, mood, lights, danger: lighting.shadow(sim), time, still: camera.reduced });
     hotel.drawFar(sim, view);
+    this.tenants.draw(compositor);
     hotel.drawNear(sim, view);
     shapes.begin();
     this.drawShapes(shapes, sim, mood.moon);
