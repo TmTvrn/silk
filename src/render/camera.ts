@@ -86,8 +86,8 @@ export class Camera {
     const rest = portrait ? REST_Y : 0;
     const finale = sim.act === "finale" || sim.act === "won";
     const climb = sim.act === "fight" && sim.phase === "climb" && l.state !== "dead";
-    // Room to look further up, but only where there is height to spare.
-    const zoom = climb && !portrait ? 1.1 + (this.reduced ? 0 : 0.05 * rush) : 1;
+    // It steps back to look further up. An upright phone is so tall that it has already.
+    const zoom = climb ? 1.1 + (this.reduced ? 0 : 0.05 * rush) : 1;
     this.zoom.rate = zoom > this.zoom.at ? 3.4 : 2.1;
     this.zoom.to(zoom, dt);
     const half = Math.max(HALF_HEIGHT * this.zoom.at, HALF_WIDTH / aspect);
