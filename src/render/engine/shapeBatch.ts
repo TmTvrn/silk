@@ -13,6 +13,7 @@ import { SHAPE_FRAGMENT, SHAPE_VERTEX } from "./shaders/shapes.ts";
 
 const FLOATS = 16;
 const MAX = 6000;
+const NONE: Rgb = [0, 0, 0];
 const UNIFORMS = ["uView", "uPx", "uSky", "uAmb", "uTime", "uLight", "uLightC"] as const;
 
 export class ShapeBatch {
@@ -96,6 +97,18 @@ export class ShapeBatch {
   /** One wing of a moth. (xx, xy) runs from the root to the tip, (yx, yy) across it. */
   wing(x: number, y: number, xx: number, xy: number, yx: number, yy: number, hind: boolean, wet: number, flex: number, seed: number, c: Rgb, alpha: number): void {
     this.put(x, y, x + xx, y + xy, yx, yy, 7, c, alpha, hind ? 1 : 0, wet, flex, seed);
+  }
+  /** One link of her, black, from joint to joint. `low` is the light that catches its underside; `along` is how far down the limb it begins, for the hair. */
+  shell(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number, hair: number, along: number): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, Math.max(hair, 1e-3), along);
+  }
+  /** The same, with rounded ends: a plate of her rather than a limb. */
+  plate(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, -1e-3, 0);
+  }
+  /** What a long thin thing keeps the light off. `fade` is how much of it is left at the far end. */
+  cast(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, a: number, fade = 1): void {
+    this.put(ax, ay, bx, by, ra, rb, 9, NONE, a, fade, 0, 0, 0);
   }
   spool(ax: number, ay: number, bx: number, by: number, r: number, c: Rgb, spin: number, gold: number, wear: number, tension: number): void {
     this.put(ax, ay, bx, by, r, r, 5, c, 1, spin, gold, wear, tension);

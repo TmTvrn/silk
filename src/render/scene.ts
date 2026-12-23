@@ -117,6 +117,7 @@ export class Scene implements Cast {
     compositor.begin({ view, mood, lights, danger: lighting.shadow(sim), time });
     hotel.draw(sim, view, camera.reduced);
     shapes.begin();
+    this.weaver.light(mood);
     this.drawShapes(shapes, sim, mood.moon);
     shapes.flush(view, camera.pixel, mood.moon, mood.ambient, lights, time);
     hotel.drawForeground(sim);

@@ -1,13 +1,14 @@
 /**
- * What is on her mind, as far as it shows: how angry, how tired, what she is
- * looking at, whether she is talking, and what she does with herself when there
- * is nothing to do.
+ * What is on her mind, as far as it shows: how angry, how tired, how open to
+ * being hurt, whether she is talking, and what she does with herself when there
+ * is nothing to do. What she is looking at is in attention.ts.
  */
-import { clamp, damp } from "../../shared/math.ts";
+import { clamp01, damp } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { WeaverMode } from "../../sim/types.ts";
-import { sideOf, tiredness, turnBetween } from "./anatomy.ts";
-import type { Posture } from "./posture.ts";
+import { tiredness } from "./anatomy.ts";
+import type { Manner } from "./manners.ts";
+import { MANNERS, washes } from "./manners.ts";
 
 /** She looks at the leg you are taking from her, and then at you. */
 const NOTICES = 1.25;
@@ -20,24 +21,28 @@ export class Temper {
   dim = 0;
   /** How open she is to being hurt. */
   gold = 0;
-  blink = 0;
   /** Seconds of speech left: her jaws and palps move while it runs. */
   talk = 0;
-  /** Washing her face, 1 to 0. */
-  groom = 0;
+  /** What she is busy with, and how many seconds into it she is. */
+  manner: Manner | null = null;
+  mannerTime = 0;
   /** Raking you off her, 1 to 0. */
   rake = 0;
   private notice = 0;
   private noticed = 0;
-  private cock = 0;
-  private nextCock = 1;
+  private nextManner = 1;
+  private mannersShown = 0;
   private nextBlink = 2;
-  private nextGroom = 2.5;
+  private blinkTime = 9;
+  private blinkLength = 0.2;
   private hurts = 0;
 
   /** The leg she is looking at, if she is. */
   get staringAt(): number | null {
     return this.notice > LOOKS_AT_YOU ? this.noticed : null;
+  }
+  get startled(): boolean {
+    return this.notice > 0;
   }
   noticeLeg(i: number): void {
     this.notice = NOTICES;
@@ -50,9 +55,11 @@ export class Temper {
     this.hurts = sim.stats.hurts;
     if (now === "drop") this.talk = 0;
     if (now === "perch") {
-      this.nextGroom = 2.2;
-      this.nextCock = 0.6;
-    }
+      this.nextManner = 1.1;
+      this.mannersShown = 0;
+    } else this.manner = null;
+    // A slow one when she arrives, and as she catches herself.
+    if (now === "perch" || now === "dropped" || now === "hang") this.shut(0.6);
   }
 
   update(sim: Sim, dt: number): void {
@@ -63,66 +70,51 @@ export class Temper {
     const glare = this.notice > 0 && this.notice < LOOKS_AT_YOU ? 0.75 : 0;
     const menace = angry ? 1 : Math.max(glare, mode === "wake" ? 0.7 : mode === "bitten" ? 0.35 : 0);
     this.menace += (menace - this.menace) * damp(menace > this.menace ? (sim.clawing ? 22 : 13) : 5, dt);
-    const dim = mode === "stagger" ? 0.75 : mode === "hang" || mode === "slip" ? 0.3 : 0;
+    const dim = mode === "stagger" ? 0.75 : mode === "dropped" ? 0.3 : mode === "hang" || mode === "slip" ? 0.3 : 0;
     this.dim += (dim - this.dim) * damp(6, dt);
     const gold = sim.exposed ? 1 : wind === "spit" ? 0.55 * (w.modeTime / w.modeLength) : wind === "weave" ? 0.8 : 0;
     this.gold += (gold - this.gold) * damp(8, dt);
     this.talk = Math.max(0, this.talk - dt);
     this.notice = Math.max(0, this.notice - dt);
     this.rake = Math.max(0, this.rake - dt * 3.6);
-    this.fidget(mode === "perch", tiredness(sim), dt);
+    this.keepBusy(sim, dt);
+    this.blink(tiredness(sim), mode === "perch", dt);
   }
 
-  private fidget(idle: boolean, tired: number, dt: number): void {
+  private keepBusy(sim: Sim, dt: number): void {
+    if (sim.weaver.mode !== "perch") return;
+    if (this.manner) {
+      this.mannerTime += dt;
+      if (this.mannerTime < this.manner.length) return;
+      this.manner = null;
+      this.nextManner = 2.6 + Math.random() * 3;
+      return;
+    }
+    this.nextManner -= dt;
+    if (this.nextManner > 0) return;
+    // The business of the floor first; after that she washes her face in between, if she has anything to do it with.
+    const washer = (sim.weaver.legHp[0] as number) > 0 || (sim.weaver.legHp[4] as number) > 0;
+    this.manner = washer && this.mannersShown % 2 === 1 ? washes : MANNERS[sim.floor] ?? null;
+    this.mannersShown++;
+    this.mannerTime = 0;
+  }
+
+  private shut(length: number): void {
+    this.blinkTime = 0;
+    this.blinkLength = length;
+  }
+  private blink(tired: number, idle: boolean, dt: number): void {
+    this.blinkTime += dt;
     this.nextBlink -= dt;
-    if (this.nextBlink < 0) {
-      this.nextBlink = 1.6 + Math.random() * 4;
-      this.blink = 1;
-    }
-    this.blink = Math.max(0, this.blink - dt * (7 - 4.5 * tired));
-
-    this.nextGroom -= dt;
-    if (idle && this.nextGroom < 0) {
-      this.groom = 1;
-      this.nextGroom = 5 + Math.random() * 3;
-    }
-    this.groom = idle ? Math.max(0, this.groom - dt / 2.1) : 0;
-    // Head on one side, then the other: she has all night.
-    this.nextCock -= dt;
-    if (this.nextCock < 0) {
-      this.nextCock = 1.2 + Math.random() * 2.2;
-      this.cock = (this.cock > 0 ? -1 : 1) * (0.14 + Math.random() * 0.24);
-    }
+    if (this.nextBlink > 0) return;
+    this.nextBlink = 1.8 + Math.random() * 4.4;
+    // Now and then a long one, when there is nothing to be afraid of.
+    this.shut(idle && Math.random() < 0.4 ? 0.75 : 0.17 + 0.2 * tired);
   }
-
-  /** Turns her head to what she is attending to. */
-  turnHead(posture: Posture, sim: Sim, t: number, dt: number): void {
-    const { mode } = sim.weaver;
-    const quick = this.notice > 0 || mode === "bitten" ? 15 : mode === "perch" ? 5 : 8;
-    posture.head += (this.look(posture, sim, t) - posture.head) * damp(quick, dt);
-  }
-
-  private look(posture: Posture, sim: Sim, t: number): number {
-    const { weaver: w, larva: l } = sim;
-    if (w.mode === "sleep") return 0;
-    if (this.staringAt !== null) return sideOf(this.staringAt) * 0.75;
-    const you = clamp(turnBetween(posture.roll, Math.atan2(l.x - w.x, w.y - l.y)) * 0.5, -0.4, 0.4);
-    switch (w.mode) {
-      case "perch":
-        return you * 0.8 + this.cock;
-      case "weave":
-        return -sim.mind.weaveFrom * 0.6;
-      case "weaveWindup":
-        return sim.mind.weaveFrom * 0.3 + Math.sin(t * 7) * 0.08;
-      case "bitten":
-        return Math.sin(t * 21) * 0.24;
-      case "stagger":
-        return Math.sin(t * 5) * 0.3;
-      case "kept":
-        return this.cock * 0.6;
-      default:
-        return you;
-    }
+  /** How far shut one of her eyes is: they do not all go at once. `late` is how far down the row it is. */
+  lid(late: number): number {
+    const u = clamp01((this.blinkTime - late * 0.05) / this.blinkLength);
+    return Math.sin(u * Math.PI) ** 0.6;
   }
 
   /** How far her jaws are open on a word. */

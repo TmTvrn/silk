@@ -1,4 +1,4 @@
-/** Every living or moving thing: one signed-distance shape to a quad, eight kinds of it, shaded as if round. */
+/** Every living or moving thing: one signed-distance shape to a quad, a dozen kinds of it, shaded as if round. */
 export const SHAPE_VERTEX = `
 layout(location=0) in vec2 corner;
 layout(location=1) in vec4 seg;
@@ -14,8 +14,9 @@ void main(){
   vec2 u = l > 1e-4 ? d / l : vec2(1.0, 0.0);
   float pad = max(dim.x, dim.y) * (dim.w > 0.5 && dim.w < 1.5 ? 2.6 : 1.0) + 0.12;
   if (dim.w > 2.5 && dim.w < 3.5) pad = dim.x + dim.y * 3.0 + 0.1;
+  if (dim.w > 7.5 && dim.w < 8.5) pad += abs(par.z); // room for the hair
   vec2 c = mix(a, b, corner.x * 0.5 + 0.5) + u * corner.x * pad + vec2(-u.y, u.x) * corner.y * pad;
-  if (dim.w > 6.5) // a wing: root, one axis to seg.zw, the other in dim.xy
+  if (dim.w > 6.5 && dim.w < 7.5) // a wing: root, one axis to seg.zw, the other in dim.xy
     c = a + d * (corner.x * 0.65 + 0.5) + dim.xy * corner.y * 1.15;
   vP = c; vSeg = seg; vDim = dim; vTint = tint; vPar = par;
   gl_Position = vec4((c - uView.xy) / uView.zw, 0.0, 1.0);
@@ -121,6 +122,40 @@ float wing(vec2 q, float hind, float wet, float seed, float px, vec3 tint, out v
   return clamp(edge / px + 0.5, 0.0, 1.0);
 }
 
+// Her shell: black lacquer, with a thin cold light along the edge the moon finds and a thin
+// low one along the edge it does not, so that she never quite goes into the wall behind her.
+vec4 shell(vec2 p, vec2 a, vec2 ba, vec2 q, float r, float d, vec3 low, vec4 par){
+  float l = max(sqrt(dot(ba, ba)), 1e-3);
+  vec2 t = ba / l, no = vec2(-t.y, t.x);
+  float s = dot(p - a, t), v = dot(p - a, no);
+  bool link = par.z > 0.0;
+  vec2 nn = link ? no * clamp(v / max(r, 1e-4), -1.0, 1.0) : q / max(r, 1e-4);
+  float in1 = length(nn);
+  nn *= min(1.0, 0.995 / max(in1, 1e-4));
+  vec3 n = vec3(nn, sqrt(max(0.0, 1.0 - dot(nn, nn))));
+  float cov = clamp((r - d) / uPx + 0.5, 0.0, 1.0);
+  float band = min(max(0.045, 1.6 * uPx), r * 0.42);
+  float edge = smoothstep(band * 1.7, 0.0, r * (1.0 - in1)) * smoothstep(0.02, 0.13, r);
+  float up = dot(nn, vec2(-0.42, 0.91));
+  vec3 c = lit(vec3(0.022, 0.02, 0.03), n, p, par.x * 0.62, par.y);
+  c += uSky * edge * smoothstep(0.05, 0.85, up) * par.x * 0.42;
+  c += low * edge * smoothstep(0.05, 0.85, -up);
+  float al = cov;
+  float e = abs(v) - r;
+  if (link && cov < 1.0 && e < par.z && s > 0.0 && s < l) {
+    // Hair, lying toward the foot.
+    float k = (s + par.w - max(e, 0.0) * 0.9) / 0.12, id = floor(k);
+    float len = par.z * (0.3 + 0.7 * hash(vec2(id, v > 0.0 ? 3.0 : 7.0)));
+    float w = 0.017 * max(0.0, 1.0 - max(e, 0.0) / len);
+    float fine = max(w, uPx * 0.5);
+    float hair = clamp((fine - abs(fract(k) - 0.5) * 0.12) / uPx + 0.5, 0.0, 1.0) * min(1.0, w / (uPx * 0.5)) * 0.85;
+    vec3 hc = uSky * (0.03 + 0.12 * max(0.0, up)) + vec3(0.012);
+    c = mix(hc, c, cov);
+    al = max(cov, hair);
+  }
+  return vec4(c, al);
+}
+
 void main(){
   vec2 a = vSeg.xy, b = vSeg.zw, p = vP;
   vec2 ba = b - a; float bb = max(dot(ba, ba), 1e-6);
@@ -189,6 +224,16 @@ void main(){
     vec3 c = lit(alb, n, p, 0.0, 0.25 * vPar.y) + alb * uSky * 0.2;
     float al = cov * vTint.a;
     o = vec4(c * al, al);
+  } else if (type == 8) {
+    vec4 c = shell(p, a, ba, q, r, d, vTint.rgb, vPar);
+    float al = c.a * vTint.a;
+    if (al <= 0.0) discard;
+    o = vec4(c.rgb * al, al);
+  } else if (type == 9) { // the shadow of a long thing, softer where it is further from the wall
+    float x = min(1.0, d / max(r, 1e-4));
+    float f = 1.0 - x * x;
+    float al = f * f * vTint.a * mix(1.0, vPar.x, h);
+    o = vec4(vTint.rgb * al, al);
   } else { // the spool: a wound spindle of silk
     float len = sqrt(bb);
     vec2 ax = ba / len, no = vec2(-ax.y, ax.x);
