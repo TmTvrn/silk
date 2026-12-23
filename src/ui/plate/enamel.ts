@@ -30,7 +30,7 @@ export function paintEnamel(c: Brush, shape: PlateShape, inner: Path2D, scale: n
 
   corners(c, shape);
   mended(c, shape);
-  if (shape.wide) line(c, [shape.hole.x - 14, 23], [shape.hole.x - 14, h - 28], 0.9, blend(c, [0, 23], [0, h - 28], [[0, `${INLAY}60`], [1, `${INLAY}10`]]));
+  if (shape.lying) line(c, [shape.hole.x - 14, 23], [shape.hole.x - 14, h - 28], 0.9, blend(c, [0, 23], [0, h - 28], [[0, `${INLAY}60`], [1, `${INLAY}10`]]));
   else vine(c, w / 2, h - rim - 21);
   c.globalAlpha = 0.42;
   stroke(c, new Path2D(outline(shape, rim + 6.5)), 0.9, INLAY);
@@ -46,9 +46,9 @@ export function paintEnamel(c: Brush, shape: PlateShape, inner: Path2D, scale: n
 }
 
 /** Somebody has been busy in the corners. */
-function corners(c: Brush, { w, h, rim, shoulder, wide, hole }: PlateShape): void {
+function corners(c: Brush, { w, h, rim, shoulder, lying, hole }: PlateShape): void {
   const at = rim + 2;
-  if (wide) web(c, w - at, h - at, -1, -1, 74, 0.2);
+  if (lying) web(c, w - at, h - at, -1, -1, 74, 0.2);
   else {
     web(c, at, shoulder + at, 1, 1, hole.x + 34, 0.3);
     web(c, w - at, shoulder + at, -1, 1, 46, 0.2);
@@ -80,8 +80,8 @@ function web(c: Brush, x: number, y: number, dx: number, dy: number, size: numbe
 }
 
 /** It cracked once. She could not leave it like that. */
-function mended(c: Brush, { h, rim, wide }: PlateShape): void {
-  const y = wide ? h * 0.6 : h - rim - 74;
+function mended(c: Brush, { h, rim, lying }: PlateShape): void {
+  const y = lying ? h * 0.6 : h - rim - 74;
   const crack = ([[0, 0], [9, 5], [15, 2], [25, 11], [32, 12], [42, 23], [47, 24]] as const).map(([a, b]): Pt => [rim + a, y + b]);
   curve(c, crack.map(([a, b]) => [a, b + 1.2]), 1.4, 0.5, "#c3ced26e");
   curve(c, crack, 2.4, 0.6, "#000000");

@@ -4,7 +4,7 @@ import { paintEnamel } from "./enamel.ts";
 import type { PlateShape } from "./shape.ts";
 import { outline, screwsOf } from "./shape.ts";
 
-/** Paints the whole of it, once for each size it is seen at. `scale` is device pixels to a pixel. */
+/** Paints the whole of it, once for each size it is seen at. `scale` is device pixels to one of its own. */
 export function paintPlate(canvas: HTMLCanvasElement, shape: PlateShape, scale: number): void {
   canvas.width = Math.round(shape.w * scale);
   canvas.height = Math.round(shape.h * scale);

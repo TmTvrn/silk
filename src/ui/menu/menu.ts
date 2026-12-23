@@ -134,13 +134,13 @@ export class Menu {
     this.body = node("div", "page");
     PAGES[page](this.body, this);
     this.plate.turn(this.body, further);
-    [...this.body.querySelectorAll<HTMLElement>("button, a, .note, .caption, .drift")].forEach((n, i) => n.style.setProperty("--i", String(i)));
+    [...this.body.querySelectorAll<HTMLElement>("button, a, .note, .drift")].forEach((n, i) => n.style.setProperty("--i", String(i)));
 
     const mark = this.from.get(page);
     const items = this.items();
     const first = items.find((n) => mark !== undefined && n.dataset.id === mark) ?? items.find((n) => "first" in n.dataset) ?? items[0];
     first?.focus({ preventScroll: true });
-    if (first !== items[0]) first?.scrollIntoView({ block: "nearest" });
+    first?.scrollIntoView({ block: "nearest" });
   }
 
   /** What the dial shows while you are on this. From 0 to 1. */

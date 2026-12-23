@@ -1,46 +1,44 @@
 /* ── Who made it, and who got out ───────────────────────────────────── */
 #menu .drift { flex: 1 1 auto; min-height: 0; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
-#menu .page:has(.drift) { overflow: hidden; }
-#menu .roll { text-align: center; padding: 0 8px; font-size: 19px; line-height: 1.7; animation: drift var(--long, 30s) linear infinite; }
-@keyframes drift { from { transform: translateY(min(24vh, 200px)); } to { transform: translateY(-100%); } }
-#menu .roll .title { line-height: 0; margin-bottom: 26px; }
-#menu .word { width: 190px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#menu .roll { text-align: center; padding: 0 var(--s3); font-size: var(--t3); line-height: 1.7; text-wrap: balance; animation: drift var(--long, 30s) linear infinite; }
+@keyframes drift { from { transform: translateY(min(24vh, 12.5rem)); } to { transform: translateY(-100%); } }
+#menu .roll .title { line-height: 0; margin-bottom: var(--s6); }
+#menu .word { width: 12rem; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .word .stroke { stroke: var(--bone); stroke-width: 2.6; stroke-dasharray: 1; animation: write 1.9s 0.25s cubic-bezier(0.5, 0.1, 0.4, 1) backwards; }
 .word .gleam { stroke: #fff; stroke-width: 2.6; stroke-dasharray: 0.07 1.2; stroke-dashoffset: 0.08; animation: gleam 6s 2.4s linear infinite; }
 .word .dot { fill: var(--pale); filter: drop-shadow(0 0 5px #ffe9c4); animation: kindle-dot 0.5s 2s backwards; }
 @keyframes write { from { stroke-dashoffset: 1; } }
 @keyframes gleam { 0% { stroke-dashoffset: 0.08; } 45%, 100% { stroke-dashoffset: -1.1; } }
 @keyframes kindle-dot { from { opacity: 0; } }
-#menu .roll .head { margin: 2.2em 0 0.3em; color: #b9ae9c; font-size: 15px; letter-spacing: 0.16em; }
-#menu .roll .head::before { content: ""; display: block; width: 74px; height: 1px; margin: 0 auto 1.3em; background: linear-gradient(90deg, transparent, var(--brass), transparent); }
-#menu .roll .hers { font-size: 23px; }
-#menu .roll .them { position: relative; font: italic 400 22px/1.3 var(--hers); letter-spacing: 0; margin: 0 auto 1.05em; max-width: 14em; text-wrap: balance; }
+#menu .roll .head { margin: var(--s8) 0 var(--s2); color: var(--dim); font-size: var(--t2); letter-spacing: 0.16em; }
+#menu .roll .head::before { content: ""; display: block; width: 4.625rem; height: 1px; margin: 0 auto var(--s6); background: linear-gradient(90deg, transparent, var(--brass), transparent); }
+#menu .roll .them { position: relative; font: italic 400 var(--t4)/1.3 var(--hers); letter-spacing: 0; margin: 0 auto var(--s6); max-width: 14em; text-wrap: balance; }
 
-.moth { width: 20px; height: 16px; overflow: visible; }
+.moth { width: 1.25rem; height: 1rem; overflow: visible; }
 .moth path { fill: #eec894; stroke: none; }
 .moth .body { fill: none; stroke: #5b4128; stroke-width: 1; stroke-linecap: round; }
 .moth :is(.left, .right) { transform-origin: 10px 8px; animation: beat 0.34s ease-in-out infinite alternate; animation-delay: calc(var(--n, 0) * -73ms); }
 @keyframes beat { to { transform: scaleX(0.34); } }
-#menu .them .moth { display: block; margin: 0 auto 2px; transform: rotate(calc((var(--n) * 37 - 20) * 1deg)); transform: rotate(calc(mod(var(--n) * 37, 50) * 1deg - 25deg)); }
+#menu .them .moth { display: block; margin: 0 auto var(--s1); transform: rotate(calc((var(--n) * 37 - 20) * 1deg)); transform: rotate(calc(mod(var(--n) * 37, 50) * 1deg - 25deg)); }
 
-#menu .links { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
-#menu .links :is(a, button) { display: grid; place-items: center; min-width: min(88px, 24vw); padding: 3px 8px 0; font-size: clamp(16px, 4.7vw, 18px); white-space: nowrap; }
+#menu .links { flex: none; display: flex; justify-content: center; gap: var(--s3); margin-top: var(--s3); }
+#menu .links a { display: grid; place-items: center; padding: var(--s1) var(--s4) 0; font-size: var(--t3); white-space: nowrap; }
+
+#menu .lying .links { margin-bottom: var(--s3); }
 
 /* After an ending there is no plate, only the picture, and names going up under it. */
-#menu.over { padding: 0; background: linear-gradient(transparent 24%, #050609a6 42%, #050609d9 66%, #050609eb); transition-duration: 1.4s; }
-#menu.over .plate { animation: none; transform: none; width: 100%; height: 100%; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 34vh 16px var(--bottom); }
-#menu.over :is(.metal, .sheen, .dial, .cord, .crest) { display: none; }
-#menu.over .page { grid-area: 1 / 1; }
-#menu.over .long::after { display: none; }
+#menu.over { grid-template-rows: minmax(0, 1fr); padding: 0; background: linear-gradient(transparent 24%, #050609a6 42%, #050609d9 66%, #050609eb); transition-duration: 1.4s; }
+#menu.over .plate { animation: none; transform: none; width: 100%; height: 100%; grid-template: 34vh minmax(0, 1fr) / minmax(0, 1fr); padding: 0 var(--edge) calc(var(--bottom) + var(--s3)); }
+#menu.over :is(.metal, .sheen, .dial, .cord, .silk, .staff) { display: none; }
+/* The heading is still there for whoever is listening. */
+#menu.over .crest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#menu.over .page { grid-area: 2 / 1; display: flex; padding: 0; }
+#menu.over .page > .back { align-self: center; margin: 0; }
 #menu.over .roll { text-shadow: 0 0 14px #000, 0 1px 3px #000c; }
-#menu.over .links { margin-bottom: 6px; }
 /* Or beside it. */
 @media (min-aspect-ratio: 3/2) {
   #menu.over { place-items: stretch start; background: linear-gradient(90deg, #040508e0, #040508b8 28%, transparent 52%); }
-  #menu.over .plate { width: var(--wall, 32vw); padding: 0 10px max(8px, var(--bottom)) max(10px, var(--left)); }
-  #menu.over .roll { font-size: clamp(16px, 1.45vw, 24px); }
-  #menu.over .roll :is(.hers, .them) { font-size: clamp(18px, 1.75vw, 30px); }
-  #menu.over .word { width: clamp(150px, 15vw, 260px); }
+  #menu.over .plate { width: var(--wall, 32vw); grid-template-rows: 0 minmax(0, 1fr); padding: 0 var(--s3) calc(var(--bottom) + var(--s3)) calc(var(--left) + var(--s3)); }
 }
 /* The hand goes from the lobby to the roof while they do. */
 #menu[data-page="credits"] .needle { transition: transform var(--long, 40s) linear 0.4s; }

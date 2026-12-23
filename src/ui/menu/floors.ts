@@ -6,7 +6,7 @@ import { cocoon } from "../marks/creatures.ts";
 import { emblem } from "../marks/emblems.ts";
 import { clock, floorName } from "../text.ts";
 import type { Menu } from "./menu.ts";
-import { item, leave } from "./parts.ts";
+import { item, leave, list } from "./parts.ts";
 
 const TOP = FLOORS.length - 1;
 
@@ -15,10 +15,10 @@ export function floors(to: HTMLElement, menu: Menu): void {
   menu.plate.head("floors", `${data.freed.length} of ${SIBLINGS} checked out`, data.reached, data.reached);
   const board = node("div", "board");
   for (let f = TOP; f >= 0; f--) board.append(floorButton(menu, f));
-  to.append(board);
+  const all = list(board);
   const whole = wholeClimbs(data);
-  if (whole) to.append(node("p", "note", whole));
-  to.append(leave(menu));
+  if (whole) all.append(node("p", "note", whole));
+  to.append(all, leave(menu));
 }
 
 function floorButton(menu: Menu, f: number): HTMLElement {
@@ -39,7 +39,8 @@ function floorButton(menu: Menu, f: number): HTMLElement {
     return c;
   }));
   const time = data.floors[f] ?? 0;
-  b.append(guests, node("span", "time", time > 0 ? clock(time) : ""));
+  // The ones who sleep there are on every row, so it is they who keep the edge.
+  b.append(node("span", "time", time > 0 ? clock(time) : ""), guests);
   const label = `${name}, ${out.filter(Boolean).length} of ${COCOONS_PER_FLOOR} checked out${time > 0 ? `, best ${clock(time)}` : ""}`;
   b.setAttribute("aria-label", known ? label : "a floor you have not reached");
   if (f === data.reached) b.dataset.first = "";

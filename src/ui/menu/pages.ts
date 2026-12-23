@@ -6,7 +6,7 @@ import { clock, floorName } from "../text.ts";
 import { credits } from "./credits.ts";
 import { floors } from "./floors.ts";
 import type { Menu } from "./menu.ts";
-import { item, leave, level, toggle } from "./parts.ts";
+import { group, item, leave, level, list, toggle } from "./parts.ts";
 
 /** What is on each page of the menu. */
 export type Page = "main" | "floors" | "options" | "ways" | "erase" | "credits";
@@ -22,18 +22,16 @@ const main: Write = (to, menu) => {
   const { host } = menu;
   const playing = host.playing();
   const { floor, time } = host.climb();
-  menu.plate.head(floorName(floor), playing ? clock(time) : floor > 0 ? "where you left off" : "", floor, host.save.data.reached);
-  const mine = node("div", "mine");
-  mine.append(emblem(floor));
-  to.append(
-    mine,
-    item(menu, "resume", playing ? "go on" : "back", () => menu.back()),
+  menu.plate.head(floorName(floor), playing ? clock(time) : floor > 0 ? "where you left off" : "", floor, host.save.data.reached, emblem(floor));
+  const rooms = [
     item(menu, "floors", "floors", () => menu.go("floors")),
     item(menu, "options", "options", () => menu.go("options")),
     item(menu, "ways", "begin a new climb", () => menu.go("ways")),
     item(menu, "credits", "credits", () => menu.go("credits"))
-  );
-  if (playing) to.append(item(menu, "title", "leave it here", () => host.title()));
+  ];
+  // In a climb the first thing is to get back to it, and nothing is where the way back was: a second tap there must not end it.
+  if (playing) to.append(list(item(menu, "resume", "go on", () => menu.back()), ...rooms, item(menu, "title", "leave it here", () => host.title())));
+  else to.append(list(...rooms), leave(menu));
 };
 
 const options: Write = (to, menu) => {
@@ -51,32 +49,40 @@ const options: Write = (to, menu) => {
       o[k] = v;
       host.changed(k);
     });
-  to.append(
-    loud("music", "music"), loud("sound", "sound"), loud("voice", "her voice"),
-    either("shake", "screen shake"), either("flashes", "flashes"), either("hints", "hints")
-  );
-  if (host.ease() !== "bare") to.append(toggle(menu, "gentle", "gentle mode", () => host.ease() === "gentle", (v) => host.gentle(v), GENTLE));
+  const picture = group("picture", either("shake", "screen shake"), either("flashes", "flashes"));
+  const help = group("help", either("hints", "hints"));
+  if (host.ease() !== "bare") help.append(toggle(menu, "gentle", "gentle mode", () => host.ease() === "gentle", (v) => host.gentle(v), GENTLE));
   if (document.fullscreenEnabled) {
-    to.append(toggle(menu, "full", "fullscreen", () => document.fullscreenElement !== null, (v) => {
+    picture.append(toggle(menu, "full", "fullscreen", () => document.fullscreenElement !== null, (v) => {
       void (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => undefined);
     }));
   }
-  to.append(item(menu, "erase", "erase progress", () => menu.go("erase")), leave(menu));
+  to.append(
+    list(
+      group("sounds", loud("music", "music"), loud("sound", "sound"), loud("voice", "her voice")),
+      picture, help,
+      group("progress", item(menu, "erase", "erase progress", () => menu.go("erase")))
+    ),
+    leave(menu)
+  );
 };
 
 const erase: Write = (to, menu) => {
   menu.plate.head("erase progress", "", 0, -1);
+  const keep = leave(menu, "keep it");
+  keep.dataset.first = "";
   to.append(
-    node("p", "note ask", "This forgets every floor, every time and everyone you have freed. It cannot be undone."),
-    item(menu, "no", "keep it", () => menu.back()),
-    item(menu, "yes", "erase it", () => menu.host.erase())
+    list(
+      node("p", "note ask", "This forgets every floor, every time and everyone you have freed. It cannot be undone."),
+      item(menu, "yes", "erase it", () => menu.host.erase())
+    ),
+    keep
   );
 };
 
 const ways: Write = (to, menu) => {
   const { save, fresh } = menu.host;
   menu.plate.head("begin a new climb", "", 0, -1);
-  if (save.data.climb && save.data.climb.time > 0) to.append(node("p", "note ask", "This gives up the climb you are on. The floors you have reached stay open."));
   const way = (e: Difficulty, strands: 1 | 3 | 5, label: string, note: string): HTMLButtonElement => {
     const b = item(menu, e, label, () => fresh(e), note, "way");
     const hung = node("span", "hung");
@@ -89,7 +95,9 @@ const ways: Write = (to, menu) => {
   intended.dataset.first = "";
   const bare = way("bare", 1, "on one strand", save.finished ? "Nothing to spare." : "For those who have been to the top.");
   bare.disabled = !save.finished;
-  to.append(way("gentle", 5, "gently", GENTLE), intended, bare, leave(menu));
+  const each = list(way("gentle", 5, "gently", GENTLE), intended, bare);
+  if (save.data.climb && save.data.climb.time > 0) each.prepend(node("p", "note ask", "This gives up the climb you are on. The floors you have reached stay open."));
+  to.append(each, leave(menu));
 };
 
 export const PAGES: Readonly<Record<Page, Write>> = { main, floors, options, ways, erase, credits };
