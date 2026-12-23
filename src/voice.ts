@@ -29,7 +29,7 @@ export class Voice {
   onHush: () => void = () => undefined;
   private box: HTMLElement;
   private queue: Line[] = [];
-  private now: { el: HTMLElement; spans: HTMLElement[]; u: Utterance; t: number; stay: number; w: number; h: number } | null = null;
+  private now: { el: HTMLElement; spans: HTMLElement[]; u: Utterance; t: number; stay: number; w: number; h: number; side: number } | null = null;
   private gap = 0;
   private small: { el: HTMLElement; t: number; x: number; y: number; w: number; phase: number }[] = [];
   private seen: Spot | null = null;
@@ -79,7 +79,14 @@ export class Voice {
   free(text: string, at: Spot): void {
     const el = make(this.box, "freed");
     el.textContent = text;
-    this.small.push({ el, t: 0, x: at.x, y: at.y, w: el.offsetWidth, phase: at.x * 9 });
+    // They all rise at one pace, so lines that start apart stay apart.
+    const H = innerHeight;
+    let y = at.y;
+    for (const s of [...this.small].sort((a, b) => a.y - a.t * 0.055 - b.y + b.t * 0.055)) {
+      const up = s.y - s.t * 0.055;
+      if (Math.abs(up - y) * H < 30) y = up + 30 / H;
+    }
+    this.small.push({ el, t: 0, x: at.x, y, w: el.offsetWidth, phase: at.x * 9 });
   }
 
   private drop(): void {
@@ -91,8 +98,8 @@ export class Voice {
     this.gap = this.queue[0]?.wait ?? 0;
   }
 
-  /** `at` is where she is, `top` how much of the window's top is taken, and `word` where the gold word is, in pixels. */
-  frame(dt: number, at: Spot, top: number, word: number | null): void {
+  /** `beside` is her own height in the window, for when a line may stand next to her. `at` is where she is, `top` how much of the window's top is taken, and `word` where the gold word is, in pixels. */
+  frame(dt: number, at: Spot, top: number, word: number | null, beside: number | null): void {
     const W = innerWidth;
     const H = innerHeight;
     for (const s of this.small) {
@@ -121,8 +128,11 @@ export class Voice {
     });
     if (n.t > n.u.dur + n.stay) this.drop();
     // She moves faster than anyone can read, so the words follow at their own pace.
-    const x = clamp(at.x * W, n.w / 2 + 18, W - n.w / 2 - 18);
-    let y = clamp(at.y * H, top + n.h / 2, H - n.h / 2 - 24);
+    // Clear of her legs, on the side that had the room when she began; over her in a narrow window.
+    const next = beside !== null && W > H * 1.3;
+    if (!n.side) n.side = at.x < 0.5 ? 1 : -1;
+    const x = clamp(at.x * W + (next ? n.side * (n.w / 2 + H * 0.17) : 0), n.w / 2 + 18, W - n.w / 2 - 18);
+    let y = clamp((next ? beside : at.y) * H, top + n.h / 2, H - n.h / 2 - 24);
     // Whatever she is saying, what your hands need to know comes first.
     const room = n.h / 2 + 26;
     if (word !== null && Math.abs(y - word) < room) y = word - room < top + n.h / 2 ? word + room : word - room;
@@ -135,6 +145,8 @@ export class Voice {
 
   private start(text: string): void {
     const el = make(this.box, "hers");
+    // Narrow enough to stand between her and the edge of the window.
+    if (innerWidth > innerHeight * 1.3) el.style.maxWidth = `${Math.round(innerWidth / 2 - innerHeight * 0.24)}px`;
     // The whole line is there for a screen reader; only its look arrives by the word.
     const u = utter(text);
     const spans = u.words.map((w, i) => {
@@ -144,7 +156,7 @@ export class Voice {
       el.append(s);
       return s;
     });
-    this.now = { el, spans, u, t: 0, stay: 0.9 + text.length * 0.022, w: el.offsetWidth, h: el.offsetHeight };
+    this.now = { el, spans, u, t: 0, stay: 0.9 + text.length * 0.022, w: el.offsetWidth, h: el.offsetHeight, side: 0 };
     this.seen = null;
     this.onSpeak(u);
   }

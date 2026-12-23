@@ -490,10 +490,10 @@ function start(): void {
         : title && sim.scene !== "sleep" ? (input.touch ? "hold either side" : "hold  ←  or  →")
         : hints.want(sim, dt, input.touch);
       const word = ui.frame(sim, dt, want, { x: at.x * innerWidth, y: at.y * innerHeight, lean }, 1 - Math.min(0.72, holding * 0.075));
-      // Hers are beside her: over her when there is room, under her when she is at the top of the frame.
+      // Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame.
       const end = sim.scene === "finale" || sim.scene === "won";
       const high = w.y > 8.5 || (end && !sim.kept);
-      voice.frame(dt, scene.project(w.x, high ? w.y - 5.4 : w.y + 5.2), 62, word);
+      voice.frame(dt, scene.project(w.x, high ? w.y - 5.4 : w.y + 5.2), 62, word, end ? null : scene.project(w.x, w.y).y);
     });
     audio.frame(sim, title, menu.open && !title);
   };

@@ -381,6 +381,11 @@ export class Audio {
         this.hiss("highpass", 5200, 1300, 1, 0.24, 0.45, 0.004, 0, 0.4);
         this.pluck(1, 0.5, 5000, 0.6);
         break;
+      case "crush":
+        this.tone("sine", 96, 34, 0.35, 0.7, 0, 0.5);
+        this.clip("snap", 0.6, 0.6, 0.4);
+        for (let i = 0; i < 5; i++) this.hiss("bandpass", 900 + Math.random() * 1900, 600, 6, 0.05, 0.4, 0.002, i * 0.045, 0.4, Math.random() - 0.5);
+        break;
       case "lift":
         if (e.on) {
           this.ring("bell", 5, 0.5, 0, 1);

@@ -6,14 +6,17 @@
 import type { Skill } from "./save.ts";
 import { slideAt } from "./sim/sim.ts";
 import type { Sim } from "./sim/sim.ts";
-import { FLING, LINE, SLIME } from "./sim/tuning.ts";
+import { ARENA, DROP, FLING, LINE, SLIME } from "./sim/tuning.ts";
 import type { Attack, Hurt, SimEvent } from "./sim/types.ts";
 
 /** What to do about each attack: [on a wall, in the air]. */
-const ANSWER: Record<Attack, readonly [string, string]> = {
-  spit: ["let go", "keep moving"], drop: ["get clear", "get clear"], yank: ["hold on", "grab a wall"],
+const ANSWER: Record<Exclude<Attack, "drop">, readonly [string, string]> = {
+  spit: ["let go", "keep moving"], yank: ["hold on", "grab a wall"],
   weave: ["let go", "find the gap"]
 };
+
+/** Seconds before she lets herself fall that you are told which way to go. */
+const SOON = 0.9;
 
 export class Hints {
   on = true;
@@ -26,6 +29,10 @@ export class Hints {
   /** Seconds you have been doing nothing in particular. */
   private idle = 0;
   private wasClear = false;
+  /** This attack has already caught you, so its end is not a lesson learned. */
+  private caught = false;
+  /** The way out of this drop, once it has been said. */
+  private out = "";
   /** The last attack she began. */
   private wound: Attack = "spit";
 
@@ -41,6 +48,22 @@ export class Hints {
   /** Which way out: "leap" away from the wall you are on. */
   private leap(side: number): string {
     return side > 0 ? "←  leap" : "leap  →";
+  }
+
+  /** Which way is out from under her: the near side if there is room for you there. */
+  private clear(sim: Sim): string {
+    const w = sim.weaver;
+    // She follows you, so going early is no use; and once told, you are not told otherwise.
+    if (w.dur - w.t > SOON) {
+      this.out = "";
+      return "";
+    }
+    if (this.out) return this.out;
+    const aim = w.aimX;
+    const near = sim.larva.x >= aim ? 1 : -1;
+    const side = ARENA.W - near * aim > DROP.HALF_W + 1.2 ? near : -near;
+    this.out = side < 0 ? "←  get clear" : "get clear  →";
+    return this.out;
   }
 
   /** Whether letting go now would carry you into a beam. */
@@ -78,14 +101,18 @@ export class Hints {
     if (l.gum > 0) return touch ? "wriggle:  left, right" : "wriggle  ←  →";
     if (l.state === "bite") return this.left.bite > 0 && !this.learned.bite ? (sim.clawing ? "let go" : "keep holding") : "";
     const w = sim.winding;
-    if (w && this.left[w] > 0 && l.state !== "fling" && (sim.phase === "duel" || l.state === "cling")) return ANSWER[w][l.state === "cling" ? 0 : 1];
+    if (w && this.left[w] > 0 && l.state !== "fling" && (sim.phase === "duel" || l.state === "cling")) {
+      return w === "drop" ? this.clear(sim) : ANSWER[w][l.state === "cling" ? 0 : 1];
+    }
     if (l.state === "air") {
-      const slow = sim.floor === 0 ? (sim.phase === "duel" ? 1.6 : 1.1) : 5;
+      const slow = sim.floor === 0 ? (sim.phase === "duel" ? 1.6 : 1.1) : 2.5;
       if (this.idle > slow && sim.weaver.mode !== "shift" && sim.weaver.mode !== "wake") return either;
       if (l.instar >= 2 && !this.learned.zip && sim.phase === "climb" && this.idle > 0.35) return l.x > 0 ? "tap twice  →" : "←  tap twice";
       return "";
     }
     if (l.state !== "cling") return "";
+    // Not a moment to be told to let go.
+    if (w === "yank" || w === "drop") return "";
     const full = l.tension >= LINE.FULL;
     if (l.on) return this.left.lantern > 0 ? (full ? "let go" : "it sinks: hold on") : "";
     if (sim.car && this.left.lift > 0 && sim.car.y > l.y - 14 && l.tension >= LINE.TAUT && !Hints.blocked(sim)) return "let go";
@@ -115,7 +142,10 @@ export class Hints {
       this.onLearn();
     };
     switch (e.k) {
-      case "wind": this.wound = e.attack; break;
+      case "wind":
+        this.wound = e.attack;
+        this.caught = false;
+        break;
       case "splat": less("spit"); break;
       case "gummed":
         // Caught by one: it was not understood after all.
@@ -127,8 +157,12 @@ export class Hints {
         this.left[k] = Math.max(2, this.left[k]);
         break;
       }
-      case "land": less("drop"); break;
-      case "yank": less("yank"); break;
+      case "land":
+        if (!this.caught) less("drop");
+        break;
+      case "yank":
+        if (e.held) less("yank");
+        break;
       case "weave": less("weave"); break;
       case "hit":
         if (e.counter) less(this.wound);
@@ -164,6 +198,7 @@ export class Hints {
 
   private again(by: Hurt): void {
     const k = by === "yank" ? "yank" : by === "thorn" ? "thorn" : by === "spar" ? "beam" : by === "lift" ? "lift" : by === "drop" || by === "claws" ? "drop" : null;
-    if (k) this.left[k] = Math.max(1, this.left[k]);
+    this.caught = true;
+    if (k) this.left[k] = Math.max(2, this.left[k]);
   }
 }
