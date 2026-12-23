@@ -27,7 +27,7 @@ const layers = Object.entries(KNOWS).map(([layer, known]) => {
 });
 
 export default defineConfig([
-  globalIgnores(["dist", "qa-captures", ".claude"]),
+  globalIgnores(["dist", "qa-captures", ".claude", "kits/design-kit"]),
   {
     files: ["**/*.ts"],
     extends: [js.configs.recommended, tseslint.configs.strict],
