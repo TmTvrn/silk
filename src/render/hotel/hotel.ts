@@ -3,7 +3,7 @@
  * Two floors can be on screen at once, with a sill between.
  */
 import { runJob } from "../../shared/job.ts";
-import { damp, wrap } from "../../shared/math.ts";
+import { clamp01, damp, wrap } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Compositor, Layer } from "../engine/compositor.ts";
@@ -49,6 +49,9 @@ interface Doorway {
   /** Seconds that you have had to look in. */
   seen: number;
 }
+
+/** How much a doorway still matters, by where its sill is: all of it while you hang there, and less as it goes down behind you. */
+const company = (sill: number): number => 0.45 + 0.55 * clamp01((sill - SILL_Y + 13) / 11);
 
 export class Hotel {
   private readonly compositor: Compositor;
@@ -116,14 +119,14 @@ export class Hotel {
     const here = this.here as Doorway;
     const y = this.sill(here, sim) + LANDING.SILL + 5;
     if (here.open < 0.02 || y < -26 || y > 24) return null;
-    return { x: 0, y, radius: 6.5, strength: 1.5 * here.open * mood.lamps, colour: [mood.warm[0] * 1.05, mood.warm[1] * 1.45, mood.warm[2] * 2.2] };
+    return { x: 0, y, radius: 6.5, strength: 1.5 * here.open * mood.lamps * company(y - LANDING.SILL - 5), colour: [mood.warm[0] * 1.05, mood.warm[1] * 1.45, mood.warm[2] * 2.2] };
   }
 
   /** Everything behind whoever lives here: the back wall, what moves on it, and the landings. */
   drawFar(sim: Sim, view: Float32Array): void {
     const { below, compositor: c } = this;
     this.eachFloor(sim, view, DEPTH.back, ({ back }, scroll, y0, y1) =>
-      c.draw(back, { left: -14, scroll: wrap(scroll, back.height), bump: 3.2, fog: AIR.back, light: 0.95, lamps: 1, clip: [-FAR, FAR, y0, y1] }));
+      c.draw(back, { left: -14, scroll: wrap(scroll, back.height), bump: 3.2, fog: AIR.back, light: 0.95, lamps: 0.75, clip: [-FAR, FAR, y0, y1] }));
     this.drawWallLife(sim, view);
 
     if (below) this.drawLanding(below, sim, view);
@@ -135,7 +138,7 @@ export class Hotel {
     const { compositor: c } = this;
     const { still } = c.now;
     this.eachFloor(sim, view, DEPTH.rails, ({ rails }, scroll, y0, y1) =>
-      c.draw(rails, { left: -12, scroll: wrap(scroll, rails.height), bump: 3, fog: AIR.rails, light: 0.92, lamps: 0.5, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }));
+      c.draw(rails, { left: -12, scroll: wrap(scroll, rails.height), bump: 3, fog: AIR.rails, light: 0.8, lamps: 0.4, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }));
     this.drawHungLife(sim, view);
 
     // Very wide windows see into the next rooms along.
@@ -176,7 +179,7 @@ export class Hotel {
     const y = this.sill(at, sim);
     if (Math.abs(y - (view[1] as number)) > (view[3] as number) + LANDING.H) return;
     c.draw(this.paint.of(at.floor).landing, {
-      left: -LANDING.W / 2, scroll: -y, bump: 3.2, fog: AIR.landing, light: 0.95, lamps: 0.25 + 0.75 * open, clip: [-FAR, FAR, y, y + LANDING.H - 0.05]
+      left: -LANDING.W / 2, scroll: -y, bump: 3.2, fog: AIR.landing, light: 0.95, lamps: 0.25 + 0.75 * open * company(y), clip: [-FAR, FAR, y, y + LANDING.H - 0.05]
     });
     const slide = LANDING.HALF * 0.86 * open;
     const foot = y + LANDING.SILL;
