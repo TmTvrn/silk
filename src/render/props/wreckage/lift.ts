@@ -33,13 +33,15 @@ export class LiftLife {
   private readonly lean: Spring = spring();
   private readonly heave: Spring = spring();
   private readonly lamp: Spring = spring();
+  /** How far over the lever is. He does it in his sleep. */
+  private readonly lever: Spring = spring();
 
   constructor(now: Senses) {
     this.now = now;
   }
   clear(): void {
     this.climbed = this.clock = this.rattle = 0;
-    for (const p of [this.lean, this.heave, this.lamp]) p.at = p.v = 0;
+    for (const p of [this.lean, this.heave, this.lamp, this.lever]) p.at = p.v = 0;
   }
 
   update(n: Lift | null): void {
@@ -63,6 +65,8 @@ export class LiftLife {
     pull(this.lean, 0, 90, 5, dt);
     pull(this.heave, n.stallTime > 0 ? -0.16 : 0, 120, 7, dt);
     pull(this.lamp, 0, 9, 0.6, dt);
+    // It stops, the lever drops, and a moment before it goes on again he has put it back.
+    pull(this.lever, n.stallTime > 0.45 ? 0 : 1, 60, 8, dt);
     const breath = 0.5 + 0.5 * Math.sin(this.clock * (n.stallTime > 0 ? 7 : 1.9));
     this.heat += (0.55 + 0.45 * breath + 0.3 * Math.min(1, n.stallTime) - this.heat) * damp(8, dt);
   }
@@ -77,7 +81,7 @@ export class LiftLife {
     for (const d of [-1, 1]) s.glowLine(d * 9.3, y - 1, d * 9.3, y + 7, 1.3, 0.3, glow, 0.14 + 0.12 * heat);
     if (y < view.low - 1.6) return;
 
-    if (real) drawCage(s, y, glow, clamp(this.lamp.at, -0.5, 0.5), this.clock, view.low);
+    if (real) drawCage(s, y, glow, clamp(this.lamp.at, -0.5, 0.5), this.lever.at, this.clock, view.low);
     else drawShutters(s, y, glow, heat, this.clock, view.low);
     this.drawRacks(s, y);
     const lean = clamp(this.lean.at, -0.09, 0.09);

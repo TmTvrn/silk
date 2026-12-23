@@ -15,7 +15,7 @@ const sizeOf = (id: number): number => 0.9 + vary(id, 11) * 0.2;
 
 /** Filled in afresh for each. */
 const bearing: { -readonly [K in keyof Bearing]: Bearing[K] } = {
-  id: 0, clock: 0, splay: 0, hide: 0, reach: 0, pose: 0, tuck: 0, reel: 0, grip: 0, gazeX: 0, gazeY: 0, lids: 0, trail: 0, foot: 0, tap: 0, wind: 0
+  id: 0, clock: 0, splay: 0, hide: 0, reach: 0, beg: 0, pose: 0, tuck: 0, reel: 0, grip: 0, gazeX: 0, gazeY: 0, lids: 0, trail: 0, foot: 0, tap: 0, wind: 0
 };
 
 export class BroodLife {
@@ -68,11 +68,12 @@ function drawHung(s: ShapeBatch, b: Brood, m: BroodMind, view: View): void {
   const topsy = m.temper === "topsy";
   const size = sizeOf(b.id);
   const y = b.y + m.bob.at * 0.5 + m.climbed * 0.24;
-  const angle = m.swing.at + (topsy ? Math.PI : 0);
+  const angle = m.swing.at + (topsy ? Math.PI : m.asking * m.round * 2.6);
   // The thread comes off its tail, or goes through its fingers.
   const hold = topsy ? 0.94 : 0.8;
-  const tx = b.x - Math.sin(m.swing.at) * hold;
-  s.line(tx, y + Math.cos(m.swing.at) * hold, b.x + tx * 0.02, view.high + 2, 0.022, 0.018, BONE, 0.6);
+  const tail = topsy ? m.swing.at : angle;
+  const tx = b.x - Math.sin(tail) * hold;
+  s.line(tx, y + Math.cos(tail) * hold, b.x + tx * 0.02, view.high + 2, 0.022, 0.018, BONE, 0.6);
   if (topsy) s.line(tx, y + hold, b.x + Math.sin(m.clock) * 0.05, y - 0.72, 0.022, 0.016, BONE, 0.5);
 
   bearing.id = b.id;
@@ -80,6 +81,7 @@ function drawHung(s: ShapeBatch, b: Brood, m: BroodMind, view: View): void {
   bearing.splay = m.temper === "shy" ? m.fear * 0.35 : clamp01(m.fear * 1.15);
   bearing.hide = m.hide;
   bearing.reach = m.reach;
+  bearing.beg = m.arms;
   bearing.pose = m.pose;
   bearing.tuck = m.doze * 0.92;
   bearing.reel = m.temper === "spinner" ? (1 - clamp01(m.fear * 2)) * 0.95 : m.climbed > 0.04 ? 0.9 : 0;

@@ -1,6 +1,7 @@
 import { clamp, clamp01, damp, distance, ease, vary } from "../../../shared/math.ts";
 import { LANTERN } from "../../../sim/tuning.ts";
 import type { Lantern } from "../../../sim/types.ts";
+import { Act } from "../act.ts";
 import type { Senses } from "../senses.ts";
 import type { Spring } from "../spring.ts";
 import { pull, spring } from "../spring.ts";
@@ -38,6 +39,9 @@ export class LanternMind {
   gazeX = 0;
   gazeY = -0.3;
   blink = 0;
+  /** Its hands on its belly, 0 to 1: it has nearly gone out, and something will have to be done. */
+  pat = 0;
+  private readonly fading: Act;
   private held = false;
   private lastVy = 0;
   private nextBlink: number;
@@ -52,6 +56,7 @@ export class LanternMind {
     this.y = b.y;
     this.doze = b.roosting ? 1 : 0;
     this.yaw = spring(vary(b.id, 2) * 0.5);
+    this.fading = new Act(5, 1 + vary(b.id, 6) * 5, 8);
     this.nextBlink = 1 + vary(b.id, 3) * 3;
     this.nextGutter = 1 + vary(b.id, 4) * 4;
   }
@@ -62,6 +67,7 @@ export class LanternMind {
     if (dt <= 0) return;
     this.clock += dt;
     const near = now.youLost ? 0 : clamp01(1.3 - now.toYou(b.x, b.y) / 8);
+    this.fading.update(dt, !held && !b.roosting && near < 0.1 && this.shy === 0 && this.dread < 0.2);
     this.feel(b, now, held, near);
     this.fly(b, now, held, load);
     this.burn(now, load);
@@ -75,10 +81,11 @@ export class LanternMind {
     const { dt } = now;
     const to = (v: number, want: number, rate: number): number => v + (want - v) * damp(rate, dt);
     this.doze = to(this.doze, b.roosting && near < 0.5 ? 1 : 0, b.roosting ? 2.5 : 9);
-    this.dismay = to(this.dismay, held ? 1 : 0, held ? 16 : 3);
+    this.dismay = to(this.dismay, held ? 1 : this.fading.part(0.7, 2.1, 0.2) * 0.75, held ? 16 : 5);
+    this.pat = to(this.pat, this.fading.part(0.9, 2.2, 0.15), 16);
     // Its shyness lasts longer than the rules say it must, but only on its face.
     this.shy = b.shyTime > 0 ? 1 : Math.max(0, this.shy - dt / SULKS);
-    this.pride = to(this.pride, b.armour !== 0 && !held && this.shy === 0 ? ease(near * 1.3) : 0, 5);
+    this.pride = to(this.pride, b.armour !== 0 && !held && this.shy === 0 ? ease(near * 1.3) : this.fading.part(2.6, 4.5, 0.25), 5);
     this.dread = to(this.dread, Math.max(now.menace * clamp01(1.4 - now.toHer(b.x, b.y) / 9), now.frightAt(b.x, b.y) * 0.8), 9);
   }
 
@@ -117,10 +124,17 @@ export class LanternMind {
       this.gutter = 1;
     }
     this.gutter = Math.max(0, this.gutter - dt * 2.6);
+    // It sinks; three pats, and a little more each time; and then it catches.
+    const out = this.fading.part(0.1, 2.15, 0.6);
+    for (const at of [1.2, 1.55, 1.9]) if (this.fading.hits(at, dt)) this.squash.v -= 2.6;
+    if (this.fading.hits(2.2, dt)) {
+      this.squash.v += 4.5;
+      this.lit = 1.25;
+    }
     const breath = Math.sin(this.clock * 1.9) * 0.06;
     const dip = Math.sin(this.gutter * Math.PI) * 0.2 * now.sway;
-    const want = 0.8 + breath - dip + 0.24 * load - 0.3 * this.doze - 0.2 * this.shy - 0.24 * this.dread;
-    this.lit += (want - this.lit) * damp(14, dt);
+    const want = 0.8 + breath - dip + 0.24 * load - 0.3 * this.doze - 0.2 * this.shy - 0.24 * this.dread - 0.5 * out;
+    this.lit += (want - this.lit) * damp(this.lit > 1 ? 2.5 : 14, dt);
     this.flame += (-this.lean.at * 0.5 - this.dangle.v * 0.02 + Math.sin(this.clock * 7.3) * 0.02 - this.flame) * damp(8, dt);
   }
 
@@ -145,6 +159,9 @@ export class LanternMind {
       gy = -2;
     } else if (this.dismay > 0.4 && this.glance > 1.4) {
       // Down, at how far down it is.
+      gx = 0;
+      gy = -1;
+    } else if (this.fading.t > 0.4 && this.fading.t < 2.4) {
       gx = 0;
       gy = -1;
     } else if (near < 0.1) {

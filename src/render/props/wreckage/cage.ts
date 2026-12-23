@@ -12,10 +12,10 @@ const BARS = 14;
 const at = new Frame();
 
 /** The lift itself, with its lamp still lit, somebody's luggage, and the boy who worked it. */
-export function drawCage(s: ShapeBatch, y: number, glow: Rgb, swing: number, t: number, floor: number): void {
+export function drawCage(s: ShapeBatch, y: number, glow: Rgb, swing: number, lever: number, t: number, floor: number): void {
   s.shade(0, y - 4, 9, 0.6);
   s.glow(0, y - 5, 8, glow, 0.32);
-  drawAttendant(s, 2.6, y - 8.9, swing, t);
+  drawAttendant(s, 2.6, y - 8.9, swing, lever, t);
   // What they had packed. It slides about.
   drawCase(s, -5.6, y - 9.05, 1.55, 1.5, swing * 0.05, true);
   drawCase(s, -5.4 + swing * 0.3, y - 7.5, 1.05, 0.72, swing * 0.12, false);
@@ -60,8 +60,8 @@ function drawCase(s: ShapeBatch, x: number, y: number, w: number, h: number, ang
 }
 
 /** Put to bed at his post, with his cap on. */
-function drawAttendant(s: ShapeBatch, x: number, y: number, swing: number, t: number): void {
-  at.set(x, y, swing * 0.18 + 0.05);
+function drawAttendant(s: ShapeBatch, x: number, y: number, swing: number, lever: number, t: number): void {
+  at.set(x, y, swing * 0.18 - 0.12 * (lever - 0.7));
   const breath = Math.sin(t * 1.1) * 0.012;
   s.wound(at.X(0, 0.3), at.Y(0, 0.3), at.X(0, 2.5), at.Y(0, 2.5), 0.42, 0.62 + breath, SHROUD, 0.7, 0.4, 0, 7);
   s.wound(at.X(0, 2.4), at.Y(0, 2.4), at.X(0.03, 3.5), at.Y(0.03, 3.5), 0.6 + breath, 0.42, SHROUD, 0.7, 1.7, 0, 7);
@@ -70,7 +70,11 @@ function drawAttendant(s: ShapeBatch, x: number, y: number, swing: number, t: nu
   at.limb(s, -0.4, 3.74, 0.5, 3.72, 0.07, 0.07, [0.03, 0.026, 0.03], 1.2, 1.2);
   at.ball(s, 0, 3.92, 0.075, [0.3, 0.22, 0.11], 1, 1.2);
   // One hand was still on the lever.
-  s.wound(at.X(0.5, 2.2), at.Y(0.5, 2.2), at.X(1.15, 1.7), at.Y(1.15, 1.7), 0.2, 0.17, SHROUD, 0.7, 0.8, 0, 7);
-  s.limb(x + 1.3, y - 0.1, x + 1.2, y + 1.75, 0.075, 0.075, IRON, 1.2, 0.6);
-  s.ball(x + 1.2, y + 1.82, 0.16, [0.16, 0.11, 0.055], 1, 1.2);
+  const a = 1.05 - lever * 0.62;
+  const kx = x + 1.3 + Math.sin(a) * 1.5;
+  const ky = y + 0.2 + Math.cos(a) * 1.5;
+  s.wound(at.X(0.45, 2.2), at.Y(0.45, 2.2), kx, ky, 0.2, 0.17, SHROUD, 0.7, 0.8, 0, 7);
+  s.limb(x + 1.3, y + 0.2, kx, ky, 0.075, 0.065, IRON, 1.2, 0.6);
+  s.ball(x + 1.3, y + 0.16, 0.24, IRON, 1.2, 0.6);
+  s.ball(kx, ky + 0.05, 0.16, [0.16, 0.11, 0.055], 1, 1.2);
 }

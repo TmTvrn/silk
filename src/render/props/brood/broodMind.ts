@@ -1,6 +1,7 @@
 import { approach, clamp, clamp01, damp, distance, ease, vary } from "../../../shared/math.ts";
 import { LINE } from "../../../sim/tuning.ts";
 import type { Brood } from "../../../sim/types.ts";
+import { Act } from "../act.ts";
 import type { Senses } from "../senses.ts";
 import type { Spring } from "../spring.ts";
 import { pull, spring } from "../spring.ts";
@@ -9,6 +10,9 @@ import { temperOf } from "./temper.ts";
 
 /** Seconds of a climb home: up in three hitches, a look down, and back. */
 const CLIMB = 3.1;
+
+/** Those who still ask to be picked up. */
+const HOPEFUL: readonly Temper[] = ["nosy", "mimic", "climber", "dancer"];
 
 /** One of her young: what it is up to, and how its body takes it. The game has where it hangs; none of this moves that. */
 export class BroodMind {
@@ -39,7 +43,13 @@ export class BroodMind {
   /** The foot it is tapping, and how far that is off its place, 0 to 1. */
   foot = 0;
   tap = 0;
+  /** How far it has turned itself up toward her with its arms out, 0 to 1. She has never once stopped. */
+  asking = 0;
+  arms = 0;
+  /** Which way round it goes to do it. */
+  round = 1;
 
+  private readonly up: Act;
   private nextBlink: number;
   private nextTap: number;
   private tapping = 0;
@@ -56,6 +66,7 @@ export class BroodMind {
     this.y = b.y;
     this.clock = vary(b.id, 1) * 20;
     this.doze = this.temper === "sleeper" ? 1 : 0;
+    this.up = new Act(4.2, 0.5 + vary(b.id, 12) * 5, 7);
     this.nextBlink = 1 + vary(b.id, 4) * 4;
     this.nextTap = 0.4 + vary(b.id, 5) * 2;
     this.nextClimb = 0.5 + vary(b.id, 6) * 3;
@@ -70,6 +81,7 @@ export class BroodMind {
     this.hang(b, now, near);
     this.look(b, now, other, near);
     this.act(now, near);
+    this.ask(b, now, near);
     this.fidget(dt);
     this.x = b.x;
     this.y = b.y;
@@ -146,9 +158,25 @@ export class BroodMind {
     if (temper === "climber") this.climb(calm, dt);
   }
 
+  /** Up, please. Up. Up. Oh. */
+  private ask(b: Brood, now: Senses, near: number): void {
+    const { up } = this;
+    up.update(now.dt, HOPEFUL.includes(this.temper) && this.climbing <= 0 && this.fear < 0.15 && near < 0.55 && now.herY > b.y + 1);
+    this.asking += (up.part(0.35, 3.3, 0.4) - this.asking) * damp(this.fear > 0.15 ? 20 : 10, now.dt);
+    this.arms += (up.part(0.55, 2.5, 0.35) - this.arms) * damp(this.fear > 0.15 ? 20 : 9, now.dt);
+    if (up.t <= 0) return;
+    if (up.hits(0, now.dt)) this.round = now.herX < b.x ? -1 : 1;
+    // Three little jumps, as if that would do it.
+    for (const at of [1.1, 1.5, 1.9]) if (up.hits(at, now.dt)) this.bob.v += 2.1;
+    if (up.hits(3, now.dt)) this.bob.v -= 0.9;
+    if (up.t < 2.7) this.face(now.herX - b.x, now.herY - b.y);
+    else this.face(0, -1);
+    this.glance = 0.4;
+  }
+
   private climb(calm: number, dt: number): void {
     if (this.climbing <= 0) {
-      this.nextClimb -= dt;
+      if (this.up.t <= 0) this.nextClimb -= dt;
       if (this.nextClimb < 0) this.climbing = CLIMB;
     }
     let to = 0;

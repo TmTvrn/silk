@@ -8,10 +8,11 @@ import { Frame } from "../frame.ts";
 export interface Bearing {
   readonly id: number;
   readonly clock: number;
-  /** Every foot flung out, 0 to 1; over its eyes; out to you; up like hers; tucked in; hand over hand; holding the thread the wrong way up. */
+  /** Every foot flung out, 0 to 1; over its eyes; out to you; up to be picked up; up like hers; tucked in; hand over hand; holding the thread the wrong way up. */
   splay: number;
   hide: number;
   reach: number;
+  beg: number;
   pose: number;
   tuck: number;
   reel: number;
@@ -90,6 +91,7 @@ function drawLeg(s: ShapeBatch, b: Bearing, i: number, size: number, shell: Rgb)
       const paw = Math.sin(b.clock * 5 + o * 1.4) * 0.13;
       toward(0.36 + gu * 0.2, -0.26 + gv * 0.16 + paw * 0.4, 0.2 + gu * 0.62, -0.34 + gv * 0.62 + paw, b.reach * 0.9);
     }
+    if (b.beg > 0) toward(0.3 + 0.05 * Math.sin(b.clock * 11), -0.62, 0.24 + 0.13 * Math.sin(b.clock * 11 + 0.6), -1.14, b.beg);
     if (b.hide > 0) toward(0.44, -0.42, 0.07, -0.2, b.hide);
     if (b.pose > 0) toward(0.56, -0.36, 0.92, -0.92 + Math.sin(b.clock * 9 + o) * 0.05, b.pose);
   }

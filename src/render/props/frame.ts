@@ -3,7 +3,7 @@ import type { ShapeBatch } from "../engine/shapeBatch.ts";
 
 /**
  * Somewhere to draw a body from: where its middle is, which way it is turned
- * and how it is squashed. `u` is to its left, `v` is up. One is kept and moved
+ * and how it is squashed. `u` is to its right, `v` is up. One is kept and moved
  * about rather than made afresh, since there are a great many bodies. A width
  * below zero turns it to face the other way.
  */
