@@ -281,10 +281,10 @@ function wing(y: number): [number, number] | null {
   if (y < -5) {
     const v = (y + 9.7) / 4.7;
     if (v < 0) return null;
-    return [Math.max(0.42, 2.5 * (1 - v * 1.7)), 4.15 * Math.pow(Math.sin(Math.min(1, v * 1.25 + 0.12) * 1.57), 0.7) * (v < 0.1 ? 0.75 + v * 2.5 : 1)];
+    return [Math.max(0.42, 2.5 * (1 - v * 1.7)), 4.15 * Math.pow(Math.sin(Math.min(1, v * 1.25 + 0.12) * 1.57), 0.7) * (v < 0.1 ? 0.75 + v * 2.5 : 1) - 1.1 * Math.pow(Math.max(0, (v - 0.62) / 0.38), 2)];
   }
   const v = (y + 5) / 3.6;
-  return v > 1 ? null : [0.42 + v * 0.9, 3.3 * Math.sqrt(1 - v * v)];
+  return v > 1 ? null : [0.42 + v * 0.9, 3.3 * Math.sqrt(1 - Math.pow((v - 0.28) / 0.72, 2))];
 }
 
 /** Loom: a moth with no body yet. You hang where it would go. */

@@ -709,8 +709,8 @@ export class Scene {
     }
     const morning = sim.weaver.mode === "fall" ? this.moth + Math.min(2.4, sim.weaver.t) : 0;
     if (morning > 0) drawFlock(s, sim.freed, morning, false);
-    this.drawGrand(s, sim);
     if (morning > 0) drawFlock(s, sim.freed, morning, true);
+    this.drawGrand(s, sim);
     this.fx.draw(s);
     this.drawStar(s);
     this.drawMotes(s, mood);

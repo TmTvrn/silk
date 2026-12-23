@@ -42,7 +42,7 @@ export class Hotel {
   private floor = -1;
   /** World height of this floor's landing, before any scrolling; and of the last one's. */
   private origin = 0;
-  private below: { floor: number; origin: number } | null = null;
+  private below: { floor: number; origin: number; open: number } | null = null;
   private dial = 0;
 
   constructor(stage: Stage, quality: number) {
@@ -98,18 +98,24 @@ export class Hotel {
     if (this.floor < 0) this.reset(sim);
     const origin = sim.landing + sim.scroll;
     if (sim.floor !== this.floor) {
-      this.below = { floor: this.floor, origin: this.origin };
+      this.below = { floor: this.floor, origin: this.origin, open: this.open };
       this.floor = sim.floor;
       this.origin = origin;
       this.open = 0;
-    } else if (Math.abs(origin - this.origin) > 2) this.origin = origin;
+    } else if (origin > this.origin + 2) {
+      // The next landing up, on the same floor. The one you are at stays until it is out of sight.
+      this.below = { floor: this.floor, origin: this.origin, open: this.open };
+      this.origin = origin;
+      this.open = 0;
+    } else if (origin < this.origin - 2) this.origin = origin;
     this.need(this.floor);
 
     const y = this.origin - sim.scroll;
     // The floor below is out of sight for good; its paint can go, once the next is wanted.
     if (this.below && y < -44) this.below = null;
+    if (this.below) this.below.open *= Math.exp(-1.4 * dt);
     const next = sim.scene === "won" ? 0 : this.floor + 1;
-    if (!this.below) {
+    if (!this.below || this.below.floor === this.floor) {
       for (const [f, s] of this.sets) {
         if (f === this.floor || f === next) continue;
         for (const l of [s.back, s.rig, s.wall, s.door]) this.stage.drop(l);
@@ -151,11 +157,10 @@ export class Hotel {
     };
     each(DEEP, (s, scroll, y0, y1) => st.draw(s.back, view, mood, { left: -14, scroll: wrap(scroll, s.back.uh), bump: 3.2, fog: 0.36, light: 0.95, lamps: 1, clip: [-FAR, FAR, y0, y1] }, lights, danger, t));
 
-    const y = seam(DEEP);
-    if (Math.abs(y - (view[1] as number)) < (view[3] as number) + LANDING.H) {
-      const s = this.need(this.floor);
-      st.draw(s.door, view, mood, { left: -LANDING.W / 2, scroll: -y, bump: 3.2, fog: 0.16, light: 0.95, lamps: 0.25 + 0.75 * this.open, clip: [-FAR, FAR, y, y + LANDING.H - 0.05] }, lights, danger, t);
-      const slide = LANDING.HALF * 0.86 * this.open;
+    const landing = (s: Set, y: number, open: number): void => {
+      if (Math.abs(y - (view[1] as number)) > (view[3] as number) + LANDING.H) return;
+      st.draw(s.door, view, mood, { left: -LANDING.W / 2, scroll: -y, bump: 3.2, fog: 0.16, light: 0.95, lamps: 0.25 + 0.75 * open, clip: [-FAR, FAR, y, y + LANDING.H - 0.05] }, lights, danger, t);
+      const slide = LANDING.HALF * 0.86 * open;
       const foot = y + LANDING.SILL;
       for (const side of [-1, 1]) {
         st.draw(this.leaf, view, mood, {
@@ -163,7 +168,9 @@ export class Hotel {
           clip: [side < 0 ? -LANDING.HALF : 0, side < 0 ? 0 : LANDING.HALF, foot + 0.24, foot + LANDING.TALL - 1.2]
         }, lights, danger, t);
       }
-    }
+    };
+    if (this.below) landing(this.need(this.below.floor), SILL_Y + (this.below.origin - sim.scroll) * DEEP, this.below.open);
+    landing(this.need(this.floor), seam(DEEP), this.open);
 
     each(RIG, (s, scroll, y0, y1) => st.draw(s.rig, view, mood, { left: -12, scroll: wrap(scroll, s.rig.uh), bump: 3, fog: 0.22, light: 0.92, lamps: 0.5, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }, lights, danger, t));
     const edge = ARENA.W - 0.7;
@@ -179,13 +186,16 @@ export class Hotel {
 
   /** The needle over the doors, still finding the floor as you hang there. */
   needle(s: Shapes, sim: Sim, t: number): void {
-    const y = this.sill(sim) + LANDING.DIAL;
-    if (y < -28 || y > 32) return;
-    const a = dialAngle(this.dial) + Math.sin(t * 9) * 0.012;
-    const [c, k] = [Math.cos(a), Math.sin(a)];
-    s.limb(c * 0.2, y + k * 0.2, c * 1.12, y + k * 1.12, 0.085, 0.03, [0.06, 0.04, 0.04], 0.9, 0.5);
-    s.ball(0, y + 0.06, 0.2, [0.1, 0.07, 0.06], 0.9, 0.6);
-    s.glow(0, y + 0.6, 1.8, PALE, 0.03 + 0.05 * this.open);
+    const at = (y: number, floor: number, lit: number): void => {
+      if (y < -28 || y > 32) return;
+      const a = dialAngle(floor) + Math.sin(t * 9) * 0.012;
+      const [c, k] = [Math.cos(a), Math.sin(a)];
+      s.limb(c * 0.2, y + k * 0.2, c * 1.12, y + k * 1.12, 0.085, 0.03, [0.06, 0.04, 0.04], 0.9, 0.5);
+      s.ball(0, y + 0.06, 0.2, [0.1, 0.07, 0.06], 0.9, 0.6);
+      s.glow(0, y + 0.6, 1.8, PALE, 0.03 + 0.05 * lit);
+    };
+    at(this.sill(sim) + LANDING.DIAL, this.dial, this.open);
+    if (this.below) at(SILL_Y + (this.below.origin - sim.scroll) * DEEP + LANDING.DIAL, this.below.floor, this.below.open);
   }
 
   drawNear(sim: Sim, view: Float32Array, mood: Mood, danger: Danger, t: number): void {

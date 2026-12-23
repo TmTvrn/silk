@@ -164,7 +164,7 @@ export function drawPatch(s: Shapes, p: Patch): void {
 
 export function drawBrood(s: Shapes, brood: readonly Brood[]): void {
   for (const b of brood) {
-    s.line(b.x, b.y + 0.3, b.x + Math.sin(b.t) * 0.1, Math.max(24, b.y + 8), 0.022, 0.018, BONE, 0.5);
+    s.line(b.x, b.y + 0.3, b.x + Math.sin(b.t) * 0.1, Math.max(31, b.y + 8), 0.022, 0.018, BONE, 0.5);
     const kick = Math.sin(b.t * 9);
     for (let i = 0; i < 8; i++) {
       const o = i < 4 ? -1 : 1;
