@@ -91,9 +91,9 @@ export const FLOORS: readonly Floor[] = [
   },
   {
     name: "Linen",
-    leg: 20, haul: 5, climb: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
+    leg: 17, haul: 5, climb: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
     spitWind: 1.0, spitShots: 1, spitSpread: 0, spitChain: 1,
-    dropWind: 1.0, dropChain: 1, recover: 1.4, yankWind: 1.2, reelT: 2.3, thornCrawl: 2, snipe: 0,
+    dropWind: 1.06, dropChain: 1, recover: 1.4, yankWind: 1.2, reelT: 2.3, thornCrawl: 2, snipe: 0,
     lift: 0, webs: 0, deck: ["drop", "spit", "drop"], turn: ["drop", "drop", "spit"],
     up: [
       "..........",
