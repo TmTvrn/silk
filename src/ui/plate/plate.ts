@@ -4,6 +4,7 @@
  */
 import { clamp } from "../../shared/math.ts";
 import { node } from "../dom.ts";
+import { spiderling } from "../marks/creatures.ts";
 import { Dial } from "./dial.ts";
 import { paintPlate } from "./paintPlate.ts";
 import type { PlateShape } from "./shape.ts";
@@ -30,7 +31,7 @@ export class Plate {
     this.sheen.append(this.shine);
     const crest = node("header", "crest");
     crest.append(this.title, this.note);
-    this.el.append(node("i", "cord"), this.metal, this.sheen, this.dial.el, crest, this.page, this.silk.el);
+    this.el.append(node("i", "cord"), this.metal, this.sheen, this.dial.el, crest, this.page, this.silk.el, spiderling());
     box.append(this.el);
     this.el.addEventListener("focusin", (e) => {
       const item = e.target instanceof Element ? e.target.closest<HTMLElement>("button,a") : null;
@@ -92,7 +93,9 @@ export class Plate {
     }, { passive: true });
     old.replaceWith(page);
     this.page = page;
-    page.classList.toggle("long", page.scrollHeight > page.clientHeight + 4);
+    // Asked of where each line will be: they are all still on their way there.
+    const foot = Math.max(...Array.from(page.children, (n) => (n instanceof HTMLElement ? n.offsetTop + n.offsetHeight : 0)));
+    page.classList.toggle("long", foot - page.offsetTop > page.clientHeight + 2);
   }
 
   /** The light, the thread and the hand all go to where you are. */

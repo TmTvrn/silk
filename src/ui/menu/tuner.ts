@@ -10,7 +10,7 @@ const SLACK = 15;
 
 export class Tuner {
   readonly el = svg("svg", { class: "tuner", viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true", focusable: "false" });
-  private readonly line = path("", { class: "line" });
+  private readonly line = path("", { class: "laid" });
   private readonly shadow = path("", { class: "shadow" });
   private readonly peg: SVGElement;
   private readonly beads: SVGElement[];

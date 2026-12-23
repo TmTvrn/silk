@@ -3,18 +3,25 @@
 #voices p { position: absolute; top: 0; left: 0; }
 .hers { font-family: var(--hers); font-style: italic; font-weight: 400; letter-spacing: 0; }
 #voices .hers {
-  width: max-content; max-width: min(19em, calc(100vw - 36px));
-  font-size: clamp(23px, 3.7vh, 36px); line-height: 1.16; text-align: center; text-wrap: balance;
-  color: #f3e9d9; text-shadow: 0 0 22px #000, 0 0 8px #000, 0 1px 2px #000;
-  transition: opacity 0.5s, filter 0.5s;
+  width: max-content; max-width: min(17em, calc(100vw - 32px));
+  font-size: clamp(24px, 3.7vh, 36px); line-height: 1.14; text-align: center;
+  color: #f7eedf; text-shadow: 0 0 3px #000c, 0 0 12px #000, 0 1px 2px #000; transition: opacity 0.4s 0.25s;
 }
+/* The thread goes behind what she says, not through it. */
+#voices .hers::before { content: ""; position: absolute; z-index: -1; inset: -36px -64px; background: radial-gradient(closest-side, #040608b0, #04060899 52%, #0406084d 78%, transparent); transition: opacity 0.4s; animation: arrive 0.5s backwards; --from: 0; }
+#voices .left { text-align: right; }
+#voices .right { text-align: left; }
+.phrase { display: block; text-wrap: balance; }
+.phrase + .phrase { margin-top: 0.06em; }
 #voices.end .hers { font-size: clamp(30px, 5vh, 50px); }
-#voices .hers.gone { opacity: 0; filter: blur(5px); }
-#voices .hers span { opacity: 0; filter: blur(4px); transition: opacity 0.32s ease-out, filter 0.32s ease-out; }
-#voices .hers span.on { opacity: 1; filter: none; }
+/* A word at a time, like breath on a window; and gone the same way, in the order they came. */
+.said { opacity: 0; filter: blur(5px); transition: opacity 0.3s ease-out, filter 0.36s ease-out; }
+.said.on { opacity: 1; filter: none; }
+#voices .gone::before { opacity: 0; }
+#voices .gone { opacity: 0; }
+#voices .gone .said { opacity: 0; filter: blur(6px); transition-delay: calc(var(--n) * 28ms); }
 #voices .freed {
   width: max-content; max-width: calc(100vw - 28px); text-align: center;
-  font: italic 400 clamp(16px, 2.2vh, 21px)/1.2 var(--hers); letter-spacing: 0.01em;
-  color: var(--pale); text-shadow: 0 0 12px #000, 0 0 4px #000; opacity: 0;
+  font: italic 400 clamp(17px, 2.3vh, 22px)/1.2 var(--hers); letter-spacing: 0.01em;
+  color: var(--pale); text-shadow: 0 0 3px #000c, 0 0 12px #000, 0 1px 2px #000; opacity: 0;
 }
-

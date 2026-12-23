@@ -1,5 +1,9 @@
 import { FLOORS } from "../../sim/floors.ts";
-import { el, fill, node } from "../dom.ts";
+import { el, fill } from "../dom.ts";
+import { spell } from "../letters.ts";
+import { cocoon } from "../marks/creatures.ts";
+import { emblem } from "../marks/emblems.ts";
+import { strung } from "../marks/threads.ts";
 import { floorName } from "../text.ts";
 
 /** A new skin: what it is called, and what to do with it. */
@@ -11,13 +15,17 @@ export interface Moult {
 /** The name of a floor, over its landing; and after it, what your new skin is for. */
 export class Sign {
   private readonly box = el("sign");
+  private readonly mark = this.box.querySelector(".mark") as HTMLElement;
+  private readonly lamps = this.box.querySelector(".lamps") as HTMLElement;
+  private readonly big = this.box.querySelector(".big") as HTMLElement;
   /** Seconds it still has to hang, the dark after it, and what it says next. */
   private left = 0;
   private gap = 0;
   private next: Moult | null = null;
 
+  /** Whether it has the foot of the window to itself. */
   get up(): boolean {
-    return this.box.classList.contains("on");
+    return this.box.classList.contains("on") && !this.box.classList.contains("done");
   }
 
   clear(): void {
@@ -28,11 +36,11 @@ export class Sign {
 
   /** The lift arrives. */
   arrive(floor: number, moult: Moult | null): void {
-    this.box.classList.remove("gold");
+    this.hang("", emblem(floor), floor);
     fill(this.box, { over: floor === 0 ? "Hotel Mori" : "", big: floorName(floor), line: "" });
-    // The lamps over the doors, one to a floor.
-    this.light(...FLOORS.map((_, i) => node("i", i === floor ? "lit" : "")));
-    this.left = 2.7;
+    spell(this.big, floorName(floor));
+    this.lamps.replaceChildren(strung(FLOORS.length, floor));
+    this.left = 2.9;
     this.next = moult;
   }
   /** You have set off: the sign belongs to the landing. */
@@ -40,22 +48,37 @@ export class Sign {
     if (this.left > 0) this.left = Math.min(this.left, 0.2);
     this.next = null;
   }
+  /** That is a floor done with. There is nothing to read: its lamp goes out, and its mark stays lit a moment. */
+  done(floor: number): void {
+    this.hang("done", emblem(floor), floor);
+    fill(this.box, { over: "", big: "", line: "" });
+    this.lamps.replaceChildren(strung(FLOORS.length, floor + 1));
+    this.left = 2.2;
+    this.next = null;
+  }
 
   update(dt: number): void {
     if (this.left > 0 && (this.left -= dt) <= 0) {
       this.box.classList.remove("on");
-      this.gap = 0.8;
+      this.gap = 0.7;
     } else if (this.next && this.gap > 0 && (this.gap -= dt) <= 0) {
-      this.box.classList.add("gold");
-      this.light();
+      this.hang("gold", cocoon(true));
       fill(this.box, { over: "", big: this.next.name, line: this.next.how });
+      spell(this.big, this.next.name);
+      this.lamps.replaceChildren();
       // It stays for as long as you do.
       this.left = Infinity;
       this.next = null;
     }
   }
 
-  private light(...lamps: readonly HTMLElement[]): void {
-    this.box.querySelector(".lamps")?.replaceChildren(...lamps);
+  /** Taken down first, if it is up, so that everything on it arrives afresh. */
+  private hang(kind: "" | "gold" | "done", mark: SVGElement, floor = -1): void {
+    const { box } = this;
+    box.classList.remove("on", "gold", "done");
+    void box.offsetWidth;
+    if (kind) box.classList.add(kind);
+    box.dataset.floor = String(floor);
+    this.mark.replaceChildren(mark);
   }
 }
