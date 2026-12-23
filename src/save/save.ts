@@ -72,7 +72,7 @@ const ease = (v: unknown): Difficulty => (v === "gentle" || v === "bare" ? v : "
 const LONG = 360000;
 
 /** Makes a whole record out of whatever was found. */
-export function mend(found: unknown, calm: boolean): Memory {
+function mend(found: unknown, calm: boolean): Memory {
   const r = loose(found);
   const o = loose(r.options);
   const c = loose(r.climb);

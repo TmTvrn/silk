@@ -1,5 +1,5 @@
 /** What is said when it is over, one way or the other. */
-import type { Climb } from "../../app/save.ts";
+import type { Climb } from "../../save/save.ts";
 import { SIBLINGS } from "../../sim/floors.ts";
 import type { Hurt } from "../../sim/types.ts";
 import { el, fill } from "../dom.ts";

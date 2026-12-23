@@ -1,11 +1,11 @@
 /** Loaded only with ?qa: lets scripts step the real game, or watch a bot play it live. */
 import { Bot } from "../bot/bot.ts";
 import { BOT_SKILLS } from "../bot/skills.ts";
+import type { Climb } from "../save/save.ts";
+import { newClimb } from "../save/save.ts";
 import type { Sim } from "../sim/sim.ts";
 import type { Dir, Phase } from "../sim/types.ts";
 import type { Game } from "./game.ts";
-import type { Climb } from "./save.ts";
-import { newClimb } from "./save.ts";
 
 const newBot = (): Bot => new Bot(BOT_SKILLS.expert, 1);
 

@@ -1,3 +1,4 @@
+/** Everything there is in the shaft, as plain data. */
 export type Dir = -1 | 0 | 1;
 
 export type LarvaState =

@@ -1,5 +1,5 @@
 /** What you have shown you know. Each thing is worth spelling out a few times, and again if it catches you out. */
-import type { Save, Taught } from "../../app/save.ts";
+import type { Save, Taught } from "../../save/save.ts";
 import type { EventHandlers, SimEvent } from "../../sim/events.ts";
 import { dispatch } from "../../sim/events.ts";
 import type { Sim } from "../../sim/sim.ts";

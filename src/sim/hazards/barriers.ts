@@ -15,7 +15,7 @@ export function slideSpan(n: Barrier, ahead = 0): [x0: number, x1: number] {
 }
 
 /** The spaces between the barriers at this height, from left to right. */
-export function gapsAt(barriers: readonly Barrier[], y: number): [from: number, to: number][] {
+function gapsAt(barriers: readonly Barrier[], y: number): [from: number, to: number][] {
   const row = barriers.filter((n) => Math.abs(n.y - y) < 0.5).sort((a, b) => a.x0 - b.x0);
   const gaps: [number, number][] = [];
   let from: number = -ARENA.HALF_WIDTH;

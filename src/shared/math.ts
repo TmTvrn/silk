@@ -1,6 +1,5 @@
-/** The small sums everything else is made of. */
+/** The small sums everything else is made of. No game in here, no DOM, no state. */
 
-/** Cheap to import from anywhere: no game in here, no DOM, no state. */
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;

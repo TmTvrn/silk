@@ -1,5 +1,5 @@
-import type { Options, Save } from "../../app/save.ts";
 import { LOUD } from "../../audio/levels.ts";
+import type { Options, Save } from "../../save/save.ts";
 import { clamp } from "../../shared/math.ts";
 import type { Difficulty } from "../../sim/types.ts";
 import { el, node } from "../dom.ts";

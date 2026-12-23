@@ -1,5 +1,5 @@
-import type { Memory } from "../../app/save.ts";
 import type { Levels } from "../../audio/levels.ts";
+import type { Memory } from "../../save/save.ts";
 import { COCOONS_PER_FLOOR, FLOORS, SIBLINGS } from "../../sim/floors.ts";
 import type { Difficulty } from "../../sim/types.ts";
 import { FREED } from "../../story/story.ts";

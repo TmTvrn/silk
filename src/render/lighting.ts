@@ -15,7 +15,7 @@ import { FLOOR_MOODS, GOLD, MOODS, RED } from "./palette.ts";
  * the shadow she throws before she drops, and the colour going out of things
  * when you are nearly done for.
  */
-export function moodOf(sim: Sim): Mood {
+function moodOf(sim: Sim): Mood {
   if (sim.act === "lost" || sim.larva.state === "dead") return MOODS.lost;
   if (sim.kept) return MOODS.kept;
   if (sim.act === "won" || sim.weaver.mode === "fall") return MOODS.dawn;

@@ -2,12 +2,13 @@ import { FLOORS } from "../../sim/floors.ts";
 import { el, fill, node } from "../dom.ts";
 import { floorName } from "../text.ts";
 
-/** The name of a floor, over its landing; and after it, what your new skin is for. */
+/** A new skin: what it is called, and what to do with it. */
 export interface Moult {
   name: string;
   how: string;
 }
 
+/** The name of a floor, over its landing; and after it, what your new skin is for. */
 export class Sign {
   private readonly box = el("sign");
   /** Seconds it still has to hang, the dark after it, and what it says next. */

@@ -3,7 +3,7 @@
  * should be doing. Each thing is spelled out until you have done it, and then
  * not again unless it catches you out (lessons.ts).
  */
-import type { Taught } from "../../app/save.ts";
+import type { Taught } from "../../save/save.ts";
 import { instarAt } from "../../sim/floors.ts";
 import { slideSpan } from "../../sim/hazards/barriers.ts";
 import type { Sim } from "../../sim/sim.ts";

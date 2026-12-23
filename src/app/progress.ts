@@ -1,11 +1,11 @@
+import type { Climb, Save } from "../save/save.ts";
+import { newClimb } from "../save/save.ts";
 import type { EventHandlers, SimEvent } from "../sim/events.ts";
 import { dispatch } from "../sim/events.ts";
 import { floorOfLeg } from "../sim/floors.ts";
 import type { Sim } from "../sim/sim.ts";
 import type { Difficulty } from "../sim/types.ts";
 import { clock } from "../ui/text.ts";
-import type { Climb, Save } from "./save.ts";
-import { newClimb } from "./save.ts";
 
 /**
  * The climb you are on, and what of it is worth keeping. Everything the game

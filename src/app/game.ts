@@ -1,5 +1,6 @@
 import { SoundEngine } from "../audio/soundEngine.ts";
 import type { Scene } from "../render/scene.ts";
+import type { Save } from "../save/save.ts";
 import { shuffled } from "../shared/shuffled.ts";
 import type { SimEvent } from "../sim/events.ts";
 import { Sim } from "../sim/sim.ts";
@@ -21,14 +22,8 @@ import { Interpolation } from "./interpolation.ts";
 import { Narrator } from "./narrator.ts";
 import { Pause } from "./pause.ts";
 import { Progress } from "./progress.ts";
-import type { Save } from "./save.ts";
 import { besideHer, besideYou, wallEdge } from "./staging.ts";
 
-/**
- * The game in front of the simulation: the title, the climb you are on, what is
- * shown and heard of it, and the menu over it. This is where they meet; what
- * each of them does is in its own file.
- */
 export interface Beginning {
   save: Save;
   /** The first climb, if none is waiting. */
@@ -36,6 +31,11 @@ export interface Beginning {
   seed: number;
 }
 
+/**
+ * The game in front of the simulation: the title, the climb you are on, what is
+ * shown and heard of it, and the menu over it. This is where they meet; what
+ * each of them does is in its own file.
+ */
 export class Game {
   sim: Sim;
   readonly scene: Scene;

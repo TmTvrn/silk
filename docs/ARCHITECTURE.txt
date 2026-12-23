@@ -54,7 +54,7 @@ Colour carries meaning and nothing else gets to use it (render/palette.ts):
 ink is her and the shaft, bone is silk, gold is an opening, red will hurt you.
 
 
-THE STORY (src/story.ts holds every word)
+THE STORY (src/story/story.ts holds every word)
   She was small once and somebody held her thread. Silk moths live about six
   days and never come back from the light, so she stopped letting anyone go.
   Two voices speak: hers, and the plain gold words that teach the game. For
@@ -64,58 +64,84 @@ THE STORY (src/story.ts holds every word)
 
 2. LAYOUT
 ---------
-  src/sim/       The whole game. No DOM, no rendering, no wall clock.
-    floors.ts      the eight floors, drawn as text, and the pace of each
-    tuning.ts      every other number that shapes the feel
-    sim.ts         class Sim: step(dir), drain() -> events
-    types.ts       state and event shapes
-    bot.ts         scripted players of five skill levels
-    rng.ts         seeded random numbers
-  src/render/    Turns a Sim into a picture. Never writes to it.
-    gl.ts          context, programs, targets, textures
-    stage.ts       lit relief layers, light shafts, bloom, grade
-    painter.ts     paints the shaft into height / albedo / light maps
-    dress.ts       what each floor of the hotel is made of
-    hotel.ts       which floors are painted, and when: always the next one early
-    landing.ts     the room behind each doorway
-    hazards.ts     beams, slides, webs and the lift
-    ending.ts      both of them
-    shapes.ts      instanced signed-distance capsules: everything alive
-    weaverRig.ts   how she acts and how she is drawn
-    weaverLegs.ts  how she climbs: holds, gait, two-bone legs
-    dragline.ts    the line she hangs from
-    larvaRig.ts    the silkworm, its skins, and the slime around it
-    moth.ts        what is in the cocoons, and what you turn into
-    fauna.ts       brood, thorns, lanterns, cocoons, slime on the walls
-    fx.ts          sparks, shell, silk, dust
-    wordmark.ts    the title, written as one continuous thread
-    palette.ts     every colour, and the mood of every floor
-    scene.ts       composition, camera, the line, reactions to events
-  src/story.ts   Every written line in the game
-  src/speech.ts  When each word of a line begins, for the page and the throat
-  src/voice.ts   Sets the lines in the world, beside whoever says them
-  src/throat.ts  Says them, without words
-  src/hints.ts   The few gold words that teach
-  src/score.ts   The music, played live
-  src/synth.ts   Its instruments and mixing desk
-  src/audio.ts   Effects, and which event makes which
-  src/input.ts   Keys, touch halves, gamepad -> -1 | 0 | 1, and the menu's keys
-  src/menu.ts    Floors, options, starting again, credits
-  src/save.ts    What is remembered between visits
-  src/ui.ts      The rest of the words on screen
-  src/main.ts    Loop, pause, checkpoints, endings
-  src/qa.ts      Loaded only with ?qa=1
+Each folder of src may only know about the ones named after it here, and about
+shared. eslint.config.js holds the same list and refuses anything else.
 
-3. LOOP
--------
-The simulation always advances in steps of 1/120 s. main.ts accumulates real
-time, runs whole steps, and blends positions between the last two for drawing,
-so the fight is identical at any refresh rate. Hit-stop and slow motion live
-inside the simulation (freeze, slow), which keeps them deterministic too.
-If frames run long, the drawing resolution drops; the simulation does not.
+  src/sim/       The whole game: no DOM, no picture, no clock.      (nothing)
+  src/story/     Every written line, and when each word begins.     (nothing)
+  src/shared/    Small sums, lists and jobs. Knows of no game.      (nothing)
+  src/bot/       Players of five skill levels.                      (sim)
+  src/render/    Turns a Sim into a picture. Never writes to it.    (sim)
+  src/audio/     Turns a Sim into sound.                            (sim story)
+  src/save/      What is remembered between visits.                 (sim audio)
+  src/ui/        The words on the page, and the menu.     (sim story audio save)
+  src/app/       Puts them together: the loop, the climb you are on. (all of it)
+  src/main.ts    Reads the address and starts the game.
 
-Sim emits events (hit, leg, wind, cut, ...). Rendering, audio and interface
-react to those events and never to each other.
+Where to look first:
+
+  sim/floors.ts           the eight floors, drawn as text, and the pace of each
+  sim/tuning.ts           every other number that shapes the feel
+  sim/sim.ts              class Sim: step(dir), drain() -> events
+  sim/events.ts           everything that can happen, and dispatch()
+  sim/larva/              you: a file for each thing you can be doing
+  sim/weaver/             her: attacks, behaviours, what hurting her does
+  sim/hazards/            a file for each thing in the way
+
+  render/scene.ts         what moves before what, and what is drawn over what
+  render/palette.ts       every colour, and the mood of every floor
+  render/engine/          WebGL: programs, layers, capsules, bloom
+  render/hotel/floors/    what each floor of the hotel is made of
+  render/hotel/shaft/     the walls, rails, rooms and landings they share
+  render/hotel/paint/     the brushes
+  render/props/           what lives in the shaft, a file each
+  render/weaver/          posture, temper, spool, palps, line; legs/ is the climb
+  render/larva/           body, face, husk, slime
+  render/line/            the thread between you: rope, bow, title
+  render/effects/         sparks and dust; reactions/ says what makes them
+
+  audio/cues/             what each event sounds like
+  audio/music/            the lullaby; floorStyles.ts is how each floor plays it
+  audio/sounds/           recordings, the bow on your line, the air
+  audio/desk.ts           the mixing desk; instruments.ts is what is plugged in
+  audio/voiceSynth.ts     says her lines, without words
+
+  ui/hud/                 sign, card, prompt, strands
+  ui/hints/               the gold words; lessons.ts is what you have learned
+  ui/subtitles/           her lines, and those of the freed
+  ui/menu/                pages.ts is what is in it, menu.ts how you get about
+
+  app/game.ts             where they all meet
+  app/loop.ts             real time in, steps out
+  app/progress.ts         the climb you are on, and what of it is saved
+  app/narrator.ts         who says what, and when
+  app/qa.ts               loaded only with ?qa
+
+Outside src: test/ holds the rules, scripts/ the tools, public/ what ships as it
+is, assets/ the source material that does not ship, docs/archive/ old logs.
+
+
+3. LOOP, AND HOW THINGS HEAR ABOUT EACH OTHER
+---------------------------------------------
+The simulation always advances in steps of 1/120 s. app/loop.ts accumulates real
+time, runs whole steps, and app/interpolation.ts blends positions between the
+last two for drawing, so the fight is identical at any refresh rate. Hit-stop
+and slow motion live inside the simulation (freeze, slow), which keeps them
+deterministic too. If frames run long, app/resolution.ts draws fewer pixels; the
+simulation does not change.
+
+Sim emits events (hit, leg, windup, cut, ...). Everybody else has a table with a
+handler for each event that matters to them, and never hears from each other:
+
+  render/effects/reactions/   audio/cues/   ui/hints/lessons.ts
+  app/progress.ts             app/narrator.ts                 app/haptics.ts
+
+To make something happen when an event does, add a line to one of those tables.
+To add an event, add it to sim/events.ts; the compiler checks every handler.
+
+To add a floor: its map and pace in sim/floors.ts, its stone in
+render/hotel/floors/, its mood in render/palette.ts, its music in
+audio/music/floorStyles.ts and its lines in story/story.ts.
 
 
 4. RENDERING
@@ -145,10 +171,10 @@ planted and hauls while the other lifts, reaches, finds a hold and grips. Both
 are locked to sim.weaver.stride, so the heave you see is the heave that
 stretches your thread and the beat of the music.
 
-What she holds: only things that are there. weaverLegs.ts lists them (the wall,
-the guide rail, the pilaster, the jamb) with the pace each goes past at. A
-planted foot belongs to what it is holding and moves only as that moves. If a
-layer is repainted with its columns elsewhere, change HOLDS to match.
+What she holds: only things that are there. render/weaver/legs/gait.ts lists
+them (the wall, the guide rail, the pilaster, the jamb) with the pace each goes
+past at. A planted foot belongs to what it is holding and moves only as that
+moves. If a layer is repainted with its columns elsewhere, change HOLDS to match.
 
 What it costs her: each leg you take is a hold she no longer has. The spool
 does more of the work, she swings more heavily, and less and less silk is left
@@ -183,12 +209,12 @@ the page in its own rhythm. The freed have the same throat, a tenth the size.
 
 7. CHANGING THE GAME
 --------------------
-Redraw a map or change a pace in src/sim/floors.ts, or a number in tuning.ts, then:
+Redraw a map or change a pace in sim/floors.ts, or a number in tuning.ts, then:
 
   npm test                      the rules hold and every climb can be done
   npm run balance               how each floor goes for five levels of skill
   node scripts/routes.ts 4      the best way up floor 4, if there is one
-  node scripts/qa/strip.cjs     a film strip of any moment, for judging motion
+  node scripts/qa/strip.js      a film strip of any moment, for judging motion
 
 After touching a shader, also run npm run qa:capture: the type checker and the
 linter cannot see inside one, and a broken shader stops the game from starting.
