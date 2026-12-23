@@ -20,6 +20,7 @@ export const MOON = 1;
 export const LEAF = 2;
 export const DROP = 3;
 export const KEY = 4;
+export const CASE = 5;
 const UNIFORMS = ["uView", "uPx", "uSky", "uAmb", "uFog", "uLow", "uFar", "uTime", "uLight", "uLightC"] as const;
 const NONE: Rgb = [0, 0, 0];
 
@@ -129,6 +130,16 @@ export class ShapeBatch {
   }
   spool(ax: number, ay: number, bx: number, by: number, r: number, c: Rgb, spin: number, gold: number, wear: number, tension: number): void {
     this.put(ax, ay, bx, by, r, r, 5, c, 1, spin, gold, wear, tension);
+  }
+
+  /** Two strands of silk twisted together, if you are near enough to see it. `along` is how far from its end this piece begins, and `twist` how many turns to a unit. */
+  cord(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, a: number, add: number, along: number, twist: number): void {
+    this.put(ax, ay, bx, by, ra, rb, 10, c, a, add, 1, along, twist);
+  }
+
+  /** One piece of a longer streak of light, soft at its edges and square at its ends, so that nothing shows at the joints. `ab` and `bb` are how strong it is at each end. */
+  ribbon(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, ab: number, bb: number, add = 1): void {
+    this.put(ax, ay, bx, by, ra, rb, 11, c, 1, add, ab, bb, 0);
   }
 
   /** A paper lantern from its foot to its neck. `yaw` turns it, `lit` is how well it burns, `flare` moves the flame, `load` is how hard it is being pulled. */

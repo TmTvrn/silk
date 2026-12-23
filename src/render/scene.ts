@@ -19,6 +19,7 @@ import { FinaleView } from "./finale/finaleView.ts";
 import { Hotel } from "./hotel/hotel.ts";
 import { LarvaRig } from "./larva/larvaRig.ts";
 import { Lighting } from "./lighting.ts";
+import { PLUCKS } from "./line/plucks.ts";
 import { Thread } from "./line/thread.ts";
 import { Residents } from "./props/residents.ts";
 import { drawBolts } from "./props/slime/spitting.ts";
@@ -81,6 +82,7 @@ export class Scene implements Cast {
 
   on(event: SimEvent, sim: Sim): void {
     dispatch(REACTIONS, event, this, sim);
+    dispatch(PLUCKS, event, this.thread, sim);
     this.residents.on(event);
     this.tenants.on(event);
   }
@@ -90,7 +92,7 @@ export class Scene implements Cast {
     const { camera, lighting, particles, streaks, weaver } = this;
     this.time += dt;
     weaver.update(sim, simDt);
-    this.larva.update(sim, simDt);
+    this.larva.update(sim, this.thread.lead, simDt);
 
     particles.update(simDt, sim.scrollV);
     streaks.update(sim.scrollV, dt);
@@ -104,10 +106,12 @@ export class Scene implements Cast {
 
     this.hotel.update(sim, dt);
     lighting.update(sim, dt);
-    this.finale.update(sim, dt);
+    this.finale.update(sim, camera.reduced, dt);
     camera.update(sim, streaks.rush, dt);
-    this.thread.update(sim, weaver.mouthHand, dt, simDt);
+    this.thread.update(sim, weaver.mouthHand, this.larva.hold, dt, simDt);
     this.tenants.update(sim, this.hotel.stretches(sim), camera.view, camera.reduced, dt);
+    const met = this.tenants.greeting();
+    if (met) this.larva.greet(met.x, met.y);
   }
 
   render(sim: Sim): void {

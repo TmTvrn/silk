@@ -5,6 +5,8 @@ import { INK } from "../palette.ts";
 
 /** Where the roof is, once `open` of the way is behind you. */
 export const roofAt = (open: number): number => 13.4 + (1 - open) * 16;
+/** The middle of the beam you catch hold of, the same way. */
+export const beamAt = (open: number): number => roofAt(smooth(open)) - 2.5;
 
 /** The top of the shaft, and the sky through what is left of it. `lit` is how much of it still gets in. */
 export function drawSkylight(s: ShapeBatch, open: number, lit: number, won: boolean, light: Rgb): void {
@@ -26,8 +28,7 @@ export function drawSkylight(s: ShapeBatch, open: number, lit: number, won: bool
       s.limb(Math.cos(a0) * r, y + Math.sin(a0) * r * (r > 3 ? 0.62 : 1), Math.cos(a1) * r, y + Math.sin(a1) * r * (r > 3 ? 0.62 : 1), 0.14, 0.14, INK, 0.9, 0.2);
     }
   }
-  // The beam you catch hold of.
-  const by = y - 2.5;
+  const by = beamAt(open);
   s.limb(-11, by, 11, by, 0.34, 0.34, INK, 1.2, 0.4);
   for (let i = -5; i <= 5; i++) s.ball(i * 2, by, 0.13, INK, 1.4, 0.8);
 }

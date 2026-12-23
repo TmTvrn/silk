@@ -7,6 +7,7 @@
 import { retain } from "../../shared/lists.ts";
 import type { EventHandlers, SimEvent } from "../../sim/events.ts";
 import { dispatch } from "../../sim/events.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Compositor } from "../engine/compositor.ts";
 import type { GL } from "../engine/gl.ts";
@@ -50,7 +51,7 @@ export class Tenants {
 
   /** `shapes` is whatever the rest of the scene is drawn with. */
   constructor(gl: GL, shapes: ShapeBatch) {
-    this.shapes = new ShapeBatch(gl, 1200, shapes);
+    this.shapes = new ShapeBatch(gl, 2000, shapes);
   }
 
   clear(): void {
@@ -90,6 +91,17 @@ export class Tenants {
       watch.youY = sim.larva.y - y;
       for (const one of who) one.update(watch);
     }
+  }
+
+  /** Whoever is lifting his hat to you, and where. */
+  greeting(): Point | null {
+    for (const { who, y } of this.storeys) {
+      for (const one of who) {
+        const at = one.greeting?.();
+        if (at) return { x: at.x, y: at.y + y };
+      }
+    }
+    return null;
   }
 
   draw(compositor: Compositor): void {
