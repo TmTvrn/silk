@@ -13,8 +13,8 @@ const WRAP = [6.2, 9.4, 11.6] as const;
 export const shrouded = (t: number): boolean => t > WRAP[1];
 
 const SILK: Rgb = [1.1, 1.02, 0.92];
-/** The shape of her, in a few pieces, from the spinnerets to the top of her head: from how far up, how wide, to where, how wide. */
-const HER = [[-5.7, 0.4, -4.5, 1.3], [-3.95, 1.86, -2.75, 2.12], [-0.9, 1.46, 0.45, 1.5], [1.3, 1.16, 3.3, 0.3]] as const;
+/** The shape of her, in a few pieces, each before the one it comes up from behind: from how far up, how wide, to where, how wide. */
+const HER = [[1.3, 1.16, 3.3, 0.3], [-0.9, 1.46, 0.45, 1.5], [-5.7, 0.4, -4.5, 1.3], [-3.95, 1.86, -2.75, 2.12]] as const;
 /** What is left of eight legs, on either side. */
 const STUMPS = [-0.85, -0.3, 0.25, 0.75] as const;
 const FOOT = -6;
@@ -35,7 +35,9 @@ export function drawShroud(s: ShapeBatch, t: number, clock: number, wx: number, 
   const at = (u: number, v: number): [number, number] => [x + (u + (v - TOP) * swing) * size, y + v * size];
   if (aside > 0) {
     const [tx, ty] = at(0, TOP);
-    s.line(tx, ty, lerp(tx, -5.6, 0.7), ty + (roof - ty) * Math.min(1, aside * 3), 0.05, 0.05, BONE, 0.9, 0.08);
+    // Thrown up to the roof first; then she swings under it.
+    const thrown = Math.min(1, (t - WRAP[1]) * 5);
+    s.line(tx, ty, lerp(tx, -5.6, 0.7 * thrown), lerp(ty, roof, thrown), 0.05, 0.05, BONE, 0.9, 0.08);
     s.shade(x + 0.3, y - 1.4 * size, 3.4 * size, 0.3);
   }
   const level = lerp(FOOT, TOP, k);
@@ -51,10 +53,13 @@ export function drawShroud(s: ShapeBatch, t: number, clock: number, wx: number, 
   for (const [v0, r0, v1, r1] of HER) {
     // Not until the thread has got that far.
     const u = clamp01((level - v0 + r0) / (v1 + r1 - v0 + r0));
-    if (u <= 0) break;
-    const [ax, ay] = at(0, v0);
-    const [bx, by] = at(0, lerp(v0, v1, u));
-    const there = Math.min(1, u * 3) * size * breath;
+    if (u <= 0) continue;
+    // It grows up from its foot.
+    const full = Math.min(1, u * 3);
+    const foot = v0 - r0 * (1 - full);
+    const [ax, ay] = at(0, foot);
+    const [bx, by] = at(0, lerp(foot, v1, u));
+    const there = full * size * breath;
     s.wound(ax, ay, bx, by, r0 * there, lerp(r0, r1, u) * there, SILK, 0.6, turn, 0.055, 5 / size);
   }
   if (k < 1) drawLaying(s, at, t, level, handX, handY);
