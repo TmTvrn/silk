@@ -1,6 +1,8 @@
 /** Nursery: papered with stars, padded with silk, a night light every so often. */
 import { cradle, sheet, shine, star } from "../paint/ornaments.ts";
+import { clutch, hole, perch } from "../paint/homes.ts";
 import type { Pad } from "../paint/pad.ts";
+import { BLUING, SHELL, SOOT, ZINC } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import type { Picture } from "../paint/stage.ts";
 import { lamp, room, under } from "../paint/stage.ts";
@@ -97,19 +99,27 @@ const back: BackWall = {
         if (lit) p.wash("E", x, foot - 5.3, 0.9, 0.5, 1, 0.6);
       });
     }
-    ledge(p, top);
+    ledge(p, top, BLUING);
     // Paper stars on a string.
     p.line([[0, top + 1], [CX * 0.5, top + 1.9], [CX, top + 1.2], [CX * 1.5, top + 2], [BACK_WIDTH, top + 1.1]], 0.04, { h: 0.9, a: 0.7 });
     for (let i = 0; i < 11; i++) star(p, 1.2 + i * 2.6, top + 2 + Math.sin(i * 2.1) * 0.4, 0.32, { h: 0.9, a: 0.72 });
     // Quilted silk, coming down over the paper.
     for (const s of [-1, 1]) sheet(p, s < 0 ? -0.5 : BACK_WIDTH - 5, top + 0.5, 5.5, 11.6, 0.42, s * 0.5, 0.85);
   },
-  stains: 10, cracks: 2
+  weather: { stains: 10, cracks: 2, of: SOOT }
 };
 
 export const nursery: Decor = {
   silk: 0.8, doorSilk: 0.8, cables: true, parcels: true,
   picture, spill, hang, back,
   rooms: [dormitory, shelves(true), dormitory],
-  course: { rows: 39, bite: 0.4, tone: 0.38, height: 0.6, uneven: 0.1 }
+  course: { of: [BLUING, SHELL, BLUING], rows: 39, bite: 0.4, tone: 0.38, height: 0.6, uneven: 0.1 },
+  iron: ZINC,
+  frame: [BLUING, SHELL],
+  homes: [
+    hole(5.6, 11.4, 0.5), hole(22.4, 24.6, 0.5), hole(11.2, 37.4, 0.45),
+    clutch(4.9, 14.4, 0.7), clutch(23.1, 1.5, 0.7), clutch(16.8, 27.5, 0.6),
+    perch(14, 0), perch(14, 26)
+  ],
+  life: {}
 };
