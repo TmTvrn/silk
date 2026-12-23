@@ -215,7 +215,7 @@ export class LarvaRig implements Pose {
     horn.draw(s, this, c);
     if (!bound) feet.draw(s, sim, this, false, t);
     if (c.clear > 0.02) drawInside(s, this, c.clear, c.strain);
-    if (sim.act !== "sleep") face.drawJaws(s, this, l, time);
+    if (sim.act === "fight") face.drawJaws(s, this, l, time);
     drawSkin(s, this, c, t);
     if (c.clear > 0.02) drawBuds(s, this, c.clear, time);
     drawMarks(s, this, c.charge, c.strain, c.clear, time);

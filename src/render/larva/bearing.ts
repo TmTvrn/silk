@@ -195,7 +195,7 @@ function workLoose(s: Bead, i: number, l: Larva, t: number): void {
   const shed = shedding(l);
   const itch = ease(shed / 0.16) * (1 - ease((shed - 0.3) / 0.08));
   const push = ease((shed - 0.3) / 0.06) * (1 - ease((shed - 0.7) / 0.05));
-  s.x += Math.sin(t * 31 + i * 1.3) * 0.0062 * itch + Math.sin(shed * 34 - i * 0.7) * 0.0052 * i * push;
+  s.x += Math.sin(t * 31 + i * 1.3) * 0.0062 * itch + Math.sin(shed * 34 - i * 0.7) * 0.0026 * i * push;
 }
 
 /** Along the top of the last beam, with its chin over the edge. */

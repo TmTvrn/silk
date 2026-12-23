@@ -164,12 +164,15 @@ const POSES: Partial<Record<LarvaState, Posing>> = {
     if (arm > 0) reach(0.12 + 0.3 * (1 - k), -0.1 + 1.0 * k);
     else reach(-0.5, 0.12 + 0.2 * k);
   },
-  anchor(arm, _sim, _line, onLine) {
-    onLine(arm > 0 ? 0.68 : 0.55);
+  /** One hand for her, and one for the beam, until she needs both. Its head hangs down here, so its left is on the right. */
+  anchor(arm, { larva: l }, line, onLine) {
+    if (arm < 0) return onLine(0.66);
+    const both = ease(l.tension * 4);
+    reach(lerp(-0.42, line.x * 0.46 - 0.16, both), lerp(0.34, line.y * 0.46, both));
   },
   /** Open, and empty. */
   free(arm, { larva: l }, line) {
-    const k = ease(l.stateTime / 0.5);
-    reach(lerp(line.x * 0.7, arm * 0.44, k), lerp(line.y * 0.7, -0.5, k));
+    const k = ease(l.stateTime / 0.7);
+    reach(lerp(line.x * 0.6, -arm * 0.5, k), lerp(line.y * 0.6, -0.42, k));
   }
 };

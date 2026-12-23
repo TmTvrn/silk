@@ -184,8 +184,8 @@ const FEELINGS: Partial<Record<Sim["larva"]["state"], (sim: Sim) => void>> = {
     face.brow = sim.clawing ? -1 : 1;
   },
   dead({ larva: l }) {
-    face.open = 0.9 * (1 - ease((l.stateTime - 0.25) / 0.5));
-    face.brow = -1;
+    // Not frightened any more. Only surprised, and then tired.
+    face.open = 1.1 * (1 - ease((l.stateTime - 0.3) / 0.5));
   },
   anchor({ weaver: w }) {
     face.open = 0.95;
