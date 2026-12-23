@@ -1,0 +1,148 @@
+/**
+ * The thread's voice: the two or three gold words that say what your hands
+ * should be doing. Each thing is spelled out until you have done it, and then
+ * not again unless it kills you.
+ */
+import type { Skill } from "./save.ts";
+import type { Sim } from "./sim/sim.ts";
+import { FLING, LINE, SLIME } from "./sim/tuning.ts";
+import type { Attack, Hurt, SimEvent } from "./sim/types.ts";
+
+/** What to do about each attack: [on a wall, in the air]. */
+const ANSWER: Record<Attack, readonly [string, string]> = {
+  spit: ["let go", "keep moving"], drop: ["get clear", "get clear"], yank: ["hold on", "grab a wall"]
+};
+
+export class Hints {
+  on = true;
+  /** Skills that need no more explaining, ever. Shared with the save. */
+  learned: Record<Skill, boolean>;
+  onLearn: () => void = () => undefined;
+  /** How many more times each thing is worth spelling out. */
+  private left = { spit: 2, drop: 2, yank: 2, thorn: 3, lantern: 2, beam: 4, hit: 3, bite: 2, zip: 2, clear: 2 };
+  private pulled = false;
+  /** Seconds you have been doing nothing in particular. */
+  private idle = 0;
+  private wasClear = false;
+
+  constructor(learned: Record<Skill, boolean>) {
+    this.learned = learned;
+  }
+
+  begin(): void {
+    this.pulled = false;
+    this.idle = 0;
+  }
+
+  /** Which way out: "leap" away from the wall you are on. */
+  private leap(side: number): string {
+    return side > 0 ? "←  leap" : "leap  →";
+  }
+
+  /** Whether letting go now would carry you into a beam. */
+  static blocked(sim: Sim): boolean {
+    const l = sim.larva;
+    const w = sim.weaver;
+    const rise = 12 + Math.max(0, l.tension + l.extra - LINE.TAUT) * 42;
+    return sim.spars.some((n) => {
+      const up = n.y - l.y;
+      if (up < 0.6 || up > rise) return false;
+      const x = l.x + (w.x - l.x) * (up / Math.max(1, w.y - l.y));
+      return x > n.x0 - 0.7 && x < n.x1 + 0.7;
+    });
+  }
+
+  want(sim: Sim, dt: number, touch: boolean): string {
+    const l = sim.larva;
+    this.idle = l.state === "air" ? this.idle + dt : 0;
+    const either = touch ? "hold either side" : "hold  ←  or  →";
+    if (sim.scene === "sleep") {
+      if (l.state === "cling") {
+        this.pulled = true;
+        return l.tension >= LINE.FULL ? "let go" : "keep holding";
+      }
+      if (l.state === "fling" || l.state === "tumble") return "";
+      if (l.side === 0 && Math.abs(l.vx) > 5) return "";
+      return this.pulled ? "hold until it sings" : either;
+    }
+    // The two voices disagree here, and that is the story: no option turns it off.
+    if (sim.scene === "finale" && sim.weaver.mode === "hang" && sim.weaver.t > 2.2) return "let go";
+    if (!this.on || sim.scene !== "fight" || l.state === "dead" || l.moult > 0) return "";
+
+    // Slime comes first: nothing else you know how to do works until it is off.
+    if (l.gum > 0) return touch ? "wriggle:  left, right" : "wriggle  ←  →";
+    if (l.state === "bite") return this.left.bite > 0 && !this.learned.bite ? (sim.clawing ? "let go" : "keep holding") : "";
+    const w = sim.winding;
+    if (w && this.left[w] > 0 && l.state !== "fling" && (sim.phase === "duel" || l.state === "cling")) return ANSWER[w][l.state === "cling" ? 0 : 1];
+    if (l.state === "air") {
+      const slow = sim.floor === 0 ? (sim.phase === "duel" ? 1.6 : 1.1) : 5;
+      if (this.idle > slow && sim.weaver.mode !== "shift" && sim.weaver.mode !== "wake") return either;
+      if (l.instar >= 2 && !this.learned.zip && sim.phase === "climb" && this.idle > 0.35) return l.x > 0 ? "tap twice  →" : "←  tap twice";
+      return "";
+    }
+    if (l.state !== "cling") return "";
+    const full = l.tension >= LINE.FULL;
+    if (l.on) return this.left.lantern > 0 ? (full ? "let go" : "it sinks: hold on") : "";
+    const thorn = sim.thorns.some((n) => n.side === l.side && n.y > l.y - 1 && n.y < l.y + 7);
+    if (thorn && this.left.thorn > 0) return this.leap(l.side);
+    if (sim.phase === "climb") {
+      if (this.left.beam <= 0) return "";
+      if (Hints.blocked(sim)) return l.over > LINE.HOLD * 0.45 ? this.leap(l.side) : l.tension > LINE.TAUT * 0.7 ? "wait" : "keep holding";
+      return full ? "let go" : "keep holding";
+    }
+    if (sim.phase !== "duel" || sim.weaver.mode === "enter") return "";
+    if (l.instar >= 3 && !this.learned.clear && full) return l.tension + l.extra >= SLIME.OVERFULL ? "let go" : "it goes on filling";
+    if (this.left.hit > 0) return full ? "let go" : "keep holding";
+    if (l.instar >= 1 && !this.learned.bite && full) return "let go, then hold again";
+    return "";
+  }
+
+  met(e: SimEvent, sim: Sim): void {
+    const less = (k: keyof Hints["left"]): void => {
+      this.left[k] = Math.max(0, this.left[k] - 1);
+    };
+    const learn = (k: Skill): void => {
+      if (this.learned[k]) return;
+      less(k);
+      if (this.left[k] > 0) return;
+      this.learned[k] = true;
+      this.onLearn();
+    };
+    switch (e.k) {
+      case "splat": less("spit"); break;
+      case "land": less("drop"); break;
+      case "yank": less("yank"); break;
+      case "hit":
+        if (e.counter) less("spit");
+        if (e.damage > 0 && sim.phase === "duel") less("hit");
+        if (e.power >= SLIME.OVERFULL && sim.larva.instar >= 3) learn("clear");
+        break;
+      case "burst":
+        if (e.fed) less("lantern");
+        break;
+      case "leap":
+        if (sim.thorns.some((n) => n.side === e.side && Math.abs(n.y - e.y) < 9)) less("thorn");
+        break;
+      case "zip": learn("zip"); break;
+      case "chew": learn("bite"); break;
+      case "soar":
+        this.wasClear = e.power > FLING.MIN + 0.3;
+        break;
+      case "cling":
+        // Up, and on to a wall again without a scratch: that is the whole of climbing.
+        if (this.wasClear) less("beam");
+        this.wasClear = false;
+        break;
+      case "hurt":
+        this.wasClear = false;
+        break;
+      case "dead": this.again(e.by); break;
+      default: break;
+    }
+  }
+
+  private again(by: Hurt): void {
+    const k = by === "yank" ? "yank" : by === "thorn" ? "thorn" : by === "spar" ? "beam" : by === "drop" || by === "claws" ? "drop" : null;
+    if (k) this.left[k] = Math.max(1, this.left[k]);
+  }
+}
