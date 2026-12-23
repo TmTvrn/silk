@@ -7,8 +7,8 @@ import { WET, drawBrood, drawLantern, drawPatch, drawThorn, drawThorns } from ".
 import { Fx } from "./fx.ts";
 import type { GL } from "./gl.ts";
 import { LarvaRig } from "./larvaRig.ts";
-import { paintBack, paintNear, paintRig, paintWall } from "./painter.ts";
-import { BONE, GOLD, INK, MOODS, PALE, RED, mix3 } from "./palette.ts";
+import { Hotel } from "./hotel.ts";
+import { BONE, FLOOR_MOODS, GOLD, INK, MOODS, PALE, RED, mix3 } from "./palette.ts";
 import type { Light, Rgb } from "./shapes.ts";
 import { Shapes } from "./shapes.ts";
 import type { Mood } from "./stage.ts";
@@ -53,10 +53,7 @@ export class Scene {
   private gl: GL;
   private stage: Stage;
   private shapes: Shapes;
-  private back;
-  private rig;
-  private wall;
-  private near;
+  private hotel: Hotel;
   private mood: Mood = cloneMood(MOODS.sleep);
   private view = new Float32Array(4);
   private t = 0;
@@ -87,11 +84,7 @@ export class Scene {
     this.gl = gl;
     this.stage = new Stage(gl);
     this.shapes = new Shapes(gl);
-    const q = quality;
-    this.back = this.stage.layer(paintBack(Math.round(30 * q)));
-    this.rig = this.stage.layer(paintRig(Math.round(34 * q)));
-    this.wall = this.stage.layer(paintWall(Math.round(34 * q)));
-    this.near = this.stage.layer(paintNear(Math.round(9)));
+    this.hotel = new Hotel(this.stage, quality);
     this.larva = new LarvaRig(0, -3.6);
   }
 
@@ -115,6 +108,8 @@ export class Scene {
     this.drain = 0;
     this.star = null;
     this.flash.k = 0;
+    this.hotel.reset(sim);
+    this.mood = cloneMood(this.targetMood(sim));
   }
 
   shake(k: number): void {
@@ -317,7 +312,7 @@ export class Scene {
     if (sim.scene === "won" || sim.weaver.mode === "fall") return MOODS.dawn;
     if (sim.scene === "finale") return MOODS.hush;
     if (sim.scene === "sleep") return MOODS.sleep;
-    return [MOODS.climb, MOODS.brood, MOODS.frenzy][Math.floor(sim.floor / 3)] ?? MOODS.climb;
+    return FLOOR_MOODS[sim.floor] ?? MOODS.sleep;
   }
 
   update(sim: Sim, dt: number, simDt: number): void {
@@ -335,6 +330,7 @@ export class Scene {
     }
     this.weaver.footfalls.length = 0;
 
+    this.hotel.update(sim, dt);
     const m = this.targetMood(sim);
     const rate = damp(sim.scene === "won" || w.mode === "fall" ? 0.7 : 1.5, dt);
     const mood = this.mood;
@@ -474,30 +470,17 @@ export class Scene {
     if (lamp && lights.length < 4) lights.push({ x: lamp.x, y: lamp.y, r: 4, k: 0.5 + (l.on === lamp.id ? 0.5 * l.tension : 0), c: GOLD });
     if (this.skylight > 0.02) lights.push({ x: 0, y: 14, r: 13, k: this.skylight * (sim.scene === "won" || w.mode === "fall" ? 1.0 : 0.75), c: mood.moon });
 
+    const sill = lights.length < 4 ? this.hotel.light(sim, mood) : null;
+    if (sill) lights.push(sill);
+
     const danger = { x: this.dangerX, half: DROP.HALF_W, k: this.danger * 0.9, top: w.y };
     const st = this.stage;
-    const sc = sim.scroll;
     st.begin([mood.fog[0] * 0.2, mood.fog[1] * 0.2, mood.fog[2] * 0.2]);
-    st.draw(this.back, this.view, mood, { left: -14, scroll: sc * 0.62, bump: 3.2, fog: 0.4, light: 0.95, lamps: 1.0 }, lights, danger, this.t);
-    st.draw(this.rig, this.view, mood, { left: -12, scroll: sc * 0.86 + 7, bump: 3.0, fog: 0.2, light: 0.95, lamps: 0 }, lights, danger, this.t);
-    for (const mirror of [false, true]) {
-      st.draw(this.wall, this.view, mood, {
-        left: mirror ? -ARENA.W + 0.7 : ARENA.W - 0.7, mirror, scroll: sc + (mirror ? 29 : 0), bump: 3.4, fog: 0.05, light: 0.85, lamps: 0.42
-      }, lights, danger, this.t);
-    }
-
-    // Very wide windows see into the next rooms along.
-    const reach = ARENA.W - 0.7 + 22;
-    if (hh * aspect + 1 > reach) {
-      for (const mirror of [false, true]) {
-        st.draw(this.wall, this.view, mood, {
-          left: mirror ? reach + 22 : -reach - 22, mirror, scroll: sc + (mirror ? 0 : 29), bump: 3.4, fog: 0.05, light: 0.7, lamps: 0.42
-        }, lights, danger, this.t);
-      }
-    }
+    this.hotel.draw(sim, this.view, mood, lights, danger, this.t, this.reduced);
 
     const s = this.shapes;
     s.begin();
+    this.hotel.needle(s, sim, this.t);
     this.drawSkylight(s, sim);
     for (const p of sim.patches) drawPatch(s, p);
     this.weaver.drawBehind(s, sim);
@@ -531,7 +514,7 @@ export class Scene {
     this.drawMotes(s, mood);
     s.flush(this.view, px, mood.moon, mood.amb, lights, this.t);
 
-    st.draw(this.near, this.view, mood, { left: -13, scroll: sc * 1.5, bump: 1, fog: 0.05, light: 0.3, lamps: 0, alpha: 0.5 }, [], danger, this.t);
+    this.hotel.drawNear(sim, this.view, mood, danger, this.t);
     st.finish(this.gl.drawingBufferWidth, this.gl.drawingBufferHeight, mood, this.drain * 0.85, this.t);
   }
 

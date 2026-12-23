@@ -26,18 +26,6 @@ export const MOODS = {
     moon: [0.62, 0.86, 1.0], amb: [0.035, 0.05, 0.07], fog: [0.052, 0.092, 0.118], warm: [0.9, 0.42, 0.13],
     lamps: 0.55, rays: 1.0, exposure: 0.95
   }),
-  climb: mood({
-    moon: [0.72, 0.95, 1.05], amb: [0.045, 0.062, 0.082], fog: [0.062, 0.108, 0.132], warm: [0.9, 0.42, 0.13],
-    lamps: 0.7, rays: 1.0, exposure: 1.05
-  }),
-  brood: mood({
-    moon: [0.96, 0.8, 0.92], amb: [0.058, 0.047, 0.066], fog: [0.09, 0.066, 0.1], warm: [0.95, 0.4, 0.14],
-    lamps: 0.6, rays: 0.85, exposure: 1.05
-  }),
-  frenzy: mood({
-    moon: [1.12, 0.7, 0.5], amb: [0.075, 0.042, 0.036], fog: [0.128, 0.058, 0.04], warm: [1.0, 0.34, 0.1],
-    lamps: 1.0, rays: 0.7, exposure: 1.05
-  }),
   hush: mood({
     moon: [0.9, 0.95, 1.0], amb: [0.03, 0.034, 0.042], fog: [0.07, 0.08, 0.092], warm: [0.9, 0.42, 0.13],
     lamps: 0.12, rays: 1.5, exposure: 0.95
@@ -51,3 +39,19 @@ export const MOODS = {
     lamps: 0.2, rays: 0.4, exposure: 0.85
   })
 } as const;
+
+/**
+ * The light on each floor, from the bottom up: moonlight, washing-day white,
+ * oven warmth, dusty rose, glass green, a night light, bare thread, and the
+ * hour before the sun. What gold and red mean does not change with it.
+ */
+export const FLOOR_MOODS: readonly Mood[] = [
+  { moon: [0.72, 0.95, 1.05], amb: [0.045, 0.062, 0.082], fog: [0.062, 0.108, 0.132], warm: [0.9, 0.42, 0.13], lamps: 0.7, rays: 1.0, exposure: 1.05 },
+  { moon: [0.86, 0.94, 1.12], amb: [0.058, 0.066, 0.086], fog: [0.1, 0.12, 0.155], warm: [0.95, 0.56, 0.24], lamps: 0.7, rays: 1.25, exposure: 1.0 },
+  { moon: [0.92, 0.72, 0.5], amb: [0.058, 0.046, 0.036], fog: [0.1, 0.068, 0.04], warm: [1.0, 0.4, 0.1], lamps: 1.0, rays: 0.6, exposure: 1.05 },
+  { moon: [1.0, 0.72, 0.82], amb: [0.06, 0.042, 0.056], fog: [0.105, 0.058, 0.082], warm: [1.0, 0.5, 0.2], lamps: 0.85, rays: 0.8, exposure: 1.05 },
+  { moon: [0.68, 0.98, 0.78], amb: [0.04, 0.062, 0.05], fog: [0.068, 0.118, 0.088], warm: [0.42, 0.62, 0.4], lamps: 0.75, rays: 1.5, exposure: 1.0 },
+  { moon: [0.46, 0.5, 0.86], amb: [0.03, 0.032, 0.06], fog: [0.034, 0.036, 0.08], warm: [1.0, 0.52, 0.2], lamps: 0.95, rays: 0.4, exposure: 1.05 },
+  { moon: [1.0, 0.86, 0.68], amb: [0.052, 0.044, 0.036], fog: [0.088, 0.072, 0.054], warm: [0.95, 0.6, 0.3], lamps: 0.7, rays: 0.7, exposure: 1.0 },
+  { moon: [0.92, 0.94, 1.12], amb: [0.07, 0.074, 0.1], fog: [0.17, 0.17, 0.215], warm: [1.0, 0.62, 0.38], lamps: 0.9, rays: 1.7, exposure: 0.98 }
+];

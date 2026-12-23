@@ -326,7 +326,7 @@ const BACKS: readonly Back[] = [
       p.rect(0, top - 0.42, WB, 0.18, { h: 0.95, a: 0.54 });
       p.rect(CX - 12.6, top - 0.5, 1.5, 14, { h: 0.8, a: 0.36 });
       p.rect(CX - 12.8, foot - 6, 1.9, 0.5, { h: 1, a: 0.44 });
-      const lines = [[[3.2, 1.7], [2.6, 7.4]], [[4.6, 2.2], [1.8, 7.9]], [[2.2, 1.6], [3.4, 6.9]]][f] as Pts;
+      const lines = ([[[3.2, 1.7], [2.6, 7.4]], [[4.6, 2.2], [1.8, 7.9]], [[2.2, 1.6], [3.4, 6.9]]] as const satisfies readonly Pts[])[f] ?? [];
       lines.forEach(([dx, dy], k) => {
         const y = top + dy;
         p.line([[0, y - 0.6], [CX, y + 0.35], [WB, y - 0.4]], 0.05, { h: 0.9, a: 0.6 });
