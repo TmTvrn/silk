@@ -16,6 +16,9 @@
   /* What a thumb needs, and what the edge of the page keeps clear. */
   --thumb: max(44px, 2.75rem);
   --edge: var(--s6);
+  /* One strand of what you have left, and how far down it reaches. */
+  --strand: 1.25rem;
+  --strand-long: calc(var(--strand) * 3.25);
 
   /* Letters. Nothing that has to be read is smaller than the first. */
   --t1: 0.875rem; /* 14: small print, numbers */
@@ -40,13 +43,16 @@
   --left: env(safe-area-inset-left, 0px);
   /* Brass is old and dull. Gold is something else, and means something. */
   --brass: #b7a684;
+  /* For words laid over the picture: a dark line round the letters, and a dusk behind them with no edge to it. */
+  --shade: 0 0 0.1875rem #000, 0 0 0.75rem #000, 0 0.0625rem 0.125rem #000;
+  --dusk: radial-gradient(closest-side, #05070ba8, #05070b8f 20%, #05070b59 42%, #05070b24 66%, #05070b0a 84%, transparent);
   /* A hair too far, and back. */
   --settle: cubic-bezier(0.3, 1.5, 0.5, 1);
   --out: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 /* No room to spare: every large space is one step smaller, and so are the largest letters. The small ones stay as they are. */
 @media (max-height: 479px), (max-width: 359px) {
-  :root { --s6: 1rem; --s7: 1.5rem; --s8: 2rem; --s9: 3rem; --edge: 1rem; --t6: 1.75rem; --t7: 2.25rem; --t8: 3rem; }
+  :root { --s6: 1rem; --s7: 1.5rem; --s8: 2rem; --s9: 3rem; --edge: 1rem; --t6: 1.75rem; --t7: 2.25rem; --t8: 3rem; --strand: 1rem; }
 }
 @media (max-width: 599px) {
   :root { --edge: 1rem; }
@@ -55,7 +61,7 @@
 html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; overscroll-behavior: none; }
 body {
   color: var(--bone);
-  font: 300 17px/1.5 "Josefin Sans", "Century Gothic", system-ui, sans-serif;
+  font: 300 var(--t3)/1.5 "Josefin Sans", "Century Gothic", system-ui, sans-serif;
   letter-spacing: 0.04em;
   -webkit-user-select: none;
   user-select: none;
@@ -63,7 +69,9 @@ body {
   touch-action: none;
 }
 button, #menu a { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-p, h2 { margin: 0; font-weight: inherit; }
+p, h1, h2 { margin: 0; font-weight: inherit; }
+/* The page is written in the order it matters, but painted from the back: what she says is under everything else that is said. */
+#say, #strands, #kin, #card, #handle, #foot, #menu { z-index: 1; }
 /* For ears only. */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 [hidden] { display: none !important; }
@@ -71,5 +79,5 @@ p, h2 { margin: 0; font-weight: inherit; }
 @keyframes rise { from { opacity: 0; } }
 
 #sorry { display: none; }
-.broken #sorry { position: fixed; inset: 0; display: grid; place-content: center; padding: 32px; text-align: center; }
+.broken #sorry { position: fixed; inset: 0; display: grid; place-content: center; padding: var(--s7); text-align: center; }
 .broken > :not(#sorry) { display: none; }
