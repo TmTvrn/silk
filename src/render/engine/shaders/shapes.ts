@@ -15,7 +15,7 @@ void main(){
   float pad = max(dim.x, dim.y) * (dim.w > 0.5 && dim.w < 1.5 ? 2.6 : 1.0) + 0.12;
   if (dim.w > 2.5 && dim.w < 3.5) pad = dim.x + dim.y * 3.0 + 0.1;
   vec2 c = mix(a, b, corner.x * 0.5 + 0.5) + u * corner.x * pad + vec2(-u.y, u.x) * corner.y * pad;
-  if (dim.w > 6.5) // a wing: root, one axis to seg.zw, the other in dim.xy
+  if (dim.w > 6.5 && dim.w < 7.5) // a wing: root, one axis to seg.zw, the other in dim.xy
     c = a + d * (corner.x * 0.65 + 0.5) + dim.xy * corner.y * 1.15;
   vP = c; vSeg = seg; vDim = dim; vTint = tint; vPar = par;
   gl_Position = vec4((c - uView.xy) / uView.zw, 0.0, 1.0);
