@@ -3,7 +3,7 @@
  * she is about to pull it, when it is more than a grip could hold, and that it
  * is over. Before any of that it is the title.
  */
-import { clamp01, damp, distance } from "../../shared/math.ts";
+import { clamp01, damp, distance, ease, lerp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { LINE, SLIME } from "../../sim/tuning.ts";
@@ -11,34 +11,51 @@ import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, GOLD, PALE, RED } from "../palette.ts";
+import type { Along } from "./fray.ts";
+import { drawBeads, drawFibres, drawParted, drawPulse } from "./fray.ts";
+import { Ripple } from "./ripple.ts";
 import { ROPE, Rope } from "./rope.ts";
 import { Verdict } from "./verdict.ts";
 import { drawWord } from "./wordmark.ts";
 
 /** Seconds for the word to pull out straight. */
 const UNRAVELS = 0.75;
+/** How tight it is by the time the last of the slack is out of it: just before it is any use to you. */
+const STRAIGHT = 0.42;
+/** What it is like with some of your pull in it, before it is gold. */
+const WARM: Rgb = [1, 0.7, 0.36];
+/** Turns of one strand round the other in a unit of it. */
+const TWIST = 2.6;
 
 export class Thread {
   /** 0 the word is written, 1 it has been pulled out into the line. */
   unravelled = 0;
   /** How ready it is to throw you, 0 to 1. */
   gold = 0;
+  /** Which way it leaves you, a unit long. */
+  readonly lead: Point = { x: 0, y: 1 };
   /** How far down it her intent has come, 0 to 1. */
   private red = 0;
   private hum = 0;
-  /** 1 the moment it parts, and fades. */
-  private snapped = 0;
+  /** How much more of it there is than there is between you. */
+  private slack = 0;
+  /** Seconds since it parted. */
+  private parted = Infinity;
   private pulled = false;
   private readonly rope = new Rope();
+  private readonly ripple = new Ripple();
   private readonly verdict = new Verdict();
   /** The rope as it is drawn this frame: x and y in turn. */
   private readonly path = new Float64Array(ROPE * 2);
+  private readonly along: Along = (u) => this.at(u);
 
   reset(): void {
     this.unravelled = 0;
     this.pulled = false;
-    this.snapped = 0;
+    this.parted = Infinity;
+    this.slack = this.red = this.gold = 0;
     this.rope.clear();
+    this.ripple.clear();
     this.verdict.reset();
   }
 
@@ -51,27 +68,71 @@ export class Thread {
     this.unravelled = 1;
   }
   snap(): void {
-    this.snapped = 1;
+    this.parted = 0;
   }
 
-  /** `hand` is where she holds it. */
-  update(sim: Sim, hand: Point, dt: number, simDt: number): void {
-    const l = sim.larva;
-    const w = sim.weaver;
-    if (this.pulled && this.unravelled < 1) this.unravelled = Math.min(1, this.unravelled + dt / UNRAVELS);
-    this.snapped = Math.max(0, this.snapped - dt * 0.5);
+  /** Something has struck it `u` of the way from her to you, this hard. */
+  pluck(u: number, k: number): void {
+    this.ripple.pluck(u, k);
+  }
+  /** The same, wherever along it that is. */
+  pluckAt(x: number, y: number, k: number): void {
+    const { beads } = this.rope;
+    let near = Infinity;
+    let at = 0;
+    beads.forEach((p, i) => {
+      const d = distance(p.x - x, p.y - y);
+      if (d < near) {
+        near = d;
+        at = i;
+      }
+    });
+    this.ripple.pluck(at / (ROPE - 1), k);
+  }
 
-    this.gold += ((l.state === "cling" ? clamp01((l.tension - 0.2) / 0.66) : 0) - this.gold) * damp(12, dt);
+  /** `hand` is where she holds it and `yours` where you do. */
+  update(sim: Sim, hand: Point, yours: Point, dt: number, simDt: number): void {
+    const l = sim.larva;
+    const held = l.state === "cling";
+    if (this.pulled && this.unravelled < 1) this.unravelled = Math.min(1, this.unravelled + dt / UNRAVELS);
+    this.parted += simDt;
+
+    this.gold += ((held ? clamp01((l.tension - 0.2) / 0.66) : 0) - this.gold) * damp(12, dt);
+    this.redden(sim, dt);
+    this.hum += simDt * (26 + 70 * (l.tension + l.overfill));
+    this.verdict.update(sim, dt);
+
+    const apart = distance(hand.x - yours.x, hand.y - yours.y);
+    this.slack += (slackOf(sim) - this.slack) * damp(9, simDt);
+    // In the air there is always a little more of it than she can get in at once.
+    const length = Math.max(apart * (1 + this.slack), l.state === "air" ? lerp(apart, 7.8, 0.4) : 0);
+    // Whoever is taking it in takes in all of it, and leaves no heap of it by the way.
+    const taken = l.state === "fling" || l.state === "soar" || l.state === "hauled" || l.state === "zip" || sim.weaver.mode === "reel" || l.slime > 0;
+    this.rope.step(hand, yours, length, taken ? 0.94 : held ? 0.5 : 0.45, simDt);
+    this.ripple.update(held ? 0.25 + l.tension * 0.75 : 0.3, simDt);
+    this.findLead(yours);
+  }
+
+  /** How far down it her intent has come: exactly as far as the simulation says. */
+  private redden({ larva: l, mouth: m, weaver: w }: Sim, dt: number): void {
     if (w.mode === "yankWindup") this.red = clamp01((w.modeTime / w.modeLength) * 1.04);
     else if (w.mode === "yank") this.red = 1;
-    else if (w.mode === "reel" && l.slime > 0) this.red = 0.25 + 0.75 * clamp01(1 - distance(sim.mouth.x - l.x, sim.mouth.y - l.y) / LINE.HANG);
+    else if (w.mode === "reel" && l.slime > 0) this.red = 0.25 + 0.75 * clamp01(1 - distance(m.x - l.x, m.y - l.y) / LINE.HANG);
     else this.red *= Math.exp(-9 * dt);
-    this.hum += dt * (30 + 90 * (l.tension + l.overfill));
+  }
 
-    this.verdict.update(sim, dt);
-    const apart = distance(hand.x - l.x, hand.y - l.y);
-    const slack = l.state === "cling" ? 1 + 0.035 * (1 - clamp01(l.tension * 2.2)) : l.state === "fling" || l.state === "hauled" ? 1.12 : 1.02;
-    this.rope.step(hand, l, Math.max(apart * slack, l.state === "air" ? 7.6 : 0), simDt);
+  private findLead(yours: Point): void {
+    const { beads } = this.rope;
+    const near = beads[ROPE - 6] as Point;
+    const far = beads[0] as Point;
+    const dn = distance(near.x - yours.x, near.y - yours.y) || 1;
+    const df = distance(far.x - yours.x, far.y - yours.y) || 1;
+    const x = (near.x - yours.x) / dn + ((far.x - yours.x) / df) * 0.7;
+    const y = (near.y - yours.y) / dn + ((far.y - yours.y) / df) * 0.7;
+    const d = distance(x, y);
+    if (d < 0.05) return;
+    this.lead.x = x / d;
+    this.lead.y = y / d;
   }
 
   /** `morning` is how long it has been since she fell. */
@@ -82,65 +143,82 @@ export class Thread {
     }
     // She has no more use for it, and you have another.
     if (sim.kept && sim.act === "won") return;
-    const over = sim.act === "won" || sim.act === "lost" || sim.weaver.mode === "fall";
-    if (over || this.snapped > 0 || sim.larva.state === "dead") this.drawSnapped(s, sim, hand, morning, t);
-    else this.drawLive(s, sim, t);
+    const falling = sim.weaver.mode === "fall" || sim.act === "won";
+    if (falling || sim.act === "lost" || sim.larva.state === "dead") {
+      const fade = sim.act === "won" ? Math.max(0, 1 - morning) : 1;
+      const age = Math.min(this.parted, 9);
+      drawParted(s, hand, falling ? 1 : -1, age, fade, t);
+      drawParted(s, sim.larva, falling ? -1 : 1, age, fade, t + 2);
+    } else this.drawLive(s, sim, t);
   }
 
   private drawLive(s: ShapeBatch, sim: Sim, t: number): void {
     const l = sim.larva;
-    const mode = sim.weaver.mode;
+    const { mode } = sim.weaver;
     const held = l.state === "cling";
     const tense = held || sim.act === "finale" ? l.tension : 0;
-    /** 0..1 as a glued line goes past what a grip could hold. */
+    /** 0..1 as a line goes past what a grip could hold. */
     const beyond = held ? clamp01(l.overfill / SLIME.MAX_OVERFILL) : 0;
-    this.layPath(sim, tense, beyond);
+    /** 0..1 as you run out of grip. */
+    const fray = held ? Math.max(clamp01(l.strainTime / LINE.GRIP_TIME), beyond * 0.8) : 0;
+    // Her intent runs down it before she hauls, and is all along it once she does.
+    const coming = mode === "yankWindup";
+    this.layPath(sim, tense, fray, coming);
 
     const gold = sim.act === "finale" ? 0 : this.gold;
     const taut = held && l.tension >= LINE.TAUT;
     const full = held && l.tension >= LINE.FULL;
-    const colour = mix3(mix3(BONE, [1.0, 0.7, 0.36], gold * 0.85), PALE, beyond);
-    const width = 0.036 + 0.014 * tense + 0.03 * beyond;
+    const colour = mix3(mix3(BONE, WARM, gold * 0.85), PALE, beyond);
+    // Soft and thick while it hangs; drawn fine as it tightens; and swollen with light when it is too much.
+    const width = 0.047 - 0.007 * ease(tense * 1.6) + 0.03 * beyond;
     const { red, path } = this;
-    // Her intent runs down it before she hauls, and is all along it once she does.
-    const coming = mode === "yankWindup";
     const anger = coming || mode === "yank" ? 1 : mode === "reel" ? 0.35 + 0.65 * red : red;
+    const glow = 0.03 + 0.09 * gold + (full ? 0.045 : 0) + 0.1 * beyond;
+    const hot = mix3(colour, RED, anger);
+    let far = 0;
     for (let i = 0; i < ROPE - 1; i++) {
       const [x0, y0, x1, y1] = [path[i * 2], path[i * 2 + 1], path[i * 2 + 2], path[i * 2 + 3]] as [number, number, number, number];
-      if (taut) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * beyond, 0.2 + 0.25 * beyond, GOLD, 0.03 + 0.09 * gold + (full ? 0.05 : 0) + 0.1 * beyond);
+      if (taut) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * beyond, 0.2 + 0.25 * beyond, GOLD, glow);
       const k = red > 0.01 && (!coming || i / (ROPE - 1) <= red) ? anger : 0;
-      s.line(x0, y0, x1, y1, width, width, k > 0 ? mix3(colour, RED, k) : colour, 1, 0.1 + gold * 0.2 + k * 0.3 + beyond * 0.5);
+      s.cord(x0, y0, x1, y1, width, width, k > 0 ? hot : colour, 1, 0.08 + gold * 0.2 + k * 0.3 + beyond * 0.5, far, TWIST);
       if (k > 0) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, RED, 0.17 * k);
+      far += distance(x1 - x0, y1 - y0);
     }
-    this.drawDew(s, tense, gold, full, colour, t);
+    // And over your hands, and in at your mouth.
+    s.cord(path[ROPE * 2 - 2] as number, path[ROPE * 2 - 1] as number, l.x, l.y, width, width, red > 0.98 ? hot : colour, 1, 0.08, far, TWIST);
+
+    drawBeads(s, this.along, tense, gold, full, colour, t);
+    if (fray > 0.08) drawFibres(s, this.along, fray, colour, t);
     // The rope runs from her to you; the verdict counts from your end.
     this.verdict.draw(s, sim, (u) => this.at(1 - u), t);
-    if (coming) {
-      const { x, y } = this.at(red);
-      s.glow(x, y, 0.95, RED, 0.6);
-      s.ball(x, y, 0.1, RED, 0, 0, 1.4);
-    }
+    if (coming) drawPulse(s, this.along, red, t);
   }
 
-  /** The rope pulled as straight as it is tight, and humming. */
-  private layPath(sim: Sim, tense: number, beyond: number): void {
-    const l = sim.larva;
-    const a = this.rope.beads[0] as Point;
-    const dx = l.x - a.x;
-    const dy = l.y - a.y;
+  /** The rope, pulled straight from your end up as you take the slack out of it, with whatever is running through it. */
+  private layPath(sim: Sim, tense: number, fray: number, coming: boolean): void {
+    const { beads } = this.rope;
+    const { off } = this.ripple;
+    const { path, red } = this;
+    const a = beads[0] as Point;
+    const b = beads[ROPE - 1] as Point;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
     const d = distance(dx, dy) || 1;
     const nx = -dy / d;
     const ny = dx / d;
-    const straight = clamp01(tense * 3);
-    const amp = tense > 0.3 ? (0.035 + 0.1 * Math.max(0, l.strainTime / LINE.GRIP_TIME) + 0.07 * beyond) * tense : 0;
+    const front = (tense / STRAIGHT) * 1.4;
+    const amp = tense > 0.3 ? (0.026 + 0.085 * fray) * ease((tense - 0.3) / 0.5) : 0;
     const low = Math.sin(this.hum);
     const high = Math.sin(this.hum * 1.7);
     for (let i = 0; i < ROPE; i++) {
       const u = i / (ROPE - 1);
-      const p = this.rope.beads[i] as Point;
-      const v = Math.sin(u * Math.PI * 3) * low * amp + Math.sin(u * Math.PI * 7 + 1) * high * amp * 0.4;
-      this.path[i * 2] = p.x + (a.x + dx * u - p.x) * straight + nx * v;
-      this.path[i * 2 + 1] = p.y + (a.y + dy * u - p.y) * straight + ny * v;
+      const p = beads[i] as Point;
+      const straight = sim.act === "finale" ? clamp01(tense * 3) : ease((front - (1 - u)) / 0.4);
+      let v = Math.sin(u * Math.PI * 3) * low * amp + Math.sin(u * Math.PI * 7 + 1) * high * amp * 0.4 * Math.min(1, (1 - u) * 9);
+      v += off[i] as number;
+      if (coming) v += bulge(u - red) * Math.min(1, (1 - u) * 8) * Math.min(1, u * 8);
+      path[i * 2] = p.x + (a.x + dx * u - p.x) * straight + nx * v;
+      path[i * 2 + 1] = p.y + (a.y + dy * u - p.y) * straight + ny * v;
     }
   }
 
@@ -155,38 +233,13 @@ export class Thread {
       y: (p[i * 2 + 1] as number) * (1 - k) + (p[i * 2 + 3] as number) * k
     };
   }
+}
 
-  /** Beads gather toward you as it tightens, and sing when it is full. */
-  private drawDew(s: ShapeBatch, tense: number, gold: number, full: boolean, colour: Rgb, t: number): void {
-    for (let i = 0; i < 9; i++) {
-      const u = (i + 0.7) / 9.6;
-      const { x, y } = this.at(u + (1 - u) * 0.12 * tense);
-      const twinkle = 0.6 + 0.4 * Math.sin(t * (3 + tense * 16) + i * 2.4);
-      const r = 0.05 + 0.03 * ((i * 7) % 3) * 0.5 + 0.02 * gold;
-      s.ball(x, y - 0.02, r, colour, 0.6, 1.0, 0.25 + gold * 0.9 * twinkle);
-      if (full) s.glow(x, y, 0.42, GOLD, 0.32 * twinkle);
-    }
-  }
+/** What her pull looks like on its way down: one hump, leaning into where it is going. */
+const bulge = (d: number): number => 0.3 * Math.exp(-(((d + 0.012) * 26) ** 2)) - 0.16 * Math.exp(-(((d - 0.05) * 24) ** 2));
 
-  /** Two loose ends recoil from where it parted. */
-  private drawSnapped(s: ShapeBatch, sim: Sim, hand: Point, morning: number, t: number): void {
-    const l = sim.larva;
-    const age = 1 - this.snapped;
-    const fade = sim.act === "won" ? Math.max(0, 1 - morning) : 1;
-    const end = ({ x, y }: Point, dir: number): void => {
-      let px = x;
-      let py = y;
-      const len = 3.4 - age * 1.4;
-      for (let i = 1; i <= 14; i++) {
-        const u = i / 14;
-        const nx = x + Math.sin(u * 7 + t * 5) * 0.55 * u * (1 - age * 0.4);
-        const ny = y + dir * len * u;
-        s.line(px, py, nx, ny, 0.036, 0.036, BONE, (1 - u * 0.6) * fade, 0.15);
-        px = nx;
-        py = ny;
-      }
-    };
-    end(hand, sim.weaver.mode === "fall" ? 1 : -1);
-    end(l, sim.act === "lost" || l.state === "dead" ? 1 : -1);
-  }
+/** How much is left lying about, against the distance between you. */
+function slackOf({ larva: l }: Sim): number {
+  if (l.state === "cling") return 0.055 * (1 - ease(l.tension / STRAIGHT));
+  return l.state === "fling" || l.state === "hauled" ? 0.09 : l.state === "tumble" ? 0.12 : 0.025;
 }

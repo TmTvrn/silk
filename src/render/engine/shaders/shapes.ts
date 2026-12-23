@@ -267,6 +267,24 @@ void main(){
     vec3 c = lit(alb, n, p, 0.0, 0.25 * vPar.y) + alb * uSky * 0.2;
     float al = cov * vTint.a;
     o = vec4(c * al, al);
+  } else if (type == 10) { // a cord of two strands
+    float w = max(r, uPx * 0.5);
+    float al = clamp((w - d) / uPx + 0.5, 0.0, 1.0) * min(1.0, r / (uPx * 0.5)) * vTint.a;
+    if (al <= 0.0) discard;
+    float len = sqrt(bb);
+    float v = dot(p - a, vec2(-ba.y, ba.x)) / (len * w);
+    float strand = abs(sin(((vPar.z + h * len) * vPar.w + v * 0.3) * 3.14159));
+    // From far off it is only a line.
+    float near = clamp(w / uPx * 0.45 - 0.5, 0.0, 1.0);
+    vec3 c = vTint.rgb * mix(1.0, (0.5 + 0.62 * sqrt(strand)) * (1.0 - 0.3 * v * v), near);
+    o = vec4(c * al, al * (1.0 - vPar.x));
+  } else if (type == 11) { // a piece of a ribbon of light
+    float along = dot(p - a, ba) / bb;
+    if (along < 0.0 || along > 1.0 || bb < 1e-5) discard; // a piece of no length has no sides
+    float w = max(mix(vDim.x, vDim.y, along), uPx * 0.5);
+    float v = abs(dot(p - a, vec2(-ba.y, ba.x))) / (sqrt(bb) * w);
+    float al = smoothstep(1.0, 0.25, v) * mix(vPar.y, vPar.z, along) * min(1.0, mix(vDim.x, vDim.y, along) / (uPx * 0.5));
+    o = vec4(vTint.rgb * al, al * (1.0 - vPar.x));
   } else if (type == 14) { // a cut-out, turning on its thread
     vec2 X = ba, Y = vDim.xy;
     float det = X.x * Y.y - X.y * Y.x;

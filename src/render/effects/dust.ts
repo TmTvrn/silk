@@ -18,7 +18,10 @@ export const CHALK: Rgb = [0.6, 0.6, 0.62];
 export function dustFootfalls(footfalls: Footfall[], particles: Particles, camera: Camera): void {
   for (const f of footfalls) {
     if (Math.abs(f.x) <= ARENA.HALF_WIDTH - 0.5) continue;
-    particles.spray("dust", f.hard ? 5 : 1, f.x, f.y, -Math.sign(f.x), 0, { spread: 1, speed: [0.5, f.hard ? 6 : 2], life: 0.6, size: f.hard ? 1.2 : 0.6, colour: MORTAR, gravity: 0 });
+    // Pressed out from under the claw, along the wall.
+    for (const o of f.hard ? [-1, 1] : [-1]) {
+      particles.spray("dust", f.hard ? 2 : 1, f.x, f.y + o * 0.2, -Math.sign(f.x) * 0.5, o, { spread: 0.35, speed: [1, f.hard ? 7 : 2.5], life: 0.6, size: f.hard ? 0.9 : 0.5, colour: MORTAR, gravity: -1, drag: 4 });
+    }
     if (f.hard) camera.shake(0.12);
   }
   footfalls.length = 0;
