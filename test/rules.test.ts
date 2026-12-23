@@ -5,6 +5,7 @@ import { Bot } from "../src/bot/bot.ts";
 import { BOT_SKILLS } from "../src/bot/skills.ts";
 import { Sim } from "../src/sim/sim.ts";
 import { BITE, LINE, SLIME, WEB } from "../src/sim/tuning.ts";
+import { spitAngles } from "../src/sim/weaver/attacks.ts";
 import type { SimEvent } from "../src/sim/events.ts";
 import type { Dir, RunStart } from "../src/sim/types.ts";
 
@@ -220,7 +221,7 @@ test("a lantern: hold the soft side, mind the other, kick off hard to be mended"
     f.hold(-1, (s) => s.larva.lanternId === 900 || f.all("hurt").length > 0);
     return f;
   };
-  assert.equal(swingInto(1).all("hurt")[0]?.by, "thorn", "spikes toward you");
+  assert.equal(swingInto(1).all("hurt")[0]?.by, "spines", "spikes toward you");
   const f = swingInto(-1);
   assert.equal(f.all("latch").length, 1, "spikes the far side");
   f.sim.larva.hp = 2;
@@ -244,7 +245,7 @@ test("teeth: hold on as you hit her, and let go before her claws", () => {
   const wise = bite(BITE.CLAW_TELL / 2);
   assert.ok(wise.all("chew").length >= 3, "each moment longer does more");
   assert.equal(wise.all("hurt").length, 0);
-  assert.equal(bite(-1).all("hurt")[0]?.by, "claws", "greed is raked off");
+  assert.equal(bite(-1).all("hurt")[0]?.by, "bite", "greed is raked off");
 
   const small = quiet(1);
   small.hold(1, (s) => s.larva.tension >= LINE.FULL);
@@ -340,4 +341,34 @@ test("she never says hold on when a thorn says leave", () => {
       }
     }
   }
+});
+
+test("changing walls: a quick one is a leap, and under her drop so is a slow one", () => {
+  const swap = (gap: number, dropping: boolean): Fight => {
+    const f = dropping ? only(0, "drop") : quiet(0);
+    f.until(1, (s) => s.larva.state === "cling" && s.larva.tension > LINE.TAUT && (!dropping || s.weaver.mode === "dropWindup"));
+    for (let i = 0; i < gap; i++) f.step(0);
+    for (let i = 0; i < 6; i++) f.step(-1);
+    return f;
+  };
+  assert.equal(swap(4, false).all("leap").length, 1);
+  assert.equal(swap(9, false).all("leap").length, 0, "in the open a fling is a fling");
+  assert.equal(swap(9, true).all("leap").length, 1);
+  assert.equal(swap(16, true).all("leap").length, 0);
+});
+
+test("gently, her claws take longer to close too", () => {
+  assert.ok(new Sim(1, { difficulty: "gentle" }).clawTell > new Sim(1).clawTell * 1.2);
+});
+
+test("where a volley is shown to go is where it goes", () => {
+  const f = only(5, "spit");
+  f.until(1, (s) => s.weaver.mode === "spitWindup" && s.weaver.aimLocked);
+  let shown: number[] = [];
+  f.hold(0, (s) => {
+    if (s.weaver.mode === "spitWindup") shown = spitAngles(s);
+    return s.bolts.length > 0;
+  });
+  assert.equal(shown.length, 3);
+  f.sim.bolts.forEach((b, i) => assert.ok(Math.abs(Math.atan2(b.vy, b.vx) - (shown[i] as number)) < 0.06));
 });

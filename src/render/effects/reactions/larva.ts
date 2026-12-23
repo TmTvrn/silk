@@ -75,7 +75,7 @@ export const LARVA_REACTIONS: Reactions = {
     camera.shake(0.55);
     camera.kick(e.x, e.y, 0.3);
     lighting.flash(e.x, e.y, 5, 0.6, RED);
-    if (e.by === "barrier" || e.by === "lift") {
+    if (e.by === "barrier" || e.by === "web" || e.by === "lift") {
       // Stopped dead: everything you were carrying goes on without you.
       streaks.stop();
       camera.shake(0.4);

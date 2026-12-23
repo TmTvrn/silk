@@ -348,8 +348,20 @@ export class Game {
     addEventListener("pointerup", () => sound.unlock());
   }
 
+  /** The game has been played in another window. At the title there is nothing here to lose, so it goes on from there. */
+  private heardElsewhere(): void {
+    const { save, sound } = this;
+    this.applyOptions();
+    sound.setMuted(save.data.options.muted);
+    this.hud.setMuted(sound.muted);
+    if (!this.title) return;
+    save.follow();
+    this.toTitle();
+  }
+
   /** Stops for you when you look away, and keeps your place if you do not come back. */
   watchForLeaving(): void {
+    this.save.listen(() => this.heardElsewhere());
     const stop = (): void => {
       if (!this.title && !this.after.begun) this.openMenu();
     };

@@ -166,7 +166,7 @@ export class LarvaRig implements Pose {
     b.fat = skin.fat;
     b.effort = this.effort;
     b.strain = strainOf(l);
-    b.crouch = l.state === "cling" ? clamp01(sim.control.releaseTime / (LARVA.LEAP_GRACE * 0.4)) * Math.max(0.35, l.tension) : 0;
+    b.crouch = l.state === "cling" ? clamp01(sim.control.releaseTime / (LARVA.LEAP_GRACE * 0.8)) * Math.max(0.35, l.tension) : 0;
     b.curl = asleep ? 0.98 + 0.1 * Math.sin(t * 0.9) : pastimes.side * pastimes.at("curl") * 1.05;
     b.shimmy = pastimes.at("wag") + this.mind.gloating * 0.8;
     b.yawn = pastimes.at("yawn");

@@ -12,12 +12,14 @@ const { PERCH } = FINALE;
 export interface FinaleState {
   /** Line between the two of you. */
   lineLength: number;
-  /** You have taken hold, so from now on letting go means something. */
+  /** You have hold of her, and for how long this time. */
   holding: boolean;
   heldTime: number;
+  /** You took hold and lost it again at once. That is not an answer. */
+  fumbled: boolean;
 }
 
-export const createFinale = (): FinaleState => ({ lineLength: FINALE.LINE_LENGTH, holding: false, heldTime: 0 });
+export const createFinale = (): FinaleState => ({ lineLength: FINALE.LINE_LENGTH, holding: false, heldTime: 0, fumbled: false });
 
 export function beginFinale(sim: Sim): void {
   const { larva, weaver, finale } = sim;
@@ -101,6 +103,10 @@ function choose(sim: Sim, dir: Dir, dt: number): void {
     sim.kept = true;
     setWeaverMode(sim, "kept");
     sim.emit({ type: "kept" });
+  } else if (finale.holding && finale.heldTime < FINALE.MEANT_TIME) {
+    finale.holding = false;
+    finale.heldTime = 0;
+    finale.fumbled = true;
   } else if (finale.holding) {
     setWeaverMode(sim, "fall");
     setLarvaState(sim.larva, "free");

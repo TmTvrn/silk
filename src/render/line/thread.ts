@@ -10,7 +10,7 @@ import { LINE, SLIME } from "../../sim/tuning.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, GOLD, PALE, RED } from "../palette.ts";
+import { BONE, GOLD, INK, PALE, RED } from "../palette.ts";
 import type { Along } from "./fray.ts";
 import { drawBeads, drawFibres, drawParted, drawPulse } from "./fray.ts";
 import { Ripple } from "./ripple.ts";
@@ -24,6 +24,8 @@ const UNRAVELS = 0.75;
 const STRAIGHT = 0.42;
 /** What it is like with some of your pull in it, before it is gold. */
 const WARM: Rgb = [1, 0.7, 0.36];
+/** How many beads long the bands are on a line she is about to haul on. Not everybody can tell red from gold, and one says hold on and the other let go. */
+const BAND = 2;
 /** Turns of one strand round the other in a unit of it. */
 const TWIST = 2.6;
 
@@ -183,8 +185,10 @@ export class Thread {
       const y1 = path[i * 2 + 3] as number;
       if (taut) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * beyond, 0.2 + 0.25 * beyond, GOLD, glow);
       const k = red > 0.01 && (!coming || i / (ROPE - 1) <= red) ? anger : 0;
-      s.cord(x0, y0, x1, y1, width, width, k > 0 ? hot : colour, 1, 0.08 + gold * 0.2 + k * 0.3 + beyond * 0.5, far, TWIST);
-      if (k > 0) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, RED, 0.17 * k);
+      const dark = k > 0.5 && Math.floor(i / BAND) % 2 === 0;
+      const thick = k > 0.5 ? width * (dark ? 1.9 : 1.5) : width;
+      s.cord(x0, y0, x1, y1, thick, thick, dark ? INK : k > 0 ? hot : colour, 1, dark ? 0 : 0.08 + gold * 0.2 + k * 0.3 + beyond * 0.5, far, TWIST);
+      if (k > 0 && !dark) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, RED, 0.17 * k);
       far += distance(x1 - x0, y1 - y0);
     }
     // And over your hands, and in at your mouth.

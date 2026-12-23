@@ -41,7 +41,7 @@ export function stepBite(sim: Sim, dir: Dir, dt: number): void {
   if (w.modeTime >= w.modeLength) {
     l.invulnerable = 0;
     bounceOff(l, nx, ny, 1);
-    hurt(sim, "claws");
+    hurt(sim, "bite");
     recover(sim, 0.5);
     return;
   }

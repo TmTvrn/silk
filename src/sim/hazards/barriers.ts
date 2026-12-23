@@ -76,7 +76,7 @@ function tear(sim: Sim, web: Barrier): void {
 function runInto(sim: Sim, n: Barrier): void {
   const { larva: l } = sim;
   const under = l.y < n.y;
-  if (!struckBy(sim, "barrier")) return;
+  if (!struckBy(sim, n.kind === "web" ? "web" : "barrier")) return;
   l.vx = (gapNear(sim.barriers, n.y, l.x) > l.x ? 1 : -1) * 9;
   l.vy = under ? -12 : 8;
   sim.shaft.momentum = 0;

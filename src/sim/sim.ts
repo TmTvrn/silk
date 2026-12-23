@@ -144,10 +144,14 @@ export class Sim {
     const w = this.weaver;
     return { x: w.x + Math.sin(w.tilt) * WEAVER.MOUTH, y: w.y - Math.cos(w.tilt) * WEAVER.MOUTH };
   }
+  /** How long her claws show before they close. */
+  get clawTell(): number {
+    return BITE.CLAW_TELL * this.patience;
+  }
   /** Her claws are coming for whoever has their teeth in her. */
   get clawing(): boolean {
     const w = this.weaver;
-    return w.mode === "bitten" && w.modeTime > w.modeLength - BITE.CLAW_TELL;
+    return w.mode === "bitten" && w.modeTime > w.modeLength - this.clawTell;
   }
   /** She is open: any taut fling takes a leg. */
   get exposed(): boolean {

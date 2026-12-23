@@ -48,7 +48,9 @@ only one that makes the rest of the picture calmer.
 > Atlassian all share, leaving out 40; the ninth is in Carbon and Atlassian.
 
 Every padding, margin and gap is one of these. They are in `base.css`, in `rem`,
-so they grow with the window and with the visitor's own text size.
+so they grow with the window and with the visitor's own text size. A narrow
+window has no room for twice the size, and a word off the edge cannot be read at
+any size, so there the unit stops at a share of the window.
 
 | step | px | | for |
 |---|---|---|---|
@@ -173,8 +175,8 @@ middle.
 - Look at the smallest and the largest first. If those two are right, the ones
   between usually are.
 
-The ten windows we look at are in `scripts/qa/measure.js`, from 320 × 568 to
-3440 × 1440.
+The twelve windows we look at are in `scripts/qa/measure.js`, from 320 × 568 to
+3440 × 1440. Two of them belong to somebody who has asked for text twice the size.
 
 ## 7. The picture
 

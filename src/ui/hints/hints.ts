@@ -56,7 +56,7 @@ export class Hints {
     this.idle = l.state === "air" ? this.idle + dt : 0;
     if (sim.act === "sleep") return this.asleep(sim, touch);
     // The two voices disagree here, and that is the story: no option turns it off.
-    if (sim.act === "finale" && sim.weaver.mode === "hang" && sim.weaver.modeTime > 2.2) return "let go";
+    if (sim.act === "finale" && sim.weaver.mode === "hang" && sim.weaver.modeTime > 2.2) return this.atTheEnd(sim, touch);
     if (!this.on || sim.act !== "fight" || l.state === "dead" || l.moult > 0) return "";
     // Slime comes first: nothing else you know how to do works until it is off.
     if (l.slime > 0) return touch ? "wriggle:  left, right" : "wriggle  ←  →";
@@ -74,6 +74,11 @@ export class Hints {
 
   private unsure(k: "bite" | "zip"): boolean {
     return this.lessons.needs(k) && !this.lessons.knows(k);
+  }
+
+  /** You can only let go of what you have hold of. If that has not come to you by itself, it is said. */
+  private atTheEnd({ finale, weaver }: Sim, touch: boolean): string {
+    return finale.holding || (!finale.fumbled && weaver.modeTime < 7) ? "let go" : holdEither(touch);
   }
 
   /** The first pull, before she has woken. */
@@ -104,6 +109,7 @@ export class Hints {
     const thorn = sim.thorns.some((n) => n.side === l.side && n.y > l.y - 1 && n.y < l.y + 7);
     if (thorn && lessons.needs("thorn")) return leap(l.side);
     if (sim.phase === "climb") return this.climbing(sim, full);
+    if (lessons.needs("weave") && webOver(sim)) return l.tension >= LINE.TAUT ? "let go" : "find the gap";
     return sim.phase === "duel" && sim.weaver.mode !== "enter" ? this.duelling(sim, full) : "";
   }
 
@@ -112,7 +118,7 @@ export class Hints {
     if (!this.lessons.needs("beam")) return "";
     if (!lineBlocked(sim)) return full ? "let go" : "keep holding";
     if (l.strainTime > LINE.GRIP_TIME * 0.45) return leap(l.side);
-    return l.tension > LINE.TAUT * 0.7 ? "wait" : "keep holding";
+    return l.tension > LINE.TAUT * 0.7 ? "hold on" : "keep holding";
   }
 
   private duelling({ larva: l }: Sim, full: boolean): string {
@@ -135,6 +141,10 @@ export class Hints {
 
 /** Away from the wall you are on. */
 const leap = (side: number): string => (side > 0 ? "←  leap" : "leap  →");
+
+/** Whether her web is coming down on where you are. */
+const webOver = ({ barriers, larva: l }: Sim): boolean =>
+  barriers.some((n) => n.kind === "web" && n.y > l.y && n.y < l.y + 8 && l.x > n.x0 - 0.5 && l.x < n.x1 + 0.5);
 
 /** Whether letting go now would carry you into a beam. */
 function lineBlocked({ barriers, larva: l, weaver: w }: Sim): boolean {

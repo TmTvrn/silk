@@ -48,7 +48,7 @@ export interface Staging {
 
 /** Clear space round a line, in rems: between it and her, or the brickwork; and between it and you, or what your hands need to know. */
 const GAP = 1;
-const APART = 2.25;
+const APART = 2.7;
 /** Whoever is with you hangs under the strands for a moment, this deep, in rems. */
 export const KIN = 3;
 

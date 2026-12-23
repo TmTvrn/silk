@@ -11,7 +11,6 @@
  * Each gathers the other way first, is held, goes, and is a while getting over it.
  */
 import { clamp01, distance, ease, lerp, smooth } from "../../../shared/math.ts";
-import { BITE } from "../../../sim/tuning.ts";
 import type { Goal } from "./gait.ts";
 import type { Reach } from "./reach.ts";
 import { free, hold, rope } from "./reach.ts";
@@ -120,10 +119,10 @@ export function stagger(r: Reach): Goal | null {
 }
 
 export function bitten(r: Reach): Goal | null {
-  const { arm, i, pair, sim: { larva: l, clawing, weaver: w }, posture, t } = r;
+  const { arm, i, pair, sim: { larva: l, clawing, clawTell, weaver: w }, posture, t } = r;
   if (clawing && (arm || pair === 1)) {
     // Open, wide as they go; and then shut, on where you are.
-    const shut = clamp01(1 - ((w.modeLength - w.modeTime) / BITE.CLAW_TELL) * 4);
+    const shut = clamp01(1 - ((w.modeLength - w.modeTime) / clawTell) * 4);
     const [out, up] = pair === 1 ? [7.6, 1.5] : [6.4, -3.6];
     return {
       kind: "free", x: lerp(r.hip[0] + r.side * out, l.x + r.side * 0.4, shut), y: lerp(r.hip[1] + up, l.y, shut) + Math.sin(t * 47 + i) * 0.08,

@@ -48,11 +48,14 @@ whether you will let go of her.
         3 clear skin  hold a full line and it goes on filling, until it slips
 
   ENDINGS. The last leg gone, she hangs from you. Take hold, then let go; or
-  hold on for KEEP seconds and never let go at all.
+  hold on for KEEP seconds and never let go at all. A brush of the thumb is
+  neither: you must have had hold of her for a moment first.
 
 Where things go, how large and with how much room: docs/DESIGN.md.
 Colour carries meaning and nothing else gets to use it (render/palette.ts):
 ink is her and the shaft, bone is silk, gold is an opening, red will hurt you.
+Not everybody can tell the last two apart, so nothing rests on it: a line about
+to be hauled on is thicker and barred as well as red, and spikes have pale points.
 
 
 THE STORY (src/story/story.ts holds every word)
@@ -219,6 +222,11 @@ FAIRNESS IN THE SHAFT
     only aims, which is an opening for you.
   - Her landing shakes every thorn off the walls; her scream as a leg goes
     clears the shaft.
+  - A volley shows where every shot in it will go, not only the one meant for you.
+  - Press away soon after letting go and it is a leap. While she winds up to
+    drop you are given longer, because there a fling is never what was meant.
+  - Whatever hurts you is explained again, in its own words, even if you once
+    showed that you knew it (ui/hints/lessons.ts, ui/hud/card.ts).
   - A fall costs the climb or the duel, never both, and never anyone you freed.
 
 
@@ -230,7 +238,8 @@ plays it in the major and to the end. It leans on her heaves, so when your
 weight slows her down, it slows down too.
 
 The line is bowed from D3 upward and reaches the octave exactly when it is
-full, so a release can be timed by ear. Each attack has its own warning.
+full, so a release can be timed by ear. Each attack has its own warning,
+with some of it above 1 kHz where a phone can play it, and the music leans back.
 
 She is voiced by a reed and three formants that sing the vowels of the line on
 the page in its own rhythm. The freed have the same throat, a tenth the size.

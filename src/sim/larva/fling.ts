@@ -6,12 +6,17 @@ import { ARENA, FLING, LARVA, LINE, SLIME, WEAVER } from "../tuning.ts";
 import type { Dir } from "../types.ts";
 import { damageLeg } from "../weaver/damage.ts";
 import { sinkTeeth } from "./bite.ts";
+import { leap } from "./cling.ts";
 import { hurt } from "./harm.ts";
 import { startHaul } from "./hauled.ts";
 import { bounceOff, setLarvaState } from "./state.ts";
 
 export function stepFling(sim: Sim, dir: Dir, dt: number): void {
-  const { larva: l, weaver: w } = sim;
+  const { larva: l, weaver: w, control } = sim;
+  if (w.mode === "dropWindup" && dir === -l.side && control.releaseTime + l.stateTime < LARVA.SECOND_THOUGHT) {
+    leap(sim);
+    return;
+  }
   // Turned toward her without losing any speed, so it only misses if she moves faster than you do.
   const dx = w.x - l.x;
   const dy = w.y - l.y;

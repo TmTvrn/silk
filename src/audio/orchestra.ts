@@ -32,7 +32,7 @@ export class Orchestra implements Band {
   broken = 0;
   freed = 0;
   private readonly desk: Desk;
-  /** Music gives way to her, and goes behind a door for the menu. */
+  /** Music gives way to her and to her warnings, and goes behind a door for the menu. */
   private readonly duck: GainNode;
   private readonly door: BiquadFilterNode;
   private readonly ambience: Ambience;
@@ -86,7 +86,8 @@ export class Orchestra implements Band {
     const { speaking } = this.voice;
     this.ambience.hush(menu, now);
     this.door.frequency.setTargetAtTime(menu ? 520 : OPEN, now, menu ? 0.08 : 0.25);
-    this.duck.gain.setTargetAtTime(speaking ? 0.55 : 1, now, speaking ? 0.08 : 0.35);
+    const warning = sim.windingUp !== null && !menu;
+    this.duck.gain.setTargetAtTime(speaking ? 0.55 : warning ? 0.63 : 1, now, speaking || warning ? 0.08 : 0.35);
 
     const held = sim.larva.state === "cling" && sim.act !== "lost" && !menu;
     this.bow.update(sim.larva, held, now);

@@ -1,7 +1,7 @@
 /* The scale. Why it is this one, and when to use which: docs/DESIGN.md. */
 :root {
   /* Sixteen pixels, or what the visitor has asked for; more in a window with room for more. Everything is counted in it. */
-  font-size: clamp(100%, min(1.8vh, 4vw), 200%);
+  font-size: min(clamp(100%, min(1.8vh, 4vw), 200%), max(16px, min(6vw, 3.2vh)));
 
   /* Space. Inside a thing: 1 to 3. Between things: 4 to 6. Between groups, and at the edge: 6 to 9. */
   --s1: 0.125rem; /*  2 */

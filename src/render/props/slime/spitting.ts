@@ -2,6 +2,7 @@
 import { approach, clamp01, distance, ease, lerp } from "../../../shared/math.ts";
 import type { Sim } from "../../../sim/sim.ts";
 import type { Bolt } from "../../../sim/types.ts";
+import { spitAngles } from "../../../sim/weaver/attacks.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { BONE, PALE, RED, WET } from "../../palette.ts";
 
@@ -36,6 +37,16 @@ export class Aim {
       s.line(w.aimX + c * from, w.aimY + n * from, w.aimX + c * to, w.aimY + n * to, 0.045, 0.012, RED, a, 0.4);
     }
     const u = clamp01(k * 1.4);
+    // The others of a volley go where they go, whether or not you are there: fainter, and no teeth to them.
+    const reach = distance(w.aimX - m.x, w.aimY - m.y);
+    const angles = spitAngles(sim);
+    angles.forEach((way, i) => {
+      if (i === (angles.length - 1) / 2) return;
+      const ox = m.x + Math.cos(way) * reach;
+      const oy = m.y + Math.sin(way) * reach;
+      s.line(m.x, m.y, lerp(m.x, ox, u), lerp(m.y, oy, u), 0.012, 0.03, RED, 0.7 * a, 0.5);
+      s.ring(ox, oy, lerp(1.5, 0.95, k), lerp(0.03, 0.05, shut), RED, 0.75 * a * u);
+    });
     const x = m.x + (w.aimX - m.x) * u;
     const y = m.y + (w.aimY - m.y) * u;
     s.line(m.x, m.y, x, y, 0.012, 0.035, RED, 0.8 * a, 0.5);

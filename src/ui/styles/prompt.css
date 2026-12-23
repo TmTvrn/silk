@@ -1,13 +1,13 @@
 /* ── The thread's voice ─────────────────────────────────────────────── */
 #say {
-  position: fixed; top: 0; left: 0; pointer-events: none; white-space: nowrap;
+  position: fixed; top: 0; left: 0; pointer-events: none; width: max-content; max-width: calc(100% - var(--left) - var(--right) - 2 * var(--s3));
   font-size: var(--t4); line-height: 1.5; font-weight: 400; letter-spacing: 0.1em; color: var(--pale);
   text-shadow: var(--shade);
   opacity: 0; transition: opacity 0.18s ease-in;
 }
 /* Whatever is painted behind them is a little darker there. */
 #say::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1.25) calc(var(--s9) * -2); background: var(--dusk); }
-#say .words { display: flex; align-items: center; gap: 0.5em; margin-right: -0.1em; }
+#say .words { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 0.5em; margin-right: -0.1em; }
 #say.on { opacity: 1; transition: opacity 0.1s ease-out; }
 #say.hot { color: var(--gold); text-shadow: var(--shade), 0 0 1.4rem #ffbf7359; }
 #say .arrow { display: inline-flex; margin-top: -0.12em; }

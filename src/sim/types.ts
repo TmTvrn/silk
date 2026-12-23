@@ -55,7 +55,8 @@ export type WeaverMode =
   | "kept";
 
 export type Attack = "spit" | "drop" | "yank" | "weave";
-export type Hurt = "drop" | "yank" | "reel" | "claws" | "brood" | "thorn" | "barrier" | "lift";
+/** `claws` met you on your way into her; `bite` is hers closing on you because you held on too long. `spines` are a lantern's. */
+export type Hurt = "drop" | "yank" | "reel" | "claws" | "bite" | "brood" | "thorn" | "spines" | "barrier" | "web" | "lift";
 export type Act = "sleep" | "fight" | "finale" | "won" | "lost";
 
 /** rest: a landing between floors. climb: the way up to her. duel: her. */

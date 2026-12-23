@@ -96,5 +96,5 @@ function touchArmour(sim: Sim, b: Lantern): void {
   if (shieldedBySlime(sim)) {
     burstLantern(sim, b, false);
     knockAway(sim.larva, b.armour);
-  } else if (hurt(sim, "thorn")) knockAway(sim.larva, b.armour);
+  } else if (hurt(sim, "spines")) knockAway(sim.larva, b.armour);
 }

@@ -13,6 +13,9 @@ export interface Moult {
   how: string;
 }
 
+/** Seconds a new skin's words are left up once you have gone. */
+const READ = 4;
+
 /** The name of a floor, over its landing; and after it, what your new skin is for. */
 export class Sign {
   private readonly box = el("sign");
@@ -23,6 +26,8 @@ export class Sign {
   private left = 0;
   private gap = 0;
   private next: Moult | null = null;
+  /** You have left the landing. */
+  private away = false;
 
   /** Whether it has the foot of the shaft to itself. In a wide window it hangs in the room, and your place is still yours. */
   get up(): boolean {
@@ -41,13 +46,16 @@ export class Sign {
     fill(this.box, { over: floor === 0 ? "Hotel Mori" : "", big: floorName(floor), line: "" });
     spell(this.big, floorName(floor));
     this.lamps.replaceChildren(strung(FLOORS.length, floor));
-    this.left = 2.9;
+    // With something to tell you about yourself, it does not dwell on where you are.
+    this.left = moult ? 1.7 : 2.9;
     this.next = moult;
+    this.away = false;
   }
-  /** You have set off: the sign belongs to the landing. */
+  /** You have set off: the sign belongs to the landing. What your skin is for does not, and is left up long enough to read. */
   depart(): void {
-    if (this.left > 0) this.left = Math.min(this.left, 0.2);
-    this.next = null;
+    if (this.away) return;
+    this.away = true;
+    if (this.left > 0) this.left = Math.min(this.left, this.box.classList.contains("gold") ? READ : 0.2);
   }
   /** That is a floor done with. There is nothing to read: its lamp goes out, and its mark stays lit a moment. */
   done(floor: number): void {
@@ -61,14 +69,14 @@ export class Sign {
   update(dt: number): void {
     if (this.left > 0 && (this.left -= dt) <= 0) {
       this.box.classList.remove("on");
-      this.gap = 0.7;
+      this.gap = this.next ? 0.35 : 0.7;
     } else if (this.next && this.gap > 0 && (this.gap -= dt) <= 0) {
       this.hang("gold", cocoon(true));
       fill(this.box, { over: "", big: this.next.name, line: this.next.how });
       spell(this.big, this.next.name);
       this.lamps.replaceChildren();
-      // It stays for as long as you do.
-      this.left = Infinity;
+      // It stays for as long as you do, and a little longer.
+      this.left = this.away ? READ : Infinity;
       this.next = null;
     }
   }

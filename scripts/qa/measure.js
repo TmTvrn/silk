@@ -24,8 +24,12 @@ const WINDOWS = {
   laptop: [1280, 720, false],
   desk: [1440, 900, false],
   big: [1920, 1080, false],
-  ultra: [3440, 1440, false]
+  ultra: [3440, 1440, false],
+  large: [390, 844, true, 47, 0, 34, 0],
+  larger: [320, 568, true]
 };
+/** Those whose visitor has asked their browser for text twice the size. */
+const TWICE = new Set(["large", "larger"]);
 
 const page = (name) => `document.getElementById("open").click(); s.wait(0.6); ${name === "main" ? "" : `[...document.querySelectorAll("#menu button")].find((b) => b.textContent.trim().startsWith("${name}"))?.click(); s.wait(0.6);`}`;
 /** Each is the body of a function of `s`, the page's `window.silk`. */
@@ -68,7 +72,8 @@ function look({ inset, touch }) {
       const c = getComputedStyle(n);
       if (c.visibility === "hidden" || c.display === "none" || Number(c.opacity) < 0.1) return false;
     }
-    return !e.closest(".unseen, [aria-hidden=true]");
+    // A name is hidden from a screen reader letter by letter, and said whole beside it; but it is there to be seen.
+    return !e.closest(".unseen, [aria-hidden=true]:not(.letters)");
   };
   const name = (e) => {
     const id = e.closest("[id]")?.id ?? "";
@@ -102,25 +107,28 @@ function look({ inset, touch }) {
     if (seen(e.closest("[id]")) && q.w > 0) lines.push({ e, ...q });
   }
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const blocks = new Set();
+  const blocks = new Map();
   while (walk.nextNode()) {
     const e = walk.currentNode.parentElement;
     if (!walk.currentNode.data.trim() || !e || e.closest("svg, script, style") || !seen(e)) continue;
     let b = e;
     while (b.parentElement && (getComputedStyle(b).display.startsWith("inline") || b.matches(".letters, .word, .said, .phrase, .words, .words span"))) b = b.parentElement;
-    blocks.add(b);
+    blocks.set(b, [...(blocks.get(b) ?? []), walk.currentNode]);
   }
-  for (const b of blocks) {
-    const range = document.createRange();
-    range.selectNodeContents(b);
-    const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 4);
+  for (const [b, words] of blocks) {
+    // Only what is to be seen of it: the copy for a screen reader stands somewhere else.
+    const rects = words.flatMap((n) => {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      return [...range.getClientRects()];
+    }).filter((r) => r.width > 1 && r.height > 4);
     if (!rects.length) continue;
     const u = rects.reduce((a, r) => ({ x: Math.min(a.x, r.left), y: Math.min(a.y, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { x: 9e9, y: 9e9, r: -9e9, b: -9e9 });
     if (u.b < 0 || u.y > innerHeight || u.r < 0 || u.x > innerWidth) continue;
     if (gone(b, { top: u.y, bottom: u.b })) continue;
     const size = parseFloat(getComputedStyle(b).fontSize);
     const rows = Math.max(1, new Set(rects.map((r) => Math.round(r.bottom / (size * 0.7)))).size);
-    const long = Math.round(b.textContent.trim().length / rows);
+    const long = Math.round(words.reduce((n, w) => n + w.data.length, 0) / rows);
     facts.sizes[Math.round(size * 10) / 10] = (facts.sizes[Math.round(size * 10) / 10] ?? 0) + 1;
     facts.longest = Math.max(facts.longest, long);
     facts.least = Math.min(facts.least, size);
@@ -148,6 +156,7 @@ async function windowful(browser, name) {
   const glass = await page.context().newCDPSession(page);
   const [top, right, bottom, left] = four;
   await glass.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, right, bottom, left } });
+  if (TWICE.has(name)) await glass.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
   await page.addStyleTag({ content: "*,::before,::after{animation:none!important;transition:none!important}" });
   await page.evaluate(() => dispatchEvent(new Event("resize")));
   const said = [];

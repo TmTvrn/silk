@@ -31,7 +31,7 @@ export function stepCling(sim: Sim, dir: Dir, dt: number): void {
     return;
   }
   control.releaseTime += dt;
-  if (control.releaseTime >= LARVA.LEAP_GRACE * 0.5) launch(sim);
+  if (control.releaseTime >= LARVA.LEAP_GRACE) launch(sim);
 }
 
 const heldLantern = (sim: Sim): Lantern | undefined => sim.lanterns.find((n) => n.id === sim.larva.lanternId);
@@ -110,7 +110,7 @@ export function leaveLantern(sim: Sim, hard: boolean): void {
 }
 
 /** Away from the wall, across the shaft, keeping nothing. */
-function leap(sim: Sim): void {
+export function leap(sim: Sim): void {
   const { larva: l } = sim;
   leaveLantern(sim, false);
   l.vx = -l.side * LARVA.LEAP_VX;

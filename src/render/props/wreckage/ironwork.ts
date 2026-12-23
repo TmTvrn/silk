@@ -7,7 +7,7 @@ import { ARENA } from "../../../sim/tuning.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import { mix3 } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
-import { INK, RED } from "../../palette.ts";
+import { INK, PALE, RED } from "../../palette.ts";
 import type { Frame } from "../frame.ts";
 
 /** A steady difference between one of these and the next. */
@@ -19,6 +19,9 @@ export const WALL = ARENA.HALF_WIDTH;
 const WIRE: Rgb = [0.13, 0.13, 0.15];
 const EMBER: Rgb = mix3(INK, RED, 0.24);
 
+/** The very point, where it is hottest: pale enough to find with no colour in the picture. */
+const POINT: Rgb = mix3(RED, PALE, 0.5);
+
 /** A thorn: dark where it is rooted, bent a little, red where it matters. */
 export function drawBarb(s: ShapeBatch, x: number, y: number, a: number, len: number, hot: number, hook = 0): void {
   const mx = x + Math.cos(a) * len * 0.45;
@@ -28,6 +31,7 @@ export function drawBarb(s: ShapeBatch, x: number, y: number, a: number, len: nu
   s.limb(x, y, mx, my, 0.125, 0.082, INK, 1.4, 0.4);
   s.limb(mx, my, tx, ty, 0.082, 0.01, EMBER, 0.45, 0.3, 0.3 * hot);
   s.limb(mx * 0.7 + tx * 0.3, my * 0.7 + ty * 0.3, tx, ty, 0.03, 0.02, RED, 0, 0, 0.6 + 0.6 * hot);
+  s.ball(tx, ty, 0.045, POINT, 0, 0, 0.9 + 0.5 * hot);
   s.glow(tx, ty, 0.24 + 0.08 * hot, RED, 0.3 + 0.32 * hot);
 }
 

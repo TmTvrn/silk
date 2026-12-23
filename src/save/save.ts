@@ -113,6 +113,8 @@ export class Save {
   private calm: boolean;
   /** Scripts and jumps by URL play on a copy that is never written. */
   private store: Storage | null = null;
+  /** The climb another window has put down since this one last did, or undefined if this one was last. */
+  private elsewhere: Climb | null | undefined;
 
   constructor(calm: boolean, scratch = false) {
     this.calm = calm;
@@ -131,9 +133,44 @@ export class Save {
     this.data = mend(found, calm);
   }
 
-  write(): void {
+  /**
+   * Hears what another window of the game puts down, so that this one never puts
+   * an older record over it. Floors, siblings, times and settings are shared at
+   * once; which climb is the one to go on with stays with whoever last got somewhere.
+   */
+  listen(heard: () => void): void {
+    if (!this.store) return;
+    addEventListener("storage", (e) => {
+      if (e.key !== KEY || !e.newValue) return;
+      this.hear(e.newValue);
+      heard();
+    });
+  }
+  hear(text: string): void {
+    let theirs: Memory;
     try {
-      this.store?.setItem(KEY, JSON.stringify({ v: VERSION, d: this.data }));
+      const box = loose(JSON.parse(text));
+      if (box.v !== VERSION) return;
+      theirs = mend(box.d, this.calm);
+    } catch {
+      return;
+    }
+    this.elsewhere = theirs.climb;
+    Object.assign(this.data, theirs, { climb: this.data.climb });
+  }
+  /** Goes on with the climb the other window left, if there was one. */
+  follow(): void {
+    if (this.elsewhere === undefined) return;
+    this.data.climb = this.elsewhere;
+    this.elsewhere = undefined;
+  }
+
+  /** `here` when something has just happened on the climb in this window, which makes it the one to keep. */
+  write(here = false): void {
+    if (here) this.elsewhere = undefined;
+    const d = this.elsewhere === undefined ? this.data : { ...this.data, climb: this.elsewhere };
+    try {
+      this.store?.setItem(KEY, JSON.stringify({ v: VERSION, d }));
     } catch {
       // Full or forbidden: nothing to be done, and nothing worth stopping for.
     }
@@ -143,7 +180,7 @@ export class Save {
   erase(): void {
     const { options } = this.data;
     this.data = mend({ options }, this.calm);
-    this.write();
+    this.write(true);
   }
 
   get finished(): boolean {

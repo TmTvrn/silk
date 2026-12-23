@@ -10,7 +10,7 @@ const TIMES = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam:
 export type Lesson = keyof typeof TIMES;
 
 /** What was missing, for each way of being hurt. */
-const MISSED: { readonly [H in Hurt]?: Lesson } = { yank: "yank", thorn: "thorn", barrier: "beam", lift: "lift", drop: "drop", claws: "drop" };
+const MISSED: { readonly [H in Hurt]?: Lesson } = { yank: "yank", thorn: "thorn", barrier: "beam", lift: "lift", drop: "drop", claws: "drop", bite: "bite", web: "weave" };
 
 export class Lessons {
   private readonly save: Save;
@@ -19,6 +19,10 @@ export class Lessons {
   private caught = false;
   /** The last attack she began. */
   private wound: Attack = "spit";
+  /** She has strung a web, and it has not yet gone by. */
+  private webbed = false;
+  /** Your teeth have been in her, and nothing has come of it. */
+  private bitten = false;
   /** Whether you left the wall cleanly. */
   private wasClear = false;
 
@@ -30,7 +34,7 @@ export class Lessons {
   needs(k: Lesson): boolean {
     return this.left[k] > 0;
   }
-  /** Skills that need no more explaining, ever. */
+  /** Skills that need no more explaining, unless they are what hurts you. */
   knows(k: Taught): boolean {
     return this.save.data.learned[k];
   }
@@ -45,6 +49,11 @@ export class Lessons {
   private again(k: Lesson, times = 2): void {
     this.left[k] = Math.max(times, this.left[k]);
   }
+  private forget(k: Taught): void {
+    if (!this.knows(k)) return;
+    this.save.data.learned[k] = false;
+    this.save.write();
+  }
   private learn(k: Taught): void {
     if (this.knows(k)) return;
     this.done(k);
@@ -53,8 +62,15 @@ export class Lessons {
     this.save.write();
   }
 
+  private unwebbed(): void {
+    this.webbed = false;
+    this.done("weave");
+  }
+
   private static readonly HANDLERS: EventHandlers<[me: Lessons, sim: Sim]> = {
-    windup(e, me) {
+    windup(e, me, sim) {
+      // Until it has gone by she does nothing but aim, so this is where it shows that it did.
+      if (me.webbed && !sim.barriers.some((n) => n.kind === "web" && n.y > sim.larva.y - 2)) me.unwebbed();
       me.wound = e.attack;
       me.caught = false;
     },
@@ -71,7 +87,10 @@ export class Lessons {
     yank(e, me) {
       if (e.held) me.done("yank");
     },
-    weave: (_e, me) => me.done("weave"),
+    weave(_e, me) {
+      me.webbed = true;
+    },
+    tear: (_e, me) => me.unwebbed(),
     hit(e, me, sim) {
       if (e.counter) me.done(me.wound);
       if (e.damage > 0 && sim.phase === "duel") me.done("hit");
@@ -84,11 +103,16 @@ export class Lessons {
       if (sim.thorns.some((n) => n.side === e.side && Math.abs(n.y - e.y) < 9)) me.done("thorn");
     },
     zip: (_e, me) => me.learn("zip"),
-    chew: (_e, me) => me.learn("bite"),
+    chew(_e, me) {
+      me.bitten = true;
+    },
     soar(e, me) {
       me.wasClear = e.power > FLING.MIN_POWER + 0.3;
     },
     cling(_e, me) {
+      // Back on a wall, and she never got her claws in: that is a bite.
+      if (me.bitten) me.learn("bite");
+      me.bitten = false;
       // Up, and on to a wall again without a scratch: that is the whole of climbing.
       if (me.wasClear) me.done("beam");
       me.wasClear = false;
@@ -99,6 +123,9 @@ export class Lessons {
     hurt(e, me) {
       me.wasClear = false;
       me.caught = true;
+      if (e.by === "web") me.webbed = false;
+      if (e.by === "bite") me.forget("bite");
+      me.bitten = false;
       const missed = MISSED[e.by];
       if (missed) me.again(missed);
     }

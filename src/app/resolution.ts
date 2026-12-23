@@ -18,6 +18,8 @@ export class Resolution {
   private spent = 0;
   /** The average before the last step down, or 0. */
   private before = 0;
+  /** The scale before that step. */
+  private was = this.scale;
   private settled = false;
 
   constructor(canvas: HTMLCanvasElement, onResize: (w: number, h: number) => void) {
@@ -27,8 +29,13 @@ export class Resolution {
     addEventListener("resize", () => this.fit());
   }
 
+  /** Pixels drawn to one of the page's: what was asked for, or as many as are any use. */
+  private get drawn(): number {
+    return Math.min(this.scale, Math.sqrt(MOST / Math.max(1, innerWidth * innerHeight)));
+  }
+
   private fit(): void {
-    const k = Math.min(this.scale, Math.sqrt(MOST / Math.max(1, innerWidth * innerHeight)));
+    const k = this.drawn;
     const w = Math.max(1, Math.round(innerWidth * k));
     const h = Math.max(1, Math.round(innerHeight * k));
     if (this.canvas.width === w && this.canvas.height === h) return;
@@ -47,11 +54,13 @@ export class Resolution {
     this.count = this.spent = 0;
     if (this.before && mean > this.before * 0.88) {
       // It did not help. Put it back, and leave it.
-      this.scale /= STEP;
+      this.scale = this.was;
       this.settled = true;
-    } else if (mean > SLOW && this.scale > 0.6) {
+    } else if (mean > SLOW && this.drawn > 0.6) {
       this.before = mean;
-      this.scale *= STEP;
+      this.was = this.scale;
+      // From what is drawn: on a dense screen the scale asked for is further up than that, and stepping it down would change nothing.
+      this.scale = this.drawn * STEP;
     } else {
       this.before = 0;
       return;

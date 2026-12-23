@@ -98,6 +98,13 @@ test("letting go on a climb carries you up your line; beams stop you", () => {
   sim.barriers = [{ id: 900, kind: "beam", age: 0, x0: -10, x1: 10, y: sim.larva.y + 5 }];
   const hit = play(sim, () => 0, (_, e) => e.some((n) => n.type === "hurt"), 5);
   assert.ok(hit.some((e) => e.type === "hurt" && e.by === "barrier"));
+
+  play(sim, () => 1, (s) => s.larva.state === "cling" && s.larva.invulnerable <= 0, 20);
+  sim.larva.tension = 0.3;
+  assert.equal(sim.act, "fight");
+  sim.barriers = [{ id: 901, kind: "web", age: 9, x0: -10, x1: 10, y: sim.larva.y + 2 }];
+  const caught = play(sim, () => 0, (_, e) => e.some((n) => n.type === "hurt"), 5);
+  assert.ok(caught.some((e) => e.type === "hurt" && e.by === "web"), "and her webs are told apart from them");
 });
 
 test("on some climbs you cannot just hang there", () => {
@@ -147,7 +154,11 @@ test("two endings: let go, or do not", () => {
   const held = hang();
   for (let i = 0; i < 1200; i++) held.step(0);
   assert.equal(held.act, "finale", "nothing happens until you have hold of her");
-  play(held, () => 1, (s) => s.weaver.modeTime > 12, 20);
+  held.step(1);
+  for (let i = 0; i < 240; i++) held.step(0);
+  assert.equal(held.weaver.mode, "hang", "a brush of the thumb is not an answer");
+  const since = held.weaver.modeTime;
+  play(held, () => 1, (s) => s.weaver.modeTime > since + FINALE.MEANT_TIME + 0.1, 20);
   const go = play(held, () => 0, (s) => s.act === "won", 60);
   assert.ok(go.some((e) => e.type === "won" && !e.kept));
   const stay = play(hang(), () => 1, (s) => s.act === "won", FINALE.KEEP_TIME + 40);

@@ -20,10 +20,17 @@ const WINDUPS: Readonly<Record<Attack, (s: Sounds, dur: number) => void>> = {
       gap = Math.max(0.034, gap * 0.88);
     }
     s.tone("sine", 46, 82, dur, 0.34, { wet: 0.1 });
+    // The same rise where a small speaker can follow it.
+    s.hiss("bandpass", 900, 2600, 6, 0.08, 0.5, { attack: dur, wet: 0.2 });
   },
   yank(s, dur) {
     s.tone("sawtooth", 58, 116, dur * 1.05, 0.1, { wet: 0.6 });
-    for (let i = 0; i < 7; i++) s.hiss("bandpass", 420 + i * 90, 300, 9, 0.09, 0.42, { attack: 0.003, after: (i / 7) * dur, wet: 0.35 });
+    for (let i = 0; i < 7; i++) {
+      const after = (i / 7) * dur;
+      s.hiss("bandpass", 420 + i * 90, 300, 9, 0.09, 0.42, { attack: 0.003, after, wet: 0.35 });
+      // Rope creaking as it takes the weight: high enough to be heard on a phone.
+      s.hiss("bandpass", 1250 + i * 170, 1000, 3, 0.13, 1.1, { attack: 0.004, after, wet: 0.25 });
+    }
   },
   weave(s, dur) {
     // Thread off a spool, faster and faster, one wall to the other.

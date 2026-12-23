@@ -91,10 +91,10 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Linen",
-    legHp: 17, haulSpeed: 5, climbSpeed: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
+    legHp: 15, haulSpeed: 5, climbSpeed: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
     spitWindup: 1.0, spitShots: 1, spitSpread: 0, spitChain: 1,
     dropWindup: 1.06, dropChain: 1, dropRecovery: 1.4, yankWindup: 1.2, reelTime: 2.3, thornCrawl: 2, snipeEvery: 0,
-    liftSpeed: 0, webs: 0, openingMoves: ["drop", "spit", "drop"], angryMoves: ["drop", "drop", "spit"],
+    liftSpeed: 0, webs: 0, openingMoves: ["spit", "drop", "spit"], angryMoves: ["drop", "spit", "drop"],
     climbMap: [
       "..........",
       "..........",
@@ -267,7 +267,7 @@ export const FLOORS: readonly FloorPlan[] = [
     name: "Winter Garden",
     legHp: 31, haulSpeed: 5.6, climbSpeed: 7.2, prowlSpeed: 8, rest: [0.95, 1.4],
     spitWindup: 0.92, spitShots: 3, spitSpread: 0.27, spitChain: 1,
-    dropWindup: 0.96, dropChain: 1, dropRecovery: 1.2, yankWindup: 1.06, reelTime: 1.9, thornCrawl: 2.6, snipeEvery: 6,
+    dropWindup: 0.96, dropChain: 1, dropRecovery: 1.2, yankWindup: 1.06, reelTime: 1.9, thornCrawl: 2.6, snipeEvery: 8,
     liftSpeed: 0, webs: 0, openingMoves: ["spit", "yank", "drop", "spit"], angryMoves: ["spit", "drop", "spit", "yank", "drop"],
     climbMap: [
       "..........",
@@ -299,9 +299,9 @@ export const FLOORS: readonly FloorPlan[] = [
       "#####.....",
       ".........)",
       "..........",
-      "<.........",
       "..........",
-      ".........)",
+      "..........",
+      "..........",
       "....######",
       "..........",
       ".........."

@@ -1,6 +1,10 @@
 /** What you do, and what is done to you. */
 import { LINE } from "../../sim/tuning.ts";
+import type { Hurt } from "../../sim/types.ts";
 import type { Cues } from "./cues.ts";
+
+/** What goes in, rather than knocks you. */
+const SHARP: ReadonlySet<Hurt> = new Set(["thorn", "spines", "barrier", "web"]);
 
 /** A line sings as it lets go, an octave up if it was full. */
 const pitchOf = (power: number): number => (power >= LINE.FULL ? 12 : Math.round(power * 12));
@@ -69,8 +73,8 @@ export const LARVA_CUES: Cues = {
     s.clip("splat", 0.4, { rate: 1.3 });
   },
   hurt(e, { s }) {
-    s.clip(e.by === "thorn" || e.by === "barrier" ? "bite" : "struck", 0.6);
-    if (e.by === "barrier" || e.by === "lift") {
+    s.clip(SHARP.has(e.by) ? "bite" : "struck", 0.6);
+    if (e.by === "barrier" || e.by === "web" || e.by === "lift") {
       s.ring("bell", -9, 0.55, { wet: 0.6 });
       s.hiss("bandpass", 1900, 900, 5, 0.09, 0.5, { attack: 0.001, wet: 0.3 });
     }

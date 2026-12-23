@@ -25,8 +25,10 @@ export const LARVA = {
   IDLE_DRAG: 1.5,
   LEAP_VX: 24,
   LEAP_VY: 9,
-  /** Pressing away this soon after releasing turns the fling into a leap. */
-  LEAP_GRACE: 0.09,
+  /** Pressing away this soon after releasing is a leap, not a fling. Every fling waits this long to be sure, and is felt to. */
+  LEAP_GRACE: 0.045,
+  /** With her about to drop, a fling is never what was meant: it can still be turned into a leap this long after releasing. */
+  SECOND_THOUGHT: 0.1,
   INVULN: 1.3
 } as const;
 
@@ -181,5 +183,5 @@ export const BITE = { CHEW_EVERY: 0.3, TIME: 1.2, TIME_WHEN_OPEN: 1.8, CLAW_TELL
 /** Tapping the same way twice in the air throws a thread to that wall. */
 export const ZIP = { DOUBLE_TAP: 0.23, SPEED: 62, JOLT: 0.35 } as const;
 
-/** The end of it: where you hang on, how long a line she hangs from, and how long a hold is for good. */
-export const FINALE = { PERCH: { x: 0, y: 10.4 }, LINE_LENGTH: 13, KEEP_TIME: 11 } as const;
+/** The end of it: where you hang on, how long a line she hangs from, how long you must have held her for letting go to be meant, and how long a hold is for good. */
+export const FINALE = { PERCH: { x: 0, y: 10.4 }, LINE_LENGTH: 13, MEANT_TIME: 0.5, KEEP_TIME: 11 } as const;

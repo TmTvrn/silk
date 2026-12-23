@@ -12,10 +12,13 @@ import { clock } from "../text.ts";
 const LESSON: Readonly<Record<Hurt, string>> = {
   drop: "When the stone turns red, get out from under her.",
   claws: "When her claws turn red, stay away from her.",
+  bite: "Teeth in, let go before her claws close.",
   yank: "When the red runs down your thread, hold the wall.",
   reel: "Wrapped in slime, wriggle left and right before she winds you in.",
   thorn: "Red quills mean leave. Leap to the other wall, or let go.",
+  spines: "One side of that lantern is all spines. Take it by the other.",
   barrier: "Your line shows the way through the beams. Let go when it is clear.",
+  web: "Her web has one gap. Find it, or let go of a tight thread and tear through.",
   lift: "It never gets tired. Let go and climb.",
   brood: "A tight thread cuts her brood. Sweep it through them."
 };

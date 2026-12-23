@@ -62,12 +62,16 @@ function chainOf({ phase, mind, plan }: Sim, attack: Attack): number {
   return 0;
 }
 
-export function spitVolley(sim: Sim): void {
-  const { weaver: w, mouth: m, plan } = sim;
+/** Which way each shot of the next volley goes, from where she is aiming now. */
+export function spitAngles({ weaver: w, mouth: m, phase, plan }: Sim): number[] {
   const base = Math.atan2(w.aimY - m.y, w.aimX - m.x);
-  const shots = sim.phase === "climb" ? 1 : plan.spitShots;
-  for (let i = 0; i < shots; i++) {
-    const a = base + (i - (shots - 1) / 2) * plan.spitSpread;
+  const shots = phase === "climb" ? 1 : plan.spitShots;
+  return Array.from({ length: shots }, (_, i) => base + (i - (shots - 1) / 2) * plan.spitSpread);
+}
+
+export function spitVolley(sim: Sim): void {
+  const { mouth: m } = sim;
+  for (const a of spitAngles(sim)) {
     sim.bolts.push({ id: sim.newId(), x: m.x, y: m.y, vx: Math.cos(a) * SPIT.SPEED, vy: Math.sin(a) * SPIT.SPEED, age: 0 });
   }
   sim.emit({ type: "spit", x: m.x, y: m.y });
