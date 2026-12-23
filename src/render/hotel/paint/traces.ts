@@ -146,3 +146,24 @@ export function claws(p: Pad, x: number, y: number, k: number, h: number, a: num
     p.line([[u, v], [u + 0.05 * k, v + l * 0.5 * k], [u - 0.03 * k, v + (l - i * 0.09) * k]], 0.045 * k, { h, a }, 0.85, false);
   }
 }
+
+/** For the ferns. Put down full; it rusted through. */
+export function wateringCan(p: Pad, x: number, y: number, k: number, t: Pigment, a = 0.34): void {
+  p.wash("C", x, y, k * 1.3, 0.22, 0, 0.6);
+  p.poly([[x - 0.5 * k, y], [x + 0.5 * k, y], [x + 0.42 * k, y - 0.95 * k], [x - 0.42 * k, y - 0.95 * k]], { h: 0.8, a, e: 0, t });
+  p.line([[x + 0.42 * k, y - 0.3 * k], [x + 1.05 * k, y - 1.06 * k]], 0.14 * k, { h: 0.8, a, e: 0 });
+  p.oval(x + 1.08 * k, y - 1.1 * k, 0.12 * k, 0.24 * k, { h: 1, a: a * 1.4 }, 1, -0.7);
+  p.hoop(x - 0.46 * k, y - 0.66 * k, 0.36 * k, 0.44 * k, 0.08 * k, { h: 0.9, a: a * 1.2, e: 0 });
+  for (const v of [0.12, 0.8]) p.rect(x - 0.5 * k, y - v * k, k, 0.05 * k, { h: 1, a: a * 1.4 });
+}
+
+/** Somebody small was measured against the wall, every spring. Every spring there were more feet to stand on. */
+export function growth(p: Pad, x: number, y: number, n: number, ink: { h: number; a: number }): void {
+  p.line([[x, y], [x, y - n * 0.62 - 0.5]], 0.05, ink, 0.9, false);
+  for (let i = 1; i <= n; i++) {
+    const v = y - i * 0.62;
+    p.line([[x - 0.18, v], [x + 0.5, v + p.rng.range(-0.04, 0.04)]], 0.06, ink, 0.9, false);
+    // Beside each, how many.
+    for (let k = 0; k < Math.min(6, i); k++) p.line([[x + 0.66 + k * 0.1, v - 0.12], [x + 0.64 + k * 0.1, v + 0.1]], 0.04, ink, 0.8, false);
+  }
+}

@@ -11,14 +11,16 @@ import type { GL } from "../engine/gl.ts";
 import type { Light } from "../engine/lights.ts";
 import type { Mood } from "../engine/mood.ts";
 import { ShapeBatch } from "../engine/shapeBatch.ts";
-import { PALE } from "../palette.ts";
 import type { FloorLayers } from "./floorPaint.ts";
 import { FloorPaint } from "./floorPaint.ts";
 import { decorOf } from "./floors/index.ts";
 import type { Moment } from "./life/life.ts";
 import { paintForeground } from "./paint/foreground.ts";
 import { STOREY } from "./paint/sizes.ts";
-import { LANDING, dialAngle, paintDoor } from "./shaft/landing.ts";
+import { Needle, drawNeedle } from "./shaft/dial.ts";
+import { paintDoor } from "./shaft/door.ts";
+import { LANDING } from "./shaft/landing.ts";
+import { THICK } from "./shaft/nearWall.ts";
 
 /** How fast each depth goes by, next to the walls you climb. */
 const DEPTH = { back: 0.62, rails: 0.86, near: 1, foreground: 1.5 } as const;
@@ -56,7 +58,7 @@ export class Hotel {
   /** The landing you were last at, and the one before while it can still be seen. */
   private here: Doorway | null = null;
   private below: Doorway | null = null;
-  private dial = 0;
+  private readonly needle = new Needle();
   /** Whatever in the building moves by itself. */
   private readonly life: ShapeBatch;
 
@@ -71,7 +73,7 @@ export class Hotel {
   /** A new game, or the same floor again. */
   reset(sim: Sim): Doorway {
     this.below = null;
-    this.dial = sim.floor;
+    this.needle.set(sim.floor);
     return (this.here = { floor: sim.floor, origin: sim.landing + sim.scroll, open: 0, seen: 0 });
   }
 
@@ -98,9 +100,10 @@ export class Hotel {
     // The doors part as you draw level, and close behind you.
     const level = sim.act !== "sleep" && sim.weaver.mode !== "wake" && y < 9 && y > -26;
     here.open += ((level ? 1 : 0) - here.open) * damp(level ? 2.6 : 1.4, dt);
-    here.seen = level && here.open > 0.7 ? here.seen + dt : 0;
-    this.dial += (here.floor - this.dial) * damp(1.8, dt);
-    if (y > 24) this.dial = Math.max(0, here.floor - 1);
+    if (level && here.open > 0.7) here.seen += dt;
+    else if (here.open < 0.05) here.seen = 0;
+    if (y > 24) this.needle.set(Math.max(0, here.floor - 1));
+    else this.needle.update(here.floor, dt);
   }
 
   /** Where a landing's sill is drawn, at some depth. */
@@ -145,6 +148,7 @@ export class Hotel {
       wall(true, -EDGE, 26, 0.85, -FAR, -EDGE);
       if (wide) wall(true, EDGE + ROOM * 2, 0, 0.7, -FAR, FAR);
     });
+    if ((view[2] as number) > EDGE + THICK) this.drawCompany(sim, view);
   }
 
   /** The back wall of each floor in sight: the sill it is measured up from, and where the next floor's begins. */
@@ -176,15 +180,15 @@ export class Hotel {
     });
     const slide = LANDING.HALF * 0.86 * open;
     const foot = y + LANDING.SILL;
-    const { room } = decorOf(at.floor).life;
+    const { room, behind = 0 } = decorOf(at.floor).life;
     if (room && open > 0.02) {
       room(this.moment(), foot, open, at.seen);
-      c.alive(this.life, AIR.landing, [-LANDING.HALF, LANDING.HALF, foot, foot + LANDING.TALL]);
+      c.alive(this.life, AIR.landing, [-LANDING.HALF, LANDING.HALF, foot + behind, foot + LANDING.TALL - LANDING.HEAD]);
     }
     for (const side of [-1, 1]) {
       c.draw(this.leaf, {
         left: side * (LANDING.HALF + slide), mirror: side > 0, scroll: -foot, bump: 3, fog: AIR.landing, light: 0.8, lamps: 0,
-        clip: [side < 0 ? -LANDING.HALF : 0, side < 0 ? 0 : LANDING.HALF, foot + 0.24, foot + LANDING.TALL - 1.2]
+        clip: [side < 0 ? -LANDING.HALF : 0, side < 0 ? 0 : LANDING.HALF, foot + 0.24, foot + LANDING.TALL - LANDING.HEAD]
       });
     }
   }
@@ -215,11 +219,28 @@ export class Hotel {
     });
   }
 
+  /** Whoever is in the rooms on either side. */
+  private drawCompany(sim: Sim, view: Float32Array): void {
+    const m = this.moment();
+    this.eachFloor(sim, view, DEPTH.near, (layers, scroll, y0, y1) => {
+      const { rooms } = decorOf(layers.floor);
+      for (const side of [-1, 1]) {
+        eachTile(-scroll, STOREY, view, y0, y1, (top, n) => {
+          // The left wall is the right one, two storeys up.
+          const foot = top - STOREY;
+          rooms[wrap(side > 0 ? n : n + 2, 3)]?.stir?.({ ...m, x: (u) => side * (EDGE + THICK + u), foot, id: n * 2 + (side > 0 ? 1 : 0), above: foot - (view[1] as number) });
+        });
+        const [near, far] = [EDGE + THICK, EDGE + ROOM];
+        this.compositor.alive(this.life, AIR.near, side > 0 ? [near, far, y0, y1] : [-far, -near, y0, y1]);
+      }
+    });
+  }
+
   /** The needles over the doors, still finding the floor as you hang there. */
   drawNeedles(s: ShapeBatch, sim: Sim, t: number): void {
-    const { below, dial } = this;
+    const { below, needle } = this;
     const here = this.here as Doorway;
-    drawNeedle(s, this.sill(here, sim) + LANDING.DIAL, dial, here.open, t);
+    drawNeedle(s, this.sill(here, sim) + LANDING.DIAL, needle.at, here.open, t);
     if (below) drawNeedle(s, this.sill(below, sim) + LANDING.DIAL, below.floor, below.open, t);
   }
 
@@ -233,13 +254,4 @@ function eachTile(foot: number, size: number, view: Float32Array, y0: number, y1
   const low = Math.max(y0, (view[1] as number) - (view[3] as number));
   const high = Math.min(y1, (view[1] as number) + (view[3] as number));
   for (let n = Math.floor((low - foot) / size); foot + n * size < high; n++) draw(foot + (n + 1) * size, n);
-}
-
-function drawNeedle(s: ShapeBatch, y: number, floor: number, lit: number, t: number): void {
-  if (y < -28 || y > 32) return;
-  const a = dialAngle(floor) + Math.sin(t * 9) * 0.012;
-  const [c, k] = [Math.cos(a), Math.sin(a)];
-  s.limb(c * 0.2, y + k * 0.2, c * 1.12, y + k * 1.12, 0.085, 0.03, [0.06, 0.04, 0.04], 0.9, 0.5);
-  s.ball(0, y + 0.06, 0.2, [0.1, 0.07, 0.06], 0.9, 0.6);
-  s.glow(0, y + 0.6, 1.8, PALE, 0.03 + 0.05 * lit);
 }

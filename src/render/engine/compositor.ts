@@ -64,7 +64,7 @@ const WALL = [
 const STIR = 0.2;
 const DOWN = ["uTexel", "uThr"] as const;
 const UP = ["uTexel", "uK"] as const;
-const GRADE = ["uBloom", "uPost", "uTime", "uRes"] as const;
+const GRADE = ["uBloom", "uPost", "uShade", "uTime", "uRes"] as const;
 
 export class Compositor {
   private readonly gl: GL;
@@ -250,6 +250,9 @@ export class Compositor {
     gl.bindTexture(gl.TEXTURE_2D, (this.chain[0] as Target).texture);
     this.pass(this.grade, scene, null, w, h, (u) => {
       gl.uniform3f(u.uPost, 0.34, m.exposure, drain);
+      const [r, g, b] = m.ambient;
+      const k = 0.24 / (r * 0.3 + g * 0.6 + b * 0.1);
+      gl.uniform3f(u.uShade, 0.18 + r * k, 0.18 + g * k, 0.18 + b * k);
       gl.uniform1f(u.uTime, time % 10);
       gl.uniform2f(u.uRes, w, h);
     });
