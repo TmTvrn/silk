@@ -119,7 +119,12 @@ export function householdOf(floor: number, storey: number): Tenant[] {
   if (storey === 1) return them;
   const shelf = SHELVES[floor] as number;
   const him = travellerOn(floor, storey, shelf);
-  if (floor < 7) them.push(...rounds(id));
-  return [...them, ...errands(id, holes), ...(HOUSEHOLDS[floor] as Household)(id, storey, shelf), ...(him ? [him] : [])];
+  const theirs = (HOUSEHOLDS[floor] as Household)(id, storey, shelf);
+  // One thing at a time: nobody else is about while he is, or while something is being carried past.
+  if (!him && !theirs.some((one) => one instanceof Procession)) {
+    if (floor < 7) them.push(...rounds(id));
+    them.push(...errands(id, holes));
+  }
+  return [...them, ...theirs, ...(him ? [him] : [])];
 }
 
