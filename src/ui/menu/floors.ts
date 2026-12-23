@@ -1,0 +1,52 @@
+/** The directory: every floor and its button, the roof at the top, and who has checked out. */
+import { COCOONS_PER_FLOOR, FLOORS, SIBLINGS } from "../../sim/floors.ts";
+import type { Memory } from "../../save/save.ts";
+import { node } from "../dom.ts";
+import { cocoon } from "../marks/creatures.ts";
+import { emblem } from "../marks/emblems.ts";
+import { clock, floorName } from "../text.ts";
+import type { Menu } from "./menu.ts";
+import { item, leave } from "./parts.ts";
+
+const TOP = FLOORS.length - 1;
+
+export function floors(to: HTMLElement, menu: Menu): void {
+  const { data } = menu.host.save;
+  menu.plate.head("floors", `${data.freed.length} of ${SIBLINGS} checked out`, data.reached, data.reached);
+  const board = node("div", "board");
+  for (let f = TOP; f >= 0; f--) board.append(floorButton(menu, f));
+  to.append(board);
+  const whole = wholeClimbs(data);
+  if (whole) to.append(node("p", "note", whole));
+  to.append(leave(menu));
+}
+
+function floorButton(menu: Menu, f: number): HTMLElement {
+  const { data } = menu.host.save;
+  const known = f <= data.reached;
+  const name = floorName(f);
+  const b = item(menu, `floor${f}`, known ? name : "", () => menu.host.floor(f), "", "floor");
+  b.disabled = !known;
+  b.dataset.reads = String(f / TOP);
+  const push = node("span", "push");
+  push.append(emblem(f));
+  b.prepend(push);
+  const out = Array.from({ length: COCOONS_PER_FLOOR }, (_, i) => data.freed.includes(f * COCOONS_PER_FLOOR + i));
+  const guests = node("span", "guests");
+  guests.append(...out.map((gone, i) => {
+    const c = cocoon(gone);
+    c.style.setProperty("--n", String((TOP - f) * 2 + i));
+    return c;
+  }));
+  const time = data.floors[f] ?? 0;
+  b.append(guests, node("span", "time", time > 0 ? clock(time) : ""));
+  const label = `${name}, ${out.filter(Boolean).length} of ${COCOONS_PER_FLOOR} checked out${time > 0 ? `, best ${clock(time)}` : ""}`;
+  b.setAttribute("aria-label", known ? label : "a floor you have not reached");
+  if (f === data.reached) b.dataset.first = "";
+  return b;
+}
+
+function wholeClimbs({ best }: Memory): string {
+  const each = ([["", best.true], ["gently ", best.gentle], ["on one strand ", best.bare]] as const).flatMap(([how, t]) => (t ? [how + clock(t)] : []));
+  return each.length ? `Lobby to roof: ${each.join(", ")}` : "";
+}

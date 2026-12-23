@@ -1,0 +1,20 @@
+/* ── Hers, and theirs ───────────────────────────────────────────────── */
+#voices { position: fixed; inset: 0; pointer-events: none; }
+#voices p { position: absolute; top: 0; left: 0; }
+.hers { font-family: var(--hers); font-style: italic; font-weight: 400; letter-spacing: 0; }
+#voices .hers {
+  width: max-content; max-width: min(19em, calc(100vw - 36px));
+  font-size: clamp(23px, 3.7vh, 36px); line-height: 1.16; text-align: center; text-wrap: balance;
+  color: #f3e9d9; text-shadow: 0 0 22px #000, 0 0 8px #000, 0 1px 2px #000;
+  transition: opacity 0.5s, filter 0.5s;
+}
+#voices.end .hers { font-size: clamp(30px, 5vh, 50px); }
+#voices .hers.gone { opacity: 0; filter: blur(5px); }
+#voices .hers span { opacity: 0; filter: blur(4px); transition: opacity 0.32s ease-out, filter 0.32s ease-out; }
+#voices .hers span.on { opacity: 1; filter: none; }
+#voices .freed {
+  width: max-content; max-width: calc(100vw - 28px); text-align: center;
+  font: italic 400 clamp(16px, 2.2vh, 21px)/1.2 var(--hers); letter-spacing: 0.01em;
+  color: var(--pale); text-shadow: 0 0 12px #000, 0 0 4px #000; opacity: 0;
+}
+

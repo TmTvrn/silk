@@ -13,6 +13,8 @@ import { paintRails } from "./shaft/rails.ts";
  * on, so arriving never costs a frame.
  */
 export interface FloorLayers {
+  /** Whose they are. */
+  floor: number;
   back: Layer;
   rails: Layer;
   near: Layer;
@@ -60,7 +62,7 @@ export class FloorPaint {
   keepOnly(...floors: readonly number[]): void {
     for (const [floor, layers] of this.done) {
       if (floors.includes(floor)) continue;
-      for (const layer of Object.values(layers) as Layer[]) this.compositor.release(layer);
+      for (const layer of [layers.back, layers.rails, layers.near, layers.landing]) this.compositor.release(layer);
       this.done.delete(floor);
     }
   }
@@ -72,6 +74,6 @@ export class FloorPaint {
     const rails = yield* compositor.upload(yield* paintRails(floor, texels(32)));
     const near = yield* compositor.upload(yield* paintNearWall(floor, texels(32)));
     const landing = yield* compositor.upload(yield* paintLanding(floor, texels(38)));
-    return { back, rails, near, landing };
+    return { floor, back, rails, near, landing };
   }
 }

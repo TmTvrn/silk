@@ -1,6 +1,8 @@
 /** Linen: whitewashed boards and washing, storey after storey of it. */
 import { sheet } from "../paint/ornaments.ts";
+import { clutch, hole, perch } from "../paint/homes.ts";
 import type { Pad, Pts } from "../paint/pad.ts";
+import { BLUING, LIME, ZINC } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import type { Picture } from "../paint/stage.ts";
 import { lamp, room, under } from "../paint/stage.ts";
@@ -90,12 +92,20 @@ const back: BackWall = {
       }
     });
   },
-  stains: 12, cracks: 4
+  weather: { stains: 12, cracks: 4, of: BLUING }
 };
 
 export const linen: Decor = {
   silk: 0.22, doorSilk: 0.1, cables: true, parcels: false,
   picture, hang, back,
   rooms: [laundry, shelves(false), bedroom],
-  course: { rows: 60, bite: 0.7, tone: 0.46, height: 0.6, uneven: 0.1 }
+  course: { of: [LIME, BLUING, LIME], rows: 60, bite: 0.7, tone: 0.46, height: 0.6, uneven: 0.1 },
+  iron: ZINC,
+  frame: [LIME, BLUING],
+  homes: [
+    hole(7.4, 8.9, 0.7), hole(20.6, 22.6, 0.7), hole(20.6, 30.2, 0.6),
+    clutch(4.9, 14, 0.6), clutch(23, 27, 0.6),
+    perch(14, 0), perch(10, 26)
+  ],
+  life: {}
 };

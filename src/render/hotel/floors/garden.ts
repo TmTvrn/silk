@@ -1,6 +1,8 @@
 /** Winter Garden: iron and glass, and what the tree did before it died. */
 import { branch } from "../paint/ornaments.ts";
+import { clutch, hole, perch } from "../paint/homes.ts";
 import type { Ink, Pad } from "../paint/pad.ts";
+import { BRASS, DAMP, MOSS, SLATE, VERDIGRIS } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import type { Picture } from "../paint/stage.ts";
 import { room, under } from "../paint/stage.ts";
@@ -95,12 +97,20 @@ const back: BackWall = {
       for (let k = 0; k < 4; k++) p.line([[x, foot - 1.4], [x + p.rng.range(-0.7, 0.7), foot - p.rng.range(2, 3.4)]], 0.05, { h: 0.6, a: 0.14, e: 0 });
     }
   },
-  stains: 10, cracks: 0
+  weather: { stains: 10, cracks: 0, of: MOSS }
 };
 
 export const garden: Decor = {
   silk: 0.55, doorSilk: 0.5, cables: true, parcels: true,
   picture, hang, back,
   rooms: [glasshouse, bedroom, glasshouse],
-  course: { rows: 45, bite: 1, tone: 0.32, height: 0.55, uneven: 0.3 }
+  course: { of: [SLATE, MOSS, DAMP], rows: 45, bite: 1, tone: 0.32, height: 0.55, uneven: 0.3 },
+  iron: VERDIGRIS,
+  frame: [VERDIGRIS, BRASS],
+  homes: [
+    hole(7, 8.1, 0.8), hole(21, 17.9, 0.8), hole(9, 30.9, 0.8),
+    clutch(5.4, 5.2, 0.8), clutch(22.8, 31.4, 0.9), clutch(6.2, 22.4, 0.8), clutch(21.6, 9.6, 0.7),
+    perch(14, 0), perch(14, 13)
+  ],
+  life: {}
 };

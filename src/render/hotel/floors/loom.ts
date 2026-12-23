@@ -1,7 +1,9 @@
 /** Loom: the shaft is strung from top to bottom, and cloth is coming down it. */
 import { distance } from "../../../shared/math.ts";
 import { motif } from "../paint/ornaments.ts";
+import { clutch, hole, perch } from "../paint/homes.ts";
 import type { Pad } from "../paint/pad.ts";
+import { IRON, OAK, SILK, SOOT, WALNUT } from "../paint/pigments.ts";
 import { BACK_WIDTH, CX } from "../paint/sizes.ts";
 import type { Picture } from "../paint/stage.ts";
 import { lamp } from "../paint/stage.ts";
@@ -130,12 +132,20 @@ const back: BackWall = {
       p.line([[x - 0.3, top + 2.8], [x + 0.3, top + 3]], 0.04, { h: 0.4, a: 0.4 });
     }
   },
-  stains: 6, cracks: 0
+  weather: { stains: 6, cracks: 0, of: SOOT }
 };
 
 export const loom: Decor = {
   silk: 1, doorSilk: 1, cables: true, parcels: true,
   picture, hang, back,
   rooms: [spoolStore, dormitory, spoolStore],
-  course: { rows: 20, bite: 0.4, tone: 0.32, height: 0.6, uneven: 0.2, planks: true }
+  course: { of: [OAK, SOOT, WALNUT], rows: 20, bite: 0.4, tone: 0.32, height: 0.6, uneven: 0.2, planks: true },
+  iron: IRON,
+  frame: [OAK, SILK],
+  homes: [
+    hole(17.2, 9, 0.45), hole(8, 21.5, 0.5), hole(20.9, 29.6, 0.5),
+    clutch(23.2, 2.9, 0.6), clutch(4.9, 15.9, 0.7), clutch(23, 37, 0.6),
+    perch(14, 1.2), perch(14, 14.2)
+  ],
+  life: {}
 };
