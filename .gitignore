@@ -11,5 +11,5 @@ public/silk_source_code.txt
 # What npm run qa:capture photographs
 qa-captures/
 
-# A checkout of its own, kept up to date by scripts/refresh_design_kit.js
+# Shared design guidance refreshed locally at session start
 /kits/design-kit/

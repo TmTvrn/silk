@@ -24,7 +24,6 @@ function shouldInclude(filePath) {
   }
 
   const ignoredPaths = ['node_modules', '.git', 'dist', '.vscode', 'SILK_ARCHIVE', 'archive', 'qa-captures', '.claude'];
-  if (relPath.startsWith('kits/design-kit/')) return false;
   const segments = relPath.split('/');
   if (segments.some(segment => ignoredPaths.includes(segment))) return false;
   
@@ -41,6 +40,7 @@ function getAllFiles(dir, fileList = []) {
   for (const file of files) {
     const filePath = path.join(dir, file);
     const fileName = path.basename(filePath);
+    if (filePath === path.join(rootDir, 'kits')) continue;
     if (fs.statSync(filePath).isDirectory()) {
       const isAllowedDotDir = fileName === '.github';
       const isIgnoredDotDir = fileName.startsWith('.') && !isAllowedDotDir;
@@ -70,6 +70,7 @@ function generateTree(dir, prefix = '') {
       return { name: file, isDir, path: filePath };
     })
     .filter(item => {
+      if (item.path === path.join(rootDir, 'kits')) return false;
       if (item.name.startsWith('.') && item.name !== '.env' && item.name !== '.github') return false;
       return true;
     })
@@ -85,7 +86,7 @@ function generateTree(dir, prefix = '') {
     const branch = isLast ? '└── ' : '├── ';
     
     const skippedDirs = ['node_modules', 'dist', '.git', 'SILK_ARCHIVE'];
-    if (item.isDir && (skippedDirs.includes(item.name) || path.relative(rootDir, item.path) === path.join('kits', 'design-kit'))) {
+    if (item.isDir && skippedDirs.includes(item.name)) {
       output += `${prefix}${branch}${item.name}/ (contents skipped)\n`;
       continue;
     }
