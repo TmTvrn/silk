@@ -4,8 +4,8 @@ import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { WEAVER } from "../../sim/tuning.ts";
 import type { Weaver } from "../../sim/types.ts";
+import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { INK } from "../palette.ts";
 import { BODY_SCALE } from "./anatomy.ts";
 import type { Posture } from "./posture.ts";
 
@@ -36,7 +36,7 @@ export class Palps {
   }
 
   /** Hand over hand when she hauls. */
-  draw(s: ShapeBatch, posture: Posture): void {
+  draw(s: ShapeBatch, posture: Posture, low: Rgb): void {
     this.hands.forEach((h, i) => {
       const o = i ? 1 : -1;
       const a = posture.onHead(o * 0.56, 1.2);
@@ -44,8 +44,9 @@ export class Palps {
       const far = clamp01((distance(h.x - a[0], h.y - a[1]) - 1.9) / 2);
       const ex = lerp(e[0], (a[0] + h.x) / 2 + (e[0] - a[0]) * 0.35, far);
       const ey = lerp(e[1], (a[1] + h.y) / 2, far);
-      s.limb(a[0], a[1], ex, ey, 0.19, 0.15, INK, 1.0, 0.3);
-      s.limb(ex, ey, h.x, h.y, 0.15, 0.055, INK, 1.0, 0.3);
+      s.shell(a[0], a[1], ex, ey, 0.19, 0.15, low, 1, 0.4, 0.09, i * 3);
+      s.plate(ex, ey, ex, ey, 0.155, 0.155, low, 1, 0.6);
+      s.shell(ex, ey, h.x, h.y, 0.15, 0.06, low, 1, 0.4, 0.11, i * 5);
     });
   }
 }

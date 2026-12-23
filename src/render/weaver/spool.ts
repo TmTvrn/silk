@@ -5,9 +5,10 @@
  */
 import { clamp, damp, distance } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
+import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, GOLD, INK, PALE } from "../palette.ts";
+import { BONE, GOLD, PALE } from "../palette.ts";
 import { LEG_COUNT, SPOOL_LENGTH, isHung, isPulling, tiredness, turnBetween } from "./anatomy.ts";
 import type { Dragline } from "./dragline.ts";
 import type { Posture } from "./posture.ts";
@@ -41,7 +42,7 @@ export class Spool {
     const push = clamp((w.vx - this.lastVx) / Math.max(dt, 1e-3), -160, 160);
     this.lastVx = w.vx;
     const wind = sim.windingUp;
-    const target = hung ? posture.roll : wind === "spit" ? -w.tilt * 0.9 : w.x * 0.012 + w.tilt * 0.22 - posture.sway * 0.12;
+    const target = hung ? posture.roll : wind === "spit" ? -w.tilt * 0.9 : w.x * 0.012 + w.tilt * 0.22 - posture.sway.x * 0.12;
     const pump = mode === "bitten" ? Math.sin(t * 13) * 60 : 0;
     this.angleV += (turnBetween(this.angle, target) * (hung ? 40 : 60) + push * 0.06 + pump * 0.2 - this.angleV * (hung ? 3 : 7)) * dt;
     this.angle += this.angleV * dt;
@@ -58,7 +59,7 @@ export class Spool {
   }
 
   /** `open` is how far she has uncurled, `gold` how open she is to being hurt. */
-  draw(s: ShapeBatch, sim: Sim, posture: Posture, open: number, gold: number, hanging: boolean, t: number): void {
+  draw(s: ShapeBatch, sim: Sim, posture: Posture, open: number, gold: number, hanging: boolean, low: Rgb, t: number): void {
     const tired = tiredness(sim);
     const breath = Math.sin(t * (sim.weaver.mode === "sleep" ? 1.3 : 2.6 + tired * 2)) * (0.02 + 0.02 * tired);
     const [bx, by] = posture.onBody(0, -0.9);
@@ -68,11 +69,11 @@ export class Spool {
     const uy = (ty - by) / d;
     const wear = 1 - sim.legsLeft / LEG_COUNT;
     s.shade((bx + tx) / 2, (by + ty) / 2, 3.3, 0.5);
-    s.limb(...posture.onBody(0, -0.3), bx, by, 0.36, 0.28, INK, 1, 0.3);
+    s.plate(...posture.onBody(0, -0.3), bx, by, 0.36, 0.28, low, 1, 0.3);
     const radius = (RADIUS + this.squash * 0.8) * (1 + breath) * (0.8 + 0.2 * open);
     s.spool(bx, by, tx, ty, radius, BONE, this.spin, gold, wear * 0.72 - 0.05, sim.larva.tension);
     if (hanging) this.drawNewTurns(s, bx, by, tx, ty, ux, uy, d, radius);
-    this.drawSpinnerets(s, tx, ty, ux, uy);
+    this.drawSpinnerets(s, tx, ty, ux, uy, low);
     if (gold > 0.02) s.glow((bx + tx) / 2, (by + ty) / 2, 3.4, GOLD, gold * 0.16);
   }
 
@@ -99,14 +100,14 @@ export class Spool {
   }
 
   /** Kneading the line in. */
-  private drawSpinnerets(s: ShapeBatch, tx: number, ty: number, ux: number, uy: number): void {
+  private drawSpinnerets(s: ShapeBatch, tx: number, ty: number, ux: number, uy: number, low: Rgb): void {
     for (const o of [-1.4, -0.5, 0.5, 1.4]) {
       const v = o * 0.15;
       const k = 0.1 * Math.sin(this.spin * 1.5 + o * 2);
       const mx = tx + ux * (0.16 + k) - uy * v * 1.7;
       const my = ty + uy * (0.16 + k) + ux * v * 1.7;
-      s.limb(tx - ux * 0.42 - uy * v * 1.5, ty - uy * 0.42 + ux * v * 1.5, mx, my, 0.17, 0.11, INK, 1, 0.3);
-      s.limb(mx, my, tx + ux * (0.52 + k) - uy * v * 0.55, ty + uy * (0.52 + k) + ux * v * 0.55, 0.11, 0.05, INK, 1, 0.3);
+      s.plate(tx - ux * 0.42 - uy * v * 1.5, ty - uy * 0.42 + ux * v * 1.5, mx, my, 0.17, 0.11, low, 0.5, 0.4);
+      s.plate(mx, my, tx + ux * (0.52 + k) - uy * v * 0.55, ty + uy * (0.52 + k) + ux * v * 0.55, 0.11, 0.05, low, 0.5, 0.4);
     }
   }
 }

@@ -1,0 +1,77 @@
+/* ── The plate the menu is on ───────────────────────────────────────── */
+#menu {
+  position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  background: radial-gradient(ellipse 90% 80% at 50% 45%, #05070ab8, #030406f2);
+  opacity: 0; visibility: hidden; transition: opacity 0.18s ease-in, visibility 0s 0.18s;
+}
+#menu.on { opacity: 1; visibility: visible; transition: opacity 0.16s ease-out, visibility 0s; }
+/* Nothing else speaks while the menu does. */
+body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #handle) { visibility: hidden; transition: none; }
+
+/* Let down on her thread, a hair too far; and hauled up again. */
+#menu .plate {
+  position: relative; isolation: isolate; display: grid; width: var(--w); height: var(--h);
+  grid-template: calc(var(--cy) + 76px) minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 0 calc(var(--rim) + 7px) calc(var(--rim) + 38px);
+  transform-origin: 50% -60vh; transform: translateY(-5vh); transition: transform 0.18s ease-in;
+}
+#menu.on .plate { transform: none; animation: let-down 0.5s; }
+@keyframes let-down {
+  0% { transform: translateY(-9vh) rotate(-0.35deg); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  45% { transform: translateY(7px) rotate(0.22deg); animation-timing-function: ease-in-out; }
+  72% { transform: translateY(-2.5px) rotate(-0.09deg); animation-timing-function: ease-in-out; }
+}
+#menu .cord {
+  position: absolute; left: calc(var(--cx) - 1.5px); bottom: calc(100% - 5px); width: 3px; height: 60vh; border-radius: 2px;
+  background: repeating-linear-gradient(160deg, #f2e7d3 0 2px, #9f9381 2.6px 4px); box-shadow: 1px 0 1px #0009, 0 0 9px #eadfcd38;
+}
+#menu .cord::after {
+  content: ""; position: absolute; left: -3px; bottom: -4px; width: 9px; height: 8px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #fff6e6, #a89a85 70%); box-shadow: 0 2px 3px #000c;
+}
+#menu :is(.metal, .sheen, .dial, .silk) { position: absolute; z-index: -1; top: 0; left: 0; width: 100%; pointer-events: none; }
+#menu :is(.metal, .sheen, .silk) { height: 100%; }
+#menu .metal { filter: drop-shadow(0 18px 26px #000c) drop-shadow(0 3px 5px #000a); }
+/* A light goes down the brass as you do. */
+#menu .sheen { mix-blend-mode: screen; }
+#menu .sheen i {
+  position: absolute; left: -20%; right: -20%; top: -110px; height: 220px;
+  background: radial-gradient(closest-side, #ffd9a08c, #d2a46a3d 45%, transparent); transition: transform 0.42s var(--settle);
+}
+
+/* ── The dial ── */
+#menu .dial { overflow: visible; fill: none; stroke-linecap: round; }
+.dial .web { stroke: #d9d3c4; stroke-width: 0.7; opacity: 0.34; }
+.dial .sill { stroke: var(--brass); stroke-width: 1; opacity: 0.5; }
+.dial .arch { fill: #cdbf9f; stroke: none; font-size: 10px; letter-spacing: 0.46em; text-anchor: middle; text-transform: uppercase; font-weight: 400; }
+.dial .needle { transition: transform 0.5s var(--settle); }
+.dial .needle path { fill: #dccfae; stroke: #14100a; stroke-width: 0.8; }
+.dial .hub { fill: #8d7e60; stroke: #14100a; stroke-width: 0.8; }
+.dial .ring { fill: #0b0d0f; stroke: #a89878; stroke-width: 1.5; }
+.dial .glass { fill: #20262a; transition: fill 0.9s; }
+.dial .known .glass { fill: #7a5b36; }
+.dial .halo { fill: #ffbf7326; opacity: 0; transition: opacity 0.9s; }
+.dial .lit .glass { fill: #ffdba8; transition-duration: 0.12s; }
+.dial .lit .halo { opacity: 1; transition-duration: 0.12s; }
+
+#menu .crest { grid-area: 1 / 1; align-self: end; text-align: center; padding-bottom: 10px; }
+#menu h2 { font-size: 25px; line-height: 1.2; letter-spacing: 0.14em; margin-right: -0.14em; padding-top: 3px; text-shadow: 0 -1px 0 #000c, 0 1px 0 #ffffff14; }
+#menu .crest .note { padding: 0; }
+
+/* ── Her thread ── */
+#menu .silk { overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.silk .shadow { stroke: #000a; stroke-width: 2.6; transform: translate(2px, 3.5px); }
+.silk .thread { stroke: #cfc3ae; stroke-width: 1.9; }
+.silk .twist { stroke: #6f6454; stroke-width: 1.1; stroke-dasharray: 1.4 3; }
+.silk .glow { stroke: #ffbf7322; stroke-width: 9; }
+.silk .lit { stroke: #ffd49a; stroke-width: 1.8; }
+
+/* On its side, the dial stands beside the list. */
+#menu .wide { --side: calc(var(--gutter) - var(--rim) - 21px); grid-template: minmax(0, 1fr) / var(--side) minmax(0, 1fr); padding-block: calc(var(--rim) + 9px); }
+#menu .wide .crest { align-self: start; margin-top: calc(var(--cy) - var(--rim) + 3px); padding: 0; }
+#menu .wide h2 { font-size: 21px; letter-spacing: 0.1em; margin-right: -0.1em; }
+
+@media (forced-colors: active) {
+  #menu :is(button, a):focus { outline: 2px solid Highlight; }
+}

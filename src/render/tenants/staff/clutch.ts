@@ -1,0 +1,68 @@
+import { damp, distance, vary } from "../../../shared/math.ts";
+import type { ShapeBatch } from "../../engine/shapeBatch.ts";
+import type { Point } from "../../../shared/point.ts";
+import type { Place } from "../homes.ts";
+import type { Tenant } from "../tenant.ts";
+import type { Watch } from "../watch.ts";
+
+/** How many of them run when they are frightened. */
+const TINIES = 9;
+
+/** Next year's staff, painted in a corner (hotel/paint/homes.ts). Now and then one of the eggs turns over; and there are always a few who are out already. */
+export class Clutch implements Tenant {
+  private readonly id: number;
+  private readonly at: Place;
+  private readonly eggs: readonly Point[];
+  /** How far they have scattered, 0 to 1; how much longer they mean to; and how much running that has been. */
+  private fled = 0;
+  private wary = 0;
+  private run = 0;
+
+  /** `whole` if nobody has painted the rest of it. */
+  constructor(id: number, at: Place, whole = false) {
+    this.id = id;
+    this.at = at;
+    // The same heap as in the painting, or the outside of it.
+    const n = Math.round(9 + at.r * 9);
+    const shown = whole ? Array.from({ length: n }, (_, i) => n - i) : [n, n - 1, n - 3, n - 4, n - 6];
+    this.eggs = shown.map((i) => ({ x: at.x + Math.cos(i * 2.4) * Math.sqrt(i / n) * at.r, y: at.y - Math.sin(i * 2.4) * Math.sqrt(i / n) * at.r * 0.82 }));
+  }
+
+  update(w: Watch): void {
+    this.wary -= w.dt;
+    if (w.jolt > 0.5 || distance(w.youX - this.at.x, w.youY - this.at.y) < 2.2) this.wary = 1.6 + vary(this.id, 5);
+    const to = this.wary > 0 ? 1 : 0;
+    const before = this.fled;
+    this.fled += (to - this.fled) * damp(to ? 5 : 0.8, w.dt);
+    this.run += Math.abs(this.fled - before) * 26;
+  }
+
+  draw(s: ShapeBatch, w: Watch): void {
+    this.eggs.forEach(({ x, y }, i) => {
+      const own = vary(this.id, i + 120);
+      // Mostly still; then all at once it is not.
+      const stir = Math.max(0, Math.sin(w.time * (0.5 + own * 0.5) + own * 20) - 0.9) * 10 * w.calm;
+      const r = 0.21 * (1 + 0.04 * Math.sin(w.time * 1.3 + own * 6));
+      const ex = x + Math.sin(w.time * 17 + i) * 0.03 * stir;
+      s.ball(ex, y, r, w.silk, 0.6, 0.35);
+      s.shade(ex + Math.sin(w.time * 0.7 + own * 9) * r * 0.24, y - r * 0.1 + stir * 0.04, r * 0.7, 0.5 + 0.2 * stir, w.ink);
+    });
+    for (let i = 0; i < TINIES; i++) this.drawTiny(s, w, i);
+  }
+
+  private drawTiny(s: ShapeBatch, w: Watch, i: number): void {
+    const { r } = this.at;
+    const a = vary(this.id, i + 200) * 6.283;
+    const far = r * (0.4 + vary(this.id, i + 210)) + this.fled * (0.7 + vary(this.id, i + 220) * 1.3);
+    const [c, n] = [Math.cos(a), Math.sin(a)];
+    const wander = Math.sin(this.run * 0.6 + i) * 0.12;
+    const x = this.at.x + c * far - n * wander;
+    const y = this.at.y + n * far + c * wander;
+    const kick = Math.sin(this.run * 2 + i * 2) * 0.03;
+    for (const o of [-1, 1]) {
+      s.line(x - 0.14, y + o * 0.08 + kick, x + 0.14, y - o * 0.08 + kick, 0.012, 0.012, w.ink, 0.9);
+      s.line(x + o * 0.05, y - 0.14 - kick, x - o * 0.05, y + 0.14 - kick, 0.012, 0.012, w.ink, 0.9);
+    }
+    s.ball(x, y, 0.068, w.ink, 0.5, 0.4);
+  }
+}

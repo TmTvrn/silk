@@ -11,6 +11,18 @@
  * from the light. The Weaver has seen that happen to everyone she raised, and
  * decided that nobody else would be let go. She was very small once, and
  * somebody was holding her thread.
+ *
+ * Who else is here: the Hotel Mori was for small creatures. Moths on their six
+ * days, beetles on business, a cricket band, a snail who had taken a room for
+ * the season. The year the mulberry died the doors were locked, and nobody ever
+ * checked out. The guests are in the walls, put to bed in silk, and most of
+ * them are asleep. The staff are her young: a few are let down in your way, and
+ * hundreds more live in the walls, carrying things, minding the eggs, and
+ * seeing to anybody who is restless. They are good children. None of this is
+ * ever said; it is there to be seen (render/tenants), behind everything else.
+ *
+ * And there is a gentleman with a hat and a suitcase, who only wanted a room
+ * for one night. He is on every floor, and going the same way as you.
  */
 
 export interface FloorStory {

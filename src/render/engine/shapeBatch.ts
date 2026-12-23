@@ -21,6 +21,7 @@ export const LEAF = 2;
 export const DROP = 3;
 export const KEY = 4;
 const UNIFORMS = ["uView", "uPx", "uSky", "uAmb", "uFog", "uLow", "uFar", "uTime", "uLight", "uLightC"] as const;
+const NONE: Rgb = [0, 0, 0];
 
 export class ShapeBatch {
   private readonly max: number;
@@ -114,8 +115,29 @@ export class ShapeBatch {
     const wide = Math.cos(turn);
     this.put(x, y, x + ca * wide, y + sa * wide, -sa, ca, 14, c, alpha, kind, gloss, self, Math.sin(turn));
   }
+  /** One link of her, black, from joint to joint. `low` is the light that catches its underside; `along` is how far down the limb it begins, for the hair. */
+  shell(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number, hair: number, along: number): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, Math.max(hair, 1e-3), along);
+  }
+  /** The same, with rounded ends: a plate of her rather than a limb. */
+  plate(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, low: Rgb, rim: number, gloss: number): void {
+    this.put(ax, ay, bx, by, ra, rb, 8, low, 1, rim, gloss, -1e-3, 0);
+  }
+  /** What a long thin thing keeps the light off. `fade` is how much of it is left at the far end. */
+  cast(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, a: number, fade = 1): void {
+    this.put(ax, ay, bx, by, ra, rb, 9, NONE, a, fade, 0, 0, 0);
+  }
   spool(ax: number, ay: number, bx: number, by: number, r: number, c: Rgb, spin: number, gold: number, wear: number, tension: number): void {
     this.put(ax, ay, bx, by, r, r, 5, c, 1, spin, gold, wear, tension);
+  }
+
+  /** A paper lantern from its foot to its neck. `yaw` turns it, `lit` is how well it burns, `flare` moves the flame, `load` is how hard it is being pulled. */
+  paper(ax: number, ay: number, bx: number, by: number, r: number, c: Rgb, yaw: number, lit: number, flare: number, load: number): void {
+    this.put(ax, ay, bx, by, r, r, 12, c, 1, yaw, lit, flare, load);
+  }
+  /** A limb wound in silk, `threads` of it to a unit; `turn` is how far round it has gone and `self` the light inside. */
+  wound(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, rim: number, turn: number, self: number, threads: number, alpha = 1): void {
+    this.put(ax, ay, bx, by, ra, rb, 13, c, alpha, rim, turn, self, threads);
   }
 
   /** Draws them. `far` is how much air there is between them and you. */

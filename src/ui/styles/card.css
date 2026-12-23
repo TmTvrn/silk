@@ -1,0 +1,33 @@
+/* ── Cards ──────────────────────────────────────────────────────────── */
+#card {
+  position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.3em;
+  padding: 0 28px; text-align: center; pointer-events: none;
+  opacity: 0; transition: opacity 0.25s;
+  background: radial-gradient(ellipse 70% 34% at 50% 50%, #040508b0, transparent 74%);
+}
+#card.on { opacity: 1; transition-duration: 0.55s; }
+#card > * { text-wrap: balance; text-shadow: 0 0 18px #000a, 0 1px 3px #000; }
+#card .hers { font-size: clamp(32px, 5.6vh, 54px); line-height: 1.15; color: #f3e9d9; }
+#card .line { font-size: clamp(18px, 2.7vh, 24px); line-height: 1.35; max-width: 23em; }
+#card .hers:not([hidden]) ~ .line { margin-top: 0.7em; opacity: 0.86; }
+#card .act { margin-top: 1.5em; color: var(--gold); animation: breathe 2.6s ease-in-out infinite; }
+#card.end { place-content: end center; padding-bottom: max(9vh, 40px); background: linear-gradient(transparent 45%, #0405089c 78%); transition-duration: 1.6s; }
+#card.end .big { font-size: clamp(38px, 7.4vh, 74px); line-height: 1.1; }
+#card.end .line { font-size: clamp(21px, 3.3vh, 31px); }
+/* The last picture of the other ending hangs lower than the first. */
+#card.low { padding-bottom: max(3.5vh, 18px); gap: 0.1em; background: linear-gradient(transparent 62%, #0405089c 82%); }
+#card.low .big { font-size: clamp(34px, 6vh, 60px); }
+#card.low .small { margin-top: 0.6em; }
+#card.low .act { margin-top: 0.7em; }
+#card .small { margin-top: 1.3em; white-space: pre-wrap; opacity: 0.85; font-variant-numeric: tabular-nums; }
+@keyframes breathe { 50% { opacity: 0.5; } }
+
+/* On its side a phone has no room underneath, and plenty beside. */
+@media (max-height: 500px) and (min-aspect-ratio: 3/2) {
+  #card.end { place-content: center; justify-items: start; text-align: left; right: auto; width: 32vw; padding: 0 0 0 max(20px, env(safe-area-inset-left)); gap: 0.25em; background: none; }
+  #card.end .big { font-size: 29px; }
+  #card.end .line { font-size: 17px; }
+  #card.end .small { font-size: 13px; margin-top: 0.8em; }
+  #card.end .act { margin-top: 0.8em; }
+}
+

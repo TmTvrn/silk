@@ -8,6 +8,7 @@ import type { Levels } from "./levels.ts";
 import { LOUD } from "./levels.ts";
 import { Music } from "./music/music.ts";
 import { Ambience } from "./sounds/ambience.ts";
+import { Walls } from "./sounds/walls.ts";
 import { loadClips } from "./sounds/clips.ts";
 import { LineBow } from "./sounds/lineBow.ts";
 import { Sounds } from "./sounds/sounds.ts";
@@ -35,6 +36,7 @@ export class Orchestra implements Band {
   private readonly duck: GainNode;
   private readonly door: BiquadFilterNode;
   private readonly ambience: Ambience;
+  private readonly walls: Walls;
   private readonly bow: LineBow;
 
   constructor(ctx: AudioContext, muted: boolean, levels: Levels) {
@@ -51,6 +53,7 @@ export class Orchestra implements Band {
     this.desk.insert("music", [this.door, this.duck]);
     this.music = new Music(this.desk, this.voice);
     this.ambience = new Ambience(this.desk, this.s);
+    this.walls = new Walls(this.s);
     this.setLevels(levels);
     this.bow = new LineBow(this.desk);
     this.ambience.start();
@@ -88,6 +91,7 @@ export class Orchestra implements Band {
     const held = sim.larva.state === "cling" && sim.act !== "lost" && !menu;
     this.bow.update(sim.larva, held, now);
     this.ambience.update(sim, held, menu, now);
+    this.walls.update(sim, !menu && !speaking && !sim.lift, now);
     this.music.update(sim, title, menu, company);
   }
 }
