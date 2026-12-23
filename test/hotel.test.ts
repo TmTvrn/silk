@@ -98,6 +98,21 @@ test("letting go on a climb carries you up your line; beams stop you", () => {
   assert.ok(hit.some((e) => e.k === "hurt" && e.by === "spar"));
 });
 
+test("on some climbs you cannot just hang there", () => {
+  const hang = (floor: number): SimEvent[] => {
+    const sim = new Sim(1, { floor });
+    sim.begin("climb");
+    return play(sim, (s) => {
+      s.spars = [];
+      s.brood = [];
+      s.lanterns = [];
+      return 0;
+    }, (s) => s.phase === "duel" || s.larva.state === "dead", 60);
+  };
+  assert.ok(hang(2).some((e) => e.k === "hurt" && e.by === "lift"));
+  assert.ok(hang(1).every((e) => e.k !== "hurt"));
+});
+
 test("whoever you free stays free, and gives you their thread", () => {
   const sim = new Sim(1, { floor: 2, freed: [6] });
   sim.begin("climb");
@@ -171,7 +186,7 @@ test("nobody gets stuck, and practice pays", () => {
   const masher = falls("masher");
   const novice = falls("novice");
   const expert = falls("expert");
-  assert.ok(expert < 0.12, `an expert falls ${expert}`);
+  assert.ok(expert < 0.15, `an expert falls ${expert}`);
   assert.ok(novice > expert && novice < 0.6, `a first-timer falls ${novice}`);
   assert.ok(masher > novice, `mashing falls ${masher}`);
 });

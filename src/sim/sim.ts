@@ -13,6 +13,7 @@
  *
  * What lives in the shaft asks it again in smaller ways:
  *   spar    - a broken beam: is the line clear of it?
+ *   lift    - comes up after you on two of the climbs: you cannot just hang there
  *   brood   - hangs on threads; a taut line cuts it
  *   thorn   - takes a wall away from you: leap, or let go
  *   lantern - a hold in mid-air that sinks and fills the line; let go hard and
@@ -27,11 +28,11 @@
 import { COLS, FLOORS, PER_FLOOR, ROW, STRANDS, colX, instarAt } from "./floors.ts";
 import type { Floor } from "./floors.ts";
 import {
-  ARENA, BITE, BROOD, COCOON, DROP, DT, FLING, KEEP, LANTERN, LARVA, LINE, SHAFT, SLIME, SOAR, SPAR, SPIT, STAGGER, THORN, WEAVER, WEB, YANK, ZIP
+  ARENA, BITE, BROOD, COCOON, DROP, DT, FLING, KEEP, LANTERN, LARVA, LIFT, LINE, SHAFT, SLIME, SOAR, SPAR, SPIT, STAGGER, THORN, WEAVER, WEB, YANK, ZIP
 } from "./tuning.ts";
 import { Rng } from "./rng.ts";
 import type {
-  Attack, Bolt, Brood, Cocoon, Dir, Ease, Hurt, Lantern, Larva, Patch, Phase, Scene, SimEvent, Spar, Start, Stats, Thorn, Weaver
+  Attack, Bolt, Brood, Cocoon, Dir, Ease, Hurt, Lantern, Larva, Lift, Patch, Phase, Scene, SimEvent, Spar, Start, Stats, Thorn, Weaver
 } from "./types.ts";
 
 /** Which leg each floor costs her: she is left hanging by the uppermost. */
@@ -71,6 +72,7 @@ export class Sim {
   patches: Patch[] = [];
   spars: Spar[] = [];
   cocoons: Cocoon[] = [];
+  car: Lift | null = null;
   floor: number;
   phase: Phase = "rest";
   /** How far above you the landing still is; below zero, how far you have climbed from it. */
@@ -218,6 +220,7 @@ export class Sim {
     this.stepThorns(dt);
     this.stepLanterns(dt);
     this.stepSpars(dt);
+    this.stepLift(dt);
     if (this.larva.state === "dead" && this.scene === "fight" && this.larva.t > 0.9) this.scene = "lost";
   }
 
@@ -275,6 +278,7 @@ export class Sim {
     this.spars = [];
     this.cocoons = [];
     if (phase === "climb") {
+      this.car = null;
       this.landing = 0;
       this.row = 0;
       w.y = WEAVER.AWAY_Y;
@@ -1450,6 +1454,39 @@ export class Sim {
       }
       return c.y > -28;
     });
+  }
+
+  private stepLift(dt: number): void {
+    const l = this.larva;
+    if (this.phase === "climb" && this.here.lift > 0 && !this.car && -this.landing > 6 && -this.landing < this.height * 0.8) {
+      this.car = { y: LIFT.FROM, v: 0, stall: 0, t: 0 };
+      this.events.push({ k: "lift", on: true });
+    }
+    const n = this.car;
+    if (!n) return;
+    n.t += dt;
+    n.stall = Math.max(0, n.stall - dt);
+    // It gives up a little before the top.
+    const going = this.phase === "climb" && -this.landing < this.height - 14 && l.state !== "dead";
+    n.v = approach(n.v, going && n.stall <= 0 ? this.here.lift : 0, LIFT.EASE * dt * (n.stall > 0 ? 6 : 1));
+    n.y += (n.v - this.scrollV) * dt;
+    if (going) n.y = Math.max(n.y, n.t > 3 ? LIFT.BEHIND : LIFT.FROM);
+    else if (n.y < LIFT.FROM) {
+      this.car = null;
+      this.events.push({ k: "lift", on: false });
+      return;
+    }
+    if (l.state === "dead" || l.state === "soar" || n.y < l.y - LARVA.R - LIFT.REACH) return;
+    if (this.shield() || this.hurt("lift")) {
+      l.vy = 17;
+      l.vx = -Math.sign(l.x || 1) * 5;
+      l.pay = LINE.PAYOUT * 0.5;
+      n.stall = LIFT.STALL;
+      n.v = -4;
+      if (this.larva.state !== "dead") this.setLarva("air");
+    }
+    // Never through you, even while you are shaking it off.
+    n.y = Math.min(n.y, l.y - LARVA.R - LIFT.REACH);
   }
 
   private stepThorns(dt: number): void {

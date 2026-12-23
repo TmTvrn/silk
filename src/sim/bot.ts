@@ -203,7 +203,9 @@ export class Bot {
     if (l.state === "cling") {
       const side = l.side;
       const soon = Math.min(over(side * edge, 0), l.on ? 99 : above(side) + 1.5);
-      const ready = l.tension >= Math.max(LINE.TAUT, this.skill.greed) || (soon < 6 && l.tension > LINE.TAUT);
+      // The lift is coming: whatever you have will have to do.
+      const pressed = sim.car !== null && sim.car.y > l.y - 5.5 - this.skill.berth;
+      const ready = l.tension >= Math.max(LINE.TAUT, this.skill.greed) || ((soon < 6 || pressed) && l.tension > LINE.TAUT);
       if (ready && this.clear(sim, beams)) return 0;
       if (soon < 5.5 && (soon < 2.6 || !swept(-side as Dir))) return (this.want = -side as Dir);
       // A full line and no way through: cross over and look again.
