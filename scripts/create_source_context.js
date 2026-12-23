@@ -40,6 +40,7 @@ function getAllFiles(dir, fileList = []) {
   for (const file of files) {
     const filePath = path.join(dir, file);
     const fileName = path.basename(filePath);
+    if (filePath === path.join(rootDir, 'kits')) continue;
     if (fs.statSync(filePath).isDirectory()) {
       const isAllowedDotDir = fileName === '.github';
       const isIgnoredDotDir = fileName.startsWith('.') && !isAllowedDotDir;
@@ -69,6 +70,7 @@ function generateTree(dir, prefix = '') {
       return { name: file, isDir, path: filePath };
     })
     .filter(item => {
+      if (item.path === path.join(rootDir, 'kits')) return false;
       if (item.name.startsWith('.') && item.name !== '.env' && item.name !== '.github') return false;
       return true;
     })
