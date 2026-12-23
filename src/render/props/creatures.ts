@@ -8,7 +8,7 @@ import type { Brood, Cocoon, Dir, Lantern, SlimePatch, Thorn } from "../../sim/t
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, GOLD, INK, PALE, RED } from "../palette.ts";
+import { BONE, GOLD, INK, PALE, RED, WET } from "../palette.ts";
 
 /** One curved spine: dark at the root, hot at the point. */
 function quill(s: ShapeBatch, x: number, y: number, a: number, len: number, bend: number, hot: number): void {
@@ -149,9 +149,6 @@ export function drawLantern(s: ShapeBatch, b: Lantern, t: number, held: boolean,
     }
   }
 }
-
-/** The sheen of wet silk: cooler than you are, so it is never mistaken for you. */
-export const WET: Rgb = [0.62, 0.74, 0.74];
 
 /** Slime on brick: soaked into the wall and slowly running down it. */
 export function drawSlimePatch(s: ShapeBatch, p: SlimePatch): void {

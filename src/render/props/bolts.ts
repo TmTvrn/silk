@@ -3,8 +3,7 @@ import { clamp01 } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Bolt } from "../../sim/types.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, RED } from "../palette.ts";
-import { WET } from "./creatures.ts";
+import { BONE, RED, WET } from "../palette.ts";
 
 /** Arcs that close on where it will land as she commits. */
 export function drawAim(s: ShapeBatch, sim: Sim): void {

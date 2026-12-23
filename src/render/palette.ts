@@ -13,6 +13,8 @@ export const BONE: Rgb = [0.84, 0.77, 0.66];
 export const PALE: Rgb = [1.0, 0.94, 0.84];
 export const GOLD: Rgb = [1.0, 0.55, 0.15];
 export const RED: Rgb = [1.0, 0.13, 0.045];
+/** The sheen of wet silk: cooler than you are, so it is never mistaken for you. */
+export const WET: Rgb = [0.62, 0.74, 0.74];
 
 const mood = (m: Mood): Mood => m;
 export const MOODS = {

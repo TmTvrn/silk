@@ -1,5 +1,4 @@
-import { BONE, GOLD, PALE } from "../../palette.ts";
-import { WET } from "../../props/creatures.ts";
+import { BONE, GOLD, PALE, WET } from "../../palette.ts";
 import { MORTAR } from "../dust.ts";
 import type { Reactions } from "./reactions.ts";
 

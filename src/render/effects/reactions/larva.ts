@@ -1,7 +1,6 @@
 import { LINE } from "../../../sim/tuning.ts";
 import { mix3 } from "../../engine/colour.ts";
-import { BONE, GOLD, INK, PALE, RED } from "../../palette.ts";
-import { WET } from "../../props/creatures.ts";
+import { BONE, GOLD, INK, PALE, RED, WET } from "../../palette.ts";
 import { CHALK, MIST } from "../dust.ts";
 import type { Reactions } from "./reactions.ts";
 
