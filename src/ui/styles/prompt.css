@@ -6,7 +6,7 @@
   opacity: 0; transition: opacity 0.18s ease-in;
 }
 /* Whatever is painted behind them is a little darker there. */
-#say::before { content: ""; position: absolute; z-index: -1; inset: -20px -46px; background: radial-gradient(closest-side, #040608b3, #04060880 48%, transparent); }
+#say::before { content: ""; position: absolute; z-index: -1; inset: -44px -92px; background: radial-gradient(closest-side, #0a101ea8, #0a101e8f 20%, #0a101e59 42%, #0a101e24 66%, #0a101e0a 84%, transparent); }
 #say .words { display: flex; align-items: center; gap: 0.5em; margin-right: -0.1em; }
 #say.on { opacity: 1; transition: opacity 0.1s ease-out; }
 #say.hot { color: var(--gold); text-shadow: 0 0 3px #000, 0 0 12px #000, 0 1px 2px #000, 0 0 22px #ffbf7359; }

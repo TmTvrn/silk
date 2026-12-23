@@ -117,6 +117,9 @@ Where to look first:
   ui/hints/               the gold words; lessons.ts is what you have learned
   ui/subtitles/           her lines, and those of the freed
   ui/menu/                pages.ts is what is in it, menu.ts how you get about
+  ui/plate/               the brass plate the menu is engraved on
+  ui/marks/               small drawings: emblems, moths, suns, threads
+  ui/styles/              a stylesheet for each part of the page
 
   app/game.ts             where they all meet
   app/loop.ts             real time in, steps out
