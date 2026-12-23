@@ -7,7 +7,7 @@
  * from a thread in a shaft, and somebody very small beginning to pull.
  */
 import { PERCH } from "../sim/sim.ts";
-import { drawMoth } from "./fauna.ts";
+import { drawMoth } from "./moth.ts";
 import { BONE, INK, PALE, mix3 } from "./palette.ts";
 import type { Rgb, Shapes } from "./shapes.ts";
 import { DOT, writeWord } from "./wordmark.ts";
@@ -36,8 +36,8 @@ export function drawFlock(s: Shapes, freed: readonly number[], t: number, front:
     const cy = 4.4 + (vary(id, 7) - 0.5) * 13;
     const x = Math.cos(turn) * rx + Math.sin(t * 2.1 + id) * 0.35;
     const y = cy + Math.sin(turn) * ry * 0.7 + Math.sin(t * 3.3 + id * 1.7) * 0.3 + (1 - come) * 14;
-    const beat = Math.abs(Math.sin(t * (7 + vary(id, 8) * 4) + id));
-    const size = front ? 0.5 + deep * 0.34 : 0.24 + deep * 0.36;
+    const beat = t * (15 + vary(id, 8) * 7) + id;
+    const size = front ? 0.2 + deep * 0.24 : 0.1 + deep * 0.24;
     s.glow(x, y, size * 1.7, PALE, 0.09 * come);
     drawMoth(s, x, y, size, 1, beat, come * (front ? 1 : 0.75));
   }
@@ -93,17 +93,63 @@ function reach(s: Shapes, t: number): void {
   }
 }
 
+/** When you begin on her, when you have finished, and when she is where she will stay. */
+const WRAP = [6.2, 9.4, 11.6] as const;
+/** She is all silk by now: there is nothing of her left to draw. */
+export const wrapped = (t: number): boolean => t > WRAP[1];
+
+/** You put her away as she did the others, from the feet up, and hang her where you can see her. */
+function tuck(s: Shapes, t: number, wx: number, wy: number, roof: number, clock: number): void {
+  const k = clamp01((t - WRAP[0]) / (WRAP[1] - WRAP[0]));
+  if (k <= 0) return;
+  const aside = ease((t - WRAP[1]) / (WRAP[2] - WRAP[1]));
+  const breath = 1 + Math.sin(clock * 1.3) * 0.012;
+  const g = (1 - 0.42 * aside) * breath;
+  const x = wx + (-5.6 - wx) * aside;
+  const y = wy + (4.4 - wy) * aside + Math.sin(clock * 0.8) * 0.12 * aside;
+  const swing = Math.sin((t - WRAP[2]) * 1.5) * 0.5 * Math.exp(-Math.max(0, t - WRAP[2]) * 0.35) * aside;
+  const at = (v: number, o: number): [number, number] => [x + (o * girth(v) + swing * (0.5 - v)) * g, y - 0.7 * g + (v - 0.5) * 9.8 * g];
+  if (aside > 0) {
+    const [tx, ty] = at(1, 0);
+    s.line(tx, ty, tx * 0.98, ty + (roof - ty) * Math.min(1, aside * 3), 0.05, 0.05, BONE, 0.9, 0.08);
+  }
+  const bands = 26;
+  const done = k * bands;
+  const pale = mix3(BONE, INK, 0.16);
+  for (let i = 0; i < done; i++) {
+    const v = (i + 0.5) / bands;
+    const [cx, cy] = at(v, 0);
+    s.ball(cx, cy, girth(v) * g, pale, 0.55, 0.1, 0.06, Math.min(1, done - i));
+  }
+  // The threads themselves, crossing one way and then the other.
+  for (let i = 0; i < done; i++) {
+    const tilt = (i % 2 ? 1 : -1) * 0.055;
+    const v = (i + 0.5) / bands;
+    const end = Math.min(1, (done - i) * 1.2);
+    let [px, py] = at(v - tilt, -0.98);
+    for (let j = 1; j <= 7; j++) {
+      const u = (j / 7) * end;
+      const [qx, by] = at(v - tilt + 2 * tilt * u, -0.98 + 1.96 * u);
+      const qy = by - Math.sin(u * Math.PI) * 0.22 * g;
+      s.line(px, py, qx, qy, 0.075 * g, 0.075 * g, mix3(BONE, PALE, 0.3), 0.8, 0.06);
+      [px, py] = [qx, qy];
+    }
+  }
+}
+const girth = (v: number): number => 1.8 * Math.pow(Math.max(0.02, Math.sin(Math.PI * Math.min(1, Math.max(0, v * 0.9 + 0.05)))), 0.42);
+
 /** You held on. `t` counts from the moment you never let go. */
-export function drawKept(s: Shapes, t: number, roof: number, moon: Rgb, clock: number): void {
+export function drawKept(s: Shapes, t: number, roof: number, moon: Rgb, clock: number, wx: number, wy: number): void {
   mend(s, t, roof);
+  tuck(s, t, wx, wy, roof, clock);
   // What is left of the light, through her work.
   s.glow(0, roof + 1.5, 9, moon, 0.1 * ease((t - 3) / 3));
   reach(s, t);
 
   // And far below, a thread of your own goes tight.
-  const k = ease((t - 7.4) / 2.6);
+  const k = ease((t - 10.6) / 2.6);
   if (k <= 0) return;
-  const tug = Math.max(0, Math.sin(clock * 2.4)) ** 6 * Math.max(0, Math.min(1, (t - 10.5) * 0.7));
+  const tug = Math.max(0, Math.sin(clock * 2.4)) ** 6 * Math.max(0, Math.min(1, (t - 13.7) * 0.7));
   const lx = Math.sin(clock * 0.9) * 0.5 + tug * 0.5;
   const ly = -9.4 + tug * 0.3;
   const word = writeWord(PERCH.x, PERCH.y - 2.2, lx, ly, 260);
@@ -114,9 +160,9 @@ export function drawKept(s: Shapes, t: number, roof: number, moon: Rgb, clock: n
     const glint = Math.exp(-Math.pow((((clock * 0.16) % 1.3) - v) * 14, 2));
     s.line((word[i * 2 - 2] as number) + sway, (word[i * 2 - 1] as number) + sway * 0.6, (word[i * 2] as number) + sway, (word[i * 2 + 1] as number) + sway * 0.6, 0.05, 0.05, mix3(BONE, PALE, glint), 0.85, glint * 0.3);
   }
-  const dot = ease((t - 9.4) / 0.6);
+  const dot = ease((t - 12.6) / 0.6);
   if (dot > 0) s.ball(DOT[0], DOT[1], 0.15 * dot, BONE, 0.8, 0.9, 0.35);
-  const born = ease((t - 9.6) / 1);
+  const born = ease((t - 12.8) / 1);
   if (born <= 0) return;
   // Someone very small.
   s.glow(lx, ly - 0.4, 2.2, PALE, 0.12 * born);

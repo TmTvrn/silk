@@ -70,7 +70,7 @@ export const WEAVER = {
   PERCH_Y: 12.4,
   AWAY_Y: 30,
   /** Places she likes to fight from. */
-  POSTS: [-4, -1.4, 1.4, 4],
+  POSTS: [-3.4, -1.2, 1.2, 3.4],
   /** How far each heave lifts her body against her planted feet. */
   LIFT: 0.3
 } as const;

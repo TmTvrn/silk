@@ -228,20 +228,3 @@ export function drawCocoon(s: Shapes, c: Cocoon, t: number, near: number): void 
     else s.line(fx + o * 0.13 - 0.055, y + 0.25, fx + o * 0.13 + 0.055, y + 0.25, 0.022, 0.022, [0.05, 0.03, 0.03], 1);
   }
 }
-
-/** A small moth. `spread` 0 folded, 1 open; `beat` is 0..1 through its stroke. */
-export function drawMoth(s: Shapes, x: number, y: number, scale: number, spread: number, beat: number, alpha: number): void {
-  const flap = (0.35 + 0.65 * beat) * spread;
-  const fore: Rgb = [0.92, 0.82, 0.66];
-  const hind: Rgb = [0.66, 0.52, 0.38];
-  for (const o of [-1, 1]) {
-    for (const [a, l, w, c] of [[-0.55, 0.95, 0.3, hind], [0.62, 1.3, 0.26, fore], [0.3, 1.25, 0.3, fore]] as const) {
-      const ex = x + o * Math.cos(a) * l * flap * scale;
-      const ey = y + Math.sin(a) * l * scale * (0.6 + 0.4 * spread);
-      s.limb(x + o * 0.05 * scale, y, ex, ey, 0.07 * scale, w * scale, c, 0.35, 0, 0.16, alpha);
-    }
-    s.ball(x + o * 0.8 * flap * scale, y + 0.42 * scale, 0.1 * scale, [0.2, 0.1, 0.06], 0, 0, 0, alpha);
-    s.line(x + o * 0.05 * scale, y + 0.4 * scale, x + o * 0.36 * scale, y + 0.78 * scale, 0.03 * scale, 0.02 * scale, fore, alpha);
-  }
-  s.limb(x, y + 0.32 * scale, x, y - 0.55 * scale, 0.16 * scale, 0.08 * scale, [0.8, 0.7, 0.56], 0.4, 0, 0.12, alpha);
-}

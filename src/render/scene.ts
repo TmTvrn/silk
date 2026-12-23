@@ -3,13 +3,14 @@ import type { Sim } from "../sim/sim.ts";
 import type { Dir, SimEvent } from "../sim/types.ts";
 import { PERCH } from "../sim/sim.ts";
 import { ARENA, DROP, LARVA, LINE, SLIME, SOAR } from "../sim/tuning.ts";
-import { drawFlock, drawKept } from "./ending.ts";
-import { WET, drawBrood, drawCocoon, drawLantern, drawMoth, drawPatch, drawThorn, drawThorns } from "./fauna.ts";
+import { drawFlock, drawKept, wrapped } from "./ending.ts";
+import { WET, drawBrood, drawCocoon, drawLantern, drawPatch, drawThorn, drawThorns } from "./fauna.ts";
 import { drawCar, drawSpars } from "./hazards.ts";
 import { Fx } from "./fx.ts";
 import type { GL } from "./gl.ts";
 import { LarvaRig } from "./larvaRig.ts";
 import { Hotel } from "./hotel.ts";
+import { drawMoth } from "./moth.ts";
 import { BONE, FLOOR_MOODS, GOLD, INK, MOODS, PALE, RED, mix3 } from "./palette.ts";
 import type { Light, Rgb } from "./shapes.ts";
 import { Shapes } from "./shapes.ts";
@@ -335,6 +336,7 @@ export class Scene {
         fx.spray("shard", 16, 0, 15, 0, -1, 1.2, 4, 18, 1.8, 0.12, [0.12, 0.11, 0.12], -26, 0.3);
         break;
       case "half":
+        this.weaver.half(e.index);
         this.dim = 1;
         this.shake(0.5);
         fx.spray("silk", 8, sim.weaver.x, sim.weaver.y, 0, 1, 3.1, 3, 11, 1.2, 0.14, BONE, -8);
@@ -581,7 +583,7 @@ export class Scene {
 
   private stepRope(sim: Sim, dt: number): void {
     const l = sim.larva;
-    const a = sim.scene === "finale" || sim.scene === "won" ? sim.mouth : this.weaver.mouthHand;
+    const a = this.weaver.mouthHand;
     if (this.rope.length === 0) {
       this.rope = Array.from({ length: ROPE }, (_, i) => {
         const u = i / (ROPE - 1);
@@ -666,7 +668,7 @@ export class Scene {
     const wind = sim.winding;
     const m = sim.mouth;
     if (wind === "spit") lights.push({ x: m.x, y: m.y, r: 3.5, k: (w.t / w.dur) * 0.8, c: GOLD });
-    else if (wind || w.mode === "drop") lights.push({ x: m.x, y: m.y, r: 4, k: 0.5, c: RED });
+    else if ((wind && wind !== "weave") || w.mode === "drop" || sim.clawing) lights.push({ x: m.x, y: m.y, r: 4, k: 0.5, c: RED });
     const lamp = sim.lanterns[0];
     if (lamp && lights.length < 4) lights.push({ x: lamp.x, y: lamp.y, r: 4, k: 0.5 + (l.on === lamp.id ? 0.5 * l.tension : 0), c: GOLD });
     if (this.skylight > 0.02) lights.push({ x: 0, y: 14, r: 13, k: this.skylight * (sim.kept ? 0.75 - 0.5 * clamp01(this.kept / 5) : sim.scene === "won" || w.mode === "fall" ? 1.0 : 0.75), c: mood.moon });
@@ -686,7 +688,8 @@ export class Scene {
     s.dy = this.lag;
     for (const p of sim.patches) drawPatch(s, p);
     s.dy = 0;
-    this.weaver.drawBehind(s, sim);
+    const gone = sim.kept && wrapped(this.kept);
+    if (!gone) this.weaver.drawBehind(s, sim);
     s.dy = this.lag;
     if (sim.car) drawCar(s, sim.car, sim.floor, this.t, this.camY - hh);
     drawSpars(s, sim.spars, sim.floor, this.t);
@@ -695,24 +698,24 @@ export class Scene {
     drawThorns(s, sim.thorns, l);
     s.dy = 0;
     this.drawTells(s, sim);
-    this.weaver.drawFront(s, sim);
+    if (!gone) this.weaver.drawFront(s, sim);
     for (const b of sim.lanterns) {
       s.dy = l.on === b.id ? 0 : this.lag;
       drawLantern(s, b, this.t, l.on === b.id, l.on === b.id ? l.tension : 0);
     }
     s.dy = 0;
     for (const f of this.fallers) drawThorn(s, f.x, f.y, -f.side * Math.cos(f.a), -f.side * Math.sin(f.a), f.side, f.id, 0, 0);
-    if (sim.kept) drawKept(s, this.kept, 13.4 + (1 - this.skylight) * 16, mood.moon, this.t);
     this.drawLine(s, sim);
     this.drawTrail(s);
     this.drawRush(s, hh);
     this.weaver.drawSevered(s);
     this.drawBolts(s, sim);
-    if (this.moth < 1.2) this.larva.draw(s, sim, this.t);
+    if (sim.kept) drawKept(s, this.kept, 13.4 + (1 - this.skylight) * 16, mood.moon, this.t, w.x, w.y);
+    if (this.moth < 1.1 || sim.kept) this.larva.draw(s, sim, this.t);
     for (const f of this.flyers) {
       const u = clamp01((f.t - 0.3) / 0.6);
       s.glow(f.x, f.y, 1.7, GOLD, 0.2 * (1 - clamp01(f.t / 4)));
-      drawMoth(s, f.x, f.y, 0.62, 0.25 + 0.75 * u, Math.abs(Math.sin(f.t * 11 + f.id)), 1);
+      drawMoth(s, f.x, f.y, 0.5, 0.25 + 0.75 * u, f.t * 24 + f.id, 1);
     }
     const morning = sim.weaver.mode === "fall" ? this.moth + Math.min(2.4, sim.weaver.t) : 0;
     if (morning > 0) drawFlock(s, sim.freed, morning, false);
@@ -729,7 +732,7 @@ export class Scene {
 
   private drawLine(s: Shapes, sim: Sim): void {
     const l = sim.larva;
-    const cut = this.snapped > 0 || l.state === "dead" || sim.scene === "won" || sim.scene === "lost" || sim.weaver.mode === "fall";
+    const cut = this.snapped > 0 || l.state === "dead" || (sim.scene === "won" && !sim.kept) || sim.scene === "lost" || sim.weaver.mode === "fall";
     if (this.unravel < 1) {
       this.drawWord(s, sim);
       return;
@@ -890,7 +893,7 @@ export class Scene {
 
   private drawSnapped(s: Shapes, sim: Sim): void {
     // Two loose ends recoil from where it parted.
-    const m = sim.mouth;
+    const m = this.weaver.mouthHand;
     const l = sim.larva;
     const age = 1 - this.snapped;
     for (const [x, y, dir] of [[m.x, m.y, sim.weaver.mode === "fall" ? 1 : -1], [l.x, l.y, sim.scene === "lost" || l.state === "dead" ? 1 : -1]] as const) {
@@ -1029,46 +1032,19 @@ export class Scene {
   private drawGrand(s: Shapes, sim: Sim): void {
     if (sim.scene !== "won" || sim.kept) return;
     const t = this.moth;
-    const k = clamp01((t - 0.9) / 1.3);
-    if (k <= 0) return;
-    const rise = Math.max(0, t - 1.9);
-    const x = Math.sin(rise * 0.9) * 1.3 * Math.min(1, rise);
-    const fall = clamp01(rise / 3.2);
-    const y = PERCH.y - 0.4 - 6.4 * (fall * fall * (3 - 2 * fall)) + Math.sin(rise * 1.3) * 0.5 * fall;
-    const open = k * k * (3 - 2 * k);
-    const beat = rise > 0.1 ? Math.abs(Math.sin(t * 6.4)) * 0.62 + 0.38 : 0.55 + 0.45 * open;
-    s.glow(x, y, 5 * open, this.mood.moon, 0.1 * open);
-    // Two pairs of wings, each a fan of silk vanes darkening toward a banded hem.
-    const pale: Rgb = [0.62, 0.53, 0.42];
-    const deep: Rgb = [0.34, 0.24, 0.17];
-    const vane = (o: number, a: number, len: number, w0: number, u: number): void => {
-      const cx = Math.cos(a) * beat;
-      const cy = Math.sin(a);
-      const root = 0.12;
-      const L = len * open;
-      s.limb(x + o * (root + cx * L * 0.62), y + 0.2 + cy * L * 0.62, x + o * (root + cx * L), y + 0.2 + cy * L, w0 * 0.8 * open, w0 * open, deep, 0.25, 0, 0.06);
-      s.limb(x + o * root, y + 0.2, x + o * (root + cx * L * 0.88), y + 0.2 + cy * L * 0.88, 0.08, w0 * 0.92 * open, mix3(pale, deep, u * 0.35), 0.25, 0, 0.12);
-    };
-    for (const o of [-1, 1]) {
-      for (let i = 5; i >= 0; i--) vane(o, -0.25 - i * 0.2, 2.15 - Math.abs(i - 2.4) * 0.16, 0.34, 0.5 + i * 0.1);
-      for (let i = 0; i < 9; i++) vane(o, 0.02 + i * 0.125, 2.5 + i * 0.12 - (i > 7 ? 0.35 : 0), 0.32, 1 - i / 9);
-      const wa = 0.62;
-      const wx = x + o * (0.12 + Math.cos(wa) * beat * 2.0 * open);
-      const wy = y + 0.2 + Math.sin(wa) * 2.0 * open;
-      s.ball(wx, wy, 0.32 * open, [0.1, 0.05, 0.04], 0.1, 0);
-      s.ball(wx, wy, 0.2 * open, GOLD, 0, 0, 0.5);
-      s.ball(wx, wy, 0.09 * open, [0.03, 0.02, 0.02], 0, 0);
-      // Feathered antennae.
-      for (let i = 0; i < 6; i++) {
-        const v = i / 5;
-        const ax = x + o * (0.12 + v * 0.75);
-        const ay = y + 0.95 + v * 0.6 - v * v * 0.2;
-        s.line(ax, ay, ax + o * 0.2, ay - 0.16, 0.025, 0.01, BONE, open);
-        if (i) s.line(ax - o * 0.15, ay - 0.1, ax, ay, 0.035, 0.03, BONE, open);
-      }
-    }
-    for (let i = 5; i >= 0; i--) s.ball(x, y - 0.95 + i * 0.3, 0.17 + i * 0.03, mix3([0.5, 0.41, 0.32], BONE, i / 7), 0.4, 0.05, 0.08, open);
-    s.ball(x, y + 0.88, 0.32, [0.74, 0.66, 0.55], 0.4, 0.05, 0.1, open);
-    for (const o of [-1, 1]) s.ball(x + o * 0.17, y + 0.92, 0.09, [0.02, 0.015, 0.02], 0, 0.6, 0, open);
+    const born = clamp01((t - 0.8) / 0.6);
+    if (born <= 0) return;
+    // Out, crumpled and wet; then the wings fill; then, once they are dry, off.
+    const dry = clamp01((t - 1.3) / 2.6);
+    const spread = dry * dry * (3 - 2 * dry);
+    const fly = Math.max(0, t - 3.7);
+    const lift = clamp01(fly / 3.4);
+    const e = lift * lift * (3 - 2 * lift);
+    const x = Math.sin(fly * 0.55) * 1.7 * clamp01(fly * 0.5);
+    const y = PERCH.y - 0.9 - 5.6 * e + Math.sin(fly * 0.9) * 0.55 * e;
+    // A few slow tries at it first.
+    const beat = fly > 0 ? fly * 7.5 : Math.max(0, t - 2.6) * 2.857 * 2;
+    s.glow(x, y, 5 * spread, this.mood.moon, 0.1 * spread);
+    drawMoth(s, x, y, 1.12 * (0.55 + 0.45 * born), spread, beat, born);
   }
 }
