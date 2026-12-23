@@ -2,7 +2,7 @@
 │                    PROJECT SILK                  │
 │              TypeScript + WebGL 2                │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/23/2026, 2:23:32 PM
+ [SYSTEM] Generated: 12/23/2026, 2:50:19 PM
  [BASELINE]: TypeScript 6, WebGL 2, Web Audio, Vite 8. No runtime dependencies.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -473,6 +473,7 @@
 │   │   │   │   ├── foreground.ts
 │   │   │   │   ├── guests.ts
 │   │   │   │   ├── homes.ts
+│   │   │   │   ├── hush.ts
 │   │   │   │   ├── ornaments.ts
 │   │   │   │   ├── pad.ts
 │   │   │   │   ├── pigments.ts
@@ -735,6 +736,7 @@
 │   │   │   ├── murmurs.ts
 │   │   │   └── subtitles.ts
 │   │   ├── dom.ts
+│   │   ├── edge.ts
 │   │   ├── letters.ts
 │   │   ├── motion.ts
 │   │   ├── spring.ts
@@ -1530,8 +1532,9 @@ plate's brass, the thread, a spider's errand along the rim), and the
 - **At most four sizes at once.** Two neighbours in one group are at least one
   whole step apart, or they are the same.
 - **Never longer than 60 letters to a line**; words on their own look best under 30.
-- **Two hands.** Hers is the old italic. Everything the game says is the other.
-  Nothing else is ever set in hers.
+- **Two hands.** The old italic is for what somebody *says*: hers is large, and the
+  ones you free have it small, like a whisper. Everything the game itself tells you
+  is in the other. We tried the freed in the plain hand: they sounded like a manual.
 - **Four colours of word**: `--pale` for names and what is happening now, `--bone`
   for reading, `--dim` for what can wait, `--gold` for what to do.
 - Words laid over the picture always have their own dusk behind them, with no
@@ -1582,7 +1585,10 @@ questions, asked in the same words in the stylesheets and in `ui/window.ts`:
 | question | then |
 |---|---|
 | **wide**: at least 3 across to 2 down | There is a dark room on either side of the shaft. Words live there and leave the picture alone: hers on the side away from her, the sign on the right, an ending on the left. |
-| **low**: under 480 down | A phone on its side. Everything goes down a step on the scale. The plate lies down. |
+| **low**: under 480 down | A phone on its side. Everything goes down a step on the scale. |
+
+The menu's plate lies on its side in both, unless a wide window is tall enough to
+hang it upright with a whole page on it.
 
 Everything else is one column, with the words above and below the picture's
 middle.
@@ -1616,6 +1622,11 @@ picture readable:
   she has kept everybody.
 - **Alike is equal here too.** Things of a kind in a room share a size, a baseline
   and a gap, unless the story is that something happened to them.
+- **Whole at the edge.** A thing there is one of (a bed, a lamp, a person) is never cut
+  in half by the edge of a common window. Only what repeats may run off it.
+- **One invitation at a time.** One resident doing something on each side, at most.
+  If the gentleman is about, everybody else keeps still for him.
+- **A doorway matters while you hang in front of it**, and goes dim as you leave it.
 - **The squint test.** Make it grey and blur it. What is left should be you, her
   and what is about to happen. If a lamp or a window is still there, it is too
   loud.
@@ -1643,7 +1654,8 @@ npm run qa:measure
 It opens the real game in ten windows at thirteen moments and lists targets that
 are too small or too close, words at the edge or under the glass, things on top
 of each other, lines that are too long, and spaces that are not on the scale.
-Zero is the aim. Then do what it cannot: look at the pictures (`--shots <folder>`),
+Zero is the aim. When this was written it found 67 things in the game as it was,
+28 of them on a phone on its side. Then do what it cannot: look at the pictures (`--shots <folder>`),
 squint, and ask whether you would like to be there.
 
 ## 10. Where it comes from
@@ -1723,39 +1735,43 @@ export default defineConfig([
     <meta name="apple-mobile-web-app-capable" content="yes" />
   </head>
   <body>
-    <canvas id="shaft" role="img" aria-label="A silkworm hanging by a thread from a giant spider in a lift shaft"></canvas>
-    <div id="sign" aria-live="polite">
-      <p class="mark" aria-hidden="true"></p>
-      <p class="over"></p>
-      <p class="big"></p>
-      <p class="lamps" aria-hidden="true"></p>
-      <p class="line"></p>
-    </div>
-    <div id="voices" role="log" aria-live="polite"></div>
-    <p id="say" role="status"></p>
-    <div id="strands" role="img"></div>
-    <div id="kin" aria-hidden="true"></div>
-    <section id="card" aria-live="polite">
-      <p class="mark" aria-hidden="true"></p>
-      <p class="hers"></p>
-      <p class="big"></p>
-      <p class="line"></p>
-      <p class="small"></p>
-      <p class="note"></p>
-      <p class="act"></p>
-    </section>
-    <button id="handle" type="button" aria-label="menu">
-      <svg viewBox="0 0 52 60" aria-hidden="true">
-        <path class="shadow" d="M22.5 -40V25a3.5 4.5 0 0 0 7 0V-40" />
-        <path class="cord" d="M22.5 -40V25a3.5 4.5 0 0 0 7 0V-40" />
-        <path class="tassel" d="M26 33l-2.6 9.5M26 33v10.5M26 33l2.6 9.5M24.7 33l.2 10M27.3 33l-.2 10" />
-        <circle class="knot" cx="26" cy="32" r="3" />
-      </svg>
-    </button>
-    <p id="where"></p>
+    <!-- In the order they matter to somebody listening: docs/DESIGN.md, "What matters most". -->
+    <main>
+      <h1 class="unseen">silk</h1>
+      <canvas id="shaft" role="img" aria-label="A silkworm hanging by a thread from a giant spider in a lift shaft"></canvas>
+      <p id="say" role="status"></p>
+      <div id="sign" aria-live="polite">
+        <p class="mark" aria-hidden="true"></p>
+        <p class="over"></p>
+        <p class="big"></p>
+        <p class="lamps" aria-hidden="true"></p>
+        <p class="line"></p>
+      </div>
+      <div id="voices" role="log" aria-live="polite"></div>
+      <div id="strands" role="img"></div>
+      <div id="kin" aria-hidden="true"></div>
+      <section id="card" aria-live="polite">
+        <p class="mark" aria-hidden="true"></p>
+        <p class="hers"></p>
+        <p class="big"></p>
+        <p class="line"></p>
+        <p class="small"></p>
+        <p class="note"></p>
+        <p class="act"></p>
+      </section>
+      <button id="handle" type="button" aria-label="menu">
+        <svg viewBox="0 0 52 60" aria-hidden="true">
+          <path class="shadow" d="M22.5 -90V25a3.5 4.5 0 0 0 7 0V-90" />
+          <path class="cord" d="M22.5 -90V25a3.5 4.5 0 0 0 7 0V-90" />
+          <path class="tassel" d="M26 33l-2.6 9.5M26 33v10.5M26 33l2.6 9.5M24.7 33l.2 10M27.3 33l-.2 10" />
+          <circle class="knot" cx="26" cy="32" r="3" />
+        </svg>
+      </button>
+    </main>
     <footer id="foot">
+      <p id="where" hidden><span class="floor"></span><span class="comma">, </span><span class="aside">where you left off</span></p>
       <button id="open" type="button">menu</button>
-      <button id="mute" type="button">sound on</button>
+      <button id="mute" type="button" role="switch" aria-checked="true">sound <span aria-hidden="true">on</span></button>
     </footer>
     <nav id="menu" aria-label="menu" inert></nav>
     <p id="sorry">This game draws with WebGL 2, which this browser has switched off or does not support.</p>
@@ -2338,7 +2354,12 @@ function look({ inset, touch }) {
     return `#${id}${own} "${(e.textContent ?? "").trim().slice(0, 24)}"`;
   };
 
-  const targets = [...document.querySelectorAll("button, a")].filter((e) => seen(e) && e.getBoundingClientRect().width > 0);
+  /** Scrolled out of the list it is in. */
+  const gone = (e, r) => {
+    const frame = e.closest(".list")?.getBoundingClientRect();
+    return !!frame && (r.top < frame.top - 1 || r.bottom > frame.bottom + 1);
+  };
+  const targets = [...document.querySelectorAll("button, a")].filter((e) => seen(e) && e.getBoundingClientRect().width > 0 && !gone(e, e.getBoundingClientRect()));
   const least = 44;
   const near = targets.map((e) => ({ e, ...box(e.getBoundingClientRect()) }));
   for (const t of near) {
@@ -2374,6 +2395,7 @@ function look({ inset, touch }) {
     if (!rects.length) continue;
     const u = rects.reduce((a, r) => ({ x: Math.min(a.x, r.left), y: Math.min(a.y, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { x: 9e9, y: 9e9, r: -9e9, b: -9e9 });
     if (u.b < 0 || u.y > innerHeight || u.r < 0 || u.x > innerWidth) continue;
+    if (gone(b, { top: u.y, bottom: u.b })) continue;
     const size = parseFloat(getComputedStyle(b).fontSize);
     const rows = Math.max(1, new Set(rects.map((r) => Math.round(r.bottom / (size * 0.7)))).size);
     const long = Math.round(b.textContent.trim().length / rows);
@@ -2410,7 +2432,7 @@ async function windowful(browser, name) {
   const sizes = {};
   for (const [moment, body] of Object.entries(MOMENTS)) {
     if (onlyMoments.length && !onlyMoments.includes(moment)) continue;
-    await page.evaluate(`(() => { const s = window.silk; for (let i = 0; i < 4 && document.querySelector("#menu.on"); i++) for (const k of ["keydown", "keyup"]) dispatchEvent(new KeyboardEvent(k, { key: "Escape", code: "Escape" })); const written = ${shots ? written : "(s) => s.wait(1.4)"}; s.restart(true); ${body} s.wait(0.2); ${shots ? "s.draw();" : ""} })()`);
+    await page.evaluate(`(() => { const s = window.silk; for (let i = 0; i < 4 && document.querySelector("#menu.on"); i++) for (const k of ["keydown", "keyup"]) dispatchEvent(new KeyboardEvent(k, { key: "Escape", code: "Escape" })); const written = ${shots ? written : "(s) => s.wait(1.4)"}; s.restart(true); s.draw(); ${body} s.wait(0.2); ${shots ? "s.draw();" : ""} })()`);
     const { faults, facts } = await page.evaluate(look, { inset: four, touch });
     for (const [k, n] of Object.entries(facts.sizes)) sizes[k] = (sizes[k] ?? 0) + n;
     said.push(...faults.map((f) => `  ${moment}: ${f}`));
@@ -3817,32 +3839,49 @@ import type { Sim } from "../sim/sim.ts";
 import type { Dir } from "../sim/types.ts";
 import type { PromptPlace } from "../ui/hud/prompt.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
+import { glass, rem } from "../ui/window.ts";
 
-/** Pixels kept clear at the top for the menu's handle. */
-const TOP = 62;
+/** How far down the strands and the bell-pull hang, and a gap, in rems. */
+const HANGS = 4.75;
 
 /** Yours hang below you in the air, and beside you on a wall, where there is always room. */
 export function besideYou({ act, larva: l }: Sim, camera: Camera): PromptPlace {
   const lean: Dir = act === "finale" ? 1 : l.state === "cling" ? (-l.side as Dir) : 0;
-  const at = camera.project(l.x + lean * 1.5, l.y - (lean ? 1.1 : 3.1));
-  return { x: at.x * innerWidth, y: at.y * innerHeight, lean };
+  const at = camera.project(l.x + lean * 1.5, l.y - (lean ? 1.1 : 2.6));
+  return { x: at.x * innerWidth, y: at.y * innerHeight + (lean ? 0 : rem(1.25)), lean };
 }
 
 /** How far she reaches over and under herself, not counting her legs. */
 const HER = { ABOVE: 7.7, BELOW: 4.1, HANGING: 9.4 } as const;
 
 /** Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame. */
-export function besideHer({ act, weaver: w }: Sim, camera: Camera, word: number | null): Staging {
+export function besideHer(sim: Sim, camera: Camera, word: number | null): Staging {
+  const { act, weaver: w, larva: l } = sim;
   const her = camera.project(w.x, w.y);
+  if (l.state === "dead") clearOfHer(sim);
   return {
     her,
     above: camera.project(w.x, w.y + HER.ABOVE).y,
     below: camera.project(w.x, w.y - HER.BELOW).y,
     ending: act === "finale" || act === "won" ? camera.project(w.x, w.y - HER.HANGING).y : null,
-    top: TOP,
+    top: glass("top") + rem(HANGS),
     word,
+    you: camera.project(l.x, l.y),
     wall: wallEdge(camera)
   };
+}
+
+let settled: Sim | null = null;
+/**
+ * The card for a fall stands where she is not. The page is told, as it is told
+ * where the wall is, which side she is on, and whether she is still down here on
+ * top of you: she always goes back up. After that it is left alone, so that no
+ * word ever jumps.
+ */
+function clearOfHer(sim: Sim): void {
+  if (sim.act === "lost" && settled === sim) return;
+  settled = sim;
+  document.documentElement.dataset.she = `${sim.weaver.x < 0 ? "left" : "right"}${sim.weaver.y < 0 ? " low" : ""}`;
 }
 
 /** How far across the window the brickwork begins, in pixels from its left. */
@@ -6348,8 +6387,8 @@ export class Camera {
     const rest = portrait ? REST_Y : 0;
     const finale = sim.act === "finale" || sim.act === "won";
     const climb = sim.act === "fight" && sim.phase === "climb" && l.state !== "dead";
-    // Room to look further up, but only where there is height to spare.
-    const zoom = climb && !portrait ? 1.1 + (this.reduced ? 0 : 0.05 * rush) : 1;
+    // It steps back to look further up. An upright phone is so tall that it has already.
+    const zoom = climb ? 1.1 + (this.reduced ? 0 : 0.05 * rush) : 1;
     this.zoom.rate = zoom > this.zoom.at ? 3.4 : 2.1;
     this.zoom.to(zoom, dt);
     const half = Math.max(HALF_HEIGHT * this.zoom.at, HALF_WIDTH / aspect);
@@ -6436,8 +6475,10 @@ export function dustFootfalls(footfalls: Footfall[], particles: Particles, camer
 export function grindLift(lift: Lift | null, particles: Particles, floor: number, warm: Rgb, dt: number): void {
   if (!lift || Math.random() >= dt * (lift.speed > 0.5 ? 26 : 5)) return;
   const o = Math.random() < 0.5 ? -1 : 1;
+  // Lit by the floor, but never so warm that it could be a lamp.
+  const dust = mix3([0, 0, 0], mix3(warm, MORTAR, 0.7), 0.6);
   particles.spray("spark", 3, o * 9.7, lift.y - 1, -o * 0.5, 1, { spread: 0.5, speed: [9, 30], life: 0.8, size: 0.06, colour: mix3(GOLD, PALE, 0.3), gravity: -16, drag: 0.6 });
-  particles.spray("dust", 1, o * 9, Math.max(lift.y, floor), -o * 0.2, 1, { spread: 0.5, speed: [3, 11], life: 1.8, size: 1.7, colour: warm, gravity: 3, drag: 0.8 });
+  particles.spray("dust", 1, o * 9, Math.max(lift.y, floor), -o * 0.2, 1, { spread: 0.5, speed: [3, 11], life: 1.8, size: 1.7, colour: dust, gravity: 3, drag: 0.8 });
 }
 
 /** Dust in the light, drifting past as she climbs, and drawn out into streaks when it goes by fast. */
@@ -8838,15 +8879,20 @@ export function drawKept(s: ShapeBatch, t: number, roof: number, moon: Rgb, cloc
  * his hat back on, and goes in again.
  */
 import { clamp01, ease } from "../../shared/math.ts";
+import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { Traveller } from "../tenants/traveller/traveller.ts";
 import { Watch } from "../tenants/watch.ts";
 
-/** Where he comes in, and where he stops, along the beam. */
-const OUT = 13;
+/** The door he comes out of, in the pier at the end of the beam, and where he stops along it. */
+const DOOR = 11;
+const OUT = DOOR + 0.5;
 const SPOT = 7;
 /** How far the top of the beam is above the middle of it. */
 const TOP = 0.32;
+
+const IRON: Rgb = [0.075, 0.085, 0.1];
+const INSIDE: Rgb = [0.008, 0.009, 0.014];
 
 /** Seconds of morning: his hat goes back on; he lifts it to you; he tries his wings; he tries them again. */
 const HAT_ON = 1.5;
@@ -8925,13 +8971,23 @@ export class LastGuest {
   /** `beam` is the height of the one he stands on. */
   draw(s: ShapeBatch, beam: number): void {
     const { me, open, watch } = this;
-    if (this.gone || me.x >= OUT) return;
     const was = s.offsetY;
     s.offsetY = was + beam + TOP;
-    if (open > 0.02) drawWings(s, watch, me, open, this.beat);
-    me.draw(s, watch);
+    drawDoor(s);
+    if (!this.gone && me.x < OUT) {
+      if (open > 0.02) drawWings(s, watch, me, open, this.beat);
+      // It is dark in there, and he is a dark man.
+      me.draw(s, watch, clamp01((OUT - me.x) / 0.9));
+    }
     s.offsetY = was;
   }
+}
+
+/** For whoever used to oil the wheels: a hole with an iron lip, and a sill that is worn on one side. */
+function drawDoor(s: ShapeBatch): void {
+  s.limb(DOOR, 0.95, DOOR, 2.35, 1.13, 1.13, IRON, 0.9, 0.5);
+  s.limb(DOOR, 0.92, DOOR, 2.33, 0.97, 0.97, INSIDE, 0, 0);
+  s.limb(DOOR - 1, 0.02, DOOR + 1.2, -0.03, 0.12, 0.09, IRON, 1.1, 0.5);
 }
 
 /** Two hard cases, lifted out of the way; and under them the wings themselves, going too fast to see. */
@@ -9772,10 +9828,16 @@ export const winding: Picture = (p) => {
   }
   for (const [x, y] of [[-3.8, -9], [-0.4, -11], [4.4, -7]] as const) p.stain(x, y, 1.2, 2.6, RUST, 0.8);
   // Two doors that do not quite meet.
-  p.poly([[1.6, -12], [2.9, -12], [3.5, -0.9], [1.5, -0.9]], { h: 0.5, a: 1, e: 1, t: DAY });
+  const crack = new Path2D("M1.6 -12 L2.9 -12 L3.5 -0.9 L1.5 -0.9 Z");
+  p.fill(crack, { h: 0.5, a: 0.94, e: 0.9, t: DAY });
+  // Low sun: it comes in at the foot, and the top of the crack is only sky.
+  p.within(crack, () => {
+    p.fade("E", 1.4, -12, 2.2, 8, 0, 0.7, 0);
+    p.fade("C", 1.4, -12, 2.2, 8, 0, 0.3, 0);
+  });
   p.poly([[1.52, -4.4], [3.3, -4.4], [3.5, -0.9], [1.5, -0.9]], { a: 0.94, t: SHELL }, 0.5);
-  p.wash("E", 2.3, -6, 4.4, 7, 1, 0.5);
-  p.poly([[1.5, -0.9], [3.5, -0.9], [2.3, 0], [-3.4, 0]], { h: 0.5, a: 0.86, e: 0.56, t: SHELL });
+  p.wash("E", 2.3, -6, 4.4, 7, 1, 0.42);
+  p.poly([[1.5, -0.9], [3.5, -0.9], [2.3, 0], [-3.4, 0]], { h: 0.5, a: 0.7, e: 0.38, t: SHELL });
   for (const s of [-1, 1]) p.line([[s < 0 ? 1.56 : 2.95, -12], [s < 0 ? 1.46 : 3.55, -0.9]], 0.16, { h: 1, a: 0.5, e: 0.4, t: ZINC });
   const body: Ink = { h: 0.7, a: 0.12, e: 0, t: IRON };
   const edge: Ink = { h: 1, a: 0.46, e: 0.16, t: ZINC };
@@ -9924,8 +9986,8 @@ function hang(p: Pad, cx: number): void {
     const x = cx + 3.2 + i * 1.15;
     p.line([[x, -1], [x, l]], 0.03, { h: 0.9, a: 0.5, t: SILK });
     for (let y = 0.4; y < l; y += 0.8) {
-      p.poly([[x, y - 0.2], [x + 0.13, y], [x, y + 0.26], [x - 0.13, y]], { h: 1, a: 0.56, t: GLASS });
-      p.poly([[x, y - 0.2], [x, y + 0.26], [x - 0.13, y]], { h: 0.6, a: 0.9 });
+      p.poly([[x, y - 0.2], [x + 0.13, y], [x, y + 0.26], [x - 0.13, y]], { h: 1, a: 0.44, t: GLASS });
+      p.poly([[x, y - 0.2], [x, y + 0.26], [x - 0.13, y]], { h: 0.6, a: 0.66 });
     }
     const q = new Path2D();
     q.rect(x - 0.3, 0, 0.6, l + 0.3);
@@ -9946,7 +10008,7 @@ function mirror(p: Pad, x: number, t: number, b: number, w: number, struck: bool
   p.within(glass, () => {
     // The room it can see, which is this one, and rather dark.
     p.fade("C", x - w, t, w * 2, b - t, 0, 0.1, 0.55);
-    for (let i = -3; i < 5; i++) p.poly([[x + i * 1.7, b], [x + i * 1.7 + 0.7, b], [x + i * 1.7 + 4.4, t], [x + i * 1.7 + 3.7, t]], { a: 0.36 + 0.05 * (i & 1) }, 0.5, false);
+    for (let i = -3; i < 5; i++) p.poly([[x + i * 1.7, b], [x + i * 1.7 + 0.7, b], [x + i * 1.7 + 4.4, t], [x + i * 1.7 + 3.7, t]], { a: 0.38 + 0.05 * (i & 1) }, 0.5, false);
     p.stroke(glass, 0.9, { a: 0.09, t: SOOT }, 0.4, false);
     p.stroke(glass, 0.4, { a: 0.07 }, 0.5, false);
     for (let i = 0; i < 9; i++) {
@@ -9980,9 +10042,9 @@ const back: BackWall = {
     p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.42, a: 0.38, t: MARBLE_ROSE });
     for (let r = 0; r < 24; r++) for (let c = 0; c < 18; c++) {
       const [x, y] = [c * 1.625 + (r % 2) * 0.8125, r * 1.625];
-      p.poly([[x, y - 0.62], [x + 0.34, y], [x, y + 0.62], [x - 0.34, y]], { h: 0.5, a: 0.46, t: SHELL });
-      p.oval(x, y, 0.12, 0.2, { h: 0.6, a: 0.33 });
-      for (const s of [-1, 1]) p.line([[x + s * 0.34, y], [x + s * 0.6, y - 0.24], [x + s * 0.52, y - 0.5]], 0.05, { h: 0.5, a: 0.45 }, 0.8);
+      p.poly([[x, y - 0.62], [x + 0.34, y], [x, y + 0.62], [x - 0.34, y]], { h: 0.45, a: 0.42, t: SHELL });
+      p.oval(x, y, 0.12, 0.2, { h: 0.5, a: 0.36 });
+      for (const s of [-1, 1]) p.line([[x + s * 0.34, y], [x + s * 0.6, y - 0.24], [x + s * 0.52, y - 0.5]], 0.05, { h: 0.45, a: 0.42 }, 0.8);
     }
     // It has let go wherever the damp got behind it.
     for (const [x, y, r] of [[8.7, 4.6, 0.7], [18.9, 14.8, 0.6], [9.2, 17.6, 0.9], [19.3, 30.6, 0.8], [8.6, 34.2, 0.5], [18.7, 8.3, 0.4]] as const) flake(p, x, y, r, 0.26);
@@ -9997,7 +10059,7 @@ const back: BackWall = {
       for (const o of [-1, 1]) {
         p.line([[cx, top + 7.6], [cx + o * 0.5, top + 7.9], [cx + o * 0.62, top + 7]], 0.12, { h: 1, a: 0.62, t: GILT });
         p.rect(cx + o * 0.62 - 0.1, top + 6.2 + (lit ? 0 : 0.3), 0.2, lit ? 0.8 : 0.5, { h: 0.9, a: 0.56, t: LINEN });
-        if (lit) p.wash("E", cx + o * 0.62, top + 6, 1.3, 1.9, 1, 0.5);
+        if (lit) p.wash("E", cx + o * 0.62, top + 6, 1.3, 1.9, 1, 0.4);
         // The wallpaper over a candle is always black.
         p.wash("C", cx + o * 0.62, top + 4.7, 0.5, 1.5, 0, 0.6);
       }
@@ -10034,9 +10096,9 @@ const back: BackWall = {
 };
 
 export const ballroom: Decor = {
-  silk: 0.38, doorSilk: 0.3, cables: true, parcels: true,
+  silk: 0.38, doorSilk: 0.3, quiet: 0.6, cables: true, parcels: true,
   picture, spill, hang, back,
-  rooms: [gallery, musicRoom, gallery],
+  rooms: [gallery(false), musicRoom, gallery(true)],
   course: { of: [MARBLE_ROSE, SLATE, VERDIGRIS], rows: 33, bite: 0.5, tone: 0.4, height: 0.6, uneven: 0.16 },
   iron: IRON,
   frame: [MARBLE_ROSE, GILT],
@@ -10100,6 +10162,8 @@ export interface Decor {
   /** How much of her there is here, 0..1; and round the doorway. */
   silk: number;
   doorSilk: number;
+  /** How far the middle of its back wall gives way to whoever is in front of it, 0..1. */
+  quiet: number;
   /** Whether the lift's cables got this far. */
   cables: boolean;
   /** Whether some of them were never lucky enough to be on your way. */
@@ -10154,7 +10218,7 @@ function hang(p: Pad, cx: number): void {
 function pane(p: Pad, x: number, y: number, w: number, h: number, near: number): void {
   const v = p.rng.next();
   const out = v < 0.06;
-  p.rect(x, y, w, h, { h: 0.4 + v * 0.06, a: out ? 0.16 : 0.42 + v * 0.16 + near * 0.14, e: out ? 0 : 0.1 + near * 0.16 * v, t: out ? SOOT : v > 0.84 ? DAY : v < 0.16 ? SLATE : GLASS });
+  p.rect(x, y, w, h, { h: 0.4 + v * 0.06, a: out ? 0.24 : 0.46 + v * 0.09 + near * 0.08, e: out ? 0 : 0.1 + near * 0.08 * v, t: out ? SOOT : v > 0.84 ? DAY : v < 0.16 ? SLATE : GLASS });
   if (out) return;
   // Condensation: paler toward the top, and it has run.
   p.fade("C", x, y, w, h * 0.55, 1, 0.12 + 0.12 * near, 0);
@@ -10213,9 +10277,9 @@ const back: BackWall = {
     const s = f % 2 ? 1 : -1;
     branch(p, CX + s * 13, top + 9 + f, s > 0 ? Math.PI + 0.3 : -0.3, 8.6, 0.5, 0.3);
     if (f === 2) branch(p, CX - 12, foot - 1, -1.2, 7, 0.4, 0.3);
-    // Pots on the sill, with sticks in them, and a label in each: they were all somebody's favourite.
+    // Pots on the sill, evenly, with sticks in them, and a label in each: they were all somebody's favourite.
     for (let i = 0; i < 5; i++) {
-      const x = 2 + i * 5.7 + p.rng.range(-1, 1);
+      const x = 2.6 + i * 5.7;
       if (f === 1 && i === 3) {
         wateringCan(p, x, foot - 0.3, 1, VERDIGRIS, 0.24);
         continue;
@@ -10230,9 +10294,9 @@ const back: BackWall = {
 };
 
 export const garden: Decor = {
-  silk: 0.55, doorSilk: 0.5, cables: true, parcels: true,
+  silk: 0.55, doorSilk: 0.5, quiet: 0.5, cables: true, parcels: true,
   picture, spill, hang, back,
-  rooms: [glasshouse, bedroom, glasshouse],
+  rooms: [glasshouse(false), bedroom, glasshouse(true)],
   course: { of: [SLATE, MOSS, DAMP], rows: 45, bite: 1, tone: 0.32, height: 0.55, uneven: 0.3 },
   iron: VERDIGRIS,
   frame: [VERDIGRIS, BRASS],
@@ -10331,7 +10395,7 @@ function slate(p: Pad, x: number, y: number): void {
 
 const back: BackWall = {
   ground: (p) => {
-    p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.18, a: 0.15, t: SOOT });
+    p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.18, a: 0.23, t: SOOT });
     for (let r = 0; r < p.uh / 0.75; r++) {
       // Two courses in every storey were put in by somebody with ideas.
       const k = r % 17;
@@ -10357,13 +10421,13 @@ const back: BackWall = {
     p.wash("C", x, y, R * 1.9, R * 1.9, 0.05, 0.62);
     p.stain(x, y, R * 2.1, R * 2.1, SOOT, 0.8);
     p.oval(x, y, R + 0.55, R + 0.55, { h: 0.8, a: 0.36, t: COPPER });
-    p.hoop(x, y, R + 0.5, R + 0.5, 0.08, { h: 1, a: 0.6 });
+    p.hoop(x, y, R + 0.5, R + 0.5, 0.08, { h: 1, a: 0.5 });
     for (let i = 0; i < 16; i++) p.oval(x + Math.cos(i * 0.3927) * (R + 0.28), y + Math.sin(i * 0.3927) * (R + 0.28), 0.1, 0.1, { h: 1, a: 0.5 });
     const mouth = new Path2D();
     mouth.arc(x, y, R, 0, 7);
     p.fill(mouth, DARK);
     // The ranges on the other side. The blades are in life/, and cross it.
-    shine(p, mouth, x + 0.6, y + 1.5, R * 1.7, R * 1.5, [0.78, 0.36, 0.6][f] as number);
+    shine(p, mouth, x + 0.6, y + 1.5, R * 1.7, R * 1.5, [0.58, 0.3, 0.46][f] as number);
     p.within(mouth, () => {
       for (const k of [0.36, 0.7]) p.hoop(x, y, R * k, R * k, 0.09, { h: 0.5, a: 0.16, e: 0, t: IRON });
       for (let i = 0; i < 3; i++) p.line([[x, y], [x + Math.cos(i * 2.094 + 0.5) * R, y + Math.sin(i * 2.094 + 0.5) * R]], 0.2, { h: 0.5, a: 0.13, e: 0, t: IRON });
@@ -10383,11 +10447,12 @@ const back: BackWall = {
       slate(p, 9.4, top + 8.7);
       return;
     }
+    // Pot, pan, pan, and evenly, by somebody who had a system. One hook has nothing on it.
     for (let i = 0; i < 9; i++) {
-      const px = 2 + i * 2.9 + p.rng.range(-0.5, 0.5);
-      const r = p.rng.range(0.5, 0.95);
-      const pan = p.rng.next() < 0.5;
-      if (Math.abs(px - x) > 1.6) pot(p, px, top + 1.2, r, pan);
+      const px = 2.4 + i * 2.9;
+      if (Math.abs(px - x) <= 1.6) continue;
+      if (i === (f ? 1 : 7)) p.line([[px, top + 1.1], [px, top + 1.5], [px + 0.16, top + 1.62], [px + 0.26, top + 1.46]], 0.07, { h: 0.9, a: 0.4, t: IRON });
+      else pot(p, px, top + 1.2, i % 3 ? 0.62 : 0.84, i % 3 > 0);
     }
     if (f === 2) suitcase(p, 19.6, top - 0.6, 1.7, 1.1, OAK, 0.36);
     else tally(p, 18, top + 11, 0.7, 23);
@@ -10396,9 +10461,9 @@ const back: BackWall = {
 };
 
 export const kitchens: Decor = {
-  silk: 0.26, doorSilk: 0.15, cables: true, parcels: false,
+  silk: 0.26, doorSilk: 0.15, quiet: 0.5, cables: true, parcels: false,
   picture, hang, back,
-  rooms: [scullery, shelves(true), scullery],
+  rooms: [scullery(false), shelves(true), scullery(true)],
   course: { of: [SOOT, WALNUT, SOOT, DAMP], rows: 52, bite: 0.6, tone: 0.42, height: 0.66, uneven: 0.12 },
   iron: IRON,
   frame: [ZINC, COPPER],
@@ -10498,7 +10563,7 @@ const back: BackWall = {
       while (x < BACK_WIDTH - 3) {
         const w = p.rng.range(2.6, 5.2);
         const wash = [{ t: LINEN }, { t: BLUING }, { stripe: BLUING }, { t: SHELL }, { crest: true }][i++ % 5];
-        sheet(p, x, y, w, p.rng.range(3.2, 4.9), p.rng.range(0.5, 0.64), { lift: p.rng.range(-0.25, 0.25), ...wash });
+        sheet(p, x, y, w, p.rng.range(3.2, 4.9), p.rng.range(0.51, 0.59), { lift: p.rng.range(-0.25, 0.25), ...wash });
         x += w + p.rng.range(0.3, 1.7);
       }
     });
@@ -10514,7 +10579,7 @@ const back: BackWall = {
 };
 
 export const linen: Decor = {
-  silk: 0.22, doorSilk: 0.1, cables: true, parcels: false,
+  silk: 0.22, doorSilk: 0.1, quiet: 0.45, cables: true, parcels: false,
   picture, spill, hang, back,
   rooms: [laundry, shelves(false), bedroom],
   course: { of: [LIME, BLUING, LIME], rows: 60, bite: 0.7, tone: 0.46, height: 0.6, uneven: 0.1 },
@@ -10644,9 +10709,9 @@ const back: BackWall = {
 };
 
 export const lobby: Decor = {
-  silk: 0.12, doorSilk: 0, cables: true, parcels: false,
+  silk: 0.12, doorSilk: 0, quiet: 0.4, cables: true, parcels: false,
   picture, spill, hang, back,
-  rooms: [bedroom, gallery, musicRoom],
+  rooms: [bedroom, gallery(true), musicRoom],
   course: { of: [SLATE, MARBLE, DAMP], rows: 45, bite: 1, tone: 0.4, height: 0.62, uneven: 0.24 },
   iron: IRON,
   frame: [MARBLE, BRASS],
@@ -10755,7 +10820,7 @@ const back: BackWall = {
       for (let y = y0 + 1.2, r = 0; y < foot - 1.2; y += 1.9, r++) {
         p.rect(x0, y - 0.98, x1 - x0, 0.1, { h: 0.8, a: 0.22, t: SHELL });
         p.rect(x0, y - 0.84, x1 - x0, 0.04, { h: 0.8, a: 0.62 });
-        for (let x = x0 + 0.9; x < x1; x += 1.7) motif(p, x, y, 0.72, { h: 0.8, a: 0.62, t: r % 2 ? SHELL : SILK });
+        for (let x = x0 + 0.9; x < x1; x += 1.7) motif(p, x, y, 0.72, { h: 0.7, a: 0.59, t: r % 2 ? SHELL : SILK });
       }
       p.fade("C", x0, y0, x1 - x0, 1.8, 0, 0.4, 0);
       p.fade("C", x0, foot - 3.4, x1 - x0, 2.2, 0, 0, 0.34);
@@ -10796,9 +10861,9 @@ const back: BackWall = {
 };
 
 export const loom: Decor = {
-  silk: 1, doorSilk: 1, cables: true, parcels: true,
+  silk: 1, doorSilk: 1, quiet: 0.25, cables: true, parcels: true,
   picture, spill, hang, back,
-  rooms: [spoolStore, dormitory, spoolStore],
+  rooms: [spoolStore(2), dormitory(2), spoolStore(4)],
   course: { of: [OAK, SOOT, WALNUT], rows: 20, bite: 0.4, tone: 0.32, height: 0.6, uneven: 0.2, planks: true },
   iron: IRON,
   frame: [OAK, SILK],
@@ -10853,7 +10918,7 @@ const back: BackWall = {
       p.rect(x, -1, 0.7, p.uh + 2, { h: 0.42, a: 0.41, t: SLATE });
       p.rect(x + 0.32, -1, 0.05, p.uh + 2, { a: 0.5, t: SHELL });
     }
-    for (let i = 0; i < 90; i++) star(p, p.rng.range(0, BACK_WIDTH), p.rng.range(0.3, p.uh - 0.3), p.rng.range(0.1, 0.24), { h: 0.6, a: 0.56, t: i % 4 ? LINEN : SHELL }, 0.9);
+    for (let i = 0; i < 70; i++) star(p, p.rng.range(0, BACK_WIDTH), p.rng.range(0.3, p.uh - 0.3), p.rng.range(0.1, 0.24), { h: 0.5, a: 0.5, t: i % 4 ? LINEN : SHELL }, 0.9);
     for (const [x, y, r] of [[11.1, 5.6, 0.5], [17, 17.8, 0.7], [11.3, 19.6, 0.4], [16.8, 31.4, 0.6], [5.6, 34, 0.5]] as const) flake(p, x, y, r, 0.22);
   },
   storey: (p, top, foot, f) => {
@@ -10876,11 +10941,11 @@ const back: BackWall = {
         p.fade("C", x - 2, top + 2.4, 4, 3, 0, 0.7, 0);
         p.fade("C", x - 2, top + 2.4, 1, 8, 0, 0.6, 0, true);
         for (let i = 0; i < 5; i++) star(p, x + p.rng.range(-1.6, 1.6), top + p.rng.range(3.2, 7), 0.12, { a: 0.3, t: SHELL }, 0.9);
-        if (lit) shine(p, q, x, foot - 4.6, 2.6, 4.4, 0.62);
+        if (lit) shine(p, q, x, foot - 4.6, 2.6, 4.4, 0.46);
         for (const o of [-1.2, 1.2]) p.line([[x + o, foot - 5], [x, top + 3]], 0.035, { h: 1, a: 0.7, t: SILK }, 0.8);
         cradle(p, x, foot - 5, 1.25, 0.54);
         p.oval(x, foot - 4.86, 0.8, 0.16, { h: 0.9, a: 0.5, t: SHELL });
-        if (lit) p.wash("E", x, foot - 5.3, 0.9, 0.5, 1, 0.44);
+        if (lit) p.wash("E", x, foot - 5.3, 0.9, 0.5, 1, 0.3);
       });
       // Its number, on a card.
       p.rect(x - 0.3, foot - 3.2, 0.6, 0.4, { h: 0.9, a: 0.6, t: LINEN });
@@ -10905,9 +10970,9 @@ const back: BackWall = {
 };
 
 export const nursery: Decor = {
-  silk: 0.8, doorSilk: 0.8, cables: true, parcels: true,
+  silk: 0.8, doorSilk: 0.8, quiet: 0.5, cables: true, parcels: true,
   picture, spill, hang: () => undefined, back,
-  rooms: [dormitory, shelves(true), dormitory],
+  rooms: [dormitory(1), shelves(true), dormitory(2)],
   course: { of: [BLUING, SHELL, BLUING], rows: 39, bite: 0.4, tone: 0.38, height: 0.6, uneven: 0.1 },
   iron: ZINC,
   frame: [BLUING, SHELL],
@@ -10997,13 +11062,13 @@ function umbrella(p: Pad, x: number, y: number, k: number): void {
 
 const back: BackWall = {
   ground: (p) => {
-    p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.5, a: 0.64, e: 0.05, t: DAY });
+    p.rect(0, -1, BACK_WIDTH, p.uh + 2, { h: 0.5, a: 0.6, e: 0.05, t: DAY });
     // Long flat cloud: a dark belly, a lit back, and a warm edge to it on the side the day is coming from.
     for (let i = 0; i < 34; i++) {
       const [x, y, w] = [p.rng.range(-2, BACK_WIDTH), p.rng.range(0, p.uh), p.rng.range(3, 8)];
       const dark = p.rng.next() < 0.45;
       p.wrap(() => {
-        p.wash("C", x, y, w, w * 0.16, dark ? 0.44 : 0.86, 0.5);
+        p.wash("C", x, y, w, w * 0.16, dark ? 0.46 : 0.78, 0.5);
         p.stain(x + 1, y + w * 0.1, w, w * 0.13, dark ? SLATE : SHELL, 0.9);
         if (!dark) p.wash("E", x, y + 0.4, w, w * 0.12, 1, 0.14);
       });
@@ -11050,9 +11115,9 @@ const back: BackWall = {
 };
 
 export const roof: Decor = {
-  silk: 0.35, doorSilk: 0.4, cables: false, parcels: false,
+  silk: 0.35, doorSilk: 0.4, quiet: 0.35, cables: false, parcels: false,
   picture, hang, back,
-  rooms: [loft, spoolStore, loft],
+  rooms: [loft(false), spoolStore(4), loft(true)],
   course: { of: [IRON, ZINC, RUST, DAMP], rows: 27, bite: 1.1, tone: 0.3, height: 0.62, uneven: 0.2, rivets: true },
   iron: IRON,
   frame: [ZINC, RUST],
@@ -11072,7 +11137,7 @@ export const roof: Decor = {
  * Two floors can be on screen at once, with a sill between.
  */
 import { runJob } from "../../shared/job.ts";
-import { damp, wrap } from "../../shared/math.ts";
+import { clamp01, damp, wrap } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Compositor, Layer } from "../engine/compositor.ts";
@@ -11118,6 +11183,9 @@ interface Doorway {
   /** Seconds that you have had to look in. */
   seen: number;
 }
+
+/** How much a doorway still matters, by where its sill is: all of it while you hang there, and less as it goes down behind you. */
+const company = (sill: number): number => 0.45 + 0.55 * clamp01((sill - SILL_Y + 13) / 11);
 
 export class Hotel {
   private readonly compositor: Compositor;
@@ -11185,14 +11253,14 @@ export class Hotel {
     const here = this.here as Doorway;
     const y = this.sill(here, sim) + LANDING.SILL + 5;
     if (here.open < 0.02 || y < -26 || y > 24) return null;
-    return { x: 0, y, radius: 6.5, strength: 1.5 * here.open * mood.lamps, colour: [mood.warm[0] * 1.05, mood.warm[1] * 1.45, mood.warm[2] * 2.2] };
+    return { x: 0, y, radius: 6.5, strength: 1.5 * here.open * mood.lamps * company(y - LANDING.SILL - 5), colour: [mood.warm[0] * 1.05, mood.warm[1] * 1.45, mood.warm[2] * 2.2] };
   }
 
   /** Everything behind whoever lives here: the back wall, what moves on it, and the landings. */
   drawFar(sim: Sim, view: Float32Array): void {
     const { below, compositor: c } = this;
     this.eachFloor(sim, view, DEPTH.back, ({ back }, scroll, y0, y1) =>
-      c.draw(back, { left: -14, scroll: wrap(scroll, back.height), bump: 3.2, fog: AIR.back, light: 0.95, lamps: 1, clip: [-FAR, FAR, y0, y1] }));
+      c.draw(back, { left: -14, scroll: wrap(scroll, back.height), bump: 3.2, fog: AIR.back, light: 0.95, lamps: 0.75, clip: [-FAR, FAR, y0, y1] }));
     this.drawWallLife(sim, view);
 
     if (below) this.drawLanding(below, sim, view);
@@ -11204,7 +11272,7 @@ export class Hotel {
     const { compositor: c } = this;
     const { still } = c.now;
     this.eachFloor(sim, view, DEPTH.rails, ({ rails }, scroll, y0, y1) =>
-      c.draw(rails, { left: -12, scroll: wrap(scroll, rails.height), bump: 3, fog: AIR.rails, light: 0.92, lamps: 0.5, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }));
+      c.draw(rails, { left: -12, scroll: wrap(scroll, rails.height), bump: 3, fog: AIR.rails, light: 0.8, lamps: 0.4, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }));
     this.drawHungLife(sim, view);
 
     // Very wide windows see into the next rooms along.
@@ -11213,9 +11281,9 @@ export class Hotel {
       const wall = (mirror: boolean, left: number, shift: number, light: number, x0: number, x1: number): void =>
         c.draw(near, { left, mirror, scroll: wrap(scroll + shift, near.height), bump: 3.4, fog: AIR.near, light, lamps: 0.42, clip: [x0, x1, y0, y1] });
       wall(false, EDGE, 0, 0.85, EDGE, FAR);
-      if (wide) wall(false, -EDGE - ROOM * 2, 26, 0.7, -FAR, FAR);
+      if (wide) wall(false, -EDGE - ROOM * 2, 26, 0.45, -FAR, FAR);
       wall(true, -EDGE, 26, 0.85, -FAR, -EDGE);
-      if (wide) wall(true, EDGE + ROOM * 2, 0, 0.7, -FAR, FAR);
+      if (wide) wall(true, EDGE + ROOM * 2, 0, 0.45, -FAR, FAR);
     });
     if ((view[2] as number) > EDGE + THICK) this.drawCompany(sim, view);
   }
@@ -11245,7 +11313,7 @@ export class Hotel {
     const y = this.sill(at, sim);
     if (Math.abs(y - (view[1] as number)) > (view[3] as number) + LANDING.H) return;
     c.draw(this.paint.of(at.floor).landing, {
-      left: -LANDING.W / 2, scroll: -y, bump: 3.2, fog: AIR.landing, light: 0.95, lamps: 0.25 + 0.75 * open, clip: [-FAR, FAR, y, y + LANDING.H - 0.05]
+      left: -LANDING.W / 2, scroll: -y, bump: 3.2, fog: AIR.landing, light: 0.95, lamps: 0.25 + 0.75 * open * company(y), clip: [-FAR, FAR, y, y + LANDING.H - 0.05]
     });
     const slide = LANDING.HALF * 0.86 * open;
     const foot = y + LANDING.SILL;
@@ -12570,6 +12638,62 @@ export function* paintHomes(p: Pad, homes: readonly Home[], seed: number): Job<v
 
 
 
+● ./src/render/hotel/paint/hush.ts
+────────────────────────────────────────────────────
+/** The middle of the shaft is where you and she are, so the wall behind it keeps its voice down. */
+import type { Job } from "../../../shared/job.ts";
+import type { Ctx, Pad } from "./pad.ts";
+
+/** What is blurred away: anything much smaller than this, in world units. */
+const COARSE = 0.6;
+/** How far each side of the middle it is quietest, and where the wall is itself again. */
+const NEAR = 3.4;
+const FAR = 8.4;
+
+/** One canvas out of focus, kept to the middle. It wraps, because the wall does. */
+function middle(p: Pad, from: Ctx): HTMLCanvasElement {
+  const canvas = (w: number, h: number): Ctx => {
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w));
+    c.height = Math.max(1, Math.round(h));
+    const x = c.getContext("2d") as Ctx;
+    x.imageSmoothingQuality = "medium";
+    return x;
+  };
+  const rows = Math.round(p.uh / COARSE);
+  const small = canvas(p.uw / COARSE, rows);
+  small.drawImage(from.canvas, 0, 0, small.canvas.width, rows);
+  // It is out of focus: a few texels are plenty.
+  const scale = p.s / 8;
+  const out = canvas(p.uw * scale, p.uh * scale);
+  const [w, h] = [out.canvas.width, out.canvas.height];
+  // One row of each neighbour goes in with it, or the seam would be sharp.
+  const joined = canvas(small.canvas.width, rows + 2);
+  for (const dy of [1 - rows, 1, 1 + rows]) joined.drawImage(small.canvas, 0, dy);
+  out.drawImage(joined.canvas, 0, -h / rows, w, h + (2 * h) / rows);
+  const g = out.createLinearGradient(0, 0, w, 0);
+  for (const [x, a] of [[-FAR, 0], [-(NEAR + FAR) / 2, 0.5], [-NEAR, 1], [NEAR, 1], [(NEAR + FAR) / 2, 0.5], [FAR, 0]] as const) g.addColorStop(0.5 + x / p.uw, `rgba(0,0,0,${a})`);
+  out.globalCompositeOperation = "destination-in";
+  out.fillStyle = g;
+  out.fillRect(0, 0, w, h);
+  return out.canvas;
+}
+
+/** Draws the small and the bright toward what is round them, by `k`: large shapes stay as they were. */
+export function* hush(p: Pad, k: number): Job<void> {
+  for (const [c, much] of [[p.C, k], [p.H, k * 0.6]] as const) {
+    const soft = middle(p, c);
+    yield;
+    c.save();
+    c.globalAlpha = much;
+    c.drawImage(soft, 0, 0, p.uw, p.uh);
+    c.restore();
+    yield;
+  }
+}
+
+
+
 ● ./src/render/hotel/paint/ornaments.ts
 ────────────────────────────────────────────────────
 /** The things the hotel is furnished with. More than one floor has a use for each of them. */
@@ -13398,18 +13522,18 @@ export function growth(p: Pad, x: number, y: number, n: number, ink: { h: number
 import { ease } from "../../../shared/math.ts";
 import { parcel } from "../paint/guests.ts";
 import { cradle, star } from "../paint/ornaments.ts";
-import { BLUING, BRASS, LINEN, SHELL, SILK, WALNUT } from "../paint/pigments.ts";
+import { BLUING, LINEN, SHELL, SILK, WALNUT } from "../paint/pigments.ts";
 import { strand } from "../paint/surfaces.ts";
 import { shoes, suitcase } from "../paint/traces.ts";
 import { eyes, lamplight, passer } from "./company.ts";
 import type { Room } from "./room.ts";
-import { EDGE, METAL, pane, tableLamp, WOOD } from "./room.ts";
+import { drawn, EDGE, farEnd, METAL, pane, tableLamp, WOOD } from "./room.ts";
 import { valet } from "./valet.ts";
 
 /** Somebody has been tucked in. The other pillow is hers, for when she reads to them. */
 export const bedroom: Room = {
   paint: (p, x0, ceil, floor) => {
-    pane(p, x0 + 7.6, ceil, 2.4, 0.4);
+    pane(p, x0 + 7.4, ceil, 2.4, 0.4);
     // Brass, with a knob missing.
     for (let i = 0; i < 7; i++) p.rect(x0 + 0.8, floor - 5.4 + i * 0.42, 0.24, 0.08, METAL);
     p.line([[x0 + 0.9, floor - 1.1], [x0 + 0.9, floor - 5.7]], 0.2, METAL);
@@ -13429,39 +13553,54 @@ export const bedroom: Room = {
     for (let i = 1; i < 6; i++) p.line([[x0 + 2.5 + i * 0.8, floor - 4.2], [x0 + 2.4 + i * 0.86, floor - 1.5]], 0.05, { h: 0.4, a: 0.17 });
     p.line([[x0 + 2.5, floor - 3.4], [x0 + 3, floor - 4.1], [x0 + 3.5, floor - 4.36]], 0.24, { h: 0.95, a: 0.4, t: LINEN });
     // The table by the bed, a glass of water with a skin on it, and a lamp.
-    p.rect(x0 + 10.6, floor - 3, 2, 0.24, EDGE);
-    for (const u of [10.8, 12.2]) p.rect(x0 + u, floor - 2.8, 0.2, 1.7, WOOD);
-    tableLamp(p, x0 + 11.7, floor - 3);
-    p.rect(x0 + 10.8, floor - 3.6, 0.34, 0.6, { h: 0.9, a: 0.36, t: BLUING });
+    p.rect(x0 + 10.1, floor - 3, 2, 0.24, EDGE);
+    for (const u of [10.3, 11.7]) p.rect(x0 + u, floor - 2.8, 0.2, 1.7, WOOD);
+    tableLamp(p, x0 + 11.25, floor - 3);
+    p.rect(x0 + 10.15, floor - 3.6, 0.34, 0.6, { h: 0.9, a: 0.36, t: BLUING });
     shoes(p, x0 + 3.6, floor - 1.12, 0.6, 6, 0.24);
+    farEnd(p, x0, ceil, floor);
   },
   stir: (b) => {
-    lamplight(b, 11.7, 4.7);
+    lamplight(b, 11.25, 4.7);
     valet(b, 4, 8.6);
   }
 };
 
-export const gallery: Room = {
+/** Where the first of the long windows is, how wide each is, and from one to the next. */
+const [FIRST, WIDE, EVERY] = [1.2, 2.4, 4];
+/** Three windows alike. Somebody waits between two of them, and somebody goes by; or else nobody does, and all but one are shut up. */
+export const gallery = (visited: boolean): Room => ({
   paint: (p, x0, ceil, floor) => {
-    for (const [u, k] of [[1.6, 0.55], [6, 0.55], [10.4, 0.4]] as const) pane(p, x0 + u, ceil, 2.4, k);
-    // Two chairs, against the wall, for people who were asked to wait.
-    for (const u of [4.75, 9.2]) {
-      p.rect(x0 + u, floor - 3, 1, 0.24, EDGE);
-      p.rect(x0 + u + 0.06, floor - 4.8, 0.88, 1.7, { h: 0.7, a: 0.19, t: SHELL });
-      for (const o of [0.04, 0.82]) p.rect(x0 + u + o, floor - 4.9, 0.14, 3.8, WOOD);
+    for (let i = 0; i < 3; i++) {
+      const u = x0 + FIRST + i * EVERY;
+      if (visited || i === 2) pane(p, u, ceil, WIDE, visited ? 0.5 : 0.24);
+      else drawn(p, u, ceil, WIDE);
     }
-    suitcase(p, x0 + 9.7, floor - 1.12, 1.3, 0.9, WALNUT, 0.22);
-    parcel(p, x0 + 5.25, floor - 3.95, 0.8, 0.3, "beetle");
+    if (visited) {
+      // Two chairs, against the wall, for people who were asked to wait.
+      for (const i of [0, 1]) {
+        const u = FIRST + WIDE + i * EVERY + 0.3;
+        p.rect(x0 + u, floor - 3, 1, 0.24, EDGE);
+        p.rect(x0 + u + 0.06, floor - 4.8, 0.88, 1.7, { h: 0.7, a: 0.19, t: SHELL });
+        for (const o of [0.04, 0.82]) p.rect(x0 + u + o, floor - 4.9, 0.14, 3.8, WOOD);
+      }
+      suitcase(p, x0 + 8.4, floor - 1.12, 1.3, 0.9, WALNUT, 0.22);
+      parcel(p, x0 + 4.4, floor - 3.95, 0.8, 0.3, "beetle");
+    }
     p.rect(x0, floor - 1.14, 19, 0.34, { h: 0.5, a: 0.26, t: SHELL });
+    farEnd(p, x0, ceil, floor);
   },
-  stir: (b) => passer(b, b.id % 2 ? -1.5 : 15, b.id % 2 ? 15 : -1.5, 26)
-};
+  // He stops with the moon behind him.
+  stir: visited ? (b) => passer(b, FIRST + EVERY + WIDE / 2) : undefined
+});
 
-/** The staff's own beds. They are very light sleepers. */
-export const dormitory: Room = {
+/** From one cradle to the next, and the middle of the first. */
+const [COT, APART] = [1.5, 2.45];
+/** The staff's own beds, in as many rows as there are. They are very light sleepers. */
+export const dormitory = (rows: 1 | 2): Room => ({
   paint: (p, x0, ceil, floor) => {
-    for (let r = 0; r < 2; r++) for (let i = 0; i < 5; i++) {
-      const [x, y] = [x0 + 2 + i * 2.7, floor - 2.6 - r * 3.7];
+    for (let r = 2 - rows; r < 2; r++) for (let i = 0; i < 5; i++) {
+      const [x, y] = [x0 + COT + i * APART, floor - 2.6 - r * 3.7];
       p.wash("C", x, y + 1, 1.3, 0.7, 0, 0.5);
       p.line([[x - 0.9, y], [x, y - 1.7], [x + 0.9, y]], 0.035, { h: 0.9, a: 0.4, t: SILK });
       p.line([[x, y - 1.7], [x, ceil]], 0.03, { h: 0.9, a: 0.3, t: SILK }, 0.6);
@@ -13469,19 +13608,18 @@ export const dormitory: Room = {
       // A heap in each, under something knitted.
       p.oval(x, y + 0.02, 0.72, 0.36, { h: 0.7, a: 0.2, t: (i + r) % 2 ? SHELL : BLUING });
     }
-    p.wash("E", x0 + 13.4, floor - 3, 3.4, 3, 1, 0.24);
     strand(p, x0, ceil + 1.9, x0 + 16, ceil + 1.7, 0.5, 0.03, 0.4);
     for (let i = 0; i < 9; i++) star(p, x0 + 1.5 + i * 1.7, ceil + 2.4 + (i % 3) * 0.2, 0.22, { h: 0.8, a: 0.34, t: i % 2 ? SHELL : LINEN });
-    p.rect(x0 + 13, floor - 2.4, 0.7, 1.2, { h: 0.7, a: 0.22, t: BRASS });
+    farEnd(p, x0, ceil, floor);
   },
   stir: (b) => {
     // Somebody wakes when you come level, and watches you past, and does not tell the others.
     const awake = ease((4 - Math.abs(b.above + 5)) / 1.4);
     const i = Math.abs(b.id * 7) % 5;
-    if (awake > 0) eyes(b, 2 + i * 2.7, 2.78, 0.17, 0.075, 2, awake);
-    if (awake > 0.6) eyes(b, 2 + ((i + 2) % 5) * 2.7, 6.46, 0.14, 0.06, 4, awake);
+    if (awake > 0 && rows > 1) eyes(b, COT + i * APART, 2.78, 0.17, 0.075, 2, awake);
+    if (awake > 0.6) eyes(b, COT + ((i + 2) % 5) * APART, 6.46, 0.14, 0.06, 4, awake);
   }
-};
+});
 
 
 
@@ -13492,6 +13630,16 @@ import { ease, smooth, vary } from "../../../shared/math.ts";
 import { habit } from "../life/life.ts";
 import type { Beyond } from "./room.ts";
 import { EYES, SHADOW } from "./room.ts";
+
+/** Seconds from one to the next of them on the same side. */
+const ROUND = 30;
+/** Where each side is in it when the lights go up: somebody is about to do something, on either. */
+const [LEFT, RIGHT] = [17.5, 28.7];
+/** They take turns: on one side of the shaft there is never more than one of them to look at. Seconds into this one's, or -1. */
+export function turn({ t, id }: Beyond, from: number, lasts: number): number {
+  const u = habit(t, ROUND, lasts, ((id % 2 ? RIGHT : LEFT) - from) / ROUND);
+  return u < 0 ? -1 : u * lasts;
+}
 
 /** Lamplight, until you are nearly level with it. Then somebody would rather you had not seen. */
 export function lamplight({ s, t, x, foot, above, mood }: Beyond, u: number, v: number): void {
@@ -13511,19 +13659,28 @@ export function eyes({ s, t, id, x, foot }: Beyond, u: number, v: number, gap: n
   for (const o of [-1, 1]) s.line(x(u + o * gap), foot + v - r * 0.5 * k, x(u + o * gap), foot + v + r * 0.5 * k, r, r, EYES, 0.8 * open);
 }
 
-/** Somebody tall goes along past the windows. Halfway, he stops, and looks this way. */
-export function passer(b: Beyond, from: number, to: number, every: number): void {
+/** From behind the shaft wall to behind the one at the far end, and how long he takes over it. */
+const [HERE, GONE] = [-1.5, 19.5];
+const PASSING = 17.6;
+const STANDS = 3.6;
+/** Somebody tall goes along past the windows. At `stop`, he does, and looks this way. */
+export function passer(b: Beyond, stop: number): void {
   const { s, t, calm, id, x, foot } = b;
-  const u = habit(t, every, 15, vary(id, 3));
+  const u = turn(b, 0, PASSING);
   if (u < 0) return;
-  const gone = u < 0.42 ? smooth(u / 0.42) * 0.5 : u < 0.66 ? 0.5 : 0.5 + smooth((u - 0.66) / 0.34) * 0.5;
-  const looks = ease(Math.min((u - 0.44) * 16, (0.64 - u) * 16));
-  const at = from + (to - from) * gone;
-  const step = gone * Math.abs(to - from) * 1.9;
+  const way = id % 2 ? 1 : -1;
+  const from = way > 0 ? HERE : GONE;
+  const to = way > 0 ? GONE : HERE;
+  // The same pace on both sides of where he stops.
+  const first = (PASSING - STANDS) * Math.abs((stop - from) / (to - from));
+  const on = u - first - STANDS;
+  const still = u > first && on < 0;
+  const at = on > 0 ? stop + (to - stop) * smooth(on / (PASSING - STANDS - first)) : from + (stop - from) * smooth(Math.min(1, u / first));
+  const looks = ease(Math.min((u - first - 0.3) * 2.4, (-on - 0.3) * 2.4));
+  const step = Math.abs(at - from) * 1.9;
   const bob = Math.abs(Math.sin(step)) * 0.12 * calm;
   const y = foot + 1.2 + bob;
-  const way = to > from ? 1 : -1;
-  const lean = u < 0.42 || u > 0.66 ? way * 0.16 : 0;
+  const lean = still ? 0 : way * 0.16;
   s.limb(x(at), y + 1.2, x(at + lean), y + 3.6, 0.95, 0.52, SHADOW, 0.35, 0.05);
   s.limb(x(at + lean), y + 3.7, x(at + lean), y + 3.9, 0.56, 0.5, SHADOW, 0.35, 0.05);
   // Six feet, in the order he was taught.
@@ -13575,13 +13732,13 @@ export function railing(b: Beyond, v: number, n: number, wide: number): void {
 /** Rooms for sitting in. */
 import { ease } from "../../../shared/math.ts";
 import { parcel } from "../paint/guests.ts";
-import type { Pad } from "../paint/pad.ts";
+import type { Ink, Pad } from "../paint/pad.ts";
 import { BRASS, DAY, LINEN, SHELL, SOOT, WALNUT } from "../paint/pigments.ts";
 import { cobweb } from "../paint/surfaces.ts";
 import { fiddle } from "../paint/traces.ts";
 import { eyes, lamplight, railing } from "./company.ts";
 import type { Room } from "./room.ts";
-import { EDGE, frame, METAL, tableLamp, WOOD } from "./room.ts";
+import { EDGE, farEnd, frame, METAL, tableLamp, WOOD } from "./room.ts";
 
 /** A wing chair, with its back to nobody. */
 function armchair(p: Pad, x: number, y: number): void {
@@ -13620,23 +13777,23 @@ export const musicRoom: Room = {
     parcel(p, x0 + 2.4, y - 2.75, 1.05, 0.36, "cricket");
     // Its programme, open at the place.
     for (const s of [-1, 1]) p.poly([[x0 + 2.5, y - 1.8], [x0 + 2.5 + s * 0.44, y - 1.95], [x0 + 2.5 + s * 0.4, y - 2.4], [x0 + 2.5, y - 2.25]], { h: 0.95, a: 0.44, t: LINEN });
-    for (const [u, v, w, h, a] of [[1.4, 2.6, 1.5, 2, 0.03], [6.9, 2.5, 1.9, 1.5, -0.04], [10.2, 2.6, 1.6, 2.1, 0.02]] as const) frame(p, x0 + u, ceil + v, w, h, a);
-    p.rect(x0 + 12.9, y - 2.4, 1.4, 0.2, EDGE);
-    p.line([[x0 + 13.6, y - 2.3], [x0 + 13.6, y]], 0.2, WOOD);
-    tableLamp(p, x0 + 13.6, y - 2.4);
+    // Three of the family, hung as straight as each other, and a lamp to play by.
+    for (const u of [1.65, 4.35, 7.05]) frame(p, x0 + u, ceil + 2.6, 1.5, 1.9);
+    tableLamp(p, x0 + 10.6, y - 4.6);
     cobweb(p, x0 + 0.2, ceil + 0.1, 3, 0.1, 1.45, 0.4);
+    farEnd(p, x0, ceil, floor);
   },
   stir: (b) => {
-    lamplight(b, 13.6, 5.2);
+    lamplight(b, 10.6, 7.42);
     railing(b, 10.06, 5, 13);
     // One of the portraits is of somebody who is standing behind it.
     const seen = ease((3.4 - Math.abs(b.above + 7)) / 1.2);
-    if (seen > 0) eyes(b, 11, 8.06, 0.12, 0.05, 6, seen);
+    if (seen > 0) eyes(b, 7.8, 8.06, 0.12, 0.05, 6, seen);
   }
 };
 
-/** Trunks, a gramophone, and the weather. */
-export const loft: Room = {
+/** The weather, and whatever was carried up out of it: trunks and a gramophone, or only somebody's umbrella. */
+export const loft = (kept: boolean): Room => ({
   paint: (p, x0, ceil, floor) => {
     p.rect(x0, ceil, 19, floor - ceil, { h: 0.4, a: 0.56, e: 0.05, t: DAY });
     p.stain(x0 + 9, floor - 1, 14, 4.5, SHELL, 0.9);
@@ -13649,26 +13806,42 @@ export const loft: Room = {
     p.rect(x0, floor - 1.3, 19, 1.3, { h: 0.6, a: 0.12, e: 0, t: WALNUT });
     const dark = { h: 0.7, a: 0.11, e: 0, t: WALNUT };
     // Chimneys, across the way.
-    for (const [u, h] of [[11, 2.6], [12.2, 3.4], [13.1, 2.2]] as const) {
+    for (const [u, h] of [[9.3, 2.6], [10.4, 3.4], [11.3, 2.2]] as const) {
       p.rect(x0 + u, floor - 1.3 - h, 0.8, h, dark);
       p.rect(x0 + u - 0.1, floor - 1.4 - h, 1, 0.22, dark);
     }
-    for (const [u, w, h] of [[1, 3, 1.7], [1.5, 2, 1.1]] as const) {
-      const y = floor - 1.3 - (w < 3 ? 1.7 : 0);
-      p.rect(x0 + u, y - h, w, h, dark);
-      p.line([[x0 + u, y - h * 0.7], [x0 + u + w, y - h * 0.7]], 0.05, { h: 1, a: 0.26, e: 0 });
-      for (const o of [0.2, 0.76]) p.rect(x0 + u + w * o, y - h, 0.14, h, { h: 0.9, a: 0.2, e: 0, t: BRASS });
+    if (kept) hoard(p, x0, floor - 1.3, dark);
+    else {
+      const [x, y] = [x0 + 3.2, floor - 1.3];
+      const dome = new Path2D();
+      dome.moveTo(x - 1.5, y - 1);
+      dome.quadraticCurveTo(x - 0.9, y - 2.7, x + 0.5, y - 2.5);
+      dome.quadraticCurveTo(x + 1.7, y - 1.9, x + 1.5, y);
+      for (const [u, v] of [[0.75, 0.5], [0, 0.55], [-0.75, 0.85]] as const) dome.quadraticCurveTo(x + u + 0.4, y - v - 0.5, x + u - 0.1, y - v);
+      dome.closePath();
+      p.fill(dome, dark);
+      p.line([[x + 0.5, y - 2.5], [x - 0.5, y - 0.2], [x - 0.8, y - 0.05], [x - 0.95, y - 0.35]], 0.09, dark);
     }
-    p.rect(x0 + 6.2, floor - 2.5, 1.5, 1.2, dark);
-    const horn = new Path2D();
-    horn.moveTo(x0 + 7, floor - 2.6);
-    horn.quadraticCurveTo(x0 + 7.1, floor - 4, x0 + 5.8, floor - 5.3);
-    horn.lineTo(x0 + 8.4, floor - 4.9);
-    horn.quadraticCurveTo(x0 + 7.5, floor - 4, x0 + 7.2, floor - 2.6);
-    p.fill(horn, dark);
-    p.oval(x0 + 7.1, floor - 5.1, 1.34, 0.4, { ...dark, a: 0.2, t: BRASS }, 1, 0.16);
+    farEnd(p, x0, ceil, floor);
   }
-};
+});
+
+function hoard(p: Pad, x0: number, y0: number, dark: Ink): void {
+  for (const [u, w, h] of [[1, 3, 1.7], [1.5, 2, 1.1]] as const) {
+    const y = y0 - (w < 3 ? 1.7 : 0);
+    p.rect(x0 + u, y - h, w, h, dark);
+    p.line([[x0 + u, y - h * 0.7], [x0 + u + w, y - h * 0.7]], 0.05, { h: 1, a: 0.26, e: 0 });
+    for (const o of [0.2, 0.76]) p.rect(x0 + u + w * o, y - h, 0.14, h, { h: 0.9, a: 0.2, e: 0, t: BRASS });
+  }
+  p.rect(x0 + 6.2, y0 - 1.2, 1.5, 1.2, dark);
+  const horn = new Path2D();
+  horn.moveTo(x0 + 7, y0 - 1.3);
+  horn.quadraticCurveTo(x0 + 7.1, y0 - 2.7, x0 + 5.8, y0 - 4);
+  horn.lineTo(x0 + 8.4, y0 - 3.6);
+  horn.quadraticCurveTo(x0 + 7.5, y0 - 2.7, x0 + 7.2, y0 - 1.3);
+  p.fill(horn, dark);
+  p.oval(x0 + 7.1, y0 - 3.8, 1.34, 0.4, { ...dark, a: 0.2, t: BRASS }, 1, 0.16);
+}
 
 
 
@@ -13696,6 +13869,14 @@ export interface Room {
   stir?: (b: Beyond) => void;
 }
 
+/**
+ * Where things stand in one, from the shaft wall outward. Common windows end at
+ * 12.5 and at 15.3: whatever is whole stops short of the first, or stands
+ * between the two, so that nobody's lamp is cut in half. At this the room ends,
+ * and there is a wall like the shaft's between it and the next one along.
+ */
+const PARTY = 17.4;
+
 /** Nobody in there is any darker than this, or any brighter than their eyes. */
 export const SHADOW: Rgb = [0.012, 0.012, 0.018];
 export const EYES: Rgb = [0.5, 0.52, 0.5];
@@ -13703,6 +13884,13 @@ export const EYES: Rgb = [0.5, 0.52, 0.5];
 export const WOOD: Ink = { h: 0.55, a: 0.16, t: WALNUT };
 export const EDGE: Ink = { h: 0.85, a: 0.26, t: WALNUT };
 export const METAL: Ink = { h: 0.95, a: 0.4, t: BRASS };
+
+/** The wall at the far end, and the dark in front of it. The lit thing is the shaft. */
+export function farEnd(p: Pad, x0: number, ceil: number, floor: number): void {
+  p.fade("C", x0 + PARTY - 6, ceil, 6, floor - ceil, 0, 0, 0.5, true);
+  p.rect(x0 + PARTY, ceil, 3, floor - ceil, { h: 0.5, a: 0.07, e: 0 });
+  p.rect(x0 + PARTY, ceil, 0.2, floor - ceil, { h: 0.8, a: 0.14, e: 0 });
+}
 
 /** A tall window with the moon in it, and what is left of its curtains. */
 export function pane(p: Pad, x: number, ceil: number, w: number, light: number): void {
@@ -13720,6 +13908,16 @@ export function pane(p: Pad, x: number, ceil: number, w: number, light: number):
   p.poly([[x + 0.2, ceil + 10.3], [x + w, ceil + 10.3], [x + w - 0.8, ceil + 11.1], [x - 0.6, ceil + 11.1]], { a: 0.4, t: DAY }, 0.6, false);
 }
 
+/** The same window, with its curtains drawn. */
+export function drawn(p: Pad, x: number, ceil: number, w: number): void {
+  p.line([[x - 0.6, ceil + 2.2], [x + w + 0.6, ceil + 2.2]], 0.12, METAL);
+  p.rect(x - 0.3, ceil + 2.4, w + 0.6, 6.8, { h: 0.5, a: 0.12, e: 0, t: SHELL });
+  for (let i = 0; i < 9; i++) {
+    const u = x - 0.2 + (i * (w + 0.4)) / 8;
+    p.line([[u, ceil + 2.3], [u - 0.06, ceil + 6], [u + 0.05, ceil + 9.1]], 0.2, { h: 0.6 + (i % 2) * 0.2, a: 0.13 + (i % 2) * 0.05, e: 0, t: SHELL });
+  }
+}
+
 /** A picture on a nail, a little crooked. */
 export function frame(p: Pad, x: number, y: number, w: number, h: number, a = 0): void {
   p.at(x + w / 2, y, () => {
@@ -13727,7 +13925,7 @@ export function frame(p: Pad, x: number, y: number, w: number, h: number, a = 0)
     p.rect(-w / 2, 0, w, h, { ...METAL, a: 0.3 });
     p.rect(-w / 2 + 0.16, 0.16, w - 0.32, h - 0.32, { h: 0.4, a: 0.1, t: WALNUT });
     p.oval(0, h * 0.44, w * 0.17, h * 0.17, { h: 0.5, a: 0.17, t: LINEN });
-    p.oval(0, h * 0.86, w * 0.3, h * 0.26, { h: 0.5, a: 0.14 });
+    p.oval(0, h * 0.78, w * 0.28, h * 0.13, { h: 0.5, a: 0.14 });
   }, a);
 }
 
@@ -13752,7 +13950,7 @@ import { cobweb, strand } from "../paint/surfaces.ts";
 import { shoes } from "../paint/traces.ts";
 import { eyes, passer, railing } from "./company.ts";
 import type { Room } from "./room.ts";
-import { EDGE, METAL, WOOD } from "./room.ts";
+import { EDGE, farEnd, METAL, WOOD } from "./room.ts";
 
 /** Rows of whatever the floor keeps: clean linen, or guests. */
 export const shelves = (sacs: boolean): Room => ({
@@ -13776,10 +13974,11 @@ export const shelves = (sacs: boolean): Room => ({
     }
     for (const x of [1.1, 4.6, 8.1, 11.5]) p.rect(x0 + x, ceil + 1.8, 0.2, floor - ceil - 2.9, WOOD);
     // The steps, for the shorter staff.
-    p.line([[x0 + 12.4, floor - 1.1], [x0 + 13.3, floor - 6]], 0.14, WOOD);
-    p.line([[x0 + 14.2, floor - 1.1], [x0 + 13.4, floor - 6]], 0.14, WOOD);
-    for (let i = 0; i < 5; i++) p.line([[x0 + 12.55 + i * 0.16, floor - 2 - i * 0.9], [x0 + 14.05 - i * 0.14, floor - 2 - i * 0.9]], 0.1, EDGE);
+    p.line([[x0 + 12.8, floor - 1.1], [x0 + 13.7, floor - 6]], 0.14, WOOD);
+    p.line([[x0 + 14.6, floor - 1.1], [x0 + 13.8, floor - 6]], 0.14, WOOD);
+    for (let i = 0; i < 5; i++) p.line([[x0 + 12.95 + i * 0.16, floor - 2 - i * 0.9], [x0 + 14.45 - i * 0.14, floor - 2 - i * 0.9]], 0.1, EDGE);
     cobweb(p, x0 + 0.2, ceil + 0.1, 3.4, 0.1, 1.45, 0.4);
+    farEnd(p, x0, ceil, floor);
   },
   stir: (b) => {
     railing(b, 9.62, 4, 11);
@@ -13791,30 +13990,32 @@ export const shelves = (sacs: boolean): Room => ({
 /** Sheets, and whoever is standing behind the middle one. */
 export const laundry: Room = {
   paint: (p, x0, ceil, floor) => {
-    shoes(p, x0 + 5.7, floor - 1.12, 0.66, 6, 0.2);
-    for (let i = 0; i < 6; i++) p.line([[x0 + 5.85 + i * 0.41 + Math.floor(i / 2) * 0.14, floor - 1.4], [x0 + 5.9 + i * 0.4 + Math.floor(i / 2) * 0.14, floor - 3]], 0.13, { h: 0.6, a: 0.12 });
+    shoes(p, x0 + 5.05, floor - 1.12, 0.66, 6, 0.2);
+    for (let i = 0; i < 6; i++) p.line([[x0 + 5.2 + i * 0.41 + Math.floor(i / 2) * 0.14, floor - 1.4], [x0 + 5.25 + i * 0.4 + Math.floor(i / 2) * 0.14, floor - 3]], 0.13, { h: 0.6, a: 0.12 });
     p.line([[x0, ceil + 2], [x0 + 8, ceil + 2.7], [x0 + 19, ceil + 2]], 0.06, EDGE);
-    sheet(p, x0 + 0.9, ceil + 2.4, 3.6, 5.6, 0.34, { t: BLUING });
-    sheet(p, x0 + 5.2, ceil + 2.5, 3.9, 6.1, 0.4, { t: LINEN, slack: 0.3 });
+    sheet(p, x0 + 0.8, ceil + 2.4, 3.3, 5.2, 0.34, { t: BLUING });
+    sheet(p, x0 + 4.8, ceil + 2.5, 3.3, 6.1, 0.4, { t: LINEN, slack: 0.3 });
     // A shape in it, about the height of a person.
-    p.wash("H", x0 + 7.1, ceil + 4.5, 0.8, 1, 1, 0.8);
-    p.wash("H", x0 + 7.1, ceil + 7, 1.3, 2.4, 1, 0.7);
-    p.wash("C", x0 + 7.5, ceil + 6.4, 1.2, 3, 0.1, 0.4);
-    sheet(p, x0 + 9.7, ceil + 2.4, 2.6, 4.4, 0.34, { t: SHELL });
+    p.wash("H", x0 + 6.45, ceil + 4.5, 0.8, 1, 1, 0.8);
+    p.wash("H", x0 + 6.45, ceil + 7, 1.3, 2.4, 1, 0.7);
+    p.wash("C", x0 + 6.85, ceil + 6.4, 1.2, 3, 0.1, 0.4);
+    sheet(p, x0 + 8.8, ceil + 2.5, 3.3, 5.2, 0.34, { t: SHELL });
     // The copper, still warm.
-    p.oval(x0 + 13.9, floor - 2.6, 1.5, 1.4, { h: 0.6, a: 0.24, t: COPPER });
-    p.rect(x0 + 12.4, floor - 3.9, 3, 0.26, METAL);
-    p.oval(x0 + 13.9, floor - 1.6, 0.8, 0.4, { h: 0.1, a: 0.06, e: 0.5 });
+    p.oval(x0 + 13.95, floor - 2.6, 1.2, 1.3, { h: 0.6, a: 0.24, t: COPPER });
+    p.rect(x0 + 12.7, floor - 3.85, 2.5, 0.26, METAL);
+    p.oval(x0 + 13.95, floor - 1.6, 0.7, 0.36, { h: 0.1, a: 0.06, e: 0.4 });
+    farEnd(p, x0, ceil, floor);
   },
   stir: ({ s, t, x, foot, calm }) => {
     for (let i = 0; i < 3; i++) {
       const u = habit(t, 6, 4.4, i * 0.33);
-      if (u >= 0) s.shade(x(13.6 + Math.sin(u * 4 + i) * 0.4 * calm), foot + 4 + u * 3.6, 0.6 + u * 1.2, 0.12 * Math.sin(u * Math.PI), [0.2, 0.21, 0.23]);
+      if (u >= 0) s.shade(x(13.95 + Math.sin(u * 4 + i) * 0.4 * calm), foot + 4 + u * 3.6, 0.6 + u * 1.2, 0.12 * Math.sin(u * Math.PI), [0.2, 0.21, 0.23]);
     }
   }
 };
 
-export const scullery: Room = {
+/** Where dinner is; and next door, where it is not. */
+export const scullery = (busy: boolean): Room => ({
   paint: (p, x0, ceil, floor) => {
     for (let r = 0; r < 7; r++) for (let c = 0; c < 16; c++) p.rect(x0 + 0.3 + c * 1.1 - (r % 2) * 0.55, ceil + 3 + r * 0.8, 1.02, 0.72, { h: 0.34, a: 0.17 + ((r * 5 + c * 3) % 4) * 0.012, t: (c + r) % 5 ? VERDIGRIS : LINEN });
     p.rect(x0 + 1.6, floor - 4.4, 7.6, 3.3, { h: 0.6, a: 0.15, t: IRON });
@@ -13823,74 +14024,93 @@ export const scullery: Room = {
       const q = new Path2D();
       q.roundRect(x0 + x, floor - 3.6, 2.8, 1.8, 0.2);
       p.fill(q, { h: 0.2, a: 0.1, e: 0, t: TERRACOTTA });
-      shine(p, q, x0 + x + 1.4, floor - 1.9, 2, 1.5, x < 3 ? 0.95 : 0.3);
+      shine(p, q, x0 + x + 1.4, floor - 1.9, 2, 1.5, !busy ? 0.05 : x < 3 ? 0.62 : 0.2);
       for (let i = 1; i < 5; i++) p.rect(x0 + x + i * 0.56, floor - 3.6, 0.09, 1.8, { h: 0.9, a: 0.16, e: 0 });
       p.stroke(q, 0.12, { h: 1, a: 0.32, t: COPPER });
     }
-    p.wash("E", x0 + 4, floor - 3, 5, 4, 1, 0.2);
-    p.line([[x0 + 1, ceil + 2.2], [x0 + 15, ceil + 2.2]], 0.1, METAL);
-    for (let i = 0; i < 7; i++) pot(p, x0 + 1.8 + i * 1.9, ceil + 2.2, 0.6 + ((i * 3) % 4) * 0.1, i % 2 === 0);
+    if (busy) p.wash("E", x0 + 4, floor - 3, 5, 4, 1, 0.2);
+    p.line([[x0 + 1, ceil + 2.2], [x0 + 12.2, ceil + 2.2]], 0.1, METAL);
+    // They hang in order. One has been taken down: it is on the stove, or it has been on the floor since.
+    for (let i = 0; i < 6; i++) if (i !== (busy ? 1 : 4)) pot(p, x0 + 1.8 + i * 1.9, ceil + 2.2, 0.7, i % 2 === 0);
+    if (!busy) {
+      p.oval(x0 + 11.2, floor - 1.35, 0.62, 0.2, { h: 0.75, a: 0.3, e: 0, t: COPPER });
+      p.line([[x0 + 10.7, floor - 1.4], [x0 + 9.9, floor - 1.75]], 0.09, { h: 0.9, a: 0.28 });
+      farEnd(p, x0, ceil, floor);
+      return;
+    }
     // The big pot, with something in it that is mostly legs.
     p.poly([[x0 + 2.5, floor - 6.3], [x0 + 5.1, floor - 6.3], [x0 + 4.9, floor - 4.6], [x0 + 2.7, floor - 4.6]], { h: 0.8, a: 0.25, t: COPPER });
     p.rect(x0 + 2.35, floor - 6.45, 2.9, 0.22, { h: 1, a: 0.4, t: COPPER });
     for (const [u, v, w] of [[3.1, -0.9, -0.3], [3.5, -1.3, 0.1], [4.1, -1.1, 0.4], [4.6, -0.8, 0.5]] as const) p.line([[x0 + u, floor - 6.4], [x0 + u + w * 0.6, floor - 6.4 + v], [x0 + u + w * 1.8, floor - 6.5 + v * 0.8]], 0.1, { h: 0.8, a: 0.13, t: WALNUT });
-    p.rect(x0 + 10.6, floor - 3.2, 5, 0.3, { ...EDGE, t: OAK });
-    for (const x of [11.1, 14.8]) p.rect(x0 + x, floor - 2.9, 0.3, 1.8, WOOD);
-    p.rect(x0 + 12.2, floor - 3.5, 1.9, 0.16, { h: 0.95, a: 0.3, t: OAK });
-    p.poly([[x0 + 12.5, floor - 3.56], [x0 + 13.4, floor - 3.56], [x0 + 13.4, floor - 3.8], [x0 + 12.7, floor - 3.8]], { h: 1, a: 0.44, t: ZINC });
+    p.rect(x0 + 12.7, floor - 3.2, 2.5, 0.3, { ...EDGE, t: OAK });
+    for (const x of [12.9, 14.7]) p.rect(x0 + x, floor - 2.9, 0.3, 1.8, WOOD);
+    p.rect(x0 + 13.6, floor - 3.5, 1.5, 0.16, { h: 0.95, a: 0.3, t: OAK });
+    p.poly([[x0 + 13.8, floor - 3.56], [x0 + 14.7, floor - 3.56], [x0 + 14.7, floor - 3.8], [x0 + 14, floor - 3.8]], { h: 1, a: 0.44, t: ZINC });
+    farEnd(p, x0, ceil, floor);
   },
-  stir: (b) => {
+  stir: busy ? (b) => {
     const { s, t, x, foot, mood, calm } = b;
     s.glow(x(3.7), foot + 2.4, 2, mood.warm, (0.16 + 0.05 * Math.sin(t * 1.1 + b.id) * calm) * mood.lamps);
-    flame(b, x(15), foot + 3.9, 0.12, b.id, 0.8);
-    s.line(x(15), foot + 3.2, x(15), foot + 3.86, 0.09, 0.08, [0.3, 0.29, 0.27], 1);
-    railing(b, 4.66, 3, 9);
-  }
-};
+    flame(b, x(13.15), foot + 3.9, 0.12, b.id, 0.8);
+    s.line(x(13.15), foot + 3.2, x(13.15), foot + 3.86, 0.09, 0.08, [0.3, 0.29, 0.27], 1);
+  } : undefined
+});
 
-export const glasshouse: Room = {
+/** One tree, and somebody who comes to see how it is; or a row of pots, and one of them has done well. */
+export const glasshouse = (visited: boolean): Room => ({
   paint: (p, x0, ceil, floor) => {
     for (let i = 0; i < 9; i++) for (let k = 0; k < 4; k++) {
       const v = p.rng.next();
       p.rect(x0 + 0.6 + i * 2, ceil + 0.5 + k * 2.4, 1.86, 2.26, { h: 0.3, a: 0.3 + v * 0.18, e: 0.09 * v, t: v > 0.8 ? ZINC : GLASS });
     }
     p.wash("C", x0 + 10, floor, 12, 5, 0, 0.6);
-    branch(p, x0 + 12, floor - 1.6, -1.7, 7, 0.44, 0.5);
-    for (const [x, k] of [[2.4, 0.8], [4.2, 0.6], [12, 1]] as const) {
+    if (visited) branch(p, x0 + 10.4, floor - 1.6, -1.7, 7, 0.44, 0.5);
+    const pots = visited ? [[1.9, 0.7], [4, 0.7], [10.4, 1]] as const : [[1.9, 0.7], [4.6, 0.7], [7.3, 0.7], [10, 0.7]] as const;
+    pots.forEach(([x, k], i) => {
       p.poly([[x0 + x - 0.8 * k, floor - 1.1 - 1.3 * k], [x0 + x + 0.8 * k, floor - 1.1 - 1.3 * k], [x0 + x + 0.55 * k, floor - 1.1], [x0 + x - 0.55 * k, floor - 1.1]], { h: 0.7, a: 0.2, e: 0, t: TERRACOTTA });
-      if (k < 1) for (let i = -2; i <= 2; i++) p.line([[x0 + x, floor - 2.2], [x0 + x + i * 0.5, floor - 3.6 - (2 - Math.abs(i)) * 0.5], [x0 + x + i * 0.9, floor - 3]], 0.08, { h: 0.6, a: 0.12, e: 0, t: VERDIGRIS });
-    }
+      if (k > 0.9) return;
+      const tall = !visited && i === 2 ? 2.2 : 1;
+      for (let i = -2; i <= 2; i++) p.line([[x0 + x, floor - 2], [x0 + x + i * 0.45, floor - 2 - (1.4 + (2 - Math.abs(i)) * 0.5) * tall], [x0 + x + i * 0.85, floor - 2 - 0.8 * tall]], 0.08, { h: 0.6, a: 0.12, e: 0, t: VERDIGRIS });
+    });
+    farEnd(p, x0, ceil, floor);
   },
-  stir: (b) => passer(b, 16, -1.5, 31)
-};
+  stir: visited ? (b) => passer(b, 7.2) : undefined
+});
 
-export const spoolStore: Room = {
+/** The middle of a spool on the rack: three to a bay. */
+const spoolAt = (i: number): number => 1.5 + i * 1.8 + Math.floor(i / 3) * 0.5;
+/** Everybody she has kept. When there are only so many `rows`, the bobbins under them are waiting. */
+export const spoolStore = (rows: number): Room => ({
   paint: (p, x0, ceil, floor) => {
-    for (let r = 0; r < 4; r++) for (let i = 0; i < 8; i++) {
-      const [x, y] = [x0 + 1.4 + i * 1.9, ceil + 2.6 + r * 2.2];
-      p.rect(x - 0.62, y - 0.94, 1.24, 0.18, { ...EDGE, t: OAK });
-      p.rect(x - 0.62, y + 0.76, 1.24, 0.18, { ...EDGE, t: OAK });
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) {
+      const [x, y] = [x0 + spoolAt(i), ceil + 2.6 + r * 2.2];
+      for (const v of [-0.94, 0.76]) p.rect(x - 0.62, y + v, 1.24, 0.18, { ...EDGE, a: r < rows ? 0.26 : 0.17, t: OAK });
+      if (r >= rows) {
+        p.rect(x - 0.12, y - 0.8, 0.24, 1.6, { h: 0.6, a: 0.13, t: OAK });
+        continue;
+      }
       const a = p.rng.range(0.24, 0.42);
       p.oval(x, y, 0.5, 0.8, { h: 0.7, a, t: (r * 3 + i) % 4 ? SILK : SHELL });
       for (let k = -3; k <= 3; k++) p.line([[x - 0.42, y + k * 0.18 + 0.05], [x + 0.42, y + k * 0.18 - 0.05]], 0.035, { h: 0.9, a: a * 1.3 }, 0.7);
       if (i % 2) strand(p, x, y, x0 - 0.5, y + p.rng.range(-3, 3), 0.3, 0.025, 0.5);
     }
-    for (let r = 0; r < 4; r++) p.rect(x0 + 0.4, ceil + 3.56 + r * 2.2, 15.4, 0.14, WOOD);
-    p.wash("E", x0 + 13, floor - 5, 6, 5, 1, 0.14);
+    for (let r = 0; r < 4; r++) p.rect(x0 + 0.4, ceil + 3.56 + r * 2.2, 17, 0.14, WOOD);
+    for (const u of [0.4, 6.25, 12.15]) p.rect(x0 + u, ceil + 1.4, 0.16, floor - ceil - 2.6, WOOD);
+    p.wash("E", x0 + 6, floor - 7, 6, 4, 1, 0.1);
+    farEnd(p, x0, ceil, floor);
   },
   stir: (b) => {
-    railing(b, 10.06, 6, 14);
     // One of them is being pulled, a yard at a time, by somebody you cannot see.
     const { s, t, x, foot, id } = b;
     const u = habit(t, 5.4, 2.2, (id % 7) * 0.13);
     if (u < 0) return;
-    const [sx, sy] = [1.4 + (Math.abs(id) % 4) * 1.9, foot + 11.5 - 2.6 - 2.2];
+    const [sx, sy] = [spoolAt(Math.abs(id) % 4), foot + 11.5 - 2.6 - 2.2];
     for (let k = 0; k < 3; k++) {
       const v = ((u * u * (3 - 2 * u) * 5 + k / 3) % 1) - 0.5;
       s.line(x(sx - 0.44), sy + v * 1.4, x(sx + 0.44), sy + v * 1.4 + 0.1, 0.035, 0.035, [0.05, 0.05, 0.055], 0.8 * Math.cos(v * 3));
     }
   }
-};
+});
 
 
 
@@ -13898,8 +14118,9 @@ export const spoolStore: Room = {
 ────────────────────────────────────────────────────
 /** One of the small ones does the bedrooms. There is a picture in each of them that will not hang straight. */
 import type { Rgb } from "../../engine/colour.ts";
-import { habit, ring } from "../life/life.ts";
+import { ring } from "../life/life.ts";
 import { beat, blink, during, little } from "../life/little.ts";
+import { turn } from "./company.ts";
 import type { Beyond } from "./room.ts";
 
 const GILT: Rgb = [0.13, 0.11, 0.08];
@@ -13914,10 +14135,8 @@ const [W, H] = [0.95, 0.72];
 /** A picture on a nail at (u, v), and whoever has come to see to it. */
 export function valet(b: Beyond, u: number, v: number): void {
   const { s, t, calm, id, x, foot } = b;
-  const every = 23;
-  const LONG = 11;
-  const p = habit(t, every, LONG, 0.3 + id * 0.37);
-  const now = p < 0 ? -1 : p * LONG;
+  // Not until whoever is in the corridor has gone by.
+  const now = turn(b, 18.5, 11);
   const way = x(1) > x(0) ? 1 : -1;
   // Down; a push, and it goes past, and comes back; a good look at it; up again, content. And then.
   const push = beat(now, 2.2, 3);
@@ -13967,6 +14186,7 @@ import type { Relief } from "../../engine/relief.ts";
 import { decorOf } from "../floors/index.ts";
 import { age } from "../paint/age.ts";
 import { bake } from "../paint/bake.ts";
+import { hush } from "../paint/hush.ts";
 import { paintHomes } from "../paint/homes.ts";
 import { Pad } from "../paint/pad.ts";
 import { BACK_WIDTH, STOREY, TILE } from "../paint/sizes.ts";
@@ -13975,7 +14195,7 @@ import { silkOver } from "../paint/surfaces.ts";
 export function* paintBackWall(floor: number, px: number): Job<Relief> {
   const p = new Pad(BACK_WIDTH, TILE, px, 11 + floor * 17, { h: 0.34, a: 0.36, e: 0 }, true);
   yield;
-  const { back, homes, silk } = decorOf(floor);
+  const { back, homes, quiet, silk } = decorOf(floor);
   back.ground(p);
   yield;
   for (let f = 0; f < 3; f++) {
@@ -13989,6 +14209,7 @@ export function* paintBackWall(floor: number, px: number): Job<Relief> {
   yield* age(p, back.weather, floor * 53 + 7);
   yield* paintHomes(p, homes, floor * 41 + 3);
   yield* silkOver(p, silk * 0.8, BACK_WIDTH);
+  yield* hush(p, quiet);
   return yield* bake(p, 9);
 }
 
@@ -14033,7 +14254,7 @@ export function paintDial(p: Pad, x: number, y: number, floor: number, body: Pig
   half(RADIUS + 0.42, { h: 0.9, a: 0.56, t: trim });
   for (let i = 1; i < 20; i++) p.oval(x - Math.cos((i / 20) * Math.PI) * (RADIUS + 0.28), y - Math.sin((i / 20) * Math.PI) * (RADIUS + 0.28), 0.055, 0.055, { h: 1, a: 0.74 });
   half(RADIUS + 0.14, { h: 0.6, a: 0.36, t: body });
-  half(RADIUS, { h: 0.5, a: 0.7, e: 0.17, t: LINEN });
+  half(RADIUS, { h: 0.5, a: 0.58, e: 0.08, t: LINEN });
   // Foxed at the edge, like any old card.
   arc(RADIUS - 0.1, 0.3, { a: 0.46, t: trim });
   arc(1.12, 0.035, { h: 0.3, a: 0.3, e: 0.04 });
@@ -14046,7 +14267,7 @@ export function paintDial(p: Pad, x: number, y: number, floor: number, body: Pig
     if (i < FLOORS - 1) p.oval(x + Math.cos(angleOf(i + 0.5)) * 1.38, y - Math.sin(angleOf(i + 0.5)) * 1.38, 0.035, 0.035, ink);
   }
   // There used to be glass in it.
-  arc(RADIUS - 0.24, 0.12, { h: 0.7, a: 1 }, Math.PI * 1.16, Math.PI * 1.36);
+  arc(RADIUS - 0.24, 0.12, { h: 0.7, a: 0.76 }, Math.PI * 1.16, Math.PI * 1.36);
   half(0.34, { h: 0.9, a: 0.5, e: 0, t: trim });
 }
 
@@ -14236,14 +14457,18 @@ function sill(p: Pad, body: Pigment, trim: Pigment): void {
 
 /** The doorway of a floor, with its picture inside it, and the sill that divides it from the floor below. */
 export function* paintLanding(floor: number, px: number): Job<Relief> {
-  const { W, H, SILL, HEAD, TALL } = LANDING;
+  const { W, H, SILL, HALF, HEAD, TALL } = LANDING;
   const { doorSilk: silk, frame: [body, trim], picture, spill } = decorOf(floor);
   const p = new Pad(W, H, px, 71 + floor, { h: 0.4, a: 0.36, e: 0, t: body }, false);
   yield;
   const doorway = (draw: () => void): void => p.at(W / 2, H - SILL, draw);
   doorway(() => surround(p, body, trim));
   yield;
-  doorway(() => p.within(opening(0), () => picture(p)));
+  doorway(() => p.within(opening(0), () => {
+    picture(p);
+    // Every room stands one step further back than its brightest thing would like: you hang in front of it.
+    p.rect(-HALF, -TALL, HALF * 2, TALL, { a: 0 }, 0.13, false);
+  }));
   yield;
   doorway(() => p.within(opening(0), () => {
     head(p, body, trim);
@@ -14402,7 +14627,7 @@ export function* paintRails(floor: number, px: number): Job<Relief> {
   for (let i = 0; i < 2 + Math.round(k * 9); i++) {
     const s = i % 2 ? 1 : -1;
     const y = p.rng.range(2, HEIGHT - CLEAR);
-    strand(p, cx + s * 8.5, y, cx - s * p.rng.range(-4, 8), y + p.rng.range(-2, 5), p.rng.range(0.4, 1.6), 0.035, 0.42);
+    strand(p, cx + s * 8.5, y, cx - s * p.rng.range(-4, 8), y + p.rng.range(-2, 5), p.rng.range(0.4, 1.6), 0.035, 0.32);
   }
   for (let i = 0; i < 2 + Math.round(k * 3); i++) {
     const s = i % 2 ? 1 : -1;
@@ -17456,14 +17681,14 @@ export const MOODS = {
  * hour before the sun. What gold and red mean does not change with it.
  */
 export const FLOOR_MOODS: readonly Mood[] = [
-  { moon: [0.62, 0.98, 1.04], ambient: [0.04, 0.054, 0.09], fog: [0.072, 0.135, 0.148], low: [0.078, 0.05, 0.068], warm: [0.86, 0.54, 0.36], lamps: 0.7, rays: 1.0, exposure: 1.05 },
-  { moon: [0.98, 1.02, 1.16], ambient: [0.066, 0.074, 0.108], fog: [0.16, 0.182, 0.238], low: [0.09, 0.084, 0.13], warm: [0.92, 0.72, 0.52], lamps: 0.7, rays: 1.25, exposure: 1.0 },
+  { moon: [0.62, 0.98, 1.04], ambient: [0.04, 0.054, 0.09], fog: [0.072, 0.135, 0.148], low: [0.078, 0.05, 0.068], warm: [0.86, 0.54, 0.36], lamps: 0.7, rays: 0.8, exposure: 1.05 },
+  { moon: [0.98, 1.02, 1.16], ambient: [0.066, 0.074, 0.108], fog: [0.16, 0.182, 0.238], low: [0.09, 0.084, 0.13], warm: [0.92, 0.72, 0.52], lamps: 0.7, rays: 0.9, exposure: 1.0 },
   { moon: [0.92, 0.96, 0.86], ambient: [0.044, 0.06, 0.058], fog: [0.125, 0.13, 0.112], low: [0.122, 0.078, 0.052], warm: [0.98, 0.48, 0.26], lamps: 1.0, rays: 0.6, exposure: 1.05 },
   { moon: [1.02, 0.78, 0.92], ambient: [0.044, 0.05, 0.08], fog: [0.14, 0.088, 0.13], low: [0.046, 0.072, 0.084], warm: [1.0, 0.58, 0.46], lamps: 0.85, rays: 0.8, exposure: 1.05 },
-  { moon: [0.72, 1.06, 0.88], ambient: [0.044, 0.06, 0.08], fog: [0.1, 0.182, 0.146], low: [0.068, 0.056, 0.11], warm: [0.56, 0.84, 0.66], lamps: 0.75, rays: 1.5, exposure: 1.0 },
-  { moon: [0.56, 0.68, 1.14], ambient: [0.038, 0.042, 0.088], fog: [0.066, 0.082, 0.178], low: [0.1, 0.054, 0.098], warm: [1.0, 0.56, 0.46], lamps: 0.95, rays: 0.4, exposure: 1.05 },
+  { moon: [0.72, 1.06, 0.88], ambient: [0.044, 0.06, 0.08], fog: [0.1, 0.182, 0.146], low: [0.068, 0.056, 0.11], warm: [0.56, 0.84, 0.66], lamps: 0.75, rays: 1.0, exposure: 1.0 },
+  { moon: [0.56, 0.68, 1.14], ambient: [0.038, 0.042, 0.088], fog: [0.066, 0.082, 0.178], low: [0.1, 0.054, 0.098], warm: [1.0, 0.56, 0.46], lamps: 0.95, rays: 0.4, exposure: 0.98 },
   { moon: [1.04, 1.05, 1.0], ambient: [0.056, 0.052, 0.076], fog: [0.142, 0.142, 0.13], low: [0.066, 0.058, 0.09], warm: [0.9, 0.72, 0.58], lamps: 0.7, rays: 0.7, exposure: 1.0 },
-  { moon: [0.98, 0.96, 1.12], ambient: [0.074, 0.08, 0.124], fog: [0.22, 0.212, 0.272], low: [0.24, 0.142, 0.138], warm: [1.0, 0.84, 0.7], lamps: 0.9, rays: 1.7, exposure: 0.98 }
+  { moon: [0.98, 0.96, 1.12], ambient: [0.074, 0.08, 0.124], fog: [0.22, 0.212, 0.272], low: [0.24, 0.142, 0.138], warm: [1.0, 0.84, 0.7], lamps: 0.9, rays: 1.2, exposure: 0.94 }
 ];
 
 
@@ -22570,8 +22795,13 @@ export function householdOf(floor: number, storey: number): Tenant[] {
   if (storey === 1) return them;
   const shelf = SHELVES[floor] as number;
   const him = travellerOn(floor, storey, shelf);
-  if (floor < 7) them.push(...rounds(id));
-  return [...them, ...errands(id, holes), ...(HOUSEHOLDS[floor] as Household)(id, storey, shelf), ...(him ? [him] : [])];
+  const theirs = (HOUSEHOLDS[floor] as Household)(id, storey, shelf);
+  // One thing at a time: nobody else is about while he is, or while something is being carried past.
+  if (!him && !theirs.some((one) => one instanceof Procession)) {
+    if (floor < 7) them.push(...rounds(id));
+    them.push(...errands(id, holes));
+  }
+  return [...them, ...theirs, ...(him ? [him] : [])];
 }
 
 
@@ -30982,6 +31212,32 @@ export const standAt = (n: HTMLElement, x: number, y: number): void => {
 
 
 
+● ./src/ui/edge.ts
+────────────────────────────────────────────────────
+/** Where words may go: the margin of the page, on top of whatever the glass takes. docs/DESIGN.md, "The edge". */
+import { glass, rem } from "./window.ts";
+
+interface Edge {
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+let known: Edge | null = null;
+addEventListener("resize", () => {
+  known = null;
+});
+/** How much of each side of the window is kept clear, in pixels. The top is another matter: things hang there. The page is only asked again when its shape changes. */
+export function edge(): Edge {
+  if (known) return known;
+  const page = getComputedStyle(document.documentElement);
+  const margin = rem(parseFloat(page.getPropertyValue("--edge")));
+  const beside = (side: "--left" | "--right"): number => margin + (parseFloat(page.getPropertyValue(side)) || 0);
+  return (known = { left: beside("--left"), right: beside("--right"), bottom: margin + glass("bottom") });
+}
+
+
+
 ● ./src/ui/hints/hints.ts
 ────────────────────────────────────────────────────
 /**
@@ -31316,6 +31572,7 @@ import { FLOORS } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { el } from "../dom.ts";
 import { floorName } from "../text.ts";
+import { glass, rem } from "../window.ts";
 import { Card } from "./card.ts";
 import { Kin } from "./kin.ts";
 import type { PromptPlace } from "./prompt.ts";
@@ -31333,7 +31590,9 @@ export class Hud {
   private readonly foot = el("foot");
   private readonly where = el("where");
   private readonly handle = el("handle");
+  private readonly floor = this.where.querySelector(".floor") as HTMLElement;
   private readonly mute = el<HTMLButtonElement>("mute");
+  private readonly heard = this.mute.querySelector("span") as HTMLElement;
   private atTitle = false;
   /** Legs she had when last looked at. */
   private legs = 0;
@@ -31348,8 +31607,8 @@ export class Hud {
   }
 
   setMuted(m: boolean): void {
-    this.mute.textContent = m ? "sound off" : "sound on";
-    this.mute.setAttribute("aria-pressed", String(!m));
+    this.heard.textContent = m ? "off" : "on";
+    this.mute.setAttribute("aria-checked", String(!m));
   }
 
   /** The title, and which landing it goes on from, if it does. */
@@ -31357,8 +31616,10 @@ export class Hud {
     this.atTitle = on;
     this.foot.classList.toggle("on", on);
     this.handle.classList.toggle("on", !on);
-    this.where.classList.toggle("on", on && floor > 0);
-    if (on && floor > 0) this.where.textContent = `${floorName(floor)}, where you left off`;
+    // When you set off it goes with the rest of the foot, not before it.
+    if (!on) return;
+    this.where.hidden = floor === 0;
+    this.floor.textContent = floorName(floor);
   }
   /** Everything away, for a new start. */
   begin(): void {
@@ -31378,7 +31639,8 @@ export class Hud {
     this.legs = legs;
     this.sign.update(dt);
     // On a landing the sign has your place, and the word goes under it.
-    const y = this.sign.up ? innerHeight * 0.94 : Math.min(innerHeight - 44, at.y);
+    const lowest = innerHeight - glass("bottom") - rem(2.5);
+    const y = this.sign.up ? lowest : Math.min(lowest, at.y);
     const urgent = sim.larva.slime > 0 || sim.windingUp !== null;
     const word = this.prompt.update(dt, want, urgent, { ...at, y }, fade);
     const { larva: l } = sim;
@@ -31432,8 +31694,10 @@ export class Kin {
 
 ● ./src/ui/hud/prompt.ts
 ────────────────────────────────────────────────────
+import { confine } from "../../shared/math.ts";
 import type { Dir } from "../../sim/types.ts";
 import { el, node, standAt } from "../dom.ts";
+import { edge } from "../edge.ts";
 import { drawing, path } from "../marks/svg.ts";
 import { calm } from "../motion.ts";
 
@@ -31486,7 +31750,8 @@ export class Prompt {
     if (this.stale) this.half = this.box.offsetWidth / 2;
     this.stale = false;
     const { half } = this;
-    standAt(this.box, Math.max(half + 14, Math.min(innerWidth - half - 14, at.x + at.lean * half)), at.y);
+    const { left, right } = edge();
+    standAt(this.box, confine(at.x + at.lean * half, left + half, innerWidth - right - half), at.y);
     return want ? at.y : null;
   }
 
@@ -31522,6 +31787,7 @@ import { cocoon } from "../marks/creatures.ts";
 import { emblem } from "../marks/emblems.ts";
 import { strung } from "../marks/threads.ts";
 import { floorName } from "../text.ts";
+import { wide } from "../window.ts";
 
 /** A new skin: what it is called, and what to do with it. */
 export interface Moult {
@@ -31540,9 +31806,9 @@ export class Sign {
   private gap = 0;
   private next: Moult | null = null;
 
-  /** Whether it has the foot of the window to itself. */
+  /** Whether it has the foot of the shaft to itself. In a wide window it hangs in the room, and your place is still yours. */
   get up(): boolean {
-    return this.box.classList.contains("on") && !this.box.classList.contains("done");
+    return this.box.classList.contains("on") && !this.box.classList.contains("done") && !wide();
   }
 
   clear(): void {
@@ -31932,6 +32198,7 @@ export function credits(to: HTMLElement, menu: Menu): void {
   const drift = node("div", "drift");
   const long = 16 + roll.children.length * 1.6;
   drift.style.setProperty("--long", `${long}s`);
+  menu.plate.head("credits", "", 0, -1);
   menu.plate.sweep(long);
   drift.append(roll);
 
@@ -31941,8 +32208,10 @@ export function credits(to: HTMLElement, menu: Menu): void {
   const source = link("source", "source text", "./silk_source_code.txt");
   source.download = "silk_source_code.txt";
   const row = node("div", "links");
-  row.append(leave(menu), github, source);
-  to.append(drift, row);
+  row.append(github, source);
+  const out = leave(menu);
+  out.dataset.first = "";
+  to.append(drift, row, out);
 }
 
 function link(id: string, label: string, href: string): HTMLAnchorElement {
@@ -31965,7 +32234,7 @@ import { cocoon } from "../marks/creatures.ts";
 import { emblem } from "../marks/emblems.ts";
 import { clock, floorName } from "../text.ts";
 import type { Menu } from "./menu.ts";
-import { item, leave } from "./parts.ts";
+import { item, leave, list } from "./parts.ts";
 
 const TOP = FLOORS.length - 1;
 
@@ -31974,10 +32243,10 @@ export function floors(to: HTMLElement, menu: Menu): void {
   menu.plate.head("floors", `${data.freed.length} of ${SIBLINGS} checked out`, data.reached, data.reached);
   const board = node("div", "board");
   for (let f = TOP; f >= 0; f--) board.append(floorButton(menu, f));
-  to.append(board);
+  const all = list(board);
   const whole = wholeClimbs(data);
-  if (whole) to.append(node("p", "note", whole));
-  to.append(leave(menu));
+  if (whole) all.append(node("p", "note", whole));
+  to.append(all, leave(menu));
 }
 
 function floorButton(menu: Menu, f: number): HTMLElement {
@@ -31998,7 +32267,8 @@ function floorButton(menu: Menu, f: number): HTMLElement {
     return c;
   }));
   const time = data.floors[f] ?? 0;
-  b.append(guests, node("span", "time", time > 0 ? clock(time) : ""));
+  // The ones who sleep there are on every row, so it is they who keep the edge.
+  b.append(node("span", "time", time > 0 ? clock(time) : ""), guests);
   const label = `${name}, ${out.filter(Boolean).length} of ${COCOONS_PER_FLOOR} checked out${time > 0 ? `, best ${clock(time)}` : ""}`;
   b.setAttribute("aria-label", known ? label : "a floor you have not reached");
   if (f === data.reached) b.dataset.first = "";
@@ -32150,13 +32420,13 @@ export class Menu {
     this.body = node("div", "page");
     PAGES[page](this.body, this);
     this.plate.turn(this.body, further);
-    [...this.body.querySelectorAll<HTMLElement>("button, a, .note, .caption, .drift")].forEach((n, i) => n.style.setProperty("--i", String(i)));
+    [...this.body.querySelectorAll<HTMLElement>("button, a, .note, .drift")].forEach((n, i) => n.style.setProperty("--i", String(i)));
 
     const mark = this.from.get(page);
     const items = this.items();
     const first = items.find((n) => mark !== undefined && n.dataset.id === mark) ?? items.find((n) => "first" in n.dataset) ?? items[0];
     first?.focus({ preventScroll: true });
-    if (first !== items[0]) first?.scrollIntoView({ block: "nearest" });
+    first?.scrollIntoView({ block: "nearest" });
   }
 
   /** What the dial shows while you are on this. From 0 to 1. */
@@ -32182,7 +32452,7 @@ import { clock, floorName } from "../text.ts";
 import { credits } from "./credits.ts";
 import { floors } from "./floors.ts";
 import type { Menu } from "./menu.ts";
-import { item, leave, level, toggle } from "./parts.ts";
+import { group, item, leave, level, list, toggle } from "./parts.ts";
 
 /** What is on each page of the menu. */
 export type Page = "main" | "floors" | "options" | "ways" | "erase" | "credits";
@@ -32198,18 +32468,16 @@ const main: Write = (to, menu) => {
   const { host } = menu;
   const playing = host.playing();
   const { floor, time } = host.climb();
-  menu.plate.head(floorName(floor), playing ? clock(time) : floor > 0 ? "where you left off" : "", floor, host.save.data.reached);
-  const mine = node("div", "mine");
-  mine.append(emblem(floor));
-  to.append(
-    mine,
-    item(menu, "resume", playing ? "go on" : "back", () => menu.back()),
+  menu.plate.head(floorName(floor), playing ? clock(time) : floor > 0 ? "where you left off" : "", floor, host.save.data.reached, emblem(floor));
+  const rooms = [
     item(menu, "floors", "floors", () => menu.go("floors")),
     item(menu, "options", "options", () => menu.go("options")),
     item(menu, "ways", "begin a new climb", () => menu.go("ways")),
     item(menu, "credits", "credits", () => menu.go("credits"))
-  );
-  if (playing) to.append(item(menu, "title", "leave it here", () => host.title()));
+  ];
+  // In a climb the first thing is to get back to it, and nothing is where the way back was: a second tap there must not end it.
+  if (playing) to.append(list(item(menu, "resume", "go on", () => menu.back()), ...rooms, item(menu, "title", "leave it here", () => host.title())));
+  else to.append(list(...rooms), leave(menu));
 };
 
 const options: Write = (to, menu) => {
@@ -32227,32 +32495,40 @@ const options: Write = (to, menu) => {
       o[k] = v;
       host.changed(k);
     });
-  to.append(
-    loud("music", "music"), loud("sound", "sound"), loud("voice", "her voice"),
-    either("shake", "screen shake"), either("flashes", "flashes"), either("hints", "hints")
-  );
-  if (host.ease() !== "bare") to.append(toggle(menu, "gentle", "gentle mode", () => host.ease() === "gentle", (v) => host.gentle(v), GENTLE));
+  const picture = group("picture", either("shake", "screen shake"), either("flashes", "flashes"));
+  const help = group("help", either("hints", "hints"));
+  if (host.ease() !== "bare") help.append(toggle(menu, "gentle", "gentle mode", () => host.ease() === "gentle", (v) => host.gentle(v), GENTLE));
   if (document.fullscreenEnabled) {
-    to.append(toggle(menu, "full", "fullscreen", () => document.fullscreenElement !== null, (v) => {
+    picture.append(toggle(menu, "full", "fullscreen", () => document.fullscreenElement !== null, (v) => {
       void (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => undefined);
     }));
   }
-  to.append(item(menu, "erase", "erase progress", () => menu.go("erase")), leave(menu));
+  to.append(
+    list(
+      group("sounds", loud("music", "music"), loud("sound", "sound"), loud("voice", "her voice")),
+      picture, help,
+      group("progress", item(menu, "erase", "erase progress", () => menu.go("erase")))
+    ),
+    leave(menu)
+  );
 };
 
 const erase: Write = (to, menu) => {
   menu.plate.head("erase progress", "", 0, -1);
+  const keep = leave(menu, "keep it");
+  keep.dataset.first = "";
   to.append(
-    node("p", "note ask", "This forgets every floor, every time and everyone you have freed. It cannot be undone."),
-    item(menu, "no", "keep it", () => menu.back()),
-    item(menu, "yes", "erase it", () => menu.host.erase())
+    list(
+      node("p", "note ask", "This forgets every floor, every time and everyone you have freed. It cannot be undone."),
+      item(menu, "yes", "erase it", () => menu.host.erase())
+    ),
+    keep
   );
 };
 
 const ways: Write = (to, menu) => {
   const { save, fresh } = menu.host;
   menu.plate.head("begin a new climb", "", 0, -1);
-  if (save.data.climb && save.data.climb.time > 0) to.append(node("p", "note ask", "This gives up the climb you are on. The floors you have reached stay open."));
   const way = (e: Difficulty, strands: 1 | 3 | 5, label: string, note: string): HTMLButtonElement => {
     const b = item(menu, e, label, () => fresh(e), note, "way");
     const hung = node("span", "hung");
@@ -32265,7 +32541,9 @@ const ways: Write = (to, menu) => {
   intended.dataset.first = "";
   const bare = way("bare", 1, "on one strand", save.finished ? "Nothing to spare." : "For those who have been to the top.");
   bare.disabled = !save.finished;
-  to.append(way("gentle", 5, "gently", GENTLE), intended, bare, leave(menu));
+  const each = list(way("gentle", 5, "gently", GENTLE), intended, bare);
+  if (save.data.climb && save.data.climb.time > 0) each.prepend(node("p", "note ask", "This gives up the climb you are on. The floors you have reached stay open."));
+  to.append(each, leave(menu));
 };
 
 export const PAGES: Readonly<Record<Page, Write>> = { main, floors, options, ways, erase, credits };
@@ -32299,7 +32577,23 @@ export function item(menu: Menu, id: string, label: string, act: () => void, not
   });
   return b;
 }
-export const leave = (menu: Menu): HTMLButtonElement => item(menu, "back", "back", () => menu.back(), "", "back");
+/** The way back. It is the last thing on its page, in the same place on all of them, and it never scrolls away. */
+export const leave = (menu: Menu, label = "back"): HTMLButtonElement => item(menu, "back", label, () => menu.back(), "", "back");
+
+/** Everything on a page but the way back. This is what moves when there is more of it than there is plate. */
+export function list(...inside: readonly Node[]): HTMLElement {
+  const n = node("div", "list");
+  n.append(...inside);
+  return n;
+}
+/** Things of one kind, close together. The name of the kind is only for ears: to the eye it is the room round them. */
+export function group(kind: string, ...inside: readonly Node[]): HTMLElement {
+  const n = node("div", "group");
+  n.setAttribute("role", "group");
+  n.setAttribute("aria-label", kind);
+  n.append(...inside);
+  return n;
+}
 
 /** Something from 0 to `LOUD`: a thread, and how tight it is. */
 export function level(menu: Menu, id: string, label: string, get: () => number, set: (v: number) => void): HTMLElement {
@@ -32360,8 +32654,9 @@ import { path, svg } from "../marks/svg.ts";
 import { calm } from "../motion.ts";
 import { Spring } from "../spring.ts";
 
-const [W, H] = [112, 34];
-const [LEFT, RIGHT, TOP] = [6, 99, 10];
+/** The peg stands where the knob of a switch would, and level with the word. What hangs from it hangs out of the drawing. */
+const [W, H] = [112, 20];
+const [LEFT, RIGHT, TOP] = [6, 99.5, 10];
 /** How far it hangs when nobody has tightened it. */
 const SLACK = 15;
 
@@ -32732,7 +33027,7 @@ export function paintEnamel(c: Brush, shape: PlateShape, inner: Path2D, scale: n
 
   corners(c, shape);
   mended(c, shape);
-  if (shape.wide) line(c, [shape.hole.x - 14, 23], [shape.hole.x - 14, h - 28], 0.9, blend(c, [0, 23], [0, h - 28], [[0, `${INLAY}60`], [1, `${INLAY}10`]]));
+  if (shape.lying) line(c, [shape.hole.x - 14, 23], [shape.hole.x - 14, h - 28], 0.9, blend(c, [0, 23], [0, h - 28], [[0, `${INLAY}60`], [1, `${INLAY}10`]]));
   else vine(c, w / 2, h - rim - 21);
   c.globalAlpha = 0.42;
   stroke(c, new Path2D(outline(shape, rim + 6.5)), 0.9, INLAY);
@@ -32748,9 +33043,9 @@ export function paintEnamel(c: Brush, shape: PlateShape, inner: Path2D, scale: n
 }
 
 /** Somebody has been busy in the corners. */
-function corners(c: Brush, { w, h, rim, shoulder, wide, hole }: PlateShape): void {
+function corners(c: Brush, { w, h, rim, shoulder, lying, hole }: PlateShape): void {
   const at = rim + 2;
-  if (wide) web(c, w - at, h - at, -1, -1, 74, 0.2);
+  if (lying) web(c, w - at, h - at, -1, -1, 74, 0.2);
   else {
     web(c, at, shoulder + at, 1, 1, hole.x + 34, 0.3);
     web(c, w - at, shoulder + at, -1, 1, 46, 0.2);
@@ -32782,8 +33077,8 @@ function web(c: Brush, x: number, y: number, dx: number, dy: number, size: numbe
 }
 
 /** It cracked once. She could not leave it like that. */
-function mended(c: Brush, { h, rim, wide }: PlateShape): void {
-  const y = wide ? h * 0.6 : h - rim - 74;
+function mended(c: Brush, { h, rim, lying }: PlateShape): void {
+  const y = lying ? h * 0.6 : h - rim - 74;
   const crack = ([[0, 0], [9, 5], [15, 2], [25, 11], [32, 12], [42, 23], [47, 24]] as const).map(([a, b]): Pt => [rim + a, y + b]);
   curve(c, crack.map(([a, b]) => [a, b + 1.2]), 1.4, 0.5, "#c3ced26e");
   curve(c, crack, 2.4, 0.6, "#000000");
@@ -32846,7 +33141,7 @@ import { paintEnamel } from "./enamel.ts";
 import type { PlateShape } from "./shape.ts";
 import { outline, screwsOf } from "./shape.ts";
 
-/** Paints the whole of it, once for each size it is seen at. `scale` is device pixels to a pixel. */
+/** Paints the whole of it, once for each size it is seen at. `scale` is device pixels to one of its own. */
 export function paintPlate(canvas: HTMLCanvasElement, shape: PlateShape, scale: number): void {
   canvas.width = Math.round(shape.w * scale);
   canvas.height = Math.round(shape.h * scale);
@@ -32888,7 +33183,10 @@ export class Plate {
   private readonly shine = node("i");
   private readonly title = node("h2");
   private readonly note = node("p", "note");
+  private readonly mark = node("div", "mark");
   private page = node("div", "page");
+  /** The part of the page that moves when there is more of it than there is plate. */
+  private list: HTMLElement | null = null;
   private on: HTMLElement | null = null;
   private shape: PlateShape | null = null;
   /** Where the hand of the dial rests when nothing on the page moves it. */
@@ -32897,8 +33195,9 @@ export class Plate {
   constructor(box: HTMLElement) {
     this.metal.className = "metal";
     this.sheen.append(this.shine);
+    this.title.id = "heading";
     const crest = node("header", "crest");
-    crest.append(this.title, this.note);
+    crest.append(this.title, this.note, this.mark);
     this.el.append(node("i", "cord"), this.metal, this.sheen, this.dial.el, crest, this.page, this.silk.el, spiderling());
     box.append(this.el);
     this.el.addEventListener("focusin", (e) => {
@@ -32915,16 +33214,21 @@ export class Plate {
     const shape = shapeFor(innerWidth - taken("left") - taken("right"), innerHeight - taken("top") - taken("bottom"));
     const old = this.shape;
     this.shape = shape;
-    if (old && old.w === shape.w && old.h === shape.h && old.wide === shape.wide) return;
+    if (!old || old.w !== shape.w || old.h !== shape.h || old.k !== shape.k || old.lying !== shape.lying) this.cut(shape);
+    // The letters may have grown even where the plate has not.
+    this.measure();
+    if (this.on) this.follow(this.on, true);
+  }
+  private cut(shape: PlateShape): void {
     const { style } = this.el;
-    for (const k of ["w", "h", "rim", "cx", "cy", "r"] as const) style.setProperty(`--${k}`, `${shape[k].toFixed(1)}px`);
-    style.setProperty("--gutter", `${shape.hole.x}px`);
-    this.el.classList.toggle("wide", shape.wide);
+    for (const n of ["w", "h", "rim", "cx", "cy", "r"] as const) style.setProperty(`--${n}`, `${(shape[n] * shape.k).toFixed(1)}px`);
+    style.setProperty("--gutter", `${(shape.hole.x * shape.k).toFixed(1)}px`);
+    style.setProperty("--k", shape.k.toFixed(4));
+    this.el.classList.toggle("lying", shape.lying);
     this.sheen.style.clipPath = `path(evenodd, "${outline(shape, 0)}${outline(shape, shape.rim)}")`;
-    paintPlate(this.metal, shape, Math.min(devicePixelRatio, 2.5));
+    paintPlate(this.metal, shape, Math.min(devicePixelRatio * shape.k, 2.5));
     this.dial.fit(shape);
     this.silk.hang(shape.hole, shape.w, shape.h);
-    if (this.on) this.follow(this.on, true);
   }
 
   /** Lets the thread out from the start again. */
@@ -32932,19 +33236,19 @@ export class Plate {
     this.silk.wind();
   }
 
-  /** What it says under the dial, and where the hand rests. */
-  head(title: string, note: string, home: number, known: number): void {
+  /** What it says under the dial, and where the hand rests. `mark` is cut under the words. */
+  head(title: string, note: string, home: number, known: number, mark?: Node): void {
     this.title.textContent = title;
-    this.title.hidden = title === "";
     this.note.textContent = note;
     this.note.hidden = note === "";
+    this.mark.replaceChildren(...(mark ? [mark] : []));
+    this.mark.hidden = !mark;
     this.home = home;
     this.dial.point(home, known);
   }
 
   /** The hand goes all the way up, and takes `seconds` over it. */
   sweep(seconds: number): void {
-    this.head("", "", 0, -1);
     this.el.style.setProperty("--long", `${seconds}s`);
     // From the bottom, wherever it was: the page is laid out once with it there.
     void this.el.offsetHeight;
@@ -32953,17 +33257,31 @@ export class Plate {
 
   /** Another page: from below if it is further in, from above on the way back. */
   turn(page: HTMLElement, further: boolean): void {
-    const old = this.page;
     this.on = null;
     page.classList.add(further ? "in" : "out");
-    page.addEventListener("scroll", () => {
+    page.setAttribute("role", "group");
+    page.setAttribute("aria-labelledby", this.title.id);
+    this.page.replaceWith(page);
+    this.page = page;
+    this.list = page.querySelector(".list");
+    this.list?.addEventListener("scroll", () => {
+      this.measure();
       if (this.on) this.follow(this.on, true);
     }, { passive: true });
-    old.replaceWith(page);
-    this.page = page;
-    // Asked of where each line will be: they are all still on their way there.
-    const foot = Math.max(...Array.from(page.children, (n) => (n instanceof HTMLElement ? n.offsetTop + n.offsetHeight : 0)));
-    page.classList.toggle("long", foot - page.offsetTop > page.clientHeight + 2);
+    this.measure();
+  }
+
+  /** How much of the page is out of sight, above and below, and how far down it you are. */
+  private measure(): void {
+    const last = this.list?.lastElementChild;
+    if (!this.list || !(last instanceof HTMLElement)) return;
+    const { classList, scrollTop, clientHeight } = this.list;
+    // Asked of where the last line will be: they are all still on their way there.
+    const over = last.offsetTop + last.offsetHeight - clientHeight;
+    this.page.classList.toggle("long", over > 2);
+    classList.toggle("above", over > 2 && scrollTop > 2);
+    classList.toggle("below", over > 2 && scrollTop < over - 2);
+    this.page.style.setProperty("--far", (over > 2 ? clamp(scrollTop / over, 0, 1) : 0).toFixed(3));
   }
 
   /** The light, the thread and the hand all go to where you are. */
@@ -32972,28 +33290,31 @@ export class Plate {
     this.on = item;
     // Measured as laid out, wherever the plate is swinging.
     const word = item.querySelector<HTMLElement>(".name") ?? item;
-    let x = 0;
-    let y = word.offsetHeight - 1;
-    for (let n: HTMLElement | null = word; n && n !== this.el; n = n.offsetParent as HTMLElement | null) {
+    const [x, top] = this.placeOf(word);
+    let y = top + word.offsetHeight - 1;
+    if (this.list?.contains(item)) {
+      const [, above] = this.placeOf(this.list);
+      y = clamp(y - this.list.scrollTop, above, above + this.list.offsetHeight);
+    }
+    const { k } = this.shape;
+    this.silk.to({ x0: x / k, x1: (x + word.offsetWidth) / k, y: y / k }, atOnce);
+    this.shine.style.transform = `translateY(${(y / k).toFixed(1)}px)`;
+    this.read(item);
+  }
+  /** Where something is on the plate, in pixels, as if nothing had been scrolled. */
+  private placeOf(item: HTMLElement): [number, number] {
+    let [x, y] = [0, 0];
+    for (let n: HTMLElement | null = item; n && n !== this.el; n = n.offsetParent as HTMLElement | null) {
       x += n.offsetLeft;
       y += n.offsetTop;
     }
-    if (getComputedStyle(item).position !== "absolute") {
-      const { offsetTop: top, offsetHeight: tall, scrollTop } = this.page;
-      y = clamp(y - scrollTop, top, top + tall);
-    }
-    this.silk.to({ x0: x, x1: x + word.offsetWidth, y }, atOnce);
-    this.shine.style.transform = `translateY(${y.toFixed(1)}px)`;
-    this.read(item);
+    return [x, y];
   }
   /** The dial shows whatever can be read off the thing you are on. */
   read(item: HTMLElement): void {
     if (item !== this.on) return;
     const { reads } = item.dataset;
     this.dial.point(reads === undefined ? this.home : Number(reads) * 7);
-  }
-  pluck(k: number): void {
-    this.silk.pluck(k);
   }
 }
 
@@ -33004,11 +33325,14 @@ export class Plate {
 /** The outline of the lift's plate: a clock case with the dial in its arch, or lying on its side. */
 import { clamp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
+import { low, rem, wide } from "../window.ts";
 
 export interface PlateShape {
   /** On its side, for a window with no height to spare. */
-  wide: boolean;
-  /** In pixels: the whole of it, and how broad its brass rim is. */
+  lying: boolean;
+  /** How many pixels there are to one of the plate's own. Everything below is in its own. */
+  k: number;
+  /** The whole of it, and how broad its brass rim is. */
   w: number;
   h: number;
   rim: number;
@@ -33024,31 +33348,37 @@ export interface PlateShape {
 
 const NOTCH = 13;
 
-/** The most of it a window has room for. */
-export function shapeFor(width: number, height: number): PlateShape {
-  if (height < 620 && width > height * 1.25) {
-    const w = Math.min(780, width - 24);
-    const h = Math.min(460, height - 20);
-    const r = clamp(h * 0.34, 84, 112);
+/** Less than this, and it will not stand up with all of a page written on it. */
+const STANDS = 760;
+
+/** The most of it a window has room for, in a window this many pixels across and down. */
+export function shapeFor(across: number, down: number): PlateShape {
+  // It grows with the page. Where only the letters are large, they need the room and the brass does not.
+  const k = clamp(rem(1) / 16, 1, Math.max(1, Math.min(across / 440, down / STANDS)));
+  const [width, height] = [across / k, down / k];
+  if ((wide() || low()) && height < STANDS && width >= 480) {
+    const w = Math.min(820, width - 24);
+    const h = Math.min(580, height - 20);
+    const r = clamp(Math.min(h * 0.32, w * 0.16), 78, 126);
     const side = r * 2 + 62;
-    return { wide: true, w, h, rim: 11, cx: side / 2 + 3, cy: r + 28, r, shoulder: 0, hole: { x: side + 14, y: 27 } };
+    return { lying: true, k, w, h, rim: 11, cx: side / 2 + 3, cy: Math.max(r + 28, h * 0.42), r, shoulder: 0, hole: { x: side + 14, y: 27 } };
   }
-  const w = Math.min(424, width - 16);
-  const h = Math.min(744, height - 22);
-  const r = clamp(h * 0.172, 78, 126);
+  const w = Math.min(440, width - 16);
+  const h = Math.min(824, height - 16);
+  const r = clamp(h * 0.16, 78, 126);
   const shoulder = r * 0.74;
-  return { wide: false, w, h, rim: 13, cx: w / 2, cy: r, r, shoulder, hole: { x: 33, y: shoulder + 33 } };
+  return { lying: false, k, w, h, rim: 13, cx: w / 2, cy: r, r, shoulder, hole: { x: 33, y: shoulder + 33 } };
 }
 
 /** The edge of it, brought in by `d`, as an SVG path. The corners are bitten out, as on a nameplate. */
-export function outline({ wide, w, h, cx, r, shoulder }: PlateShape, d: number): string {
+export function outline({ lying, w, h, cx, r, shoulder }: PlateShape, d: number): string {
   const q = NOTCH + d;
   const k = Math.sqrt(q * q - d * d);
   const bite = (x: number, y: number): string => `A${q} ${q} 0 0 0 ${x} ${y}`;
   const top = shoulder + d;
   const R = r - d;
   const neck = Math.sqrt(Math.max(0, R * R - (r - top) ** 2));
-  const arch = wide ? "" : `L${cx - neck} ${top}A${R} ${R} 0 0 1 ${cx + neck} ${top}`;
+  const arch = lying ? "" : `L${cx - neck} ${top}A${R} ${R} 0 0 1 ${cx + neck} ${top}`;
   return `M${d} ${shoulder + k}${bite(k, top)}${arch}L${w - k} ${top}${bite(w - d, shoulder + k)}L${w - d} ${h - k}${bite(w - k, h - d)}L${k} ${h - d}${bite(d, h - k)}Z`;
 }
 
@@ -33236,6 +33566,9 @@ export class Spring {
   /* What a thumb needs, and what the edge of the page keeps clear. */
   --thumb: max(44px, 2.75rem);
   --edge: var(--s6);
+  /* One strand of what you have left, and how far down it reaches. */
+  --strand: 1.25rem;
+  --strand-long: calc(var(--strand) * 3.25);
 
   /* Letters. Nothing that has to be read is smaller than the first. */
   --t1: 0.875rem; /* 14: small print, numbers */
@@ -33260,13 +33593,16 @@ export class Spring {
   --left: env(safe-area-inset-left, 0px);
   /* Brass is old and dull. Gold is something else, and means something. */
   --brass: #b7a684;
+  /* For words laid over the picture: a dark line round the letters, and a dusk behind them with no edge to it. */
+  --shade: 0 0 0.1875rem #000, 0 0 0.75rem #000, 0 0.0625rem 0.125rem #000;
+  --dusk: radial-gradient(closest-side, #05070ba8, #05070b8f 20%, #05070b59 42%, #05070b24 66%, #05070b0a 84%, transparent);
   /* A hair too far, and back. */
   --settle: cubic-bezier(0.3, 1.5, 0.5, 1);
   --out: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 /* No room to spare: every large space is one step smaller, and so are the largest letters. The small ones stay as they are. */
 @media (max-height: 479px), (max-width: 359px) {
-  :root { --s6: 1rem; --s7: 1.5rem; --s8: 2rem; --s9: 3rem; --edge: 1rem; --t6: 1.75rem; --t7: 2.25rem; --t8: 3rem; }
+  :root { --s6: 1rem; --s7: 1.5rem; --s8: 2rem; --s9: 3rem; --edge: 1rem; --t6: 1.75rem; --t7: 2.25rem; --t8: 3rem; --strand: 1rem; }
 }
 @media (max-width: 599px) {
   :root { --edge: 1rem; }
@@ -33275,7 +33611,7 @@ export class Spring {
 html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; overscroll-behavior: none; }
 body {
   color: var(--bone);
-  font: 300 17px/1.5 "Josefin Sans", "Century Gothic", system-ui, sans-serif;
+  font: 300 var(--t3)/1.5 "Josefin Sans", "Century Gothic", system-ui, sans-serif;
   letter-spacing: 0.04em;
   -webkit-user-select: none;
   user-select: none;
@@ -33283,7 +33619,9 @@ body {
   touch-action: none;
 }
 button, #menu a { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-p, h2 { margin: 0; font-weight: inherit; }
+p, h1, h2 { margin: 0; font-weight: inherit; }
+/* The page is written in the order it matters, but painted from the back: what she says is under everything else that is said. */
+#say, #strands, #kin, #card, #handle, #foot, #menu { z-index: 1; }
 /* For ears only. */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 [hidden] { display: none !important; }
@@ -33291,7 +33629,7 @@ p, h2 { margin: 0; font-weight: inherit; }
 @keyframes rise { from { opacity: 0; } }
 
 #sorry { display: none; }
-.broken #sorry { position: fixed; inset: 0; display: grid; place-content: center; padding: 32px; text-align: center; }
+.broken #sorry { position: fixed; inset: 0; display: grid; place-content: center; padding: var(--s7); text-align: center; }
 .broken > :not(#sorry) { display: none; }
 
 
@@ -33302,7 +33640,13 @@ p, h2 { margin: 0; font-weight: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition-property: opacity, visibility, color, fill, stroke !important; transition-duration: 0.2s !important; transition-delay: 0s !important; }
   #menu .drift { overflow: hidden auto; touch-action: pan-y; }
-  #menu .roll { padding-block: 60px; }
+  #menu .roll { padding-block: var(--s9); }
+}
+/* ── For whoever has chosen their own few colours ───────────────────── */
+@media (forced-colors: active) {
+  :is(#foot button, #handle):focus-visible { background: Canvas; outline: 2px solid Highlight; }
+  #foot button::after { background: Highlight; box-shadow: none; }
+  .strand, #kin .cocoon, #handle svg { forced-color-adjust: none; }
 }
 
 
@@ -33310,40 +33654,53 @@ p, h2 { margin: 0; font-weight: inherit; }
 ● ./src/ui/styles/card.css
 ────────────────────────────────────────────────────
 /* ── Cards ──────────────────────────────────────────────────────────── */
+/* A fall. She always goes back up to where she waits, so the dark is under her, and that is where it is said. */
 #card {
-  position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.3em;
-  padding: 0 28px; text-align: center; pointer-events: none;
-  opacity: 0; transition: opacity 0.16s ease-in;
-  background: radial-gradient(ellipse max(74vw, 330px) 32vh at 50% 48%, #040508cc, #0405088c 52%, transparent);
+  position: fixed; top: 50%; right: 0; bottom: 0; left: 0; display: grid; align-content: center; justify-items: center;
+  padding: 0 calc(var(--right) + var(--edge)) calc(var(--bottom) + var(--edge)) calc(var(--left) + var(--edge));
+  text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.16s ease-in;
 }
 #card.on { opacity: 1; transition: opacity 0.3s ease-out; }
-#card > * { text-wrap: balance; text-shadow: 0 0 3px #000a, 0 0 16px #000c, 0 1px 3px #000; }
-#card .hers { order: -1; font-size: clamp(34px, 5.8vh, 56px); line-height: 1.12; color: #f7eedf; }
-#card .mark { line-height: 0; }
-#card .line { font-size: clamp(18px, 2.7vh, 24px); line-height: 1.38; max-width: 21em; color: #ded3c2; animation: arrive 0.36s 0.16s var(--out) backwards; }
-#card .act { margin-top: 1.1em; color: var(--gold); font-weight: 400; letter-spacing: 0.08em; animation: arrive 0.36s 0.28s var(--out) backwards, breathe 2.8s 1.2s ease-in-out infinite; }
+/* Its dusk is wide and weak, and goes well past it on every side. */
+#card::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -2) calc(var(--s9) * -1); background: var(--dusk); }
+#card > * { text-wrap: balance; text-shadow: var(--shade); }
+#card .hers { order: -1; font-size: var(--t6); line-height: 1.12; color: var(--pale); }
+#card .mark { line-height: 0; margin-top: var(--s4); }
+#card .line { margin-top: var(--s5); font-size: var(--t3); line-height: 1.4; max-width: 21em; animation: arrive 0.36s 0.16s var(--out) backwards; }
+#card .act { margin-top: var(--s7); font-size: var(--t3); line-height: 1.4; color: var(--gold); font-weight: 400; letter-spacing: 0.08em; animation: arrive 0.36s 0.28s var(--out) backwards, breathe 2.8s 1.2s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: 0.7; } }
 
 .breath { animation: breath 0.42s ease-out backwards; }
 @keyframes breath { from { opacity: 0; filter: blur(5px); } }
-.flourish { width: 180px; margin: 6px 0 10px; overflow: visible; fill: none; filter: drop-shadow(0 1px 2px #000); }
+.flourish { width: 10rem; overflow: visible; fill: none; filter: drop-shadow(0 1px 2px #000); }
+
+/* Unless she came down on you, and is still there, in a corner. Then it is said in the other. */
+@media not all and (min-aspect-ratio: 3/2) {
+  [data-she="left low"] #card:not(.end) { left: 36%; padding-left: 0; }
+  [data-she="right low"] #card:not(.end) { right: 36%; padding-right: 0; }
+}
+/* With a room to say it in, it is the one she is further from, and close to the wall so that it is still about the two of you. */
+@media (min-aspect-ratio: 3/2) {
+  #card:not(.end) { top: 0; padding-block: calc(var(--top) + var(--edge)) calc(var(--bottom) + var(--edge)); }
+  [data-she^="left"] #card:not(.end) { left: auto; width: min(var(--wall), 36rem); right: max(0px, calc(var(--wall) - 36rem)); padding-left: var(--s5); }
+  [data-she^="right"] #card:not(.end) { right: auto; width: min(var(--wall), 36rem); left: max(0px, calc(var(--wall) - 36rem)); padding-right: var(--s5); }
+}
 
 /* ── And the last ones ── */
-#card.end { place-content: end center; gap: 0; padding-bottom: max(8vh, 40px); background: linear-gradient(transparent 30%, #04050894 47%, #040508b0 62%, #040508cc); transition: opacity 1.4s ease-in-out; }
-#card.end .big { font-size: clamp(38px, 7.6vh, 78px); line-height: 1.12; letter-spacing: 0.05em; margin-right: -0.05em; }
+#card.end { top: 0; align-content: end; padding-bottom: calc(var(--bottom) + var(--s6)); transition: opacity 1.4s ease-in-out; }
+#card.end::before { inset: 0; background: linear-gradient(transparent 30%, #04050894 47%, #040508b0 62%, #040508cc); }
+#card.end .mark { margin: 0 0 var(--s4); }
+#card.end .big { font-size: var(--t8); line-height: 1.08; letter-spacing: 0.04em; margin-right: -0.04em; color: var(--pale); }
 #card.end .letters i { animation-duration: 1.1s; animation-delay: calc(0.9s + var(--n) * 55ms); }
-#card.end .line { font-size: clamp(20px, 3.2vh, 30px); margin-top: 0.35em; color: var(--pale); animation: arrive 1.2s 2.2s var(--out) backwards; }
-#card .small { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; margin-top: 1.7em; font-size: clamp(15px, 2vh, 18px); font-variant-numeric: tabular-nums; color: #e3d8c6; animation: arrive 1s 3s var(--out) backwards; }
-#card .small span { padding: 0 0.95em; line-height: 1.2; }
-#card .small span + span { box-shadow: -1px 0 0 #eadfcd66; }
-@media (max-width: 560px) {
-  #card .small span:last-child { flex-basis: 100%; box-shadow: none; }
-}
-#card .note { margin-top: 0.8em; font-size: clamp(16px, 2.1vh, 19px); color: var(--gold); animation: arrive 1s 3.4s var(--out) backwards; }
-#card.end .act { animation: none; opacity: 0; }
+#card.end .line { margin-top: var(--s4); font-size: var(--t4); line-height: 1.3; color: var(--pale); animation: arrive 1.2s 2.2s var(--out) backwards; }
+/* How it went: three things alike, side by side if they can be. */
+#card .small { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s1) var(--s6); margin-top: var(--s7); font-size: var(--t2); line-height: 1.3; font-variant-numeric: tabular-nums; animation: arrive 1s 3s var(--out) backwards; }
+/* What there is to come back for. */
+#card .note { margin-top: var(--s6); font-size: var(--t2); line-height: 1.3; font-weight: 400; animation: arrive 1s 3.4s var(--out) backwards; }
+#card.end .act { margin-top: var(--s6); font-size: var(--t2); animation: none; opacity: 0; }
 #card.end.asks .act { opacity: 1; animation: arrive 0.6s var(--out) backwards, breathe 2.8s 1.2s ease-in-out infinite; }
 
-.days, .wound { width: clamp(180px, 30vh, 250px); margin-bottom: 14px; overflow: visible; fill: none; stroke-linecap: round; }
+.days, .wound { width: 13.75rem; max-width: 100%; overflow: visible; fill: none; stroke-linecap: round; }
 .days .laid, .wound .laid { stroke: #eadfcd; stroke-width: 1.3; stroke-dasharray: 1; animation: write 1.6s 0.2s cubic-bezier(0.4, 0, 0.3, 1) backwards; }
 .days .sun { fill: #ffd9a3; }
 .days .rays { stroke: #ffd9a3; stroke-width: 1.2; }
@@ -33351,30 +33708,38 @@ p, h2 { margin: 0; font-weight: inherit; }
 .day { animation: day-breaks 0.9s calc(0.7s + var(--n) * 0.24s) var(--out) backwards; }
 @keyframes day-breaks { from { opacity: 0; transform: translateY(9px); } }
 
-/* The last picture of the other ending hangs lower than the first. */
-#card.low { padding-bottom: max(3.5vh, 18px); background: linear-gradient(transparent 56%, #040508a8 74%, #040508d0); }
-#card.low .big { font-size: clamp(34px, 6vh, 60px); }
-#card.low .mark { margin-bottom: 0; }
-#card.low .small { margin-top: 0.9em; }
-#card.low .act { margin-top: 0.6em; }
-
-/* A window on its side has a dark room to put them in, and the picture is left alone. */
-@media (min-aspect-ratio: 3/2) {
-  #card.end { place-content: center start; justify-items: start; text-align: left; right: auto; width: calc(var(--wall, 32vw) + 14vw); padding: 0 14vw 0 max(2.4vw, 18px, var(--left)); background: linear-gradient(90deg, #040508e0, #040508b8 56%, transparent); }
-  #card.end .big { font-size: clamp(34px, min(4.9vw, 9.4vh), 92px); line-height: 1.06; letter-spacing: 0.03em; }
-  #card.low .big { font-size: clamp(27px, 3.3vw, 62px); white-space: nowrap; }
-  #card.end .line { font-size: clamp(16px, 1.75vw, 30px); }
-  #card.end .small { display: grid; gap: 5px; font-size: clamp(14px, 1.35vw, 20px); margin-top: 1.5em; }
-  #card.end .small span { padding: 0; flex-basis: auto; box-shadow: none; }
-  #card.end .note { font-size: clamp(14px, 1.35vw, 20px); margin-top: 1em; }
-  #card.end .act { margin-top: 1em; }
-  .days, .wound { width: clamp(168px, 17.5vw, 300px); margin-bottom: 12px; }
+/* The last picture of the other ending hangs lower than the first, and has a word of its own in it. */
+#card.low::before { background: linear-gradient(transparent 56%, #040508a8 74%, #040508d0); }
+#card.low .big { font-size: var(--t7); }
+#card.low { padding-bottom: calc(var(--bottom) + var(--s5)); }
+#card.low .line { margin-top: var(--s3); }
+#card.low .small { margin-top: var(--s5); }
+#card.low .note, #card.low .act { margin-top: var(--s4); }
+@media (max-width: 359px) {
+  #card.end .big { font-size: var(--t7); }
+  #card.end :is(.small, .note, .act) { font-size: var(--t1); }
+  #card.low .mark { margin-bottom: var(--s3); }
+  #card.low .big { font-size: var(--t6); }
+  #card.low :is(.small, .note) { margin-top: var(--s4); }
+  #card.low .line { font-size: var(--t3); }
+  .wound { width: 9rem; }
 }
-@media (min-aspect-ratio: 3/2) and (max-height: 500px) {
-  #card.end .small { gap: 2px; margin-top: 0.9em; }
-  #card.end .note { margin-top: 0.7em; }
-  #card.end .act { margin-top: 0.7em; }
-  .days, .wound { margin-bottom: 7px; }
+
+/* With a room to put them in, the picture is left alone. */
+@media (min-aspect-ratio: 3/2) {
+  #card.end { align-content: center; justify-items: start; text-align: left; width: var(--wall); right: auto; padding: calc(var(--top) + var(--s5)) var(--s5) calc(var(--bottom) + var(--s5)) max(calc(var(--left) + var(--edge)), calc(var(--wall) - 36rem)); }
+  #card.end::before { inset: 0 calc(var(--s9) * -3) 0 0; background: linear-gradient(90deg, #040508d8, #040508b8 50%, transparent); }
+  #card.end .big { margin-right: 0; }
+  #card.end .small { display: grid; gap: var(--s2); }
+}
+@media (min-aspect-ratio: 3/2) and (max-height: 479px) {
+  #card.end .mark { margin-bottom: var(--s3); }
+  #card.end .big { font-size: var(--t7); }
+  #card.low .big { font-size: var(--t6); }
+  #card.end .line { margin-top: var(--s3); font-size: var(--t3); }
+  #card.end .small { gap: var(--s1); margin-top: var(--s5); }
+  #card.end :is(.note, .act) { margin-top: var(--s4); }
+  #card.end :is(.small, .note, .act) { font-size: var(--t1); }
 }
 
 
@@ -33383,47 +33748,45 @@ p, h2 { margin: 0; font-weight: inherit; }
 ────────────────────────────────────────────────────
 /* ── Who made it, and who got out ───────────────────────────────────── */
 #menu .drift { flex: 1 1 auto; min-height: 0; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
-#menu .page:has(.drift) { overflow: hidden; }
-#menu .roll { text-align: center; padding: 0 8px; font-size: 19px; line-height: 1.7; animation: drift var(--long, 30s) linear infinite; }
-@keyframes drift { from { transform: translateY(min(24vh, 200px)); } to { transform: translateY(-100%); } }
-#menu .roll .title { line-height: 0; margin-bottom: 26px; }
-#menu .word { width: 190px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#menu .roll { text-align: center; padding: 0 var(--s3); font-size: var(--t3); line-height: 1.7; text-wrap: balance; animation: drift var(--long, 30s) linear infinite; }
+@keyframes drift { from { transform: translateY(min(24vh, 12.5rem)); } to { transform: translateY(-100%); } }
+#menu .roll .title { line-height: 0; margin-bottom: var(--s6); }
+#menu .word { width: 12rem; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .word .stroke { stroke: var(--bone); stroke-width: 2.6; stroke-dasharray: 1; animation: write 1.9s 0.25s cubic-bezier(0.5, 0.1, 0.4, 1) backwards; }
 .word .gleam { stroke: #fff; stroke-width: 2.6; stroke-dasharray: 0.07 1.2; stroke-dashoffset: 0.08; animation: gleam 6s 2.4s linear infinite; }
 .word .dot { fill: var(--pale); filter: drop-shadow(0 0 5px #ffe9c4); animation: kindle-dot 0.5s 2s backwards; }
 @keyframes write { from { stroke-dashoffset: 1; } }
 @keyframes gleam { 0% { stroke-dashoffset: 0.08; } 45%, 100% { stroke-dashoffset: -1.1; } }
 @keyframes kindle-dot { from { opacity: 0; } }
-#menu .roll .head { margin: 2.2em 0 0.3em; color: #b9ae9c; font-size: 15px; letter-spacing: 0.16em; }
-#menu .roll .head::before { content: ""; display: block; width: 74px; height: 1px; margin: 0 auto 1.3em; background: linear-gradient(90deg, transparent, var(--brass), transparent); }
-#menu .roll .hers { font-size: 23px; }
-#menu .roll .them { position: relative; font: italic 400 22px/1.3 var(--hers); letter-spacing: 0; margin: 0 auto 1.05em; max-width: 14em; text-wrap: balance; }
+#menu .roll .head { margin: var(--s8) 0 var(--s2); color: var(--dim); font-size: var(--t2); letter-spacing: 0.16em; }
+#menu .roll .head::before { content: ""; display: block; width: 4.625rem; height: 1px; margin: 0 auto var(--s6); background: linear-gradient(90deg, transparent, var(--brass), transparent); }
+#menu .roll .them { position: relative; font: italic 400 var(--t4)/1.3 var(--hers); letter-spacing: 0; margin: 0 auto var(--s6); max-width: 14em; text-wrap: balance; }
 
-.moth { width: 20px; height: 16px; overflow: visible; }
+.moth { width: 1.25rem; height: 1rem; overflow: visible; }
 .moth path { fill: #eec894; stroke: none; }
 .moth .body { fill: none; stroke: #5b4128; stroke-width: 1; stroke-linecap: round; }
 .moth :is(.left, .right) { transform-origin: 10px 8px; animation: beat 0.34s ease-in-out infinite alternate; animation-delay: calc(var(--n, 0) * -73ms); }
 @keyframes beat { to { transform: scaleX(0.34); } }
-#menu .them .moth { display: block; margin: 0 auto 2px; transform: rotate(calc((var(--n) * 37 - 20) * 1deg)); transform: rotate(calc(mod(var(--n) * 37, 50) * 1deg - 25deg)); }
+#menu .them .moth { display: block; margin: 0 auto var(--s1); transform: rotate(calc((var(--n) * 37 - 20) * 1deg)); transform: rotate(calc(mod(var(--n) * 37, 50) * 1deg - 25deg)); }
 
-#menu .links { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
-#menu .links :is(a, button) { display: grid; place-items: center; min-width: min(88px, 24vw); padding: 3px 8px 0; font-size: clamp(16px, 4.7vw, 18px); white-space: nowrap; }
+#menu .links { flex: none; display: flex; justify-content: center; gap: var(--s3); margin-top: var(--s3); }
+#menu .links a { display: grid; place-items: center; padding: var(--s1) var(--s4) 0; font-size: var(--t3); white-space: nowrap; }
+
+#menu .lying .links { margin-bottom: var(--s3); }
 
 /* After an ending there is no plate, only the picture, and names going up under it. */
-#menu.over { padding: 0; background: linear-gradient(transparent 24%, #050609a6 42%, #050609d9 66%, #050609eb); transition-duration: 1.4s; }
-#menu.over .plate { animation: none; transform: none; width: 100%; height: 100%; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 34vh 16px var(--bottom); }
-#menu.over :is(.metal, .sheen, .dial, .cord, .crest) { display: none; }
-#menu.over .page { grid-area: 1 / 1; }
-#menu.over .long::after { display: none; }
+#menu.over { grid-template-rows: minmax(0, 1fr); padding: 0; background: linear-gradient(transparent 24%, #050609a6 42%, #050609d9 66%, #050609eb); transition-duration: 1.4s; }
+#menu.over .plate { animation: none; transform: none; width: 100%; height: 100%; grid-template: 34vh minmax(0, 1fr) / minmax(0, 1fr); padding: 0 var(--edge) calc(var(--bottom) + var(--s3)); }
+#menu.over :is(.metal, .sheen, .dial, .cord, .silk, .staff) { display: none; }
+/* The heading is still there for whoever is listening. */
+#menu.over .crest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#menu.over .page { grid-area: 2 / 1; display: flex; padding: 0; }
+#menu.over .page > .back { align-self: center; margin: 0; }
 #menu.over .roll { text-shadow: 0 0 14px #000, 0 1px 3px #000c; }
-#menu.over .links { margin-bottom: 6px; }
 /* Or beside it. */
 @media (min-aspect-ratio: 3/2) {
   #menu.over { place-items: stretch start; background: linear-gradient(90deg, #040508e0, #040508b8 28%, transparent 52%); }
-  #menu.over .plate { width: var(--wall, 32vw); padding: 0 10px max(8px, var(--bottom)) max(10px, var(--left)); }
-  #menu.over .roll { font-size: clamp(16px, 1.45vw, 24px); }
-  #menu.over .roll :is(.hers, .them) { font-size: clamp(18px, 1.75vw, 30px); }
-  #menu.over .word { width: clamp(150px, 15vw, 260px); }
+  #menu.over .plate { width: var(--wall, 32vw); grid-template-rows: 0 minmax(0, 1fr); padding: 0 var(--s3) calc(var(--bottom) + var(--s3)) calc(var(--left) + var(--s3)); }
 }
 /* The hand goes from the lobby to the roof while they do. */
 #menu[data-page="credits"] .needle { transition: transform var(--long, 40s) linear 0.4s; }
@@ -33435,25 +33798,28 @@ p, h2 { margin: 0; font-weight: inherit; }
 ● ./src/ui/styles/directory.css
 ────────────────────────────────────────────────────
 /* ── Which floor ────────────────────────────────────────────────────── */
-#menu .board { flex: 1 1 auto; max-height: 452px; display: grid; grid-auto-rows: minmax(42px, 1fr); }
-#menu .page .floor {
-  display: grid; grid-template-columns: 34px 1fr auto 46px; align-items: center; gap: 0 13px; min-height: 0; padding: 0 8px 0 22px; white-space: nowrap;
+#menu .list:has(.board) { flex: 1 1 auto; margin-block: 0; }
+#menu .board { flex: 1 0 auto; max-height: 30rem; margin-block: auto; display: grid; grid-auto-rows: minmax(var(--thumb), 1fr); }
+/* A name on the left; and on the right the three who sleep there, one under another all the way down. */
+#menu .board .floor {
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0 var(--s4); padding: 0 var(--s5) 0 var(--s6); white-space: nowrap; font-size: var(--t3);
   box-shadow: 0 1px 0 #000, 0 2px 0 #ffffff0f;
 }
-#menu .page .floor:last-child { box-shadow: none; }
-#menu .floor .name { justify-self: start; padding-top: 4px; }
-#menu .floor .time { text-align: right; font-size: 16px; padding-top: 4px; color: #c4baa8; font-variant-numeric: tabular-nums; }
+#menu .board .floor:last-child { box-shadow: none; }
+#menu .floor :is(.name, .time) { padding-top: var(--s2); }
+#menu .floor .name { justify-self: start; }
+#menu .floor .time { font-size: var(--t2); color: var(--dim); font-variant-numeric: tabular-nums; }
 
 /* The button is the lamp: it comes on as you reach it, and goes out slowly. */
 .push {
-  position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid transparent;
+  position: relative; display: grid; place-items: center; width: 2.125rem; height: 2.125rem; border-radius: 50%; border: 0.15625rem solid transparent;
   background: radial-gradient(circle at 50% 30%, #2b343a, #0a0d10 72%) padding-box, linear-gradient(155deg, #dccfae, #7d6f55 42%, #2a2318 80%) border-box;
   box-shadow: 0 2px 4px #000c, 0 0 0 1px #0c0a07;
 }
 .push::before, .push::after { content: ""; position: absolute; border-radius: 50%; opacity: 0; transition: opacity 0.9s; }
 .push::before { inset: 0; background: radial-gradient(circle at 50% 40%, #ffe9c4, #f0aa5a 55%, #8a4f1c); }
-.push::after { inset: -14px; background: radial-gradient(closest-side, #ffbf7352, transparent); }
-.emblem { position: relative; width: 20px; height: 20px; fill: none; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.push::after { inset: -0.875rem; background: radial-gradient(closest-side, #ffbf7352, transparent); }
+.emblem { position: relative; width: 1.25rem; height: 1.25rem; fill: none; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
 .emblem .cut { stroke: #d8ccb6; transition: stroke 0.7s; }
 .emblem .lip { stroke: #0009; }
 #menu .floor:focus .push::before, #menu .floor:focus .push::after { opacity: 1; transition-duration: 0.09s; }
@@ -33464,11 +33830,11 @@ p, h2 { margin: 0; font-weight: inherit; }
 #menu .floor:disabled .push { filter: brightness(0.62) saturate(0.6); }
 #menu .floor:disabled .cut { stroke: #6b6b68; opacity: 0.5; }
 /* Nobody has cleaned the brass up there. */
-#menu .floor:disabled .name { width: 92px; height: 1.5px; padding: 0; background: repeating-linear-gradient(90deg, #5d594f 0 2px, transparent 2px 9px); }
+#menu .floor:disabled .name { width: 5.75rem; height: 1.5px; padding: 0; background: repeating-linear-gradient(90deg, #5d594f 0 2px, transparent 2px 9px); }
 
 /* Asleep, or gone home. */
-.guests { display: flex; gap: 7px; }
-.cocoon { width: 13px; height: 19px; overflow: visible; stroke-linejoin: round; }
+.guests { display: flex; gap: var(--s3); }
+.cocoon { width: 0.8125rem; height: 1.1875rem; overflow: visible; stroke-linejoin: round; }
 .cocoon path { fill: #1c2226; stroke: #a59c8c; stroke-width: 1; }
 .cocoon .wraps { fill: none; stroke-width: 0.8; }
 .cocoon .light { fill: var(--gold); opacity: 0; }
@@ -33485,19 +33851,22 @@ p, h2 { margin: 0; font-weight: inherit; }
 @keyframes kindle { from { opacity: 0; } 40% { opacity: 1; fill: #fff6e6; } }
 #menu .floor:disabled .cocoon { opacity: 0.32; }
 
-#menu .wide .board { max-height: none; grid-auto-rows: minmax(36px, 1fr); }
-#menu .wide .page .floor { padding-left: 20px; }
-#menu .wide .push { width: 32px; height: 32px; }
-#menu .wide .page > .back { position: absolute; z-index: 1; left: calc(var(--rim) + 7px); bottom: calc(var(--rim) + 12px); width: var(--side); margin: 0; justify-content: center; padding-inline: 10px; }
-@media (max-width: 420px) {
-  #menu .page .floor { gap: 0 9px; font-size: 19px; padding: 0 5px 0 22px; }
+#menu .lying .list:has(.board) { align-self: stretch; }
+@container (min-width: 24rem) {
+  #menu .board .floor { font-size: var(--t4); }
 }
-@media (max-width: 370px) {
-  #menu .page .floor { grid-template-columns: 28px 1fr auto 34px; gap: 0 7px; font-size: 16.5px; padding: 0 2px 0 18px; }
-  #menu .floor .time { font-size: 13px; letter-spacing: 0; }
-  #menu .guests { gap: 3px; }
-  #menu .guests .cocoon { width: 11px; }
-  #menu .push { width: 28px; height: 28px; }
+@container (max-width: 18rem) {
+  #menu .board .floor { font-size: var(--t2); gap: 0 var(--s3); padding: 0 var(--s4) 0 var(--s5); }
+  #menu .board .time { font-size: var(--t1); letter-spacing: 0; }
+  #menu .guests { gap: var(--s2); }
+}
+/* Large letters on a small plate: the name has a line to itself, and the rest goes under it. */
+@container (max-width: 15rem) {
+  #menu .board .floor { grid-template-columns: auto 1fr auto; gap: var(--s1) var(--s3); padding-block: var(--s3); }
+  #menu .board .push { grid-row: 1 / 3; }
+  #menu .board .name { grid-column: 2 / 4; }
+  #menu .board .time { grid-column: 2; }
+  #menu .board .guests { grid-column: 3; }
 }
 
 
@@ -33505,61 +33874,72 @@ p, h2 { margin: 0; font-weight: inherit; }
 ● ./src/ui/styles/menu.css
 ────────────────────────────────────────────────────
 /* ── What is written on the plate ───────────────────────────────────── */
-#menu .page {
-  grid-area: 2 / 1; display: flex; flex-direction: column; min-height: 0;
-  overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
+#menu .page { grid-area: 2 / 1; position: relative; display: flex; flex-direction: column; min-height: 0; padding-top: var(--s5); }
+#menu .list {
+  position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; margin-block: auto; container-type: inline-size;
+  overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; scroll-padding-block: var(--s8);
 }
-#menu .page::-webkit-scrollbar { display: none; }
-#menu .wide .page { grid-area: 1 / 2; }
-#menu .page > :first-child { margin-top: auto; }
-#menu .page > :last-child { margin-bottom: auto; }
-#menu .page > .back:last-child { margin-bottom: 0; }
-#menu .wide .page > :has(+ .back) { margin-bottom: auto; }
-/* There is more of it than there is plate. The way out stays where it is, and the rest goes under it. */
-#menu .long::after { content: ""; position: sticky; bottom: 0; flex: none; height: 30px; margin-top: -30px; background: linear-gradient(transparent, #0b1115 88%); pointer-events: none; }
-#menu .plate:not(.wide) .long:has(> .back) { scroll-padding-bottom: 62px; }
-#menu .plate:not(.wide) .long:has(> .back)::after { display: none; }
-#menu .plate:not(.wide) .long > .back { position: sticky; bottom: 0; z-index: 1; flex: none; background: #0b1115; }
-#menu .plate:not(.wide) .long > .back::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; top: auto; height: 26px; background: linear-gradient(transparent, #0b1115); pointer-events: none; }
+#menu .list::-webkit-scrollbar { display: none; }
+#menu .list > * { flex: none; }
+#menu .group { display: flex; flex-direction: column; }
+/* Things of a kind stand together, and there is room between one kind and the next. */
+#menu .group + .group { margin-top: var(--s6); }
+/* There is more of it than there is plate: it goes into the dark at whichever end the rest is, and a bead on the line round the plate says how far down you are. */
+#menu .above { --over: transparent; }
+#menu .below { --under: transparent; }
+#menu :is(.above, .below) {
+  --deep: calc(var(--s9) + var(--s5));
+  --dusk: linear-gradient(var(--over, #000), #000 var(--deep), #000 calc(100% - var(--deep)), var(--under, #000));
+  -webkit-mask: var(--dusk); mask: var(--dusk);
+}
+#menu .long::after {
+  content: ""; position: absolute; right: calc(var(--u) * -0.5 - 0.21875rem); top: var(--s5); bottom: calc(var(--thumb) + var(--s5)); width: 0.4375rem; pointer-events: none;
+  background: radial-gradient(closest-side, var(--pale), #a89a85 85%, transparent) 50% calc(var(--far) * 100%) / 0.4375rem 0.4375rem no-repeat, linear-gradient(transparent, #cfc3ae66 12% 88%, transparent) 50% 50% / 1px 100% no-repeat;
+}
+/* And a slack bit of silk hangs over the place where the rest is, until you have been there. */
+#menu .page:has(> .below)::before {
+  content: ""; position: absolute; left: 50%; bottom: calc(var(--thumb) + var(--s1)); width: 2.5rem; height: 0.5rem; margin-left: -1.25rem; pointer-events: none;
+  border-bottom: 0.1rem solid var(--brass); border-radius: 50%;
+}
+#menu .page:not(:has(> .back))::before { bottom: 0; }
+#menu .long:not(:has(> .back))::after { bottom: 0; }
+/* On its side, the list has one half and the way back is under the dial. */
+#menu .lying .page { grid-area: 1 / 1 / 2 / 3; display: grid; grid-template: minmax(0, 1fr) auto / var(--side) minmax(0, 1fr); padding: 0; }
+#menu .lying .page > * { grid-column: 2; }
+#menu .lying .list { max-height: 100%; padding-block: var(--s2); }
+#menu .lying .page > .back { grid-area: 1 / 1 / 3 / 2; align-self: end; justify-self: center; margin: 0 0 var(--s3); }
+#menu .lying .page::before { left: calc(50% + var(--side) / 2); bottom: 0; }
+#menu .lying .long::after { top: var(--s5); bottom: var(--s5); }
 
 /* A line at a time, from below going in and from above coming back. */
-#menu .page > *, #menu .floor { animation: arrive 0.26s var(--out) backwards; animation-delay: calc(var(--i, 0) * 16ms); }
+#menu .page > .back, #menu .links, #menu .list > *, #menu .group > *, #menu .floor { animation: arrive 0.26s var(--out) backwards; animation-delay: calc(var(--i, 0) * 16ms); }
 #menu .in { --from: 14px; }
 #menu .out { --from: -12px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(var(--from, 10px)); } }
 
-#menu .note { font-size: 15px; line-height: 1.4; color: #c4baa8; text-align: center; text-wrap: balance; padding: 10px 12px; }
-#menu .ask { font-size: 18px; color: var(--bone); padding: 4px 18px 20px; }
+#menu .note { font-size: var(--t2); line-height: 1.4; color: var(--dim); text-align: center; text-wrap: balance; }
+#menu .list .note { padding: var(--s4); }
+#menu .list .ask { font-size: var(--t3); color: var(--bone); padding: 0 var(--s7) var(--s6); }
 
-/* Words let into the enamel. */
+/* Words let into the enamel. They stand a hair low in their line, and so the space over them is a step more than under. */
 #menu :is(button, .links a) {
-  position: relative; flex: 0 1 auto; min-height: 44px; font-size: 20px; line-height: 1.25; color: var(--bone);
+  position: relative; min-height: var(--thumb); font-size: var(--t4); line-height: 1.25; color: var(--bone);
   text-shadow: 0 -1px 0 #000c, 0 1px 0 #ffffff12; transition: color 0.3s;
 }
-#menu button { display: flex; flex-wrap: wrap; align-items: center; align-content: center; padding: 5px 16px 2px 44px; }
+#menu button { display: flex; flex-wrap: wrap; align-items: center; align-content: center; column-gap: var(--s4); padding: var(--s2) var(--s5) var(--s1) var(--s8); }
 #menu .name { position: relative; transition: transform 0.16s var(--out); }
 #menu :is(button, a):focus { color: var(--gold); text-shadow: 0 -1px 0 #000c, 0 0 16px #ffbf7352; transition-duration: 0.06s; }
 #menu :is(button, a):active .name { transform: translateY(1.5px) scale(0.985); transition-duration: 0.03s; }
 #menu button:disabled { cursor: default; }
-#menu small { flex-basis: 100%; text-wrap: balance; font-size: 15px; line-height: 1.3; letter-spacing: 0.03em; color: #b9ae9c; text-shadow: none; }
-/* The way out is always in the same place. */
-#menu .page > .back { margin-top: auto; justify-content: center; padding-inline: 36px; }
+#menu small { flex-basis: 100%; text-wrap: balance; font-size: var(--t2); line-height: 1.3; letter-spacing: 0.03em; color: var(--dim); text-shadow: none; }
+#menu .page > .back { flex: none; align-self: center; margin-top: var(--s3); padding-inline: var(--s7); }
 
-/* Pages that are only names have them in the middle, with room round them. */
-#menu:is([data-page="main"], [data-page="erase"]) button { justify-content: center; min-height: 54px; padding-inline: 36px; font-size: 23px; }
-#menu:is([data-page="main"], [data-page="erase"]) button + button::before {
-  content: ""; position: absolute; top: -1px; left: 27%; right: 27%; height: 2px;
-  background: linear-gradient(90deg, transparent, #000 30% 70%, transparent) 0 0 / 100% 1px no-repeat, linear-gradient(90deg, transparent, #ffffff1c 30% 70%, transparent) 0 1px / 100% 1px no-repeat;
-}
-/* Whose key this is. */
-#menu .mine { align-self: center; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; color: var(--brass); }
-#menu .mine::before, #menu .mine::after { content: ""; width: 62px; height: 1px; background: linear-gradient(90deg, transparent, currentColor); opacity: 0.6; }
-#menu .mine::after { transform: scaleX(-1); }
-#menu .mine .emblem { width: 27px; height: 27px; }
-#menu .mine .cut { stroke: #d6c8a8; }
+/* Pages that are only names have them in the middle, with room round them. They give some of it up before anything has to scroll. */
+#menu:is([data-page="main"], [data-page="erase"]) .list button { flex: 0 1 calc(var(--thumb) + var(--s6)); justify-content: center; text-align: center; padding-inline: var(--s6); }
+#menu [data-id="title"] { margin-top: var(--s5); }
 
 /* ── How you like things ── */
-#menu .tuner { width: 112px; height: 34px; margin-left: auto; overflow: visible; fill: none; stroke-linecap: round; }
+#menu .tuner { width: 7rem; height: 1.25rem; margin-left: auto; overflow: visible; fill: none; stroke-linecap: round; }
 .tuner .laid { stroke: #cfc3ae; stroke-width: 1.6; transition: stroke 0.3s; }
 .tuner .shadow { stroke: #000a; stroke-width: 2; transform: translate(1px, 3px); }
 .tuner circle { fill: #3a3f42; stroke: #0a0d0f; stroke-width: 0.8; transition: fill 0.3s; }
@@ -33572,42 +33952,43 @@ p, h2 { margin: 0; font-weight: inherit; }
 #menu .level:focus .laid { stroke: #ffd49a; }
 #menu .level:focus circle.on { fill: var(--gold); }
 
-#menu .toggle:has(small) { flex: none; padding-block: 10px 9px; row-gap: 5px; }
-#menu .state { margin-left: auto; display: flex; align-items: center; gap: 12px; }
-#menu .off .state { color: #a99f8f; }
+#menu .toggle:has(small) { padding-block: var(--s3); row-gap: var(--s2); }
+#menu .state { margin-left: auto; display: flex; align-items: center; gap: var(--s4); }
+#menu .off .state { color: var(--dim); }
 #menu .off:focus .state { color: var(--gold); }
 /* A switch from when the lights were put in: a brass dome, and a lever with a knob on it. */
 #menu .switch {
-  position: relative; width: 25px; height: 25px; margin-top: -3px; border-radius: 50%;
+  position: relative; width: 1.5625rem; height: 1.5625rem; margin-top: calc(var(--s1) * -1); border-radius: 50%;
   background: radial-gradient(circle at 50% 50%, #0a0806 0 24%, transparent 26%), radial-gradient(circle at 36% 26%, #cbbd9f, #82745a 42%, #3a3224 88%);
   box-shadow: 0 2px 4px #000c, 0 0 0 1px #0c0a07, 0 1px 0 1px #ffffff17;
 }
 #menu .switch i {
-  position: absolute; left: 10.5px; bottom: 12px; width: 4px; height: 13px; border-radius: 2px; transform-origin: 50% 100%; transform: rotate(48deg);
+  position: absolute; left: 0.65625rem; bottom: 0.75rem; width: 0.25rem; height: 0.8125rem; border-radius: 0.125rem; transform-origin: 50% 100%; transform: rotate(48deg);
   background: linear-gradient(90deg, #f2e7d3, #9c8d6d); box-shadow: 0 1px 2px #000a; transition: transform 0.24s var(--settle);
 }
 #menu .switch i::after {
-  content: ""; position: absolute; left: -2.5px; top: -4px; width: 9px; height: 9px; border-radius: 50%;
+  content: ""; position: absolute; left: -0.15625rem; top: -0.25rem; width: 0.5625rem; height: 0.5625rem; border-radius: 50%;
   background: radial-gradient(circle at 38% 28%, #fffaf0, #d6c9b2 45%, #85796a); box-shadow: 0 1px 3px #000c;
 }
 #menu .off .switch i { transform: rotate(-48deg); }
 
 /* ── Ways up: as many strands as you would have ── */
-#menu .way { padding-left: 100px; padding-block: 12px 10px; }
-#menu .way small { margin-top: 5px; }
-#menu .hung { position: absolute; left: 44px; top: 9px; width: 40px; display: flex; justify-content: center; gap: 6px; }
-#menu .hung i { position: relative; width: 1.6px; height: 25px; background: linear-gradient(#eadfcd55, #eadfcd); transition: background 0.3s; }
-#menu .hung i::after { content: ""; position: absolute; left: -1.7px; bottom: -3px; width: 5px; height: 5px; border-radius: 50%; background: var(--pale); }
-#menu .hung i:nth-child(even) { height: 20px; }
+#menu .way { padding-left: calc(var(--s8) + 2.5rem + var(--s5)); padding-block: var(--s4); row-gap: var(--s2); }
+#menu .hung { position: absolute; left: var(--s8); top: var(--s3); width: 2.5rem; display: flex; justify-content: center; gap: 0.375rem; }
+#menu .hung i { position: relative; width: 0.1rem; height: 1.5625rem; background: linear-gradient(#eadfcd55, #eadfcd); transition: background 0.3s; }
+#menu .hung i::after { content: ""; position: absolute; left: -0.10625rem; bottom: -0.1875rem; width: 0.3125rem; height: 0.3125rem; border-radius: 50%; background: var(--pale); }
+#menu .hung i:nth-child(even) { height: 1.25rem; }
 #menu .way:focus .hung i { background: linear-gradient(#ffbf7355, #ffbf73); }
 #menu .way:disabled { color: #857c6e; }
 #menu .way:disabled .hung { opacity: 0.45; }
 
-@media (max-height: 700px) {
-  #menu .level, #menu .toggle { min-height: 42px; }
+/* A narrow plate, or large letters on any: a step down, before the words are pushed on to another line. */
+@container (max-width: 18rem) {
+  #menu :is(.level, .toggle, .way) { font-size: var(--t3); }
 }
-@media (max-height: 620px) {
-  #menu:is([data-page="main"], [data-page="erase"]) button { min-height: 46px; font-size: 21px; }
+/* Not quite enough room for the whole of a page. */
+@media (max-height: 899px), (max-width: 599px) {
+  #menu .group + .group { margin-top: var(--s5); }
 }
 
 
@@ -33623,13 +34004,15 @@ p, h2 { margin: 0; font-weight: inherit; }
 }
 #menu.on { opacity: 1; visibility: visible; transition: opacity 0.16s ease-out, visibility 0s; }
 /* Nothing else speaks while the menu does. */
-body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #handle) { visibility: hidden; transition: none; }
+body:has(#menu.on) :is(#say, #foot, #sign, #strands, #kin, #voices, #handle) { visibility: hidden; transition: none; }
 
 /* Let down on her thread, a hair too far; and hauled up again. */
 #menu .plate {
+  /* One of the plate's own pixels: what is drawn on it is counted in these, and what is written on it is not. */
+  --u: calc(var(--k, 1) * 1px);
   position: relative; isolation: isolate; display: grid; width: var(--w); height: var(--h);
-  grid-template: calc(var(--cy) + 76px) minmax(0, 1fr) / minmax(0, 1fr);
-  padding: 0 calc(var(--rim) + 7px) calc(var(--rim) + 38px);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  padding: calc(var(--cy) + var(--u) * 21) calc(var(--rim) + var(--u) * 7) calc(var(--rim) + var(--u) * 36);
   transform-origin: 50% -60vh; transform: translateY(-5vh); transition: transform 0.18s ease-in;
 }
 #menu.on .plate { transform: none; animation: let-down 0.5s; }
@@ -33639,15 +34022,16 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
   72% { transform: translateY(-2.5px) rotate(-0.09deg); animation-timing-function: ease-in-out; }
 }
 #menu .cord {
-  position: absolute; left: calc(var(--cx) - 1.5px); bottom: calc(100% - 5px); width: 3px; height: 60vh; border-radius: 2px;
-  background: repeating-linear-gradient(160deg, #f2e7d3 0 2px, #9f9381 2.6px 4px); box-shadow: 1px 0 1px #0009, 0 0 9px #eadfcd38;
+  position: absolute; left: calc(var(--cx) - var(--u) * 1.5); bottom: calc(100% - var(--u) * 5); width: calc(var(--u) * 3); height: 60vh; border-radius: 2px;
+  background: repeating-linear-gradient(160deg, #f2e7d3 0 calc(var(--u) * 2), #9f9381 calc(var(--u) * 2.6) calc(var(--u) * 4)); box-shadow: 1px 0 1px #0009, 0 0 9px #eadfcd38;
 }
 #menu .cord::after {
-  content: ""; position: absolute; left: -3px; bottom: -4px; width: 9px; height: 8px; border-radius: 50%;
+  content: ""; position: absolute; left: calc(var(--u) * -3); bottom: calc(var(--u) * -4); width: calc(var(--u) * 9); height: calc(var(--u) * 8); border-radius: 50%;
   background: radial-gradient(circle at 40% 30%, #fff6e6, #a89a85 70%); box-shadow: 0 2px 3px #000c;
 }
 #menu :is(.metal, .sheen, .dial, .silk) { position: absolute; z-index: -1; top: 0; left: 0; width: 100%; pointer-events: none; }
-#menu :is(.metal, .sheen, .silk) { height: 100%; }
+#menu :is(.metal, .silk) { height: 100%; }
+#menu .sheen { width: calc(var(--w) / var(--k)); height: calc(var(--h) / var(--k)); transform: scale(var(--k)); transform-origin: 0 0; }
 #menu .metal { filter: drop-shadow(0 18px 26px #000c) drop-shadow(0 3px 5px #000a); }
 /* A light goes down the brass as you do. */
 #menu .sheen { mix-blend-mode: screen; }
@@ -33671,9 +34055,15 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 .dial .lit .glass { fill: #ffdba8; transition-duration: 0.12s; }
 .dial .lit .halo { opacity: 1; transition-duration: 0.12s; }
 
-#menu .crest { grid-area: 1 / 1; align-self: end; text-align: center; padding-bottom: 10px; }
-#menu h2 { font-size: 25px; line-height: 1.2; letter-spacing: 0.14em; margin-right: -0.14em; padding-top: 3px; text-shadow: 0 -1px 0 #000c, 0 1px 0 #ffffff14; }
-#menu .crest .note { padding: 0; }
+/* The name is as far under the dial on every page. Whatever else there is goes under the name. */
+#menu .crest { grid-area: 1 / 1; text-align: center; }
+#menu h2 { font-size: var(--t5); line-height: 1.2; letter-spacing: 0.12em; margin-right: -0.12em; text-wrap: balance; color: var(--pale); text-shadow: 0 -1px 0 #000c, 0 1px 0 #ffffff14; }
+/* Whose key this is. It closes what is said about where you are, and the list begins after it. */
+#menu .mark { display: flex; justify-content: center; align-items: center; gap: var(--s4); margin-top: var(--s4); color: var(--brass); }
+#menu .mark::before, #menu .mark::after { content: ""; width: 4rem; height: 1px; background: linear-gradient(90deg, transparent, currentColor); opacity: 0.6; }
+#menu .mark::after { transform: scaleX(-1); }
+#menu .mark .emblem { width: 1.75rem; height: 1.75rem; }
+#menu .mark .cut { stroke: #d6c8a8; }
 
 /* ── Her thread ── */
 #menu .silk { overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -33684,7 +34074,7 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 .silk .lit { stroke: #ffd49a; stroke-width: 1.8; }
 
 /* Now and then one of the staff goes along the foot of it, stops because you are there, and thinks better of it. */
-#menu .staff { position: absolute; left: 0; bottom: calc(var(--rim) - 3px); width: 17px; height: 10.4px; overflow: visible; pointer-events: none; opacity: 0; filter: drop-shadow(0 1px 1px #000a); }
+#menu .staff { position: absolute; left: 0; bottom: calc(var(--rim) - var(--u) * 3); width: calc(var(--u) * 17); height: calc(var(--u) * 10.4); overflow: visible; pointer-events: none; opacity: 0; filter: drop-shadow(0 1px 1px #000a); }
 .staff { fill: #0a0b0d; stroke: #7d705a; stroke-width: 0.5; }
 .staff .legs { fill: none; stroke: #4f4738; stroke-width: 0.8; stroke-linecap: round; stroke-linejoin: round; }
 .staff .eye { fill: #efe6d2; stroke: none; }
@@ -33692,21 +34082,26 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 #menu.on .staff .legs { animation: scuttle 0.13s steps(2, jump-none) infinite alternate; transform-origin: 50% 60%; }
 @keyframes scuttle { from { transform: skewX(-7deg); } to { transform: skewX(7deg); } }
 @keyframes errand {
-  0% { opacity: 0; transform: translateX(26px); }
-  0.8% { opacity: 1; transform: translateX(34px); }
+  0% { opacity: 0; transform: translateX(calc(var(--u) * 26)); }
+  0.8% { opacity: 1; transform: translateX(calc(var(--u) * 34)); }
   4% { transform: translateX(calc(var(--w) * 0.36)); animation-timing-function: steps(1, end); }
   7.5% { transform: translateX(calc(var(--w) * 0.36)) scaleX(-1); animation-timing-function: steps(1, end); }
   9% { transform: translateX(calc(var(--w) * 0.36)); }
   9.8% { transform: translateX(calc(var(--w) * 0.43)); animation-timing-function: steps(1, end); }
   12% { transform: translateX(calc(var(--w) * 0.43)); }
-  16% { opacity: 1; transform: translateX(calc(var(--w) - 52px)); }
-  16.8%, 100% { opacity: 0; transform: translateX(calc(var(--w) - 44px)); }
+  16% { opacity: 1; transform: translateX(calc(var(--w) - var(--u) * 52)); }
+  16.8%, 100% { opacity: 0; transform: translateX(calc(var(--w) - var(--u) * 44)); }
 }
 
 /* On its side, the dial stands beside the list. */
-#menu .wide { --side: calc(var(--gutter) - var(--rim) - 21px); grid-template: minmax(0, 1fr) / var(--side) minmax(0, 1fr); padding-block: calc(var(--rim) + 9px); }
-#menu .wide .crest { align-self: start; margin-top: calc(var(--cy) - var(--rim) + 3px); padding: 0; }
-#menu .wide h2 { font-size: 21px; letter-spacing: 0.1em; margin-right: -0.1em; }
+#menu .lying {
+  --side: calc(var(--gutter) - var(--rim) - var(--u) * 21);
+  grid-template: minmax(0, 1fr) / var(--side) minmax(0, 1fr); padding-block: calc(var(--rim) + var(--u) * 9);
+}
+#menu .lying .crest { padding-top: calc(var(--cy) - var(--rim) + var(--u) * 12); }
+@media (max-height: 479px), (max-width: 359px) {
+  #menu h2 { font-size: var(--t4); letter-spacing: 0.1em; margin-right: -0.1em; }
+}
 
 @media (forced-colors: active) {
   #menu :is(button, a):focus { outline: 2px solid Highlight; }
@@ -33719,15 +34114,15 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 /* ── The thread's voice ─────────────────────────────────────────────── */
 #say {
   position: fixed; top: 0; left: 0; pointer-events: none; white-space: nowrap;
-  font-size: clamp(18px, 2.6vh, 25px); font-weight: 400; letter-spacing: 0.1em; color: #fff3df;
-  text-shadow: 0 0 3px #000, 0 0 12px #000, 0 1px 2px #000;
+  font-size: var(--t4); line-height: 1.5; font-weight: 400; letter-spacing: 0.1em; color: var(--pale);
+  text-shadow: var(--shade);
   opacity: 0; transition: opacity 0.18s ease-in;
 }
 /* Whatever is painted behind them is a little darker there. */
-#say::before { content: ""; position: absolute; z-index: -1; inset: -44px -92px; background: radial-gradient(closest-side, #0a101ea8, #0a101e8f 20%, #0a101e59 42%, #0a101e24 66%, #0a101e0a 84%, transparent); }
+#say::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1.25) calc(var(--s9) * -2); background: var(--dusk); }
 #say .words { display: flex; align-items: center; gap: 0.5em; margin-right: -0.1em; }
 #say.on { opacity: 1; transition: opacity 0.1s ease-out; }
-#say.hot { color: var(--gold); text-shadow: 0 0 3px #000, 0 0 12px #000, 0 1px 2px #000, 0 0 22px #ffbf7359; }
+#say.hot { color: var(--gold); text-shadow: var(--shade), 0 0 1.4rem #ffbf7359; }
 #say .arrow { display: inline-flex; margin-top: -0.12em; }
 #say .arrow.left { transform: scaleX(-1); }
 #say .arrow svg { width: 1.35em; height: 0.63em; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 2px #000); animation: this-way 1.15s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
@@ -33740,21 +34135,27 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 ● ./src/ui/styles/sign.css
 ────────────────────────────────────────────────────
 /* ── The lift arrives ───────────────────────────────────────────────── */
+/* Mark, small line, name, lamps: one group. Under it, well clear of it, is the word for your hands. */
 #sign {
-  position: fixed; left: 0; right: 0; bottom: 11.5vh; padding: 0 14px;
+  position: fixed; left: 0; right: 0; bottom: calc(var(--bottom) + 2.5rem + var(--s6));
+  padding: 0 calc(var(--right) + var(--edge)) 0 calc(var(--left) + var(--edge));
   display: grid; justify-items: center; text-align: center; pointer-events: none;
-  text-shadow: 0 0 20px #000, 0 0 7px #000c, 0 1px 3px #000;
+  text-shadow: var(--shade);
   opacity: 0; transform: translateY(-5px); transition: opacity 0.3s ease-in, transform 0.3s ease-in;
 }
 #sign.on { opacity: 1; transform: none; transition: opacity 0.25s ease-out, transform 0s; }
 /* A little dusk behind the words, with no edge to it. */
-#sign::before { content: ""; position: absolute; z-index: -1; inset: -34px calc(50% - 250px) -30px; background: radial-gradient(closest-side, #04060899, #04060866 45%, transparent); }
+#sign::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1) calc(50% - 20rem); background: var(--dusk); }
 #sign p { position: relative; }
-#sign .over { letter-spacing: 0.34em; margin-right: -0.34em; font-size: clamp(14px, 2vh, 18px); }
-#sign .big { font-size: clamp(34px, min(8vh, 11.4vw), 76px); line-height: 1.12; letter-spacing: 0.1em; margin-right: -0.1em; }
-#sign .line { font-size: clamp(17px, 2.5vh, 23px); font-weight: 400; max-width: 24em; line-height: 1.4; text-wrap: balance; }
-#sign .mark { line-height: 0; margin-bottom: 9px; }
-#sign .emblem { width: clamp(30px, 4.6vh, 42px); height: clamp(30px, 4.6vh, 42px); stroke-width: 1; }
+#sign .over { margin-bottom: var(--s2); letter-spacing: 0.3em; margin-right: -0.3em; font-size: var(--t2); line-height: 1.3; }
+#sign .big { font-size: var(--t7); line-height: 1.08; letter-spacing: 0.08em; margin-right: -0.08em; color: var(--pale); }
+#sign .line { margin: var(--s3) 0 var(--s2); font-size: var(--t3); font-weight: 400; max-width: 24em; line-height: 1.4; text-wrap: balance; }
+#sign .mark { line-height: 0; margin-bottom: var(--s3); }
+#sign .emblem { width: 2rem; height: 2rem; stroke-width: 1; }
+@media (max-width: 359px) {
+  #sign .mark { margin-bottom: var(--s2); }
+  #sign .emblem { width: 1.5rem; height: 1.5rem; }
+}
 #sign .cut { stroke: #f0e5d2; }
 
 .letters { display: block; text-wrap: balance; }
@@ -33788,8 +34189,10 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 @keyframes blown { from { opacity: 0; transform: translateX(-0.6em) skewX(-16deg); filter: blur(3px); } }
 
 /* The eight of them on a thread. */
-#sign .lamps { line-height: 0; margin-top: 5px; }
-.strung { width: clamp(210px, 32vh, 270px); overflow: visible; fill: none; }
+#sign .lamps { line-height: 0; margin-top: var(--s3); }
+/* It hangs in the upper part of its own room. */
+.lamps .strung { margin-bottom: calc(var(--s3) * -1); }
+.strung { width: 15rem; max-width: 100%; overflow: visible; fill: none; }
 .strung .laid, .flourish .laid { stroke: #eadfcd; stroke-width: 1.3; opacity: 0.8; stroke-dasharray: 1; stroke-linecap: round; animation: write 0.6s 0.12s cubic-bezier(0.4, 0, 0.3, 1) backwards; }
 .strung .glass { fill: #15191c; stroke: #a99f8d; stroke-width: 1.1; }
 .strung .past .glass { fill: #d9cdb8; }
@@ -33802,11 +34205,17 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 
 /* A new skin: something of yours, and worth having. */
 #sign.gold { color: var(--gold); }
-#sign.gold .big { font-size: clamp(28px, 5vh, 46px); letter-spacing: 0.06em; margin-right: -0.06em; }
+#sign.gold .big { font-size: var(--t6); letter-spacing: 0.06em; margin-right: -0.06em; color: inherit; }
 #sign.gold .letters i { animation-name: gilded; animation-duration: 0.8s; }
 @keyframes gilded { 0% { opacity: 0; transform: translateY(0.24em); color: #fff; } 45% { opacity: 1; transform: none; color: #fff6e6; } }
-#sign.gold .mark { margin-bottom: 6px; }
-#sign.gold .cocoon { width: 25px; height: 36px; }
+#sign.gold .cocoon { width: 1.25rem; height: 1.8rem; }
+/* Where there is hardly room under you, its mark stands beside its name. */
+@media (max-width: 359px) {
+  #sign.gold { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: var(--s3); }
+  #sign.gold .big { font-size: var(--t4); }
+  #sign.gold .line { flex-basis: 100%; margin-top: var(--s2); font-size: var(--t2); }
+  #sign.gold :is(.mark, .lamps) { margin: 0; }
+}
 #sign.gold :is(.left, .right) { animation: part 0.7s 0.35s var(--settle) backwards; }
 #sign.gold .light { animation: kindle 0.9s 0.35s backwards; }
 
@@ -33815,21 +34224,13 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 #sign.done .cut { stroke: #ffd49a; }
 @keyframes struck { 0% { opacity: 0; transform: scale(1.7); } 35% { opacity: 1; transform: scale(0.94); } 60% { transform: scale(1.03); } }
 
-/* A window on its side has little room under the landing, and a whole dark room next to it. */
+/* With a whole dark room next to the landing it hangs there, close to the wall, and leaves the foot of the shaft to you. */
 @media (min-aspect-ratio: 3/2) {
-  #sign { left: auto; width: var(--wall, 40vw); bottom: 21vh; padding: 0 max(12px, var(--right)) 0 12px; }
-  #sign::before { inset: -40px 0 -36px; }
-  #sign .big { font-size: clamp(27px, min(8.6vh, 4.6vw), 78px); }
-  #sign .mark { margin-bottom: 14px; }
-  #sign .lamps { margin-top: 10px; }
-  .strung { width: min(clamp(190px, 32vh, 290px), 100%); }
-}
-@media (min-aspect-ratio: 3/2) and (max-height: 560px) {
-  #sign .line { font-size: 16px; }
-  #sign .over { font-size: 13px; }
-  #sign .mark { margin-bottom: 9px; }
-  #sign .lamps { margin-top: 5px; }
-  #sign.gold .big { font-size: 26px; }
+  #sign { left: calc(100% - var(--wall)); right: auto; width: min(var(--wall), 36rem); bottom: 20%; padding: 0 calc(var(--right) + var(--edge)) 0 var(--s5); }
+  #sign::before { inset: calc(var(--s9) * -1) 0; }
+  #sign .mark { margin-bottom: var(--s4); }
+  #sign .emblem { width: 2.5rem; height: 2.5rem; }
+  #sign.gold .cocoon { width: 1.6rem; height: 2.3rem; }
 }
 
 
@@ -33838,20 +34239,20 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 ────────────────────────────────────────────────────
 /* ── Your life ──────────────────────────────────────────────────────── */
 #strands {
-  position: fixed; top: var(--top); left: max(14px, var(--left), calc(var(--wall, 0px) + 2px));
+  position: fixed; top: var(--top); left: max(calc(var(--left) + var(--edge)), calc(var(--wall, 0px) + var(--s1)));
   display: flex; pointer-events: none; transform-origin: 0 -20px;
-  opacity: 0; transition: opacity 0.5s;
+  opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s;
 }
-#strands.on { opacity: 1; }
+#strands.on { opacity: 1; visibility: visible; transition-delay: 0s; }
 .strand {
-  width: 14px; height: 46px; overflow: visible; fill: none; stroke-linecap: round; transform-origin: 50% 0;
+  width: var(--strand); height: var(--strand-long); overflow: visible; fill: none; stroke-linecap: round; transform-origin: 50% 0;
   animation: sway calc(3.1s + var(--n) * 0.43s) calc(var(--n) * -1.7s) ease-in-out infinite alternate;
 }
 @keyframes sway { from { transform: rotate(-1.7deg); } to { transform: rotate(1.7deg); } }
-/* A dark line round each, so that they show on a lit wall. */
-.strand .ply { stroke: #f3e9d8; stroke-width: 1.1; paint-order: stroke; }
+/* A dark line round each, so that they show on a lit wall. They are never as light as what you are told to do. */
+.strand .ply { stroke: #e6dac6; stroke-width: 1.1; paint-order: stroke; }
 .strand .ply, .strand .drop, .strand .frayed { filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 2px #000a); }
-.strand .drop ellipse { fill: #fff3dd; stroke: #7d705f; stroke-width: 0.5; }
+.strand .drop ellipse { fill: #f4e7d0; stroke: #7d705f; stroke-width: 0.5; }
 .strand .drop .wet { fill: #fff; stroke: none; }
 .strand .frayed { stroke: #d9cdb8; stroke-width: 0.8; opacity: 0; }
 .strand .whole { transform-origin: 8px 12px; animation: knit 0.5s calc(var(--n) * 60ms) var(--out) backwards; }
@@ -33859,12 +34260,12 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 @keyframes knit { 0% { transform: scale(0.6, 0); } 70% { transform: scale(1, 1.09); } }
 @keyframes bead-on { from { transform: scale(0); } }
 
-/* Cut: the end of it falls, turning over, and what is left springs up and frays. */
+/* Cut: for a moment it is the lightest thing up there. The end of it falls, turning over, and what is left springs up and frays. */
 .strand.cut .whole { animation: none; opacity: 0; transform: translate(3px, 70px) rotate(38deg); transition: transform 0.7s cubic-bezier(0.5, 0, 0.9, 0.7), opacity 0.3s 0.42s; }
 .strand.cut .drop { animation: none; }
 .strand.cut .frayed { opacity: 0.9; transition: opacity 0.12s; }
 .strand.cut > .ply { stroke: #b9ae9c; animation: recoil 0.6s ease-out; }
-@keyframes recoil { 12% { transform: translateY(-7px); } 40% { transform: translateY(2.5px); } 65% { transform: translateY(-1px); } }
+@keyframes recoil { 0% { stroke: #fff; stroke-width: 2; } 12% { transform: translateY(-7px); } 40% { transform: translateY(2.5px); } 65% { transform: translateY(-1px); } }
 /* The last of them has to hold all of you. */
 #strands.last .strand:first-child { animation: hum 2.6s ease-in-out infinite; }
 #strands.last .strand:first-child .drop ellipse { fill: #fff; }
@@ -33872,56 +34273,69 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 
 /* ── Those with you on this floor ── */
 #kin {
-  position: fixed; top: calc(var(--top) + 60px); left: max(17px, var(--left), calc(var(--wall, 0px) + 5px));
-  display: flex; gap: 9px; pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity 0.35s ease-in, transform 0.35s ease-in;
+  position: fixed; top: calc(var(--top) + var(--strand-long) + var(--s5)); left: max(calc(var(--left) + var(--edge)), calc(var(--wall, 0px) + var(--s1)));
+  display: flex; gap: var(--s3); pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity 0.35s ease-in, transform 0.35s ease-in;
 }
 #kin.on { opacity: 1; transform: none; transition: opacity 0.18s ease-out, transform 0.3s var(--out); }
-#kin .cocoon { width: 15px; height: 22px; filter: drop-shadow(0 0 3px #000c); }
+#kin .cocoon { width: var(--strand); height: calc(var(--strand) * 10 / 7); filter: drop-shadow(0 0 3px #000c); }
 #kin .now :is(.left, .right) { animation: part 0.55s 0.3s var(--settle) backwards; }
 #kin .now .light { animation: kindle 0.8s 0.3s backwards; }
 
 /* ── A bell-pull for the menu, out of the way of both thumbs ── */
 #handle {
-  position: fixed; top: var(--top); right: var(--right); width: 52px; height: 58px; overflow: hidden;
+  /* The tassel is in the middle of what you can press, and it is the tassel that is as far from the edge as your strands are. */
+  position: fixed; top: var(--top); right: calc(var(--right) + var(--edge) - 1rem); width: 3.25rem; height: 3.75rem;
   opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0s 0.5s;
 }
 #handle.on { opacity: 0.72; visibility: visible; transition-delay: 0s; }
-#handle svg { width: 52px; height: 60px; overflow: visible; fill: none; stroke-linecap: round; transform-origin: 26px -30px; transition: transform 0.35s var(--settle); }
+#handle svg { width: 3.25rem; height: 3.75rem; pointer-events: none; overflow: visible; fill: none; stroke-linecap: round; transform-origin: 26px -30px; transition: transform 0.35s var(--settle); }
 #handle .shadow { stroke: #000b; stroke-width: 4; }
 #handle .cord { stroke: #eadfcd; stroke-width: 1.8; }
 #handle .tassel { stroke: #d9cdb8; stroke-width: 1; }
-#handle .knot { fill: #b7a684; stroke: #14100a; stroke-width: 0.8; }
+#handle .knot { fill: var(--brass); stroke: #14100a; stroke-width: 0.8; }
 #handle:is(:hover, :focus-visible) { opacity: 1; }
-#handle:is(:hover, :focus-visible) svg { transform: translateY(4px); }
-#handle:active svg { transform: translateY(10px); transition-duration: 0.06s; }
-#handle:focus-visible { outline: 1px solid var(--gold); outline-offset: -4px; }
+#handle:is(:hover, :focus-visible) svg { transform: translateY(0.25rem); }
+#handle:focus-visible { --brass: var(--gold); }
+#handle:focus-visible :is(.cord, .tassel) { stroke: var(--gold); }
+#handle:active svg { transform: translateY(0.625rem); transition-duration: 0.06s; }
 
 
 
 ● ./src/ui/styles/title.css
 ────────────────────────────────────────────────────
 /* ── Around the title ───────────────────────────────────────────────── */
+/* The last of three groups: where you were, and what else you can do. The picture and what to do are the other two. */
 #foot {
-  position: fixed; left: 0; right: 0; bottom: max(8px, var(--bottom));
-  display: flex; justify-content: center; align-items: center; gap: 4px;
-  opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; text-shadow: 0 0 3px #000, 0 0 12px #000, 0 1px 2px #000;
+  position: fixed; left: 0; right: 0; bottom: calc(var(--bottom) + var(--s3)); pointer-events: none;
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 var(--s3);
+  opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; text-shadow: var(--shade);
 }
 #foot.on { opacity: 1; visibility: visible; transition: opacity 0.6s 0.9s; }
-#foot::before { content: ""; position: absolute; z-index: -1; inset: -14px calc(50% - 170px) -20px; background: radial-gradient(closest-side, #0406088c, transparent); }
-#foot button { position: relative; display: grid; place-items: center; min-height: 44px; min-width: 104px; padding: 3px 12px 0; font-size: 17px; letter-spacing: 0.1em; transition: color 0.25s; }
+#foot::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s7) * -1) calc(50% - 16rem); background: var(--dusk); }
+#foot button {
+  position: relative; display: flex; justify-content: center; align-items: center; gap: 0.35em; min-height: max(48px, 3rem); min-width: 6.5rem; padding: var(--s1) var(--s4) 0;
+  font-size: var(--t3); letter-spacing: 0.1em; pointer-events: auto; transition: color 0.25s;
+}
 /* Between them, somebody asleep. */
-#foot #mute::before { content: ""; position: absolute; left: -5.5px; top: 50%; width: 7px; height: 12px; margin-top: -7px; border-radius: 50%; background: repeating-linear-gradient(155deg, #d9cdb8 0 1.4px, #5d5648 1.4px 3px); box-shadow: 0 0 5px #000; }
-#foot button::after { content: ""; position: absolute; left: 20px; right: 20px; bottom: 8px; height: 1.6px; border-radius: 1px; background: #ffd49a; box-shadow: 0 0 8px #ffbf7380, 0 1px 2px #000; transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.28s var(--settle); }
+#foot #mute::before { content: ""; position: absolute; left: calc(var(--s3) * -0.5 - 0.22rem); top: 50%; width: 0.44rem; height: 0.75rem; margin-top: -0.44rem; border-radius: 50%; background: repeating-linear-gradient(155deg, #d9cdb8 0 0.0875rem, #5d5648 0.0875rem 0.1875rem); box-shadow: 0 0 5px #000; }
+#foot button::after { content: ""; position: absolute; left: var(--s5); right: var(--s5); bottom: var(--s3); height: 0.1rem; border-radius: 1px; background: #ffd49a; box-shadow: 0 0 8px #ffbf7380, 0 1px 2px #000; transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.28s var(--settle); }
 #foot button:is(:hover, :focus-visible) { color: var(--gold); transition-duration: 0.06s; }
 #foot button:is(:hover, :focus-visible)::after { transform: none; }
 #foot button:active { transform: translateY(1.5px); }
-#where {
-  position: fixed; left: 0; right: 0; bottom: calc(max(8px, var(--bottom)) + 48px);
-  text-align: center; pointer-events: none; letter-spacing: 0.08em; text-shadow: 0 0 3px #000, 0 0 12px #000, 0 1px 2px #000;
-  opacity: 0; transition: opacity 0.25s;
+#where { position: relative; flex-basis: 100%; padding: 0 var(--edge); text-align: center; text-wrap: balance; line-height: 1.3; letter-spacing: 0.08em; }
+#where .floor { color: var(--pale); }
+#where .aside { display: inline-block; font-size: var(--t2); color: var(--dim); }
+
+/* A phone on its side has no height for it under what to do, but there is a dark room to either hand. */
+@media (max-height: 479px) {
+  #foot { left: calc(var(--left) + var(--edge)); right: calc(var(--right) + var(--edge)); justify-content: flex-end; flex-wrap: nowrap; }
+  #foot::before { content: none; }
+  #foot button { min-width: 0; }
+  #where { flex: 0 1 auto; margin-right: auto; padding: 0; text-align: left; }
+  #where::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s7) * -1) calc(var(--s8) * -1); background: var(--dusk); }
+  #where span { display: block; }
+  #where .comma { display: none; }
 }
-#where.on { opacity: 1; transition: opacity 0.6s 0.9s; }
-#where::before { content: ""; position: absolute; z-index: -1; inset: -18px calc(50% - 210px); background: radial-gradient(closest-side, #04060899, transparent); }
 
 
 
@@ -33932,28 +34346,33 @@ body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #han
 #voices p { position: absolute; top: 0; left: 0; }
 .hers { font-family: var(--hers); font-style: italic; font-weight: 400; letter-spacing: 0; }
 #voices .hers {
-  width: max-content; max-width: min(17em, calc(100vw - 32px));
-  font-size: clamp(24px, 3.7vh, 36px); line-height: 1.14; text-align: center;
-  color: #f7eedf; text-shadow: 0 0 3px #000c, 0 0 12px #000, 0 1px 2px #000; transition: opacity 0.4s 0.25s;
+  width: max-content; max-width: min(17em, calc(100% - var(--left) - var(--right) - 2 * var(--edge)));
+  font-size: var(--t5); line-height: 1.14; text-align: center;
+  color: var(--pale); text-shadow: var(--shade); transition: opacity 0.4s 0.25s;
 }
 /* The thread goes behind what she says, not through it. */
-#voices .hers::before { content: ""; position: absolute; z-index: -1; inset: -36px -64px; background: radial-gradient(closest-side, #040608b0, #04060899 52%, #0406084d 78%, transparent); transition: opacity 0.4s; animation: arrive 0.5s backwards; --from: 0; }
+#voices .hers::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -1) calc(var(--s9) * -1.5); background: var(--dusk); transition: opacity 0.4s; animation: arrive 0.5s backwards; --from: 0; }
 #voices .left { text-align: right; }
 #voices .right { text-align: left; }
 .phrase { display: block; text-wrap: balance; }
 .phrase + .phrase { margin-top: 0.06em; }
-#voices.end .hers { font-size: clamp(30px, 5vh, 50px); }
+#voices.end .hers { font-size: var(--t6); }
+@media (max-height: 479px) {
+  #voices .hers:is(.left, .right) { font-size: var(--t4); }
+}
 /* A word at a time, like breath on a window; and gone the same way, in the order they came. */
 .said { opacity: 0; filter: blur(5px); transition: opacity 0.3s ease-out, filter 0.36s ease-out; }
 .said.on { opacity: 1; filter: none; }
 #voices .gone::before { opacity: 0; }
 #voices .gone { opacity: 0; }
 #voices .gone .said { opacity: 0; filter: blur(6px); transition-delay: calc(var(--n) * 28ms); }
+/* The freed. The same old hand, because it is somebody speaking; but small, and only once. */
 #voices .freed {
-  width: max-content; max-width: calc(100vw - 28px); text-align: center;
-  font: italic 400 clamp(17px, 2.3vh, 22px)/1.2 var(--hers); letter-spacing: 0.01em;
-  color: var(--pale); text-shadow: 0 0 3px #000c, 0 0 12px #000, 0 1px 2px #000; opacity: 0;
+  width: max-content; max-width: calc(100% - var(--left) - var(--right) - 2 * var(--edge)); text-align: center; text-wrap: balance;
+  font: italic 400 var(--t4)/1.2 var(--hers); letter-spacing: 0.01em;
+  color: var(--pale); text-shadow: var(--shade); opacity: 0;
 }
+#voices .freed::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s7) * -1) calc(var(--s8) * -1); background: var(--dusk); }
 
 
 
@@ -33964,6 +34383,9 @@ import { retain } from "../../shared/lists.ts";
 import { confine } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import { node, standAt } from "../dom.ts";
+import { edge } from "../edge.ts";
+import { rem } from "../window.ts";
+import { KIN } from "./subtitles.ts";
 
 interface Murmur {
   el: HTMLElement;
@@ -33994,8 +34416,9 @@ export class Murmurs {
     const el = node("p", "freed", text);
     this.box.append(el);
     let { y } = at;
+    const row = rem(2);
     for (const m of [...this.items].sort((a, b) => heightOf(a) - heightOf(b))) {
-      if (Math.abs(heightOf(m) - y) * innerHeight < 30) y = heightOf(m) + 30 / innerHeight;
+      if (Math.abs(heightOf(m) - y) * innerHeight < row) y = heightOf(m) + row / innerHeight;
     }
     this.items.push({ el, t: 0, x: at.x, y, w: el.offsetWidth, phase: at.x * 9 });
   }
@@ -34005,15 +34428,16 @@ export class Murmurs {
     this.items.length = 0;
   }
 
-  /** `top` is how much of the window's top is taken, in pixels. */
+  /** `top` is how much of the window's top is taken by the strands, in pixels. */
   update(dt: number, top: number): void {
     const W = innerWidth;
     const H = innerHeight;
+    const { left, right } = edge();
     for (const m of this.items) {
       m.t += dt;
-      const x = confine(m.x * W + Math.sin(m.t * 1.3 + m.phase) * 7, m.w / 2 + 14, W - m.w / 2 - 14);
-      const y = m.y * H - 26 - m.t * H * RISE;
-      standAt(m.el, x, Math.max(top + 12, y));
+      const x = confine(m.x * W + Math.sin(m.t * 1.3 + m.phase) * 7, left + m.w / 2, W - right - m.w / 2);
+      const y = m.y * H - rem(1.5) - m.t * H * RISE;
+      standAt(m.el, x, Math.max(top + rem(KIN + 0.75), y));
       m.el.style.opacity = String(Math.min(1, m.t * 4) * Math.min(1, Math.max(0, (LIFE - m.t) / 1.1)));
       if (m.t > LIFE) m.el.remove();
     }
@@ -34034,6 +34458,8 @@ import type { Point } from "../../shared/point.ts";
 import type { Utterance, Word } from "../../story/speech.ts";
 import { utter } from "../../story/speech.ts";
 import { node, standAt } from "../dom.ts";
+import { edge } from "../edge.ts";
+import { rem, wide } from "../window.ts";
 
 interface Waiting {
   text: string;
@@ -34051,6 +34477,8 @@ interface Spoken {
   w: number;
   h: number;
   side: number;
+  /** In a narrow window: whether it is over her. Once it is under her it stays there, or it would have to pass through her. */
+  over: boolean;
 }
 
 /** Where she and everything else is this frame. Heights and places are fractions of the window, unless they say pixels. */
@@ -34061,17 +34489,19 @@ export interface Staging {
   below: number;
   /** For the last conversation: under where she hangs, whatever the window. */
   ending: number | null;
-  /** How much of the window's top is taken, where the gold word is, and where the brickwork ends, in pixels. */
+  /** How much of the window's top is taken by the strands, where the gold word is, and where the brickwork ends, in pixels. */
   top: number;
   word: number | null;
   wall: number;
+  /** Where you are. */
+  you: Point;
 }
 
-/** Clear space round a line, and the least room beside the shaft that is worth standing in. In pixels. */
-const GAP = 16;
-const ROOM = 190;
-/** Wide enough for a line to stand beside her, in the rooms. */
-const roomy = (wall: number): boolean => innerWidth > innerHeight * 1.3 && wall - GAP * 2 > ROOM;
+/** Clear space round a line, in rems: between it and her, or the brickwork; and between it and you, or what your hands need to know. */
+const GAP = 1;
+const APART = 2.25;
+/** Whoever is with you hangs under the strands for a moment, this deep, in rems. */
+export const KIN = 3;
 
 export class Subtitles {
   /** Sounds a line as it starts, and stops it if it is cut off. */
@@ -34151,18 +34581,33 @@ export class Subtitles {
   private follow(n: Spoken, dt: number, stage: Staging): void {
     const W = innerWidth;
     const H = innerHeight;
-    const { her, top, word, wall, ending } = stage;
-    let x = confine(her.x * W, n.w / 2 + GAP, W - n.w / 2 - GAP);
+    const { her, top, word, wall, ending, you } = stage;
+    const { left, right, bottom } = edge();
+    const gap = rem(GAP);
+    let x = her.x * W;
     let y: number;
-    if (ending !== null) y = ending * H;
-    else if (n.side) {
-      x = n.side < 0 ? wall - GAP - n.w / 2 : W - wall + GAP + n.w / 2;
+    if (ending !== null) {
+      // Under her as she hangs there; at her side if the window is not tall enough for both.
+      y = wide() ? her.y * H : ending * H;
+      if (wide()) x += (stage.below - her.y) * H + n.w / 2;
+    } else if (n.side) {
+      x = n.side < 0 ? wall - gap - n.w / 2 : W - wall + gap + n.w / 2;
       y = her.y * H;
-    } else y = stage.above * H - n.h - 6 > top ? stage.above * H - n.h / 2 - 6 : stage.below * H + n.h / 2 + 6;
-    y = confine(y, top + n.h / 2, H - n.h / 2 - 24);
-    // Whatever she is saying, what your hands need to know comes first.
-    const room = n.h / 2 + 30;
-    if (word !== null && !n.side && Math.abs(y - word) < room) y = word - room < top + n.h / 2 ? word + room : word - room;
+    } else {
+      const over = stage.above * H - gap - n.h / 2;
+      const under = stage.below * H + gap + n.h / 2;
+      // It may have begun as she was on her way somewhere, and she may not leave it room.
+      n.over &&= over - n.h / 2 > top - gap;
+      y = n.over ? over : Math.max(top + rem(KIN) + n.h / 2, under);
+      // Whatever she is saying, what your hands need to know comes first, and nobody writes on you either. She goes on past it, not back up over herself.
+      const room = n.h / 2 + rem(APART);
+      const taken = word === null ? [] : [word];
+      if (Math.abs(you.x * W - x) < n.w / 2 + gap) taken.push(you.y * H);
+      const [first, last] = [Math.min(...taken), Math.max(...taken)];
+      if (y > first - room && y < last + room) y = last + room < H - bottom - n.h / 2 ? last + room : first - room;
+    }
+    x = confine(x, left + n.w / 2, W - right - n.w / 2);
+    y = confine(y, top + n.h / 2, H - bottom - n.h / 2);
     this.place ??= { x, y };
     // She moves faster than anyone can read, so it only drifts after her, unless she is about to walk through it.
     const k = damp(1.8 + Math.min(5, Math.abs(y - this.place.y) / 40), dt);
@@ -34171,13 +34616,13 @@ export class Subtitles {
     standAt(n.el, this.place.x, this.place.y);
   }
 
-  private start(text: string, { her, wall, ending }: Staging): void {
+  private start(text: string, { her, above, top, wall, ending }: Staging): void {
     const el = node("p", "hers");
     // On the side that has the room when she begins. When she is in the middle, that is the left: the signs hang on the right.
-    const side = ending === null && roomy(wall) ? (her.x < 0.48 ? 1 : -1) : 0;
+    const side = ending === null && wide() ? (her.x < 0.48 ? 1 : -1) : 0;
     if (side) {
       el.classList.add(side < 0 ? "left" : "right");
-      el.style.maxWidth = `${Math.round(wall - GAP * 2)}px`;
+      el.style.maxWidth = `${Math.round(wall - rem(GAP) - (side < 0 ? edge().left : edge().right))}px`;
     }
     this.box.append(el);
     // The whole line is there for a screen reader; only its look arrives by the word. Each sentence has a line of its own.
@@ -34192,7 +34637,8 @@ export class Subtitles {
       if (/[.?!]$/.test(w.text)) phrase = null;
       return s;
     });
-    this.now = { el, words, u, t: 0, stay: 0.9 + text.length * 0.022, w: el.offsetWidth, h: el.offsetHeight, side };
+    const [w, h] = [el.offsetWidth, el.offsetHeight];
+    this.now = { el, words, u, t: 0, stay: 0.9 + text.length * 0.022, w, h, side, over: above * innerHeight - rem(GAP) - h > top };
     this.place = null;
     this.onSpeak(u);
   }
@@ -34236,13 +34682,21 @@ export const wide = (): boolean => broad.matches;
 export const low = (): boolean => short.matches;
 
 let unit = 0;
+const taken = new Map<string, number>();
 addEventListener("resize", () => {
   unit = 0;
+  taken.clear();
 });
 /** `n` steps of sixteen pixels, or of whatever the page is counted in, in pixels. */
 export function rem(n: number): number {
   unit ||= parseFloat(getComputedStyle(document.documentElement).fontSize);
   return n * unit;
+}
+/** How much of that side of the window is the notch's or the bar's, in pixels. */
+export function glass(side: "top" | "bottom"): number {
+  let px = taken.get(side);
+  if (px === undefined) taken.set(side, (px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--${side}`)) || 0));
+  return px;
 }
 
 

@@ -7,7 +7,7 @@
 }
 #menu.on { opacity: 1; visibility: visible; transition: opacity 0.16s ease-out, visibility 0s; }
 /* Nothing else speaks while the menu does. */
-body:has(#menu.on) :is(#say, #foot, #where, #sign, #strands, #kin, #voices, #handle) { visibility: hidden; transition: none; }
+body:has(#menu.on) :is(#say, #foot, #sign, #strands, #kin, #voices, #handle) { visibility: hidden; transition: none; }
 
 /* Let down on her thread, a hair too far; and hauled up again. */
 #menu .plate {

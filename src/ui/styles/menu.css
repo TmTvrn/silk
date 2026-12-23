@@ -51,7 +51,7 @@
   position: relative; min-height: var(--thumb); font-size: var(--t4); line-height: 1.25; color: var(--bone);
   text-shadow: 0 -1px 0 #000c, 0 1px 0 #ffffff12; transition: color 0.3s;
 }
-#menu button { display: flex; flex-wrap: wrap; align-items: center; align-content: center; padding: var(--s2) var(--s5) var(--s1) var(--s8); }
+#menu button { display: flex; flex-wrap: wrap; align-items: center; align-content: center; column-gap: var(--s4); padding: var(--s2) var(--s5) var(--s1) var(--s8); }
 #menu .name { position: relative; transition: transform 0.16s var(--out); }
 #menu :is(button, a):focus { color: var(--gold); text-shadow: 0 -1px 0 #000c, 0 0 16px #ffbf7352; transition-duration: 0.06s; }
 #menu :is(button, a):active .name { transform: translateY(1.5px) scale(0.985); transition-duration: 0.03s; }
