@@ -13,6 +13,8 @@ export class Clutch implements Tenant {
   private readonly id: number;
   private readonly at: Place;
   private readonly eggs: readonly Point[];
+  /** Where each of the small ones sits: which way from the middle, how near in, and how far it bolts. */
+  private readonly tinies: readonly (readonly [c: number, n: number, near: number, bolt: number])[];
   /** How far they have scattered, 0 to 1; how much longer they mean to; and how much running that has been. */
   private fled = 0;
   private wary = 0;
@@ -26,6 +28,10 @@ export class Clutch implements Tenant {
     const n = Math.round(9 + at.r * 9);
     const shown = whole ? Array.from({ length: n }, (_, i) => n - i) : [n, n - 1, n - 3, n - 4, n - 6];
     this.eggs = shown.map((i) => ({ x: at.x + Math.cos(i * 2.4) * Math.sqrt(i / n) * at.r, y: at.y - Math.sin(i * 2.4) * Math.sqrt(i / n) * at.r * 0.82 }));
+    this.tinies = Array.from({ length: TINIES }, (_, i) => {
+      const a = vary(id, i + 200) * 6.283;
+      return [Math.cos(a), Math.sin(a), at.r * (0.4 + vary(id, i + 210)), 0.7 + vary(id, i + 220) * 1.3];
+    });
   }
 
   update(w: Watch): void {
@@ -47,14 +53,10 @@ export class Clutch implements Tenant {
       s.ball(ex, y, r, w.silk, 0.6, 0.35);
       s.shade(ex + Math.sin(w.time * 0.7 + own * 9) * r * 0.24, y - r * 0.1 + stir * 0.04, r * 0.7, 0.5 + 0.2 * stir, w.ink);
     });
-    for (let i = 0; i < TINIES; i++) this.drawTiny(s, w, i);
+    this.tinies.forEach(([c, n, near, bolt], i) => this.drawTiny(s, w, i, c, n, near + this.fled * bolt));
   }
 
-  private drawTiny(s: ShapeBatch, w: Watch, i: number): void {
-    const { r } = this.at;
-    const a = vary(this.id, i + 200) * 6.283;
-    const far = r * (0.4 + vary(this.id, i + 210)) + this.fled * (0.7 + vary(this.id, i + 220) * 1.3);
-    const [c, n] = [Math.cos(a), Math.sin(a)];
+  private drawTiny(s: ShapeBatch, w: Watch, i: number, c: number, n: number, far: number): void {
     const wander = Math.sin(this.run * 0.6 + i) * 0.12;
     const x = this.at.x + c * far - n * wander;
     const y = this.at.y + n * far + c * wander;
