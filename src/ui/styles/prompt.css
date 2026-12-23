@@ -1,0 +1,12 @@
+/* ── The thread's voice ─────────────────────────────────────────────── */
+#say {
+  position: fixed; top: 0; left: 0;
+  white-space: pre; pointer-events: none;
+  font-size: clamp(17px, 2.5vh, 24px); letter-spacing: 0.12em;
+  text-shadow: 0 0 14px #000, 0 0 4px #000, 0 1px 2px #000;
+  opacity: 0; transition: opacity 0.22s, color 0.12s;
+}
+#say.on { opacity: 0.92; }
+#say.hot { color: var(--gold); opacity: 0; }
+#say.hot.on { opacity: 1; font-weight: 400; }
+
