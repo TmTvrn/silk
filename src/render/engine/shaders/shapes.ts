@@ -1,4 +1,4 @@
-/** Every living or moving thing: one signed-distance shape to a quad, eleven kinds of it, shaded as if round. */
+/** Every living or moving thing: one signed-distance shape to a quad, a dozen or so kinds of it, shaded as if round. */
 export const SHAPE_VERTEX = `
 layout(location=0) in vec2 corner;
 layout(location=1) in vec4 seg;
@@ -15,7 +15,7 @@ void main(){
   float pad = max(dim.x, dim.y) * (dim.w > 0.5 && dim.w < 1.5 ? 2.6 : 1.0) + 0.12;
   if (dim.w > 2.5 && dim.w < 3.5) pad = dim.x + dim.y * 3.0 + 0.1;
   vec2 c = mix(a, b, corner.x * 0.5 + 0.5) + u * corner.x * pad + vec2(-u.y, u.x) * corner.y * pad;
-  if (dim.w > 6.5) // a wing: root, one axis to seg.zw, the other in dim.xy
+  if (dim.w > 6.5 && dim.w < 7.5) // a wing: root, one axis to seg.zw, the other in dim.xy
     c = a + d * (corner.x * 0.65 + 0.5) + dim.xy * corner.y * 1.15;
   if (dim.w > 13.5 && dim.w < 14.5) // a cut-out: its middle, and half of it each way
     c = a + d * corner.x * 1.1 + dim.xy * corner.y * 1.1;

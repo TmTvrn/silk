@@ -1,4 +1,3 @@
-import { clamp01, distance } from "../shared/math.ts";
 import type { SimEvent } from "../sim/events.ts";
 import { dispatch } from "../sim/events.ts";
 import type { Sim } from "../sim/sim.ts";
@@ -22,11 +21,10 @@ import { LarvaRig } from "./larva/larvaRig.ts";
 import { Lighting } from "./lighting.ts";
 import { Thread } from "./line/thread.ts";
 import { drawBarriers } from "./props/barriers.ts";
-import { drawCocoon } from "./props/cocoon.ts";
 import { drawLift } from "./props/lift.ts";
 import { Residents } from "./props/residents.ts";
+import { drawBolts } from "./props/slime/spitting.ts";
 import { Tenants } from "./tenants/tenants.ts";
-import { drawAim, drawBolts, drawSlimePatch } from "./props/slime.ts";
 import { WeaverRig } from "./weaver/weaverRig.ts";
 
 /**
@@ -101,7 +99,7 @@ export class Scene implements Cast {
     this.trail.update(sim.larva, simDt);
     this.impact.update(dt);
     this.fallingThorns.update(simDt);
-    this.freedMoths.update(sim.scrollV, simDt);
+    this.freedMoths.update(sim.larva, sim.scrollV, simDt);
     this.residents.update(sim, camera.reduced, simDt);
     grindLift(sim.lift, particles, camera.y - 17, lighting.mood.warm, dt);
     dustFootfalls(weaver.footfalls, particles, camera);
@@ -136,12 +134,11 @@ export class Scene implements Cast {
   private drawShapes(s: ShapeBatch, sim: Sim, moon: Rgb): void {
     const { camera, finale, lag, larva, residents, time, weaver } = this;
     residents.look(camera);
-    const l = sim.larva;
     const herself = !finale.hidesWeaver(sim);
     this.hotel.drawNeedles(s, sim, time);
     finale.drawRoof(s, sim, this.lighting.mood.moon);
     s.offsetY = lag;
-    for (const p of sim.patches) drawSlimePatch(s, p);
+    residents.drawSlime(s, sim);
     s.offsetY = 0;
     if (herself) weaver.drawBehind(s, sim);
 
@@ -149,12 +146,12 @@ export class Scene implements Cast {
     s.offsetY = lag;
     if (sim.lift) drawLift(s, sim.lift, sim.floor, time, camera.y - camera.halfHeight);
     drawBarriers(s, sim.barriers, sim.floor, time);
-    for (const c of sim.cocoons) drawCocoon(s, c, time, clamp01(1 - distance(c.x - l.x, c.y - l.y) / 9));
+    residents.drawCocoons(s, sim);
     residents.drawBrood(s, sim);
     residents.drawThorns(s, sim);
     s.offsetY = 0;
 
-    drawAim(s, sim);
+    residents.drawAim(s, sim);
     if (herself) weaver.drawFront(s, sim);
     residents.drawLanterns(s, sim, lag);
     this.fallingThorns.draw(s);

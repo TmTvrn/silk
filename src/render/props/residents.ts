@@ -4,8 +4,11 @@ import type { Sim } from "../../sim/sim.ts";
 import type { Camera } from "../camera.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BroodLife } from "./brood/brood.ts";
+import { CocoonLife } from "./cocoons/cocoons.ts";
 import { LanternLife } from "./lanterns/lanterns.ts";
 import { Senses } from "./senses.ts";
+import { SlimeLife } from "./slime/slime.ts";
+import { Aim } from "./slime/spitting.ts";
 import { ThornLife } from "./thorns/thorns.ts";
 import { View } from "./view.ts";
 
@@ -44,19 +47,25 @@ export class Residents {
   private readonly now = new Senses();
   private readonly view = new View();
   private readonly brood = new BroodLife(this.now);
+  private readonly cocoons = new CocoonLife(this.now);
   private readonly lanterns = new LanternLife(this.now);
+  private readonly aim = new Aim();
+  private readonly slime = new SlimeLife(this.now);
   private readonly thorns = new ThornLife(this.now);
 
   clear(): void {
     this.now.clear();
     this.brood.clear();
+    this.cocoons.clear();
     this.lanterns.clear();
+    this.slime.clear();
     this.thorns.clear();
   }
 
   on(event: SimEvent): void {
     dispatch(SHOCKS, event, this.now);
     if (event.type === "burst") this.lanterns.burst(event.fed);
+    else if (event.type === "tore") this.slime.tear(event.x, event.y);
   }
 
   /** `dt` is time in the fight. */
@@ -65,11 +74,23 @@ export class Residents {
     this.brood.update(sim.brood, sim.scrollV);
     this.thorns.update(sim.thorns, sim.scrollV);
     this.lanterns.update(sim);
+    this.cocoons.update(sim.cocoons, sim.scrollV);
+    this.slime.update(sim.patches, sim.scrollV);
+    this.aim.update(sim, dt);
   }
 
   /** Call before drawing any of them. */
   look(camera: Camera): void {
     this.view.frame(camera);
+  }
+  drawSlime(s: ShapeBatch, sim: Sim): void {
+    this.slime.draw(s, sim.patches, this.view);
+  }
+  drawAim(s: ShapeBatch, sim: Sim): void {
+    this.aim.draw(s, sim);
+  }
+  drawCocoons(s: ShapeBatch, sim: Sim): void {
+    this.cocoons.draw(s, sim.cocoons, this.view);
   }
   drawBrood(s: ShapeBatch, sim: Sim): void {
     this.brood.draw(s, sim.brood, this.view);
