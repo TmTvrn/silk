@@ -4,6 +4,12 @@ export type LarvaState =
   | "air"
   | "cling"
   | "fling"
+  /** The same, on a climb: she is out of reach, so letting go carries you up the shaft. */
+  | "soar"
+  /** Teeth in her, for as long as you hold on. */
+  | "bite"
+  /** Crossing the shaft on a thread of your own. */
+  | "zip"
   | "tumble"
   /** Being hauled to her mouth by a yank. */
   | "hauled"
@@ -27,15 +33,36 @@ export type WeaverMode =
   /** Winding in a larva she has gummed. */
   | "reel"
   | "stagger"
+  /** You have your teeth in her. */
+  | "bitten"
+  /** Hauling you both up to the next landing. */
   | "shift"
+  /** Waiting above a landing, looking down at you. */
+  | "perch"
+  /** Out of sight above, climbing. */
+  | "away"
+  /** Coming back down to deal with you. */
+  | "enter"
   /** Finale. */
   | "slip"
   | "hang"
-  | "fall";
+  | "fall"
+  /** You never let go. */
+  | "kept";
 
 export type Attack = "spit" | "drop" | "yank";
-export type Hurt = "drop" | "yank" | "reel" | "claws" | "brood" | "thorn";
+export type Hurt = "drop" | "yank" | "reel" | "claws" | "brood" | "thorn" | "spar";
 export type Scene = "sleep" | "fight" | "finale" | "won" | "lost";
+
+/** rest: a landing between floors. climb: the way up to her. duel: her. */
+export type Phase = "rest" | "climb" | "duel";
+export type Ease = "gentle" | "true" | "bare";
+export interface Start {
+  floor?: number;
+  ease?: Ease;
+  /** Ids of those already freed, whose cocoons are left open. */
+  freed?: readonly number[];
+}
 
 export interface Larva {
   x: number;
@@ -45,6 +72,12 @@ export interface Larva {
   state: LarvaState;
   side: Dir;
   hp: number;
+  /** Strands when whole. */
+  max: number;
+  /** Skins shed: 0 to 3. 1 can bite, 2 can throw a thread, 3 can hold past full. */
+  instar: number;
+  /** Seconds left of shedding a skin. */
+  moult: number;
   tension: number;
   /** Seconds spent past full stretch. */
   over: number;
@@ -77,7 +110,8 @@ export interface Weaver {
   t: number;
   dur: number;
   legs: number[];
-  act: number;
+  /** Where she is in her climbing rhythm; she hauls twice in each whole turn. */
+  stride: number;
   /** Where the current attack is pointed. */
   aimX: number;
   aimY: number;
@@ -131,10 +165,42 @@ export interface Lantern {
   sway: number;
   /** Time before it can be held again. */
   shy: number;
+  /** Still fixed to the shaft above, waiting to be met. */
+  roost: boolean;
+}
+
+/** A broken beam wrapped in spikes. */
+export interface Spar {
+  id: number;
+  x0: number;
+  x1: number;
+  y: number;
+}
+
+/** Someone she has wrapped up. `id` is the same in every climb. */
+export interface Cocoon {
+  id: number;
+  x: number;
+  y: number;
+  /** Freed on an earlier climb. */
+  open: boolean;
 }
 
 export type SimEvent =
   | { k: "wake" }
+  /** Arrived at a landing. */
+  | { k: "floor"; floor: number }
+  | { k: "climb"; floor: number }
+  /** She has turned round. */
+  | { k: "duel"; floor: number }
+  | { k: "moult"; instar: number }
+  | { k: "freed"; id: number; x: number; y: number }
+  /** One heave of her climb: which set of legs took the weight. */
+  | { k: "haul"; set: 0 | 1 }
+  | { k: "soar"; x: number; y: number; power: number; side: Dir }
+  | { k: "sink"; x: number; y: number }
+  | { k: "chew"; x: number; y: number; n: number }
+  | { k: "zip"; x: number; y: number; side: Dir }
   | { k: "cling"; x: number; y: number; side: Dir }
   | { k: "latch"; x: number; y: number; side: Dir }
   | { k: "taut" }
@@ -163,11 +229,11 @@ export type SimEvent =
   | { k: "shed"; x: number; y: number; side: Dir }
   | { k: "burst"; x: number; y: number; fed: boolean }
   | { k: "mend"; hp: number }
-  | { k: "act"; act: number }
   | { k: "slipping" }
   | { k: "hanging" }
   | { k: "letgo" }
-  | { k: "won" }
+  | { k: "kept" }
+  | { k: "won"; kept: boolean }
   | { k: "dead"; by: Hurt };
 
 export interface Stats {
@@ -180,5 +246,7 @@ export interface Stats {
   slips: number;
   gums: number;
   bursts: number;
+  chews: number;
+  zips: number;
   hurtBy: Partial<Record<Hurt, number>>;
 }

@@ -3,7 +3,7 @@
  * late and misreads a tell with probability `slip`, so it can stand in for
  * anyone from a first-timer to an expert.
  */
-import { ARENA, DROP, DT, LANTERN, LINE, SLIME, THORN } from "./tuning.ts";
+import { ARENA, DROP, DT, LANTERN, LARVA, LINE, SLIME, SOAR, SPAR, THORN } from "./tuning.ts";
 import { Rng } from "./rng.ts";
 import type { Sim } from "./sim.ts";
 import type { Dir, LarvaState, WeaverMode } from "./types.ts";
@@ -17,14 +17,18 @@ export interface Skill {
   greed: number;
   /** Seconds between wriggles. */
   tap: number;
+  /** How far into a bite it dares to go, as a fraction of the time before her claws. */
+  bite: number;
+  /** How well it judges whether the line is clear, in units of width it keeps from a beam. */
+  berth: number;
 }
 
 export const SKILLS = {
-  masher: { delay: 0.38, slip: 0.75, patience: 0, greed: 0.5, tap: 0.24 },
-  novice: { delay: 0.33, slip: 0.38, patience: 0, greed: 0.62, tap: 0.2 },
-  learning: { delay: 0.28, slip: 0.2, patience: 0.25, greed: 0.84, tap: 0.16 },
-  good: { delay: 0.22, slip: 0.08, patience: 0.6, greed: 0.88, tap: 0.13 },
-  expert: { delay: 0.17, slip: 0.02, patience: 0.9, greed: 0.88, tap: 0.11 }
+  masher: { delay: 0.38, slip: 0.75, patience: 0, greed: 0.5, tap: 0.24, bite: 1.1, berth: -1.2 },
+  novice: { delay: 0.33, slip: 0.38, patience: 0, greed: 0.62, tap: 0.2, bite: 0.5, berth: 0 },
+  learning: { delay: 0.28, slip: 0.2, patience: 0.25, greed: 0.84, tap: 0.16, bite: 0.62, berth: 0.5 },
+  good: { delay: 0.22, slip: 0.08, patience: 0.6, greed: 0.88, tap: 0.13, bite: 0.72, berth: 0.8 },
+  expert: { delay: 0.17, slip: 0.02, patience: 0.9, greed: 0.88, tap: 0.11, bite: 0.8, berth: 1 }
 } as const satisfies Record<string, Skill>;
 
 interface Seen {
@@ -52,6 +56,7 @@ export class Bot {
   private lastGum = 99;
   private startled = 0;
   private noticed = new Map<number, boolean>();
+  private rested = 0;
   private readonly skill: Skill;
   constructor(skill: Skill, seed: number) {
     this.skill = skill;
@@ -70,6 +75,7 @@ export class Bot {
     const lag = Math.round(this.skill.delay / DT);
     if (this.log.length > lag + 1) this.log.shift();
     const s = this.log[0] as Seen;
+    if (sim.scene === "fight" && sim.phase === "rest") return this.wait(sim);
 
     // The finale only asks for one thing.
     if (sim.scene === "finale") return w.mode === "hang" && w.t > 1.9 && w.t < 2.4 ? 1 : 0;
@@ -101,6 +107,10 @@ export class Bot {
       return near;
     };
     if (l.gum === 0) this.lastGum = 99;
+    // Teeth in her: hold on as long as nerve allows.
+    if (l.state === "bite") return w.t < w.dur - 0.05 && w.t / w.dur < this.skill.bite + (this.misread ? 0.3 : 0) ? this.want : 0;
+    if (l.state === "fling" && l.instar > 0 && this.skill.delay < 0.35) return this.want;
+    if (sim.scene === "fight" && sim.phase === "climb") return this.climb(sim, above);
     this.held = clinging && l.tension >= (sim.scene === "sleep" ? 0.9 : this.skill.greed) ? this.held + DT : 0;
     const mode = this.misread ? "prowl" : s.mode;
 
@@ -145,6 +155,63 @@ export class Bot {
       if (b.spike !== -to) this.want = to;
       else if (Math.abs(b.x - l.x) < 3.5) this.want = -to as Dir;
     }
+    return this.want;
+  }
+  /** On a landing: look about, then take hold of a wall. */
+  private wait(sim: Sim): Dir {
+    const l = sim.larva;
+    this.rested += DT;
+    if (sim.weaver.mode !== "perch" || l.moult > 0) this.rested = 0;
+    return this.rested > 0.6 ? 1 : 0;
+  }
+
+  /** On a climb she is out of sight, and the trouble is what is fixed to the shaft. */
+  private climb(sim: Sim, above: (side: Dir) => number): Dir {
+    const l = sim.larva;
+    const berth = this.skill.berth + LARVA.R;
+    const beams = sim.spars.filter((n) => {
+      if (!this.noticed.has(n.id)) this.noticed.set(n.id, this.rng.next() >= this.skill.slip * 0.35);
+      return this.noticed.get(n.id) && n.y > l.y - SPAR.H - 0.6;
+    });
+    const over = (x: number, room: number): number =>
+      beams.reduce((m, n) => (x > n.x0 - room && x < n.x1 + room ? Math.min(m, n.y - l.y) : m), 99);
+    const edge = ARENA.W - LARVA.R;
+    const next = beams.reduce((m, n) => Math.min(m, n.y), 99);
+    const gap = next < 99 ? sim.gap(next, l.x) : 0;
+
+    if (l.state === "soar") {
+      // Steer for the gap you are coming up to.
+      if (next - l.y > 26) return 0;
+      return Math.abs(gap - l.x) < 0.8 || over(l.x, berth) > 40 ? 0 : gap > l.x ? 1 : -1;
+    }
+    if (l.state === "cling") {
+      const side = l.side;
+      const soon = Math.min(over(side * edge, 0), l.on ? 99 : above(side) + 1.5);
+      if (l.tension >= Math.max(LINE.TAUT, this.skill.greed) || (soon < 6 && l.tension > LINE.TAUT)) {
+        // Is the line clear for as far as it will carry?
+        const m = sim.mouth;
+        const v = SOAR.SPEED + SOAR.SPEED_PER_TENSION * l.tension;
+        const far = Math.min(v * 0.62 - 9, 34);
+        const clear = beams.every((n) => {
+          const dy = n.y - l.y;
+          if (dy > far + 6) return true;
+          const x = l.x + ((m.x - l.x) * dy) / Math.max(1, m.y - l.y);
+          // Steering is worth a few units over the length of a rise.
+          const help = Math.min(4.5, Math.max(0, dy - 6) * 0.28);
+          return x < n.x0 - berth + help || x > n.x1 + berth - help;
+        });
+        if (clear) return 0;
+      }
+      if (soon < 5.5) return (this.want = -side as Dir);
+      return l.over > LINE.HOLD * 0.8 ? 0 : side;
+    }
+    // Dangling: the next beam decides. Get under its gap in time, or onto a wall that is clear of it.
+    const left = over(-edge, 0);
+    const right = over(edge, 0);
+    if (over(l.x, berth) < 8 || (left < 9 && right < 9)) return Math.abs(gap - l.x) < 0.9 ? 0 : gap > l.x ? 1 : -1;
+    const good = (d: Dir): number => Math.min(d < 0 ? left : right, above(d) + 2);
+    if (l.t < 0.05) this.want = good(1) > good(-1) + 2 ? 1 : good(-1) > good(1) + 2 ? -1 : l.x > 0 ? 1 : -1;
+    if (good(this.want) < 7 && good(-this.want as Dir) > good(this.want)) this.want = -this.want as Dir;
     return this.want;
   }
 }

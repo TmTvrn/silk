@@ -285,7 +285,7 @@ export class Scene {
         fx.spray("mote", 9, l.x, l.y - 0.6, 0, 1, 3.1, 0.5, 3, 0.9, 0.34, GOLD, 2);
         this.light(l.x, l.y, 4, 0.9, GOLD);
         break;
-      case "act":
+      case "floor":
         this.shake(0.8);
         break;
       case "slipping":
@@ -317,7 +317,7 @@ export class Scene {
     if (sim.scene === "won" || sim.weaver.mode === "fall") return MOODS.dawn;
     if (sim.scene === "finale") return MOODS.hush;
     if (sim.scene === "sleep") return MOODS.sleep;
-    return [MOODS.climb, MOODS.brood, MOODS.frenzy][sim.weaver.act] ?? MOODS.climb;
+    return [MOODS.climb, MOODS.brood, MOODS.frenzy][Math.floor(sim.floor / 3)] ?? MOODS.climb;
   }
 
   update(sim: Sim, dt: number, simDt: number): void {
@@ -359,7 +359,7 @@ export class Scene {
     this.lineRed = w.mode === "yankWind" ? clamp01((w.t / w.dur) * 1.04) : w.mode === "yank" ? 1 : reeling ? reeling : this.lineRed * Math.exp(-9 * dt);
     this.hum += dt * (30 + 90 * (l.tension + l.extra));
 
-    if (l.state === "fling") this.trail.push({ x: l.x, y: l.y, t: 0, k: l.power });
+    if (l.state === "fling" || l.state === "soar" || l.state === "zip") this.trail.push({ x: l.x, y: l.y, t: 0, k: l.power });
     for (const p of this.trail) p.t += simDt;
     this.trail = this.trail.filter((p) => p.t < 0.34);
     for (const f of this.fallers) {
@@ -501,6 +501,15 @@ export class Scene {
     this.drawSkylight(s, sim);
     for (const p of sim.patches) drawPatch(s, p);
     this.weaver.drawBehind(s, sim);
+    // Placeholders: beams and the wrapped, until they are drawn properly.
+    for (const n of sim.spars) {
+      s.limb(n.x0, n.y, n.x1, n.y, 0.3, 0.3, INK, 1, 0.3);
+      for (let x = n.x0 + 0.4; x < n.x1; x += 0.7) for (const o of [-1, 1]) s.limb(x, n.y, x + 0.1, n.y + o * 0.75, 0.09, 0.01, RED, 1, 0.3, 0.3);
+    }
+    for (const c of sim.cocoons) {
+      s.line(c.x, c.y, c.x, c.y + 3, 0.03, 0.03, BONE, 0.6);
+      s.limb(c.x, c.y + 0.4, c.x, c.y - 0.5, 0.4, 0.3, BONE, 0.6, 0.2, c.open ? 0 : 0.3, c.open ? 0.3 : 1);
+    }
     drawBrood(s, sim.brood);
     drawThorns(s, sim.thorns, l);
     this.drawTells(s, sim);

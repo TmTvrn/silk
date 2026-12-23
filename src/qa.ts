@@ -9,6 +9,8 @@ export interface Rig {
   settle: () => void;
   present: (dt: number, draw: boolean) => void;
   restart: (title: boolean) => void;
+  /** Chooses the floor the next restart begins on. */
+  at: (floor: number) => void;
   /** Gives the bot the controls of the running game, if it is running. */
   fly: (pilot: (s: Sim) => Dir) => void;
 }
@@ -38,6 +40,13 @@ export function attach(rig: Rig): void {
     restart(title: boolean): void {
       rig.restart(title);
       bot = new Bot(SKILLS.expert, 1);
+    },
+    /** Starts again on a floor, at its landing, its climb or its duel. */
+    go(floor: number, phase: "rest" | "climb" | "duel" = "rest"): void {
+      rig.at(floor);
+      rig.restart(false);
+      bot = new Bot(SKILLS.expert, 1);
+      if (phase !== "rest") rig.sim().begin(phase);
     },
     /** Lets time pass on screen (cards, mood, the moth) without drawing it. */
     wait(seconds: number): void {

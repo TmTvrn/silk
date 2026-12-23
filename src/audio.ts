@@ -458,7 +458,8 @@ export class Audio {
       case "mend":
         [12, 16, 19, 24].forEach((s, i) => this.pluck(s, 0.34, c.currentTime + i * 0.07, 6000, "sfx", 0.8));
         break;
-      case "act":
+      case "leg":
+        if (sim.scene !== "fight") break;
         this.clip("shriek", 0.42, 0.75, 0.5, 0, 2.6);
         this.tone("sine", 52, 27, 1.8, 0.8, 0, 0.5);
         break;
@@ -512,7 +513,7 @@ export class Audio {
 
     const part =
       sim.scene === "sleep" ? 0
-      : sim.scene === "fight" && l.state !== "dead" ? (w.mode === "wake" || w.mode === "shift" ? -2 : 1 + Math.min(2, w.act))
+      : sim.scene === "fight" && l.state !== "dead" ? (w.mode === "wake" || w.mode === "shift" ? -2 : 1 + Math.min(2, Math.floor(sim.floor / 3)))
       : -1;
     if (part !== this.part) {
       this.part = part;

@@ -1,34 +1,40 @@
 /**
- * The whole fight, with no rendering, audio or DOM in it.
+ * The whole game, with no rendering, audio or DOM in it.
  *
  * One rule drives everything: she holds your line and climbs, so holding a wall
- * stretches it and letting go sends you at her. Her three attacks each demand a
- * different answer to the same question, "do I let go now?":
+ * stretches it and letting go sends you along it. Eight floors ask what that is
+ * good for. On the climb she is out of sight, and letting go carries you up the
+ * shaft: the line shows the way, and the question is whether it is clear. In the
+ * duel it carries you into her, and each of her attacks asks "do I let go now?":
  *   spit  - yes: beat it to the punch (counter)
  *   drop  - not here: leap away, then punish her at the bottom
  *   yank  - no: hold on, and her own pull staggers her
  *
  * What lives in the shaft asks it again in smaller ways:
+ *   spar    - a broken beam: is the line clear of it?
  *   brood   - hangs on threads; a taut line cuts it
  *   thorn   - takes a wall away from you: leap, or let go
  *   lantern - a hold in mid-air that sinks and fills the line; let go hard and
  *             it bursts and mends a strand
  *   slime   - will not let you let go until you wriggle. It is also armour.
+ *
+ * And you grow: each skin you shed finds one more use for holding on.
+ *   bite    - hold as you hit her, and let go before her claws
+ *   thread  - tap twice in the air to cross to that wall at once
+ *   strain  - hold a full line and it goes on filling, until it does not
  */
+import { COLS, FLOORS, PER_FLOOR, ROW, STRANDS, colX, instarAt } from "./floors.ts";
+import type { Floor } from "./floors.ts";
 import {
-  ACTS, ARENA, BROOD, DROP, DT, FLING, LANTERN, LARVA, LINE, SHIFT_T, SLIME, SPIT, STAGGER, THORN, WEAVER, YANK
+  ARENA, BITE, BROOD, COCOON, DROP, DT, FLING, KEEP, LANTERN, LARVA, LINE, SHAFT, SLIME, SOAR, SPAR, SPIT, STAGGER, THORN, WEAVER, YANK, ZIP
 } from "./tuning.ts";
-import type { ActTuning } from "./tuning.ts";
 import { Rng } from "./rng.ts";
-import type { Attack, Bolt, Brood, Dir, Hurt, Lantern, Larva, Patch, Scene, SimEvent, Stats, Thorn, Weaver } from "./types.ts";
+import type {
+  Attack, Bolt, Brood, Cocoon, Dir, Ease, Hurt, Lantern, Larva, Patch, Phase, Scene, SimEvent, Spar, Start, Stats, Thorn, Weaver
+} from "./types.ts";
 
-/** Order legs are lost in: she is left hanging by the two uppermost. */
-const LEG_ORDER = [1, 5, 2, 6, 0, 4, 3, 7] as const;
-const OPENERS: readonly (readonly Attack[])[] = [
-  ["spit", "spit", "drop"],
-  ["yank", "spit", "drop", "yank"],
-  ["drop", "spit", "yank"]
-];
+/** Which leg each floor costs her: she is left hanging by the uppermost. */
+export const LEG_ORDER = [1, 5, 2, 6, 0, 4, 3, 7] as const;
 /** Where the larva ends up holding on in the finale. */
 export const PERCH = { x: 0, y: 10.4 } as const;
 export const DANGLE = 13;
@@ -52,54 +58,115 @@ export class Sim {
   thorns: Thorn[] = [];
   lanterns: Lantern[] = [];
   patches: Patch[] = [];
+  spars: Spar[] = [];
+  cocoons: Cocoon[] = [];
+  floor: number;
+  phase: Phase = "rest";
+  /** How far above you the landing still is; below zero, how far you have climbed from it. */
+  landing = 0;
+  /** Everyone freed on this climb. */
+  freed: number[] = [];
+  /** Finale: you held on for good. */
+  kept = false;
+  readonly ease: Ease;
   events: SimEvent[] = [];
-  stats: Stats = { time: 0, flings: 0, hits: 0, counters: 0, hurts: 0, cuts: 0, slips: 0, gums: 0, bursts: 0, hurtBy: {} };
+  stats: Stats = { time: 0, flings: 0, hits: 0, counters: 0, hurts: 0, cuts: 0, slips: 0, gums: 0, bursts: 0, chews: 0, zips: 0, hurtBy: {} };
   readonly rng: Rng;
 
   private queue: Attack[] = [];
   private last: Attack | null = null;
   private release = 0;
-  private broodT = 0;
-  private thornT = 0;
-  private lanternT = 0;
-  private thornSide: Dir = 1;
+  /** Next row of the current map to bring into being, and where the duel's map began. */
+  private row = 0;
+  private duelAt = 0;
+  /** Scroll without your own momentum in it, and that momentum. */
+  private pace = 0;
+  private push = 0;
+  /** Extra line she has out because she is far above. */
+  private lead = 0;
+  private restT = 0;
+  private snipeT = 0;
+  private post = 0;
+  /** Volleys or drops still to come in this attack. */
+  private chain = 0;
+  private lift = 0;
+  private tapDir: Dir = 0;
+  private tapT = -9;
+  private zips = 1;
+  private chewT = 0;
+  private bx = 0;
+  private by = 0;
+  private known: ReadonlySet<number>;
   /** Last step's input: a wriggle is any fresh press. */
   private was: Dir = 0;
   private grace = 0;
   private ids = 0;
-  private wander = 0;
   private sceneT = 0;
   private armed = false;
   private wasTaut = false;
   private wasFull = false;
   private dangle: number = DANGLE;
 
-  constructor(seed = 1) {
+  constructor(seed = 1, start: Start = {}) {
     this.rng = new Rng(seed);
+    this.floor = Math.max(0, Math.min(FLOORS.length - 1, start.floor ?? 0));
+    this.ease = start.ease ?? "true";
+    this.known = new Set(start.freed ?? []);
+    const y = WEAVER.HOME_Y - WEAVER.MOUTH - LINE.HANG;
     this.larva = {
-      x: 0, y: WEAVER.HOME_Y - WEAVER.MOUTH - LINE.HANG, vx: 0, vy: 0, state: "air", side: 0,
-      hp: LARVA.HP, tension: 0, over: 0, pay: 0, grip: 0, deep: 0, forced: 0, inv: 0, t: 0, power: 0,
+      x: 0, y, vx: 0, vy: 0, state: "air", side: 0,
+      hp: 0, max: 0, instar: 0, moult: 0, tension: 0, over: 0, pay: 0, grip: 0, deep: 0, forced: 0, inv: 0, t: 0, power: 0,
       gum: 0, gumT: 0, extra: 0, on: 0
     };
+    this.grow(instarAt(this.floor));
     this.weaver = {
       x: 0, y: WEAVER.HOME_Y, vx: 0, vy: 0, tilt: 0, mode: "sleep", t: 0, dur: 0,
-      legs: Array.from({ length: WEAVER.LEGS }, (_, i) =>
-        i === LEG_ORDER[6] || i === LEG_ORDER[7] ? WEAVER.LAST_LEG_HP : WEAVER.LEG_HP
-      ),
-      act: 0,
+      legs: new Array<number>(WEAVER.LEGS).fill(0),
+      stride: 0,
       aimX: 0, aimY: 0, locked: false, fromY: WEAVER.HOME_Y, flinch: 0
     };
+    LEG_ORDER.forEach((leg, f) => (this.weaver.legs[leg] = f < this.floor ? 0 : (FLOORS[f] as Floor).leg));
+    if (this.floor > 0) {
+      this.scene = "fight";
+      this.weaver.y = WEAVER.PERCH_Y;
+      this.lead = this.reach;
+      this.land(false);
+    }
   }
 
-  get act(): ActTuning {
-    return ACTS[Math.min(this.weaver.act, ACTS.length - 1)] as ActTuning;
+  /** The floor you are on. */
+  get here(): Floor {
+    return FLOORS[this.floor] as Floor;
   }
   get legsLeft(): number {
     return this.weaver.legs.reduce((n, hp) => n + (hp > 0 ? 1 : 0), 0);
   }
+  /** The leg you are here for. */
+  get leg(): number {
+    return LEG_ORDER[this.floor] as number;
+  }
+  /** How far this floor's climb goes, and how far along it you are. */
+  get height(): number {
+    return SHAFT.BASE + this.here.up.length * ROW + SHAFT.TAIL;
+  }
+  get climbed(): number {
+    return this.phase === "climb" ? clamp(-this.landing / this.height, 0, 1) : this.phase === "duel" ? 1 : 0;
+  }
   get mouth(): { x: number; y: number } {
     const w = this.weaver;
     return { x: w.x + Math.sin(w.tilt) * WEAVER.MOUTH, y: w.y - Math.cos(w.tilt) * WEAVER.MOUTH };
+  }
+  /** Her claws are coming for whoever has their teeth in her. */
+  get clawing(): boolean {
+    const w = this.weaver;
+    return w.mode === "bitten" && w.t > w.dur - BITE.TELL;
+  }
+  /** Tells last longer for those who asked for it. */
+  private get patience(): number {
+    return this.ease === "gentle" ? 1.3 : 1;
+  }
+  private get reach(): number {
+    return this.phase === "duel" && this.weaver.mode !== "enter" ? 0 : Math.max(0, this.weaver.y - WEAVER.HOME_Y - 0.5);
   }
   /** She is open: any taut fling takes a leg. */
   get exposed(): boolean {
@@ -135,6 +202,7 @@ export class Sim {
     this.stepBrood(dt);
     this.stepThorns(dt);
     this.stepLanterns(dt);
+    this.stepSpars(dt);
     if (this.larva.state === "dead" && this.scene === "fight" && this.larva.t > 0.9) this.scene = "lost";
   }
 
@@ -148,15 +216,140 @@ export class Sim {
 
   private stepScroll(dt: number): void {
     const w = this.weaver;
+    const l = this.larva;
     let target = 0;
-    if (this.scene === "fight" && this.larva.state !== "dead") {
-      if (w.mode === "shift") target = 24;
-      else if (w.mode === "dropped" || w.mode === "drop" || w.mode === "stagger" || w.mode === "wake") target = 0;
+    if (this.scene === "fight" && l.state !== "dead") {
       // Holding the wall drags on her: you can feel that you weigh something.
-      else target = this.act.climb * (this.larva.state === "cling" ? 1 - 0.22 * this.larva.tension : 1);
+      const drag = l.state === "cling" ? 1 - 0.22 * l.tension : 1;
+      if (w.mode === "shift") target = clamp(this.landing * 3.2, 0, SHAFT.RUN_V);
+      else if (this.phase === "climb") target = this.here.haul * drag;
+      else if (this.phase === "duel" && !["dropped", "drop", "stagger", "bitten"].includes(w.mode)) target = this.here.climb * drag;
     }
-    this.scrollV = approach(this.scrollV, target, (target > this.scrollV ? 14 : 34) * dt);
-    this.scroll += this.scrollV * dt;
+    this.pace = approach(this.pace, target, (target > this.pace ? 18 : 40) * dt);
+    if (l.state !== "soar") this.push *= Math.exp(-9 * dt);
+    this.scrollV = this.pace + this.push;
+    const moved = this.scrollV * dt;
+    this.scroll += moved;
+    this.landing -= moved;
+    this.lead = approach(this.lead, this.reach, (this.reach > this.lead ? 22 : 30) * dt);
+
+    if (this.scene !== "fight") return;
+    if (this.phase === "duel") {
+      this.lay(this.here.duel, SHAFT.SPAWN - 6 - (this.scroll - this.duelAt), true);
+      return;
+    }
+    this.lay(this.here.up, SHAFT.BASE + this.landing, false);
+    if (this.phase === "rest" && w.mode !== "shift" && w.mode !== "wake") {
+      this.restT += dt;
+      if (l.moult > 0) l.moult = Math.max(0, l.moult - dt);
+      // She waits until you take hold of something.
+      else if (this.restT > 0.7 && l.state === "cling" && l.t > 0.2) {
+        this.phase = "climb";
+        this.snipeT = 0;
+        this.setWeaver("away");
+        this.events.push({ k: "climb", floor: this.floor });
+      }
+    } else if (this.phase === "climb" && -this.landing >= this.height && l.state !== "soar") this.begin("duel");
+  }
+
+  /** Skips to a phase of this floor. The climb ends in "duel"; tests and tools call it directly. */
+  begin(phase: "climb" | "duel"): void {
+    const w = this.weaver;
+    this.scene = "fight";
+    this.phase = phase;
+    this.spars = [];
+    this.cocoons = [];
+    if (phase === "climb") {
+      this.landing = 0;
+      this.row = 0;
+      w.y = WEAVER.AWAY_Y;
+      this.setWeaver("away");
+      this.events.push({ k: "climb", floor: this.floor });
+      return;
+    }
+    this.landing = Math.min(this.landing, -this.height);
+    this.duelAt = this.scroll;
+    this.row = 0;
+    this.chain = 0;
+    this.queue = [...this.here.deck];
+    this.bolts = [];
+    w.y = Math.min(w.y, WEAVER.HOME_Y + 14);
+    this.setWeaver("enter", SHAFT.ENTER);
+    this.events.push({ k: "duel", floor: this.floor });
+  }
+
+  /** The run up to the next landing. Its climb is already there above it when you arrive. */
+  private run(): void {
+    this.phase = "rest";
+    this.landing = SHAFT.RUN;
+    this.row = 0;
+    this.setWeaver("shift");
+  }
+
+  private land(fresh: boolean): void {
+    const l = this.larva;
+    this.phase = "rest";
+    this.landing = 0;
+    this.restT = 0;
+    this.setWeaver("perch");
+    const instar = instarAt(this.floor);
+    const grown = instar > l.instar;
+    this.grow(instar);
+    if (fresh) this.events.push({ k: "floor", floor: this.floor });
+    if (grown) {
+      l.moult = SHAFT.MOULT;
+      this.events.push({ k: "moult", instar });
+    }
+  }
+
+  private grow(instar: number): void {
+    const l = this.larva;
+    l.instar = instar;
+    const strands = STRANDS[instar] as number;
+    l.max = this.ease === "gentle" ? strands + 2 : this.ease === "bare" ? 1 : strands;
+    l.hp = l.max;
+  }
+
+  /** Brings rows of a map into being as they come within reach. */
+  private lay(rows: readonly string[], base: number, loop: boolean): void {
+    for (;;) {
+      if (!loop && this.row >= rows.length) return;
+      const y = base + this.row * ROW;
+      if (y > SHAFT.SPAWN) return;
+      const i = this.row % rows.length;
+      this.place(rows[rows.length - 1 - i] as string, y, rows, i);
+      this.row++;
+    }
+  }
+
+  private place(row: string, y: number, rows: readonly string[], i: number): void {
+    for (let c = 0; c < COLS; c++) {
+      const ch = row[c];
+      const x = colX(c);
+      const id = ++this.ids;
+      const edge: Dir = ch === "<" || ch === "(" ? -1 : 1;
+      if (ch === "#") {
+        const from = c;
+        while (row[c + 1] === "#") c++;
+        this.spars.push({ id, x0: from === 0 ? -ARENA.W : colX(from) - 1, x1: c === COLS - 1 ? ARENA.W : colX(c) + 1, y });
+      } else if (ch === "<" || ch === ">") this.thorns.push({ id, side: edge, y, t: 0 });
+      else if (ch === "(" || ch === ")") this.patches.push({ id, x: edge * ARENA.W, y, side: edge, t: 0 });
+      else if (ch === "o") this.brood.push({ id, x: clamp(x, -BROOD.X, BROOD.X), y, t: 0, sway: this.rng.range(0, 6.28) });
+      else if (ch === "@") {
+        // Counted from the bottom, so that everyone keeps their number.
+        const before = rows.slice(rows.length - i).join("").split("@").length - 1;
+        const who = this.floor * PER_FLOOR + before;
+        this.cocoons.push({ id: who, x: clamp(x, -8, 8), y, open: this.known.has(who) || this.freed.includes(who) });
+      } else if (ch === "*" || ch === "[" || ch === "]") {
+        const roost = this.phase !== "duel";
+        if (!roost && this.lanterns.length > 0) continue;
+        this.lanterns.push({
+          id, x: clamp(x, -LANTERN.X, LANTERN.X), y: roost ? y : -19, vy: roost ? 0 : LANTERN.RISE,
+          hover: this.rng.range(LANTERN.HOVER[0], LANTERN.HOVER[1]), spike: ch === "[" ? -1 : ch === "]" ? 1 : 0,
+          t: 0, sway: this.rng.range(0, 6.28), shy: 0, roost
+        });
+      }
+    }
   }
 
   // ── Larva ───────────────────────────────────────────────────────────────
@@ -170,13 +363,27 @@ export class Sim {
       l.gumT += dt;
       if (dir !== 0 && dir !== this.was) this.wriggle();
     }
+    if (dir !== 0 && dir !== this.was) {
+      if (this.tapDir === dir && this.t - this.tapT < ZIP.TAP) this.zip(dir);
+      this.tapDir = dir;
+      this.tapT = this.t;
+    }
     this.was = dir;
     switch (l.state) {
       case "cling":
         this.stepCling(dir, dt);
         break;
       case "fling":
-        this.stepFling(dt);
+        this.stepFling(dir, dt);
+        break;
+      case "soar":
+        this.stepSoar(dir, dt);
+        break;
+      case "bite":
+        this.stepBite(dir, dt);
+        break;
+      case "zip":
+        this.stepZip(dt);
         break;
       case "hauled":
         this.stepHauled(dt);
@@ -205,7 +412,7 @@ export class Sim {
   /** Wrapped by a shot, or stuck to a patch of it on the wall. */
   private gum(wall: boolean): void {
     const l = this.larva;
-    if (l.state === "dead" || l.state === "hauled" || (l.gum > 0 && l.gumT < 0.3)) return;
+    if (l.state === "dead" || l.state === "hauled" || l.state === "bite" || (l.gum > 0 && l.gumT < 0.3)) return;
     if (l.gum === 0) this.stats.gums++;
     l.gum = l.gum > 0 ? Math.min(SLIME.MAX, l.gum + SLIME.MORE) : SLIME.WRIGGLES;
     l.gumT = 0;
@@ -270,13 +477,13 @@ export class Sim {
     l.vx = clamp(l.vx, -LARVA.MAX_VX - 6, LARVA.MAX_VX + 6);
     l.vy = clamp(l.vy, -30, 34);
 
-    if (stuck && this.weaver.mode === "reel") l.pay = approach(l.pay, YANK.BITE_R * 0.6 - LINE.HANG, (LINE.HANG / this.act.reelT) * dt);
+    if (stuck && this.weaver.mode === "reel") l.pay = approach(l.pay, YANK.BITE_R * 0.6 - LINE.HANG, (LINE.HANG / (this.here.reelT * this.patience)) * dt);
     else if (stuck) l.pay = approach(l.pay, 0, LINE.REEL_RATE * dt);
     else l.pay = approach(l.pay, dir === 0 ? 0 : LINE.PAYOUT, (dir === 0 ? LINE.REEL_RATE : LINE.PAY_RATE) * dt);
     const dx = m.x - l.x;
     const dy = m.y - l.y;
     const d = Math.hypot(dx, dy) || 1;
-    const len = LINE.HANG + l.pay;
+    const len = LINE.HANG + this.lead + l.pay;
     if (d > len) {
       const nx = dx / d;
       const ny = dy / d;
@@ -326,6 +533,7 @@ export class Sim {
     l.on = on;
     l.vx = 0;
     l.over = l.tension = l.extra = l.forced = l.deep = 0;
+    this.zips = 1;
     l.grip = Math.hypot(m.x - l.x, m.y - l.y);
     this.release = 0;
     this.wasTaut = this.wasFull = false;
@@ -369,7 +577,7 @@ export class Sim {
     const pull = (length - l.grip) / LINE.STRETCH;
     const raw = clamp(Math.max(l.forced, pull), 0, 1);
     l.tension += (raw - l.tension) * (1 - Math.exp(-14 * dt));
-    if (glued) l.extra = Math.max(l.extra, clamp(pull - 1, 0, SLIME.EXTRA));
+    if (glued || l.instar >= 3) l.extra = Math.max(l.extra, clamp(pull - 1, 0, SLIME.EXTRA));
     else l.extra = Math.max(0, l.extra - dt * 0.35);
 
     if (l.tension >= LINE.TAUT && !this.wasTaut) this.events.push({ k: "taut" });
@@ -439,7 +647,7 @@ export class Sim {
     const l = this.larva;
     const power = l.tension + l.extra;
     this.quit(power >= LINE.TAUT);
-    if (power < FLING.MIN || this.weaver.mode === "shift") {
+    if (power < FLING.MIN || this.weaver.mode === "shift" || this.weaver.mode === "enter" || (this.phase === "rest" && this.scene === "fight")) {
       l.vx = -l.side * 9;
       l.vy = 6;
       l.power = 0;
@@ -447,20 +655,149 @@ export class Sim {
       return;
     }
     const w = this.weaver;
+    const soar = this.phase === "climb" && this.scene === "fight";
     const dx = w.x - l.x;
     const dy = w.y - l.y;
     const d = Math.hypot(dx, dy) || 1;
-    const speed = FLING.SPEED + FLING.SPEED_PER_TENSION * power;
+    const speed = soar ? SOAR.SPEED + SOAR.SPEED_PER_TENSION * power : FLING.SPEED + FLING.SPEED_PER_TENSION * power;
     l.vx = (dx / d) * speed;
     l.vy = (dy / d) * speed;
     l.power = power;
     l.pay = 0;
+    if (soar) {
+      this.events.push({ k: "soar", x: l.x, y: l.y, power, side: l.side });
+      this.setLarva("soar");
+      return;
+    }
     this.stats.flings++;
     this.events.push({ k: "fling", x: l.x, y: l.y, power, side: l.side });
     this.setLarva("fling");
   }
 
-  private stepFling(dt: number): void {
+  /** Up the shaft along your own line. Things she left hanging give way; beams do not. */
+  private stepSoar(dir: Dir, dt: number): void {
+    const l = this.larva;
+    l.vx += dir * SOAR.STEER * dt;
+    l.vx *= Math.exp(-1.6 * dt);
+    l.vy = (l.vy - SOAR.G * dt) * Math.exp(-SOAR.DRAG * dt);
+    // The higher you are on screen, the more of your speed the shaft takes instead.
+    const u = clamp((l.y - ARENA.FLOOR) / (SOAR.CEIL - ARENA.FLOOR), 0, 1);
+    const k = u * u * (3 - 2 * u);
+    l.y += l.vy * (1 - k) * dt;
+    this.push = Math.max(0, l.vy * k);
+    l.x += l.vx * dt;
+    const edge = ARENA.W - LARVA.R;
+    if (Math.abs(l.x) >= edge) {
+      const side: Dir = l.x > 0 ? 1 : -1;
+      l.x = side * edge;
+      if (dir === side && l.t > 0.12) {
+        this.hold(side, 0);
+        this.events.push({ k: "cling", x: l.x, y: l.y, side });
+        return;
+      }
+      l.vx = 0;
+    }
+    if (l.power >= LINE.TAUT) this.barge();
+    if (l.vy < 4) {
+      l.vy = 4;
+      this.setLarva("air");
+    }
+  }
+
+  /** What a hard fling goes straight through. */
+  private barge(): void {
+    const l = this.larva;
+    for (const b of [...this.lanterns]) if (Math.hypot(b.x - l.x, b.y - l.y) < LANTERN.R + 0.7) this.burst(b, true);
+    this.thorns = this.thorns.filter((n) => {
+      if (ARENA.W - n.side * l.x > THORN.DEPTH + 0.4 || Math.abs(n.y - l.y) > THORN.HALF + 0.6) return true;
+      this.events.push({ k: "shed", x: n.side * ARENA.W, y: n.y, side: n.side });
+      return false;
+    });
+  }
+
+  private zip(dir: -1 | 1): void {
+    const l = this.larva;
+    if (l.instar < 2 || this.zips < 1 || l.gum > 0 || (l.state !== "air" && l.state !== "soar")) return;
+    if (this.scene !== "fight") return;
+    this.zips--;
+    this.stats.zips++;
+    l.vx = dir * ZIP.SPEED;
+    l.vy = Math.max(0, Math.min(6, l.vy));
+    l.power = 0;
+    l.side = dir;
+    this.events.push({ k: "zip", x: l.x, y: l.y, side: dir });
+    this.setLarva("zip");
+  }
+
+  private stepZip(dt: number): void {
+    const l = this.larva;
+    l.x += l.vx * dt;
+    l.y += l.vy * dt;
+    const edge = ARENA.W - LARVA.R;
+    if (Math.abs(l.x) < edge) return;
+    const side: Dir = l.x > 0 ? 1 : -1;
+    l.x = side * edge;
+    this.hold(side, 0);
+    // It pulls tight as it takes your weight.
+    l.forced = ZIP.JOLT;
+    this.events.push({ k: "cling", x: l.x, y: l.y, side });
+  }
+
+  /** Teeth in: a hold on her, and it asks the same question as every other. */
+  private sink(nx: number, ny: number, open: boolean): void {
+    const l = this.larva;
+    this.bx = -nx * BITE.REACH;
+    this.by = -ny * BITE.REACH;
+    this.chewT = 0;
+    l.vx = l.vy = 0;
+    this.setLarva("bite");
+    this.chain = 0;
+    this.setWeaver("bitten", (open ? BITE.OPEN : BITE.SHUT) * this.patience);
+    this.events.push({ k: "sink", x: l.x, y: l.y });
+  }
+
+  private stepBite(dir: Dir, dt: number): void {
+    const l = this.larva;
+    const w = this.weaver;
+    const k = 1 - Math.exp(-40 * dt);
+    l.x += (w.x + this.bx - l.x) * k;
+    l.y += (w.y + this.by - l.y) * k;
+    const off = Math.hypot(this.bx, this.by) || 1;
+    const nx = -this.bx / off;
+    const ny = -this.by / off;
+    if (w.mode !== "bitten") {
+      this.bounce(nx, ny, 0.8);
+      return;
+    }
+    if (dir === 0) {
+      l.inv = Math.max(l.inv, 0.6);
+      this.bounce(nx, ny, 0.8);
+      this.unbite();
+      return;
+    }
+    if (w.t >= w.dur) {
+      l.inv = 0;
+      this.bounce(nx, ny, 1);
+      this.hurt("claws");
+      this.unbite();
+      return;
+    }
+    this.chewT += dt;
+    if (this.chewT >= BITE.EVERY) {
+      this.chewT = 0;
+      this.stats.chews++;
+      this.events.push({ k: "chew", x: l.x, y: l.y, n: 1 });
+      w.flinch = 1;
+      this.damage(1, false);
+    }
+  }
+
+  private unbite(): void {
+    if (this.weaver.y < WEAVER.HOME_Y - 4) this.setWeaver("climbBack", DROP.RETURN);
+    else this.rest(0.5);
+  }
+
+  private stepFling(dir: Dir, dt: number): void {
     const l = this.larva;
     const w = this.weaver;
     const dx = w.x - l.x;
@@ -473,10 +810,8 @@ export class Sim {
     l.x += l.vx * dt;
     l.y += l.vy * dt;
     l.x = clamp(l.x, -ARENA.W + LARVA.R, ARENA.W - LARVA.R);
-    if (l.power >= LINE.TAUT) {
-      for (const b of this.lanterns) if (Math.hypot(b.x - l.x, b.y - l.y) < LANTERN.R + 0.7) this.burst(b, true);
-    }
-    if (d < WEAVER.HIT_R) this.strike(dx / d, dy / d);
+    if (l.power >= LINE.TAUT) this.barge();
+    if (d < WEAVER.HIT_R) this.strike(dx / d, dy / d, dir);
     else if (l.t > FLING.MAX_T) this.setLarva("air");
   }
 
@@ -488,7 +823,7 @@ export class Sim {
     this.setLarva("air");
   }
 
-  private strike(nx: number, ny: number): void {
+  private strike(nx: number, ny: number, dir: Dir): void {
     const l = this.larva;
     const w = this.weaver;
     const power = l.power;
@@ -511,7 +846,7 @@ export class Sim {
 
     const counter = w.mode === "spitWind" && power >= LINE.TAUT;
     const open = this.exposed || counter;
-    const safe = w.mode === "shift" || w.mode === "wake";
+    const safe = w.mode === "shift" || w.mode === "wake" || w.mode === "enter";
     const damage = safe || power < LINE.TAUT ? 0 : (power >= SLIME.OVERFULL ? 3 : power >= LINE.FULL ? 2 : 1) + (open ? 2 : 0);
     this.events.push({ k: "hit", x: hx, y: hy, dx: nx, dy: ny, power, damage, counter, open });
     this.bounce(nx, ny, power);
@@ -527,6 +862,8 @@ export class Sim {
     w.vy += ny * 5 * power;
     this.freeze = 0.035 + damage * 0.022;
     this.damage(damage, counter);
+    // Bite only what is still there to be bitten.
+    if (l.instar >= 1 && dir !== 0 && this.phase === "duel" && this.scene === "fight" && this.weaver.mode !== "shift") this.sink(nx, ny, open);
   }
 
   hurt(by: Hurt): boolean {
@@ -567,7 +904,15 @@ export class Sim {
   }
 
   private rest(min = 0): void {
-    const [lo, hi] = this.act.rest;
+    if (this.phase === "climb") {
+      this.setWeaver("away");
+      return;
+    }
+    const [lo, hi] = this.here.rest;
+    // She picks a new place, goes to it, and plants herself there.
+    const w = this.weaver;
+    const posts = WEAVER.POSTS.filter((p) => Math.abs(p - w.x) > 1.6);
+    this.post = this.rng.pick(posts.length ? posts : WEAVER.POSTS);
     this.setWeaver("prowl", Math.max(min, this.rng.range(lo, hi)));
   }
 
@@ -577,35 +922,28 @@ export class Sim {
       this.scene = "fight";
       this.sceneT = 0;
       this.events.push({ k: "wake" });
+      this.setWeaver("wake", 1.9);
+      return;
     }
-    const index = LEG_ORDER.find((i) => (w.legs[i] as number) > 0);
-    if (index === undefined) return;
+    const index = this.leg;
     w.legs[index] = Math.max(0, (w.legs[index] as number) - amount);
-    const left = this.legsLeft;
-    if ((w.legs[index] as number) > 0) this.events.push({ k: "crack", index, hp: w.legs[index] as number });
-    else {
-      this.events.push({ k: "leg", index, left });
-      this.slow = 0.3;
-      this.slowT = 0.22;
-    }
-
-    if (left === 0) {
-      this.beginFinale();
-      return;
-    }
-    if (left <= this.act.until) {
-      w.act++;
-      this.queue = [];
-      this.sweep();
-      this.mend();
+    if ((w.legs[index] as number) <= 0) {
+      this.events.push({ k: "leg", index, left: this.legsLeft });
       this.slow = 0.25;
-      this.slowT = 0.5;
-      this.setWeaver("shift", SHIFT_T);
-      this.events.push({ k: "act", act: w.act });
+      this.slowT = 0.45;
+      if (this.floor === FLOORS.length - 1) {
+        this.beginFinale();
+        return;
+      }
+      this.floor++;
+      this.sweep();
+      this.run();
       return;
     }
-    if (w.mode === "sleep") this.setWeaver("wake", 2.0);
-    else if (counter) this.setWeaver("stagger", STAGGER);
+    this.events.push({ k: "crack", index, hp: w.legs[index] as number });
+    if (w.mode === "bitten") return;
+    this.chain = 0;
+    if (counter) this.setWeaver("stagger", STAGGER);
     else if (w.mode === "dropped") this.setWeaver("climbBack", DROP.RETURN);
     else if (w.mode === "stagger") this.rest(0.7);
     // A plain hit buys a breath, not a reset: she cannot be juggled.
@@ -620,8 +958,9 @@ export class Sim {
     for (const b of [...this.lanterns]) this.burst(b, false);
     this.brood = [];
     this.patches = [];
+    this.spars = [];
+    this.cocoons = [];
     this.shake();
-    this.broodT = this.thornT = this.lanternT = 0;
   }
 
   /** Everything clinging to the walls falls off them. */
@@ -631,34 +970,38 @@ export class Sim {
   }
 
   private mend(): void {
-    if (this.larva.hp >= LARVA.HP || this.larva.hp <= 0) return;
+    if (this.larva.hp >= this.larva.max || this.larva.hp <= 0) return;
     this.larva.hp++;
     this.events.push({ k: "mend", hp: this.larva.hp });
   }
 
   private nextAttack(): Attack {
-    if (this.queue.length === 0 && this.last === null) this.queue = [...(OPENERS[0] as readonly Attack[])];
     const queued = this.queue.shift();
     const l = this.larva;
+    const deck = this.here.deck;
+    const has = (a: Attack): boolean => deck.includes(a);
     // "Hold on" must never be the wrong answer: no yank with a thorn about to reach you.
-    const reach = this.act.yankWind * (this.act.climb + this.act.thornCrawl) + 3;
-    const thorny = this.thorns.some((n) => n.side === l.side && n.y > l.y - 2 && n.y < l.y + reach);
+    const near = this.here.yankWind * this.patience * (this.here.climb + this.here.thornCrawl) + 3;
+    const thorny = this.thorns.some((n) => n.side === l.side && n.y > l.y - 2 && n.y < l.y + near);
     if (queued) return queued === "yank" && thorny ? "spit" : queued;
-    const options: Attack[] = l.gum > 0 ? ["drop"] : ["spit", "spit", "drop", "drop"];
-    if (this.weaver.act > 0 && !thorny) options.push("yank", "yank");
+    const options: Attack[] = l.gum > 0 && has("drop") ? ["drop"] : ["spit", "spit"];
+    if (has("drop")) options.push("drop", "drop");
+    if (has("yank") && !thorny && l.gum === 0) options.push("yank", "yank");
     // She prefers what you are inviting: a drop when you dangle under her.
-    if (l.state === "air" && Math.abs(l.x - this.weaver.x) < 4) options.push("drop");
+    if (has("drop") && l.state === "air" && Math.abs(l.x - this.weaver.x) < 4) options.push("drop");
     const fresh = options.filter((o) => o !== this.last);
-    return this.rng.pick(this.rng.next() < 0.75 ? fresh : options);
+    return this.rng.pick(fresh.length > 0 && this.rng.next() < 0.75 ? fresh : options);
   }
 
-  private begin(attack: Attack): void {
-    const a = this.act;
+  private wind(attack: Attack, again = false): void {
+    const a = this.here;
+    const k = this.patience * (again ? 0.74 : 1);
     this.last = attack;
+    if (!again) this.chain = attack === "spit" && this.phase === "duel" ? a.spitChain - 1 : attack === "drop" ? a.dropChain - 1 : 0;
     this.events.push({ k: "wind", attack });
-    if (attack === "spit") this.setWeaver("spitWind", a.spitWind);
-    else if (attack === "drop") this.setWeaver("dropWind", a.dropWind);
-    else this.setWeaver("yankWind", a.yankWind);
+    if (attack === "spit") this.setWeaver("spitWind", a.spitWind * k);
+    else if (attack === "drop") this.setWeaver("dropWind", a.dropWind * k);
+    else this.setWeaver("yankWind", a.yankWind * k);
     this.weaver.aimX = attack === "drop" ? clamp(this.larva.x, -DROP.X_LIMIT, DROP.X_LIMIT) : this.larva.x;
     this.weaver.aimY = this.larva.y;
   }
@@ -669,9 +1012,10 @@ export class Sim {
     w.t += dt;
     w.flinch = Math.max(0, w.flinch - dt * 3);
     const done = w.dur > 0 && w.t >= w.dur;
+    const home = this.phase === "climb" ? WEAVER.AWAY_Y : WEAVER.HOME_Y;
     let tx = w.x;
-    let ty: number = WEAVER.HOME_Y;
-    let speed = this.act.prowlSpeed;
+    let ty: number = home;
+    let speed = this.here.prowlSpeed;
     let lean = clamp((l.x - w.x) * 0.045, -0.4, 0.4);
 
     switch (w.mode) {
@@ -682,18 +1026,46 @@ export class Sim {
         break;
       case "wake":
         ty = WEAVER.HOME_Y + 1;
-        if (done) this.rest(1.2);
+        if (done) this.run();
         break;
-      case "prowl": {
-        this.wander += dt * (0.5 + speed * 0.075);
-        tx = Math.sin(this.wander) * 4.3 + Math.sin(this.wander * 2.3 + 1.7) * 1.2;
-        ty = WEAVER.HOME_Y + Math.sin(this.wander * 1.7) * 0.5;
-        if (done && l.state !== "dead") {
-          if (l.gum > 0 && l.state === "air") this.reel();
-          else this.begin(this.nextAttack());
+      case "perch":
+        ty = WEAVER.PERCH_Y;
+        tx = 0;
+        lean *= 1.6;
+        break;
+      case "away": {
+        // She goes through the gaps, so your line shows you where they are.
+        const next = this.spars.filter((n) => n.y > l.y + 0.8).reduce((a, b) => (b.y < a ? b.y : a), Infinity);
+        tx = next < Infinity ? this.gap(next, l.x) : Math.sin(this.t * 0.6) * 3.4;
+        speed = 8;
+        lean = 0;
+        this.snipeT += dt;
+        if (this.here.snipe > 0 && this.snipeT > this.here.snipe && l.gum === 0 && -this.landing < this.height - 24) {
+          this.snipeT = 0;
+          this.wind("spit");
         }
         break;
       }
+      case "enter":
+        tx = 0;
+        ty = WEAVER.HOME_Y;
+        if (done) this.rest(0.9);
+        break;
+      case "prowl":
+        tx = this.post;
+        if (done && l.state !== "dead") {
+          if (l.gum > 0 && l.state === "air") this.reel();
+          else this.wind(this.nextAttack());
+        }
+        break;
+      case "bitten":
+        speed = 5;
+        tx = Math.sin(w.t * 5) * 3;
+        ty = w.y < WEAVER.HOME_Y - 4 ? w.y : WEAVER.HOME_Y;
+        lean = Math.sin(w.t * 17) * 0.22;
+        // The claws themselves are swung in stepBite; this is for when nobody is there.
+        if (w.t > w.dur + 0.1) this.unbite();
+        break;
       case "spitWind": {
         speed *= 0.35;
         tx = w.x;
@@ -707,13 +1079,16 @@ export class Sim {
         lean = clamp((w.aimX - w.x) * 0.06, -0.6, 0.6);
         if (done) {
           this.spit();
-          this.setWeaver("spit", 0.5);
+          if (this.chain > 0 && l.gum === 0) {
+            this.chain--;
+            this.wind("spit", true);
+          } else this.setWeaver("spit", 0.5);
         }
         break;
       }
       case "spit":
         // She only has to wind in what she has already caught.
-        if (l.gum > 0 && l.state === "air" && w.t > 0.25) this.reel();
+        if (l.gum > 0 && l.state === "air" && w.t > 0.25 && this.phase === "duel") this.reel();
         else if (done) this.rest();
         break;
       case "reel": {
@@ -721,7 +1096,7 @@ export class Sim {
         ty = WEAVER.HOME_Y + 0.4;
         const m = this.mouth;
         if (l.gum === 0 || l.state !== "air") this.rest(0.8);
-        else if (Math.hypot(m.x - l.x, m.y - l.y) < YANK.BITE_R + 0.7 || w.t > this.act.reelT + 0.8) {
+        else if (Math.hypot(m.x - l.x, m.y - l.y) < YANK.BITE_R + 0.7 || w.t > this.here.reelT * this.patience + 0.8) {
           l.inv = 0;
           this.events.push({ k: "bite" });
           this.hurt("reel");
@@ -759,7 +1134,7 @@ export class Sim {
             l.forced = Math.max(l.tension, DROP.JOLT);
             l.over = 0;
           }
-          this.setWeaver("dropped", this.act.recover);
+          this.setWeaver("dropped", this.chain > 0 ? 0.5 : this.here.recover * this.patience);
         }
         return;
       case "dropped":
@@ -772,7 +1147,12 @@ export class Sim {
         w.y = w.fromY + (WEAVER.HOME_Y - w.fromY) * (1 - Math.pow(1 - k, 2.2));
         w.vy = 0;
         w.vx *= 0.96;
-        if (done) this.rest();
+        if (done) {
+          if (this.chain > 0) {
+            this.chain--;
+            this.wind("drop", true);
+          } else this.rest();
+        }
         return;
       }
       case "yankWind":
@@ -798,17 +1178,12 @@ export class Sim {
         lean = Math.sin(w.t * 9) * 0.12 * (1 - w.t / Math.max(0.01, w.dur));
         if (done) this.rest(0.5);
         break;
-      case "shift": {
-        const k = w.t / w.dur;
-        ty = k < 0.62 ? 21 : WEAVER.HOME_Y;
+      case "shift":
         tx = 0;
+        ty = WEAVER.PERCH_Y + (this.landing > 14 ? 5 : 0);
         speed = 9;
-        if (done) {
-          this.queue = [...(OPENERS[w.act] ?? [])];
-          this.rest(0.9);
-        }
+        if (this.landing < 0.15) this.land(true);
         break;
-      }
       default:
         break;
     }
@@ -816,12 +1191,37 @@ export class Sim {
     const limit = w.mode === "dropWind" ? DROP.X_LIMIT : WEAVER.X_LIMIT;
     tx = clamp(tx, -limit, limit);
     const wantX = clamp((tx - w.x) * 6, -speed, speed);
-    const wantY = clamp((ty - w.y) * 5, w.mode === "shift" ? -26 : -14, w.mode === "shift" ? 22 : 14);
+    const wantY = clamp((ty - w.y) * 5, w.mode === "enter" ? -34 : -14, w.mode === "shift" || w.mode === "away" ? 24 : 14);
     w.vx += (wantX - w.vx) * (1 - Math.exp(-9 * dt));
     w.vy += (wantY - w.vy) * (1 - Math.exp(-9 * dt));
     w.x = clamp(w.x + w.vx * dt, -DROP.X_LIMIT, DROP.X_LIMIT);
-    w.y += w.vy * dt;
+    // Each heave lifts her against her planted feet, then she settles into the next.
+    const pulling = w.mode !== "sleep" && this.scrollV > 1;
+    const was = w.stride;
+    w.stride = (w.stride + dt * (pulling ? 0.35 + this.pace * 0.095 : 0) + dt * Math.abs(w.vx) * 0.05) % 1;
+    if (pulling && Math.floor(was * 2) !== Math.floor(w.stride * 2)) this.events.push({ k: "haul", set: w.stride < 0.5 ? 0 : 1 });
+    const lift = pulling ? Math.sin(w.stride * Math.PI * 4) * WEAVER.LIFT : approach(this.lift, 0, 2 * dt);
+    w.y += w.vy * dt + lift - this.lift;
+    this.lift = lift;
     w.tilt += (lean - w.tilt) * (1 - Math.exp(-7 * dt));
+  }
+
+  /** Middle of the gap in the beams at this height that is easiest to reach from x. */
+  gap(y: number, x: number): number {
+    const row = this.spars.filter((n) => Math.abs(n.y - y) < 0.5).sort((a, b) => a.x0 - b.x0);
+    let from: number = -ARENA.W;
+    let best = 0;
+    let score = -Infinity;
+    for (const n of [...row, { x0: ARENA.W, x1: ARENA.W }]) {
+      const wide = n.x0 - from;
+      const mid = (n.x0 + from) / 2;
+      if (wide > 1.5 && wide - Math.abs(mid - x) * 0.2 > score) {
+        score = wide - Math.abs(mid - x) * 0.2;
+        best = mid;
+      }
+      from = n.x1;
+    }
+    return clamp(best, -WEAVER.X_LIMIT, WEAVER.X_LIMIT);
   }
 
   private reel(): void {
@@ -863,9 +1263,9 @@ export class Sim {
     const w = this.weaver;
     const m = this.mouth;
     const base = Math.atan2(w.aimY - m.y, w.aimX - m.x);
-    const n = this.act.spitShots;
+    const n = this.phase === "climb" ? 1 : this.here.spitShots;
     for (let i = 0; i < n; i++) {
-      const a = base + (i - (n - 1) / 2) * this.act.spitSpread;
+      const a = base + (i - (n - 1) / 2) * this.here.spitSpread;
       this.bolts.push({
         id: ++this.ids, x: m.x, y: m.y, vx: Math.cos(a) * SPIT.SPEED, vy: Math.sin(a) * SPIT.SPEED, t: 0
       });
@@ -879,7 +1279,7 @@ export class Sim {
       b.t += dt;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      const hittable = l.state !== "fling" && l.state !== "dead" && l.state !== "hauled" && l.inv <= 0;
+      const hittable = ["air", "cling", "tumble"].includes(l.state) && l.inv <= 0;
       if (hittable && Math.hypot(b.x - l.x, b.y - l.y) < SPIT.R + LARVA.R) {
         this.events.push({ k: "splat", x: b.x, y: b.y });
         this.gum(false);
@@ -898,7 +1298,7 @@ export class Sim {
         this.patches.push({ id: ++this.ids, x: side * ARENA.W, y: b.y, side, t: 0 });
         return false;
       }
-      return b.t < SPIT.LIFE && b.y > -18 && b.y < 20;
+      return b.t < SPIT.LIFE && b.y > -26 && b.y < 32;
     });
     // What missed you stays on the wall and comes down with it.
     this.patches = this.patches.filter((p) => {
@@ -908,30 +1308,19 @@ export class Sim {
         this.gum(true);
         return false;
       }
-      return p.t < SLIME.PATCH_LIFE && p.y > -19;
+      return (p.t < SLIME.PATCH_LIFE || p.y > 0) && p.y > -27;
     });
   }
 
   private stepBrood(dt: number): void {
     const l = this.larva;
-    const w = this.weaver;
-    const every = this.act.broodEvery;
-    if (this.scene === "fight" && every > 0 && w.mode !== "shift" && l.state !== "dead") {
-      this.broodT += dt;
-      if (this.broodT >= every) {
-        this.broodT = 0;
-        let x = this.rng.range(-BROOD.X, BROOD.X);
-        if (Math.abs(x - l.x) < 3) x = clamp(x - Math.sign(l.x || 1) * 5, -BROOD.X, BROOD.X);
-        this.brood.push({
-          id: ++this.ids, x, y: ARENA.TOP + 3, t: 0, sway: this.rng.range(0, 6.28)
-        });
-      }
-    }
+    const duel = this.phase === "duel";
     const m = this.mouth;
     const blade = l.state === "cling" && l.tension >= LINE.TAUT;
     this.brood = this.brood.filter((b) => {
       b.t += dt;
-      b.y -= (BROOD.FALL + this.scrollV * 0.12) * dt;
+      // In a duel they let themselves down to you; on a climb you come up to them.
+      b.y -= (duel ? BROOD.FALL + this.scrollV * 0.12 : this.scrollV) * dt;
       b.x += Math.cos(b.t * 1.6 + b.sway) * 0.7 * dt;
       let cut = false;
       let byLine = false;
@@ -942,47 +1331,56 @@ export class Sim {
         cut = byLine = Math.hypot(b.x - l.x - ex * u, b.y - l.y - ey * u) < LINE.CUT_R && u > 0.06;
       }
       const d = Math.hypot(b.x - l.x, b.y - l.y);
-      if (!cut && l.state === "fling" && d < 1.5) cut = true;
+      if (!cut && (l.state === "fling" || l.state === "soar" || l.state === "zip") && d < 1.6) cut = true;
       if (cut) {
         this.stats.cuts++;
         this.events.push({ k: "cut", x: b.x, y: b.y, byLine });
         return false;
       }
-      if (l.state !== "hauled" && l.inv <= 0 && d < BROOD.R + LARVA.R * 0.8 && (this.shield() || this.hurt("brood"))) return false;
-      return b.y > ARENA.FLOOR - 5;
+      if (l.state !== "hauled" && l.state !== "bite" && l.inv <= 0 && d < BROOD.R + LARVA.R * 0.8 && (this.shield() || this.hurt("brood"))) return false;
+      return b.y > ARENA.FLOOR - 12;
     });
   }
 
-  /** Nothing new arrives until she has lost a leg, or while she is making an entrance. */
-  private get lively(): boolean {
-    const m = this.weaver.mode;
-    return this.scene === "fight" && this.larva.state !== "dead" && m !== "shift" && m !== "wake" && this.legsLeft < WEAVER.LEGS;
+  /** Beams, and those hung up between them: fixed to the shaft, so they pass as you climb. */
+  private stepSpars(dt: number): void {
+    const l = this.larva;
+    const down = this.scrollV * dt;
+    const soft = l.state !== "dead" && l.state !== "hauled" && l.state !== "bite" && l.state !== "fling";
+    this.spars = this.spars.filter((n) => {
+      n.y -= down;
+      const dx = Math.max(n.x0 - l.x, 0, l.x - n.x1);
+      if (soft && l.inv <= 0 && dx < LARVA.R * 0.55 && Math.abs(n.y - l.y) < SPAR.H + LARVA.R * 0.6) {
+        const under = l.y < n.y;
+        if (this.shield() || this.hurt("spar")) {
+          l.vx = (this.gap(n.y, l.x) > l.x ? 1 : -1) * 9;
+          l.vy = under ? -12 : 8;
+          this.push = 0;
+          l.pay = LINE.PAYOUT * 0.4;
+          if (this.larva.state !== "dead") this.setLarva("air");
+        }
+      }
+      return n.y > -28;
+    });
+    this.cocoons = this.cocoons.filter((c) => {
+      c.y -= down;
+      if (!c.open && l.state !== "dead" && Math.hypot(c.x - l.x, c.y - l.y) < COCOON.R) {
+        this.freed.push(c.id);
+        this.events.push({ k: "freed", id: c.id, x: c.x, y: c.y });
+        return false;
+      }
+      return c.y > -28;
+    });
   }
 
   private stepThorns(dt: number): void {
     const l = this.larva;
-    const a = this.act;
-    if (this.lively) {
-      this.thornT += dt;
-      if (this.thornT >= a.thornEvery && this.thorns.length < a.thorns) {
-        // Mostly the wall you are fond of, never both at once.
-        const side: Dir = l.side !== 0 && this.rng.next() < 0.6 ? l.side : (-this.thornSide as Dir);
-        const y = ARENA.TOP + 2.5;
-        if (this.thorns.every((n) => y - n.y > THORN.GAP)) {
-          this.thornT = 0;
-          this.thornSide = side;
-          this.thorns.push({ id: ++this.ids, side, y, t: 0 });
-          // One wall bites and the other holds: which trouble do you want?
-          if (this.rng.next() < a.smear) {
-            this.patches.push({ id: ++this.ids, x: -side * ARENA.W, y: y + this.rng.range(-1, 4), side: -side as Dir, t: 0 });
-          }
-        }
-      }
-    }
+    // They keep still until you are on your way.
+    const crawl = this.phase === "rest" ? 0 : this.here.thornCrawl;
     const soft = l.state === "air" || l.state === "cling" || l.state === "tumble";
     this.thorns = this.thorns.filter((n) => {
       n.t += dt;
-      n.y -= (this.scrollV + a.thornCrawl) * dt;
+      n.y -= (this.scrollV + crawl) * dt;
       const touching = soft && l.inv <= 0 && !l.on
         && ARENA.W - n.side * l.x < THORN.DEPTH + LARVA.R * 0.6
         && Math.abs(n.y - l.y) < THORN.HALF + LARVA.R * 0.6;
@@ -994,36 +1392,33 @@ export class Sim {
         }
         if (this.hurt("thorn")) this.knock(-n.side);
       }
-      return n.y > ARENA.FLOOR - 6;
+      return n.y > -27;
     });
   }
 
   private stepLanterns(dt: number): void {
     const l = this.larva;
     const w = this.weaver;
-    const a = this.act;
-    if (this.lively && this.lanterns.length === 0) {
-      // The shaft is a little kinder when you are nearly spent.
-      this.lanternT += dt * (l.hp <= 2 ? 1.4 : 1);
-      if (this.lanternT >= a.lanternEvery) {
-        this.lanternT = 0;
-        const spike: Dir = this.rng.next() < a.lanternSpike ? (this.rng.next() < 0.5 ? -1 : 1) : 0;
-        this.lanterns.push({
-          id: ++this.ids, x: this.rng.range(-LANTERN.X, LANTERN.X), y: -19, vy: LANTERN.RISE,
-          hover: this.rng.range(LANTERN.HOVER[0], LANTERN.HOVER[1]), spike, t: 0, sway: this.rng.range(0, 6.28), shy: 0
-        });
-      }
-    }
     for (const b of [...this.lanterns]) {
       b.t += dt;
       b.shy = Math.max(0, b.shy - dt);
+      if (b.roost) {
+        b.t = 0;
+        b.vy = -this.scrollV;
+        b.y += b.vy * dt;
+        if (b.y < b.hover + 3) b.roost = false;
+        else {
+          this.touchLantern(b);
+          continue;
+        }
+      }
       if (l.on !== b.id) {
         const leaving = b.t > LANTERN.LIFE;
         const want = leaving ? -9 : clamp((b.hover + Math.sin(b.t * 1.5 + b.sway) * 0.7 - b.y) * 2.2, -5, LANTERN.RISE);
         b.vy += (want - b.vy) * (1 - Math.exp(-4 * dt));
         b.y += b.vy * dt;
         b.x += Math.cos(b.t * 0.8 + b.sway) * 0.55 * dt;
-        if (b.y < -20) {
+        if (b.y < -27) {
           this.lanterns = this.lanterns.filter((n) => n !== b);
           continue;
         }
@@ -1073,6 +1468,8 @@ export class Sim {
     this.scene = "finale";
     this.sceneT = 0;
     this.armed = false;
+    this.release = 0;
+    this.phase = "rest";
     this.sweep();
     this.slow = 0.28;
     this.slowT = 1.5;
@@ -1126,8 +1523,15 @@ export class Sim {
       w.tilt += (clamp(-dx * 0.07, -0.5, 0.5) - w.tilt) * (1 - Math.exp(-4 * dt));
       l.tension = w.mode === "hang" ? approach(l.tension, 1, 3 * dt) : 0;
       if (w.mode === "hang" && w.t > 1.5) {
-        if (dir !== 0) this.armed = true;
-        else if (this.armed) {
+        if (dir !== 0) {
+          this.armed = true;
+          this.release += dt;
+          if (this.release > KEEP) {
+            this.kept = true;
+            this.setWeaver("kept");
+            this.events.push({ k: "kept" });
+          }
+        } else if (this.armed) {
           this.setWeaver("fall");
           this.setLarva("free");
           this.events.push({ k: "letgo" });
@@ -1141,7 +1545,20 @@ export class Sim {
       if (this.scene === "finale" && w.t > 2.4) {
         this.scene = "won";
         this.sceneT = 0;
-        this.events.push({ k: "won" });
+        this.events.push({ k: "won", kept: false });
+      }
+    } else if (w.mode === "kept") {
+      // Hand over hand, back up to you.
+      const k = 1 - Math.exp(-0.9 * dt);
+      w.vx = w.vy = 0;
+      w.x += (l.x - w.x) * k;
+      w.y += (l.y - 5.4 - w.y) * k;
+      w.tilt += -w.tilt * k;
+      l.tension = 1;
+      if (this.scene === "finale" && w.t > 4) {
+        this.scene = "won";
+        this.sceneT = 0;
+        this.events.push({ k: "won", kept: true });
       }
     }
   }

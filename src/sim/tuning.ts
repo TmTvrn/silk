@@ -15,7 +15,6 @@ export const ARENA = {
 
 export const LARVA = {
   R: 0.42,
-  HP: 4,
   GRAVITY: -40,
   STEER: 118,
   MAX_VX: 21,
@@ -66,101 +65,15 @@ export const WEAVER = {
   MOUTH: 2.75,
   HIT_R: 2.7,
   LEGS: 8,
-  /** A taut fling costs her 1, a full one 2; catching her open adds 2, a whole leg. */
-  LEG_HP: 4,
-  /** The last two hold everything up, and take two clean hits each. */
-  LAST_LEG_HP: 8,
-  X_LIMIT: 5.2
+  X_LIMIT: 5.2,
+  /** Where she waits above a landing, and how far above you she climbs. */
+  PERCH_Y: 12.4,
+  AWAY_Y: 30,
+  /** Places she likes to fight from. */
+  POSTS: [-4, -1.4, 1.4, 4],
+  /** How far each heave lifts her body against her planted feet. */
+  LIFT: 0.3
 } as const;
-
-export interface ActTuning {
-  /** Legs remaining at which this act ends. */
-  until: number;
-  climb: number;
-  prowlSpeed: number;
-  rest: readonly [number, number];
-  spitWind: number;
-  spitShots: number;
-  spitSpread: number;
-  dropWind: number;
-  yankWind: number;
-  recover: number;
-  broodEvery: number;
-  thornEvery: number;
-  /** Most thorns on the walls at once. */
-  thorns: number;
-  thornCrawl: number;
-  /** Chance that a thorn comes with a smear of slime down the other wall. */
-  smear: number;
-  /** How long she takes to wind a gummed larva in. */
-  reelT: number;
-  lanternEvery: number;
-  /** Chance that a lantern is armoured down one side. */
-  lanternSpike: number;
-}
-
-export const ACTS: readonly ActTuning[] = [
-  {
-    until: 5,
-    climb: 6.2,
-    prowlSpeed: 3.6,
-    rest: [1.2, 1.9],
-    spitWind: 1.0,
-    spitShots: 1,
-    spitSpread: 0,
-    dropWind: 1.0,
-    yankWind: 1.1,
-    recover: 1.35,
-    broodEvery: 0,
-    thornEvery: 7.5,
-    thorns: 1,
-    thornCrawl: 2.2,
-    smear: 0,
-    reelT: 2.2,
-    lanternEvery: 7,
-    lanternSpike: 0
-  },
-  {
-    until: 2,
-    climb: 7.4,
-    prowlSpeed: 5.0,
-    rest: [0.85, 1.35],
-    spitWind: 0.86,
-    spitShots: 3,
-    spitSpread: 0.26,
-    dropWind: 0.86,
-    yankWind: 1.0,
-    recover: 1.15,
-    broodEvery: 3.6,
-    thornEvery: 5.5,
-    thorns: 2,
-    thornCrawl: 2.8,
-    smear: 0.7,
-    reelT: 1.9,
-    lanternEvery: 7,
-    lanternSpike: 0.7
-  },
-  {
-    until: 0,
-    climb: 8.6,
-    prowlSpeed: 7.0,
-    rest: [0.55, 0.9],
-    spitWind: 0.72,
-    spitShots: 3,
-    spitSpread: 0.3,
-    dropWind: 0.72,
-    yankWind: 0.86,
-    recover: 1.0,
-    broodEvery: 3.3,
-    thornEvery: 4.2,
-    thorns: 2,
-    thornCrawl: 3.4,
-    smear: 0.8,
-    reelT: 1.6,
-    lanternEvery: 6,
-    lanternSpike: 1
-  }
-];
 
 export const SPIT = { SPEED: 30, R: 0.55, LOCK: 0.2, LIFE: 2.2 } as const;
 export const DROP = {
@@ -215,7 +128,7 @@ export const LANTERN = {
   RISE: 6.5,
   /** Where your swing passes, so it is always nearly in your way. */
   HOVER: [-6.6, -3.6],
-  LIFE: 11,
+  LIFE: 12,
   /** Falling under your weight stretches the line about twice as fast as her climb does. */
   SINK: 11,
   LATCH: 0.62,
@@ -225,4 +138,38 @@ export const LANTERN = {
   /** Her drop only crushes what is right beneath her; the rest it blows aside. */
   CRUSH: 1.9
 } as const;
-export const SHIFT_T = 2.7;
+/** A landing, a climb, a duel, and the run between floors. */
+export const SHAFT = {
+  /** How far she runs from one floor to the next landing, and how fast. */
+  RUN: 58,
+  RUN_V: 27,
+  /** Height of the first row of a climb above the landing, and where rows come into being. */
+  BASE: 9,
+  SPAWN: 30,
+  /** Extra shaft after the last row before she turns on you. */
+  TAIL: 18,
+  MOULT: 2.4,
+  ENTER: 1.35
+} as const;
+
+/** Letting go on a climb. Rises about 12 units from a taut line, 30 from a full one, 43 overfull. */
+export const SOAR = {
+  SPEED: 14,
+  SPEED_PER_TENSION: 52,
+  G: 30,
+  DRAG: 1.1,
+  STEER: 74,
+  /** As high as you get on screen; from there the shaft moves instead. */
+  CEIL: 1.5
+} as const;
+
+/** Broken beams. */
+export const SPAR = { H: 0.42 } as const;
+export const COCOON = { R: 1.45 } as const;
+
+/** Holding a direction as you hit her sinks your teeth in. */
+export const BITE = { EVERY: 0.3, SHUT: 1.2, OPEN: 1.8, TELL: 0.36, REACH: 1.9 } as const;
+/** Tapping the same way twice in the air throws a thread to that wall. */
+export const ZIP = { TAP: 0.28, SPEED: 62, JOLT: 0.35 } as const;
+/** Finale: hold on this long and you never let go. */
+export const KEEP = 11;

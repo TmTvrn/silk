@@ -1,7 +1,7 @@
 /** The few words the game needs, set in the world rather than on a dashboard. */
 import type { Sim } from "./sim/sim.ts";
 import type { Attack, Dir, Hurt, SimEvent } from "./sim/types.ts";
-import { LARVA, LINE } from "./sim/tuning.ts";
+import { LINE } from "./sim/tuning.ts";
 
 const el = <T extends HTMLElement>(id: string): T => {
   const n = document.getElementById(id);
@@ -20,6 +20,7 @@ const LESSON: Record<Hurt, string> = {
   yank: "When the red runs down your thread, hold the wall.",
   reel: "Wrapped in slime, wriggle left and right before she winds you in.",
   thorn: "Red quills mean leave. Leap to the other wall, or let go.",
+  spar: "Your line shows the way through the beams. Let go when it is clear.",
   brood: "A tight thread cuts her brood. Sweep it through them."
 };
 
@@ -43,7 +44,6 @@ export class Ui {
       onMute();
       this.mute.blur();
     });
-    for (let i = 0; i < LARVA.HP; i++) this.strands.append(document.createElement("i"));
   }
 
   setMuted(m: boolean): void {
@@ -145,8 +145,10 @@ export class Ui {
     if (live !== this.hp) {
       this.strands.classList.toggle("on", live >= 0);
       if (live >= 0) {
+        while (this.strands.children.length > sim.larva.max) this.strands.lastChild?.remove();
+        while (this.strands.children.length < sim.larva.max) this.strands.append(document.createElement("i"));
         [...this.strands.children].forEach((n, i) => n.classList.toggle("cut", i >= live));
-        this.strands.setAttribute("aria-label", `${live} of ${LARVA.HP} strands left`);
+        this.strands.setAttribute("aria-label", `${live} of ${sim.larva.max} strands left`);
       }
       this.hp = live;
     }

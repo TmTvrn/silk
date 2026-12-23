@@ -5,7 +5,9 @@
  * real, so losing legs changes how she carries herself.
  */
 import type { Sim } from "../sim/sim.ts";
-import { ARENA, WEAVER } from "../sim/tuning.ts";
+import { FLOORS } from "../sim/floors.ts";
+import { LEG_ORDER } from "../sim/sim.ts";
+import { ARENA } from "../sim/tuning.ts";
 import { BONE, GOLD, INK, PALE, RED, mix3 } from "./palette.ts";
 import type { Rgb, Shapes } from "./shapes.ts";
 
@@ -468,7 +470,7 @@ export class WeaverRig {
       }
       return;
     }
-    const full = i === 3 || i === 7 ? WEAVER.LAST_LEG_HP : WEAVER.LEG_HP;
+    const full = FLOORS[LEG_ORDER.indexOf(i as (typeof LEG_ORDER)[number])]?.leg ?? 1;
     const claw = (w.mode === "dropWind" || w.mode === "drop") && (PAIR(i) === 0 || (PAIR(i) === 1 && (w.legs[i - 1] as number) <= 0))
       ? this.menace : 0;
     this.drawLeg(s, l.hip, l.knee, l.ankle, l.x, l.y, 1 - hp / full, this.crackFlash[i] as number, claw, SIDE(i), 0.7 + 0.3 * this.open);

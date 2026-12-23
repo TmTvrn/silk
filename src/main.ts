@@ -43,7 +43,9 @@ function start(): void {
   calm.addEventListener("change", () => (scene.reduced = calm.matches));
 
   let seed = Number(query.get("seed")) || (Date.now() & 0xffff);
-  let sim = new Sim(seed);
+  /** Where the climb goes on from after a fall. */
+  let floor = Number(query.get("floor")) || 0;
+  let sim = new Sim(seed, { floor });
   let scale = Math.min(2, devicePixelRatio);
   let paused = false;
   let title = true;
@@ -61,6 +63,7 @@ function start(): void {
   audio.muted = store.get("muted") === "1";
   ui.setMuted(audio.muted);
   ui.title(true);
+  if (floor > 0) scene.unravel = 1;
 
   const fit = (): void => {
     // More than this many pixels is spent on nothing the eye can find in fog.
@@ -76,10 +79,11 @@ function start(): void {
   addEventListener("resize", fit);
 
   const restart = (toTitle: boolean): void => {
-    sim = new Sim(++seed);
+    if (sim.scene === "won") floor = 0;
+    sim = new Sim(++seed, { floor });
     scene.reset(sim);
     title = toTitle;
-    if (!toTitle) scene.unravel = 1;
+    if (!toTitle || floor > 0) scene.unravel = 1;
     over = -1;
     // The key that retries is also your first swing; the title waits for a fresh one.
     if (toTitle) input.clear();
@@ -117,6 +121,7 @@ function start(): void {
   const react = (e: SimEvent): void => {
     scene.on(e, sim);
     audio.on(e, sim);
+    if (e.k === "floor") floor = e.floor;
     if (e.k === "splat" || (e.k === "hit" && e.counter)) ui.spent("spit");
     else if (e.k === "land") ui.spent("drop");
     else if (e.k === "tore" || e.k === "burst" || e.k === "leap") ui.met(e, sim);
@@ -200,6 +205,7 @@ function start(): void {
       settle: () => blended(1, (simDt) => scene.update(sim, simDt || DT, simDt)),
       present: (dt, draw) => present(dt, 1, draw),
       restart,
+      at: (n) => (floor = n),
       fly: (fn) => (pilot = live ? fn : null)
     }));
     if (!live) return;

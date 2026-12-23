@@ -212,7 +212,7 @@ test("a lantern: hold the soft side, mind the other, kick off hard to be mended"
     f.sim.weaver.x = f.sim.weaver.vx = 0;
     f.hold(-1, (s) => s.larva.state === "air");
     const l = f.sim.larva;
-    f.sim.lanterns.push({ id: 900, x: l.x - 4, y: l.y + 0.5, vy: 0, hover: l.y + 0.5, spike, t: 0, sway: 0, shy: 0 });
+    f.sim.lanterns.push({ id: 900, x: l.x - 4, y: l.y + 0.5, vy: 0, hover: l.y + 0.5, spike, t: 0, sway: 0, shy: 0, roost: false });
     f.hold(-1, (s) => s.larva.on === 900 || f.all("hurt").length > 0);
     return f;
   };
