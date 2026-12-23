@@ -9,6 +9,7 @@
  *   spit  - yes: beat it to the punch (counter)
  *   drop  - not here: leap away, then punish her at the bottom
  *   yank  - no: hold on, and her own pull staggers her
+ *   weave - now, while her back legs are busy; or wait for the gap she left
  *
  * What lives in the shaft asks it again in smaller ways:
  *   spar    - a broken beam: is the line clear of it?
@@ -26,7 +27,7 @@
 import { COLS, FLOORS, PER_FLOOR, ROW, STRANDS, colX, instarAt } from "./floors.ts";
 import type { Floor } from "./floors.ts";
 import {
-  ARENA, BITE, BROOD, COCOON, DROP, DT, FLING, KEEP, LANTERN, LARVA, LINE, SHAFT, SLIME, SOAR, SPAR, SPIT, STAGGER, THORN, WEAVER, YANK, ZIP
+  ARENA, BITE, BROOD, COCOON, DROP, DT, FLING, KEEP, LANTERN, LARVA, LINE, SHAFT, SLIME, SOAR, SPAR, SPIT, STAGGER, THORN, WEAVER, WEB, YANK, ZIP
 } from "./tuning.ts";
 import { Rng } from "./rng.ts";
 import type {
@@ -42,6 +43,16 @@ export const DANGLE = 13;
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 const approach = (v: number, target: number, step: number): number =>
   v < target ? Math.min(target, v + step) : Math.max(target, v - step);
+
+/** Seconds she takes to string the shaft. */
+const WEAVE_T = 1.15;
+
+/** Where a slide is, or will be `ahead` seconds from now. */
+export function slideAt(n: Spar, ahead: number): [number, number] {
+  const half = (n.x1 - n.x0) / 2;
+  const mid = Math.sin((n.t + ahead) * SPAR.SLIDE) * (ARENA.W - half);
+  return [mid - half, mid + half];
+}
 
 export class Sim {
   scene: Scene = "sleep";
@@ -74,6 +85,8 @@ export class Sim {
   readonly rng: Rng;
 
   private queue: Attack[] = [];
+  /** The leg is half gone, and she fights differently. */
+  half = false;
   private last: Attack | null = null;
   private release = 0;
   /** Next row of the current map to bring into being, and where the duel's map began. */
@@ -132,6 +145,7 @@ export class Sim {
       this.lead = this.reach;
       this.land(false);
     }
+    if (start.duel) this.begin("duel");
   }
 
   /** The floor you are on. */
@@ -174,7 +188,7 @@ export class Sim {
   }
   get winding(): Attack | null {
     const m = this.weaver.mode;
-    return m === "spitWind" ? "spit" : m === "dropWind" ? "drop" : m === "yankWind" ? "yank" : null;
+    return m === "spitWind" ? "spit" : m === "dropWind" ? "drop" : m === "yankWind" ? "yank" : m === "weaveWind" ? "weave" : null;
   }
 
   step(dir: Dir): void {
@@ -233,13 +247,13 @@ export class Sim {
     this.landing -= moved;
     this.lead = approach(this.lead, this.reach, (this.reach > this.lead ? 22 : 30) * dt);
 
-    if (this.scene !== "fight") return;
+    if (this.scene !== "fight" || w.mode === "wake") return;
     if (this.phase === "duel") {
       this.lay(this.here.duel, SHAFT.SPAWN - 6 - (this.scroll - this.duelAt), true);
       return;
     }
     this.lay(this.here.up, SHAFT.BASE + this.landing, false);
-    if (this.phase === "rest" && w.mode !== "shift" && w.mode !== "wake") {
+    if (this.phase === "rest" && w.mode !== "shift") {
       this.restT += dt;
       if (l.moult > 0) l.moult = Math.max(0, l.moult - dt);
       // She waits until you take hold of something.
@@ -271,6 +285,7 @@ export class Sim {
     this.duelAt = this.scroll;
     this.row = 0;
     this.chain = 0;
+    this.half = false;
     this.queue = [...this.here.deck];
     this.bolts = [];
     w.y = Math.min(w.y, WEAVER.HOME_Y + 14);
@@ -328,10 +343,15 @@ export class Sim {
       const x = colX(c);
       const id = ++this.ids;
       const edge: Dir = ch === "<" || ch === "(" ? -1 : 1;
-      if (ch === "#") {
+      if (ch === "#" || ch === "=") {
         const from = c;
-        while (row[c + 1] === "#") c++;
-        this.spars.push({ id, x0: from === 0 ? -ARENA.W : colX(from) - 1, x1: c === COLS - 1 ? ARENA.W : colX(c) + 1, y });
+        while (row[c + 1] === ch) c++;
+        const x0 = from === 0 ? -ARENA.W : colX(from) - 1;
+        const x1 = c === COLS - 1 ? ARENA.W : colX(c) + 1;
+        // A slide starts out where it is drawn.
+        const room = ARENA.W - (x1 - x0) / 2;
+        const t = ch === "=" ? Math.asin(clamp((x0 + x1) / 2 / room, -1, 1)) / SPAR.SLIDE : 0;
+        this.spars.push({ id, kind: ch === "=" ? "slide" : "beam", t, x0, x1, y });
       } else if (ch === "<" || ch === ">") this.thorns.push({ id, side: edge, y, t: 0 });
       else if (ch === "(" || ch === ")") this.patches.push({ id, x: edge * ARENA.W, y, side: edge, t: 0 });
       else if (ch === "o") this.brood.push({ id, x: clamp(x, -BROOD.X, BROOD.X), y, t: 0, sway: this.rng.range(0, 6.28) });
@@ -844,7 +864,7 @@ export class Sim {
       return;
     }
 
-    const counter = w.mode === "spitWind" && power >= LINE.TAUT;
+    const counter = (w.mode === "spitWind" || w.mode === "weaveWind") && power >= LINE.TAUT;
     const open = this.exposed || counter;
     const safe = w.mode === "shift" || w.mode === "wake" || w.mode === "enter";
     const damage = safe || power < LINE.TAUT ? 0 : (power >= SLIME.OVERFULL ? 3 : power >= LINE.FULL ? 2 : 1) + (open ? 2 : 0);
@@ -941,6 +961,11 @@ export class Sim {
       return;
     }
     this.events.push({ k: "crack", index, hp: w.legs[index] as number });
+    if (!this.half && (w.legs[index] as number) <= this.here.leg / 2) {
+      this.half = true;
+      this.queue = [...this.here.turn];
+      this.events.push({ k: "half", index });
+    }
     if (w.mode === "bitten") return;
     this.chain = 0;
     if (counter) this.setWeaver("stagger", STAGGER);
@@ -978,15 +1003,16 @@ export class Sim {
   private nextAttack(): Attack {
     const queued = this.queue.shift();
     const l = this.larva;
-    const deck = this.here.deck;
+    const deck = this.half ? this.here.turn : this.here.deck;
     const has = (a: Attack): boolean => deck.includes(a);
     // "Hold on" must never be the wrong answer: no yank with a thorn about to reach you.
     const near = this.here.yankWind * this.patience * (this.here.climb + this.here.thornCrawl) + 3;
     const thorny = this.thorns.some((n) => n.side === l.side && n.y > l.y - 2 && n.y < l.y + near);
-    if (queued) return queued === "yank" && thorny ? "spit" : queued;
+    if (queued) return (queued === "yank" && thorny) || (queued === "weave" && this.spars.length > 0) ? "spit" : queued;
     const options: Attack[] = l.gum > 0 && has("drop") ? ["drop"] : ["spit", "spit"];
     if (has("drop")) options.push("drop", "drop");
     if (has("yank") && !thorny && l.gum === 0) options.push("yank", "yank");
+    if (has("weave") && l.gum === 0 && this.spars.length === 0) options.push("weave", "weave");
     // She prefers what you are inviting: a drop when you dangle under her.
     if (has("drop") && l.state === "air" && Math.abs(l.x - this.weaver.x) < 4) options.push("drop");
     const fresh = options.filter((o) => o !== this.last);
@@ -1001,6 +1027,10 @@ export class Sim {
     this.events.push({ k: "wind", attack });
     if (attack === "spit") this.setWeaver("spitWind", a.spitWind * k);
     else if (attack === "drop") this.setWeaver("dropWind", a.dropWind * k);
+    else if (attack === "weave") {
+      this.post = this.weaver.x > 0 ? 1 : -1;
+      this.setWeaver("weaveWind", WEAVE_T * k);
+    }
     else this.setWeaver("yankWind", a.yankWind * k);
     this.weaver.aimX = attack === "drop" ? clamp(this.larva.x, -DROP.X_LIMIT, DROP.X_LIMIT) : this.larva.x;
     this.weaver.aimY = this.larva.y;
@@ -1155,6 +1185,19 @@ export class Sim {
         }
         return;
       }
+      case "weaveWind":
+        // From one wall to the other, paying thread out behind her.
+        tx = this.post * WEAVER.X_LIMIT * Math.cos((Math.PI * w.t) / w.dur);
+        speed = 15;
+        lean = -this.post * 0.3;
+        if (done) {
+          this.string();
+          this.setWeaver("weave", 0.7);
+        }
+        break;
+      case "weave":
+        if (done) this.rest();
+        break;
       case "yankWind":
         speed *= 0.3;
         ty = WEAVER.HOME_Y + 0.9;
@@ -1204,6 +1247,23 @@ export class Sim {
     w.y += w.vy * dt + lift - this.lift;
     this.lift = lift;
     w.tilt += (lean - w.tilt) * (1 - Math.exp(-7 * dt));
+  }
+
+  /** Barbed thread from wall to wall, with one way through that is not where you are. */
+  private string(): void {
+    const l = this.larva;
+    let last = l.x < -3 ? -1 : l.x > 3 ? 1 : 0;
+    for (let i = 0; i < this.here.webs; i++) {
+      const at = this.rng.pick([-1, 0, 1].filter((g) => g !== last));
+      last = at;
+      const gap = at * (ARENA.W - WEB.GAP / 2);
+      const y = this.weaver.y - 1.2 + i * WEB.APART;
+      const x0 = gap - WEB.GAP / 2;
+      const x1 = gap + WEB.GAP / 2;
+      if (x0 > -ARENA.W + 0.5) this.spars.push({ id: ++this.ids, kind: "web", t: 0, x0: -ARENA.W, x1: x0, y });
+      if (x1 < ARENA.W - 0.5) this.spars.push({ id: ++this.ids, kind: "web", t: 0, x0: x1, x1: ARENA.W, y });
+      this.events.push({ k: "weave", y, gap });
+    }
   }
 
   /** Middle of the gap in the beams at this height that is easiest to reach from x. */
@@ -1349,7 +1409,19 @@ export class Sim {
     const soft = l.state !== "dead" && l.state !== "hauled" && l.state !== "bite" && l.state !== "fling";
     this.spars = this.spars.filter((n) => {
       n.y -= down;
+      n.t += dt;
+      if (n.kind === "slide") [n.x0, n.x1] = slideAt(n, 0);
       const dx = Math.max(n.x0 - l.x, 0, l.x - n.x1);
+      if (n.kind === "web") {
+        if (n.t < WEB.SET) return true;
+        if (l.state === "fling" && l.power >= LINE.TAUT && dx === 0 && Math.abs(n.y - l.y) < 0.8) {
+          l.power = Math.max(LINE.TAUT, l.power * WEB.TORN);
+          l.vx *= WEB.TORN;
+          l.vy *= WEB.TORN;
+          this.events.push({ k: "tear", x: l.x, y: n.y });
+          return false;
+        }
+      }
       if (soft && l.inv <= 0 && dx < LARVA.R * 0.55 && Math.abs(n.y - l.y) < SPAR.H + LARVA.R * 0.6) {
         const under = l.y < n.y;
         if (this.shield() || this.hurt("spar")) {
@@ -1364,9 +1436,13 @@ export class Sim {
     });
     this.cocoons = this.cocoons.filter((c) => {
       c.y -= down;
-      if (!c.open && l.state !== "dead" && Math.hypot(c.x - l.x, c.y - l.y) < COCOON.R) {
-        this.freed.push(c.id);
-        this.events.push({ k: "freed", id: c.id, x: c.x, y: c.y });
+      if (l.state !== "dead" && Math.hypot(c.x - l.x, c.y - l.y) < COCOON.R) {
+        // Their thread is yours now, whether they are still in it or not.
+        if (!c.open) {
+          this.freed.push(c.id);
+          this.events.push({ k: "freed", id: c.id, x: c.x, y: c.y });
+        } else this.events.push({ k: "cut", x: c.x, y: c.y, byLine: false });
+        this.mend();
         return false;
       }
       return c.y > -28;

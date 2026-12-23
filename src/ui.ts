@@ -12,7 +12,7 @@ export const clock = (s: number): string => `${Math.floor(s / 60)}:${(s % 60).to
 
 /** What to do about each attack: [on a wall, in the air]. */
 const ANSWER: Record<Attack, readonly [string, string]> = {
-  spit: ["let go", "keep moving"], drop: ["get clear", "get clear"], yank: ["hold on", "grab a wall"]
+  spit: ["let go", "keep moving"], drop: ["get clear", "get clear"], yank: ["hold on", "grab a wall"], weave: ["let go", "find the gap"]
 };
 const LESSON: Record<Hurt, string> = {
   drop: "When the stone turns red, get out from under her.",
@@ -34,7 +34,7 @@ export class Ui {
   private wordT = 0;
   private hp = -1;
   /** How many more times each answer is worth spelling out. */
-  private lessons: Record<Attack, number> = { spit: 2, drop: 2, yank: 2 };
+  private lessons: Record<Attack, number> = { spit: 2, drop: 2, yank: 2, weave: 2 };
   /** The same for what lives in the shaft: leaping off a thorn's wall, riding a lantern. */
   private meet = { thorn: 3, lantern: 2 };
   private pulled = false;

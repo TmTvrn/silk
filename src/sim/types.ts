@@ -30,6 +30,9 @@ export type WeaverMode =
   | "climbBack"
   | "yankWind"
   | "yank"
+  /** Stringing barbed thread across the shaft: both hind legs busy, wide open. */
+  | "weaveWind"
+  | "weave"
   /** Winding in a larva she has gummed. */
   | "reel"
   | "stagger"
@@ -50,7 +53,7 @@ export type WeaverMode =
   /** You never let go. */
   | "kept";
 
-export type Attack = "spit" | "drop" | "yank";
+export type Attack = "spit" | "drop" | "yank" | "weave";
 export type Hurt = "drop" | "yank" | "reel" | "claws" | "brood" | "thorn" | "spar";
 export type Scene = "sleep" | "fight" | "finale" | "won" | "lost";
 
@@ -62,6 +65,8 @@ export interface Start {
   ease?: Ease;
   /** Ids of those already freed, whose cocoons are left open. */
   freed?: readonly number[];
+  /** Begin with the duel: where you go on from if she beat you there. */
+  duel?: boolean;
 }
 
 export interface Larva {
@@ -169,9 +174,16 @@ export interface Lantern {
   roost: boolean;
 }
 
-/** A broken beam wrapped in spikes. */
+/**
+ * Something spiked across the shaft with a gap in it. A `beam` is fixed. A `slide`
+ * runs from wall to wall and back. A `web` is barbed thread she has strung in a duel:
+ * a hard enough fling tears it, and spends itself doing so.
+ */
 export interface Spar {
   id: number;
+  kind: "beam" | "slide" | "web";
+  /** Age, which is also where a slide is in its run. */
+  t: number;
   x0: number;
   x1: number;
   y: number;
@@ -211,6 +223,11 @@ export type SimEvent =
   | { k: "hit"; x: number; y: number; dx: number; dy: number; power: number; damage: number; counter: boolean; open: boolean }
   | { k: "leg"; index: number; left: number }
   | { k: "crack"; index: number; hp: number }
+  /** The leg is half gone, and she changes her mind about you. */
+  | { k: "half"; index: number }
+  | { k: "weave"; y: number; gap: number }
+  /** You went through her web instead of round it. */
+  | { k: "tear"; x: number; y: number }
   | { k: "wind"; attack: Attack }
   | { k: "spit"; x: number; y: number }
   | { k: "splat"; x: number; y: number }
