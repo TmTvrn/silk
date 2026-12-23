@@ -30,6 +30,8 @@ export interface Life {
   hung?: (m: Moment, top: number, id: number) => void;
 }
 
+export const TAU = Math.PI * 2;
+
 /** Where a thing is in something it does every `every` seconds: 0..1 while it is doing it, and -1 while it is not. */
 export function habit(t: number, every: number, lasts: number, offset: number): number {
   const u = wrap(t + offset * every, every);

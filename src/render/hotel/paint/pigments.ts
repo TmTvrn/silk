@@ -32,9 +32,14 @@ export const DAMP = pigment(0.84, 1, 0.94, 0.45);
 export const MOSS = pigment(0.84, 1, 0.52, 0.1);
 export const OAK = pigment(1.2, 0.94, 0.7, 0.2);
 export const WALNUT = pigment(1.24, 0.88, 0.74, 0.3);
+/** Glazed tile: washed every night, for years. */
+export const GLAZE = pigment(0.9, 1.02, 0.94, 0.7);
+export const TERRACOTTA = pigment(1.3, 0.88, 0.74, 0.4);
 
 // Metal.
 export const BRASS = pigment(1.16, 0.97, 0.68, 0.9);
+/** Gold leaf, after all that breathing on it. */
+export const GILT = pigment(1.12, 0.96, 0.78, 0.8);
 export const COPPER = pigment(1.34, 0.86, 0.72, 0.95);
 export const VERDIGRIS = pigment(0.66, 1.04, 0.9, 0.3);
 export const IRON = pigment(0.92, 0.96, 1.1, 0.55);
