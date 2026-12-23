@@ -22,7 +22,9 @@
  * ever said; it is there to be seen (render/tenants), behind everything else.
  *
  * And there is a gentleman with a hat and a suitcase, who only wanted a room
- * for one night. He is on every floor, and going the same way as you.
+ * for one night. He is on every floor, and going the same way as you. He gets
+ * as far as the roof, and what becomes of him there is up to you as well
+ * (render/finale/lastGuest.ts).
  */
 
 export interface FloorStory {

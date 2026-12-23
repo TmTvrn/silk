@@ -1,3 +1,4 @@
+import type { Point } from "../../../shared/point.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import type { Tenant } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
@@ -32,6 +33,11 @@ export class Scene implements Tenant {
     this.t += w.dt;
     if (cast) for (const one of cast) one.update(w);
     me.settle(w.dt, act(this.t, w, me));
+  }
+
+  greeting(): Point | null {
+    const { me } = this.script;
+    return me.hat > 0.35 ? { x: me.x, y: me.y + 1.3 * me.size } : null;
   }
 
   draw(s: ShapeBatch, w: Watch): void {
