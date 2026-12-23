@@ -24,8 +24,8 @@ export function* paintDoor(px: number): Job<Relief> {
       const ray = (from: number, to: number, r: number, ink: { h: number; a: number; t?: typeof GILT }): void => {
         p.poly([[w, y], [w + Math.cos(a + from) * r, y + Math.sin(a + from) * r], [w + Math.cos(a + to) * r, y + Math.sin(a + to) * r]], ink);
       };
-      ray(0, 0.098, 9.4, { h: 0.82, a: 0.52, t: i % 2 ? GILT : ZINC });
-      ray(0, 0.022, 9.4, { h: 1, a: 0.74 });
+      ray(0, 0.098, 9.4, { h: 0.82, a: 0.44, t: i % 2 ? GILT : ZINC });
+      ray(0, 0.022, 9.4, { h: 1, a: 0.6 });
       ray(0.125, 0.15, 5.6, { h: 0.7, a: 0.4, t: GILT });
     }
     // The rings across them are what made people look twice.

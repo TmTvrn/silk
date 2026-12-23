@@ -92,7 +92,11 @@ Where to look first:
   render/palette.ts       every colour, and the mood of every floor
   render/engine/          WebGL: programs, layers, capsules, bloom
   render/hotel/floors/    what each floor of the hotel is made of
-  render/hotel/shaft/     the walls, rails, rooms and landings they share
+  render/hotel/shaft/     the walls, rails, doors, dials and landings they share
+  render/hotel/doorways/  the picture behind each lift door
+  render/hotel/rooms/     the rooms either side, in a wide window, and who is in
+  render/hotel/life/      what moves by itself on each floor; little.ts is the
+                          smallest of the staff
   render/hotel/paint/     the brushes
   render/props/           what lives in the shaft, a file each
   render/tenants/         who lives in the walls: household.ts says who is on
@@ -151,10 +155,14 @@ audio/music/floorStyles.ts and its lines in story/story.ts.
 Background to foreground: painted landings, rig of rails and cables, brick
 walls with the hotel rooms behind them, creatures, blurred foreground.
 
-Each painted layer is a pair of textures drawn once with Canvas 2D (height in
-one channel, colour, own light, coverage) and lit in the shader from the sky
-above, from up to four moving lights, and by the red "danger" column that marks
-where she is about to drop.
+Each painted layer is a pair of textures drawn once with Canvas 2D: height,
+value, its own light and coverage in the first, and at half the size what it is
+made of (hue and shine) and how loosely it hangs in the second. Hue never
+changes value, so a floor can be recoloured without losing its shapes. They are
+lit in the shader from the sky above and the air below (render/palette.ts), from
+up to four moving lights, and by the red "danger" column that marks where she
+is about to drop. What moves by itself in the building is drawn among the layers
+with compositor.alive(), in the same light and behind the same air.
 
 Creatures are batches of capsules drawn in painter's order in one instanced
 call. The fragment shader finds the surface normal from the signed distance and

@@ -7,13 +7,13 @@ import { strand } from "../paint/surfaces.ts";
 import { shoes, suitcase } from "../paint/traces.ts";
 import { eyes, lamplight, passer } from "./company.ts";
 import type { Room } from "./room.ts";
-import { EDGE, frame, METAL, pane, tableLamp, WOOD } from "./room.ts";
+import { EDGE, METAL, pane, tableLamp, WOOD } from "./room.ts";
+import { valet } from "./valet.ts";
 
 /** Somebody has been tucked in. The other pillow is hers, for when she reads to them. */
 export const bedroom: Room = {
   paint: (p, x0, ceil, floor) => {
     pane(p, x0 + 7.6, ceil, 2.4, 0.4);
-    frame(p, x0 + 2.4, ceil + 2.8, 1.8, 1.4, -0.05);
     // Brass, with a knob missing.
     for (let i = 0; i < 7; i++) p.rect(x0 + 0.8, floor - 5.4 + i * 0.42, 0.24, 0.08, METAL);
     p.line([[x0 + 0.9, floor - 1.1], [x0 + 0.9, floor - 5.7]], 0.2, METAL);
@@ -39,7 +39,10 @@ export const bedroom: Room = {
     p.rect(x0 + 10.8, floor - 3.6, 0.34, 0.6, { h: 0.9, a: 0.36, t: BLUING });
     shoes(p, x0 + 3.6, floor - 1.12, 0.6, 6, 0.24);
   },
-  stir: (b) => lamplight(b, 11.7, 4.7)
+  stir: (b) => {
+    lamplight(b, 11.7, 4.7);
+    valet(b, 4, 8.6);
+  }
 };
 
 export const gallery: Room = {
