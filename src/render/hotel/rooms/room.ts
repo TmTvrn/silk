@@ -20,6 +20,14 @@ export interface Room {
   stir?: (b: Beyond) => void;
 }
 
+/**
+ * Where things stand in one, from the shaft wall outward. Common windows end at
+ * 12.5 and at 15.3: whatever is whole stops short of the first, or stands
+ * between the two, so that nobody's lamp is cut in half. At this the room ends,
+ * and there is a wall like the shaft's between it and the next one along.
+ */
+const PARTY = 17.4;
+
 /** Nobody in there is any darker than this, or any brighter than their eyes. */
 export const SHADOW: Rgb = [0.012, 0.012, 0.018];
 export const EYES: Rgb = [0.5, 0.52, 0.5];
@@ -27,6 +35,13 @@ export const EYES: Rgb = [0.5, 0.52, 0.5];
 export const WOOD: Ink = { h: 0.55, a: 0.16, t: WALNUT };
 export const EDGE: Ink = { h: 0.85, a: 0.26, t: WALNUT };
 export const METAL: Ink = { h: 0.95, a: 0.4, t: BRASS };
+
+/** The wall at the far end, and the dark in front of it. The lit thing is the shaft. */
+export function farEnd(p: Pad, x0: number, ceil: number, floor: number): void {
+  p.fade("C", x0 + PARTY - 6, ceil, 6, floor - ceil, 0, 0, 0.5, true);
+  p.rect(x0 + PARTY, ceil, 3, floor - ceil, { h: 0.5, a: 0.07, e: 0 });
+  p.rect(x0 + PARTY, ceil, 0.2, floor - ceil, { h: 0.8, a: 0.14, e: 0 });
+}
 
 /** A tall window with the moon in it, and what is left of its curtains. */
 export function pane(p: Pad, x: number, ceil: number, w: number, light: number): void {
@@ -44,6 +59,16 @@ export function pane(p: Pad, x: number, ceil: number, w: number, light: number):
   p.poly([[x + 0.2, ceil + 10.3], [x + w, ceil + 10.3], [x + w - 0.8, ceil + 11.1], [x - 0.6, ceil + 11.1]], { a: 0.4, t: DAY }, 0.6, false);
 }
 
+/** The same window, with its curtains drawn. */
+export function drawn(p: Pad, x: number, ceil: number, w: number): void {
+  p.line([[x - 0.6, ceil + 2.2], [x + w + 0.6, ceil + 2.2]], 0.12, METAL);
+  p.rect(x - 0.3, ceil + 2.4, w + 0.6, 6.8, { h: 0.5, a: 0.12, e: 0, t: SHELL });
+  for (let i = 0; i < 9; i++) {
+    const u = x - 0.2 + (i * (w + 0.4)) / 8;
+    p.line([[u, ceil + 2.3], [u - 0.06, ceil + 6], [u + 0.05, ceil + 9.1]], 0.2, { h: 0.6 + (i % 2) * 0.2, a: 0.13 + (i % 2) * 0.05, e: 0, t: SHELL });
+  }
+}
+
 /** A picture on a nail, a little crooked. */
 export function frame(p: Pad, x: number, y: number, w: number, h: number, a = 0): void {
   p.at(x + w / 2, y, () => {
@@ -51,7 +76,7 @@ export function frame(p: Pad, x: number, y: number, w: number, h: number, a = 0)
     p.rect(-w / 2, 0, w, h, { ...METAL, a: 0.3 });
     p.rect(-w / 2 + 0.16, 0.16, w - 0.32, h - 0.32, { h: 0.4, a: 0.1, t: WALNUT });
     p.oval(0, h * 0.44, w * 0.17, h * 0.17, { h: 0.5, a: 0.17, t: LINEN });
-    p.oval(0, h * 0.86, w * 0.3, h * 0.26, { h: 0.5, a: 0.14 });
+    p.oval(0, h * 0.78, w * 0.28, h * 0.13, { h: 0.5, a: 0.14 });
   }, a);
 }
 

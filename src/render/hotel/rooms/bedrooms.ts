@@ -2,18 +2,18 @@
 import { ease } from "../../../shared/math.ts";
 import { parcel } from "../paint/guests.ts";
 import { cradle, star } from "../paint/ornaments.ts";
-import { BLUING, BRASS, LINEN, SHELL, SILK, WALNUT } from "../paint/pigments.ts";
+import { BLUING, LINEN, SHELL, SILK, WALNUT } from "../paint/pigments.ts";
 import { strand } from "../paint/surfaces.ts";
 import { shoes, suitcase } from "../paint/traces.ts";
 import { eyes, lamplight, passer } from "./company.ts";
 import type { Room } from "./room.ts";
-import { EDGE, METAL, pane, tableLamp, WOOD } from "./room.ts";
+import { drawn, EDGE, farEnd, METAL, pane, tableLamp, WOOD } from "./room.ts";
 import { valet } from "./valet.ts";
 
 /** Somebody has been tucked in. The other pillow is hers, for when she reads to them. */
 export const bedroom: Room = {
   paint: (p, x0, ceil, floor) => {
-    pane(p, x0 + 7.6, ceil, 2.4, 0.4);
+    pane(p, x0 + 7.4, ceil, 2.4, 0.4);
     // Brass, with a knob missing.
     for (let i = 0; i < 7; i++) p.rect(x0 + 0.8, floor - 5.4 + i * 0.42, 0.24, 0.08, METAL);
     p.line([[x0 + 0.9, floor - 1.1], [x0 + 0.9, floor - 5.7]], 0.2, METAL);
@@ -33,39 +33,54 @@ export const bedroom: Room = {
     for (let i = 1; i < 6; i++) p.line([[x0 + 2.5 + i * 0.8, floor - 4.2], [x0 + 2.4 + i * 0.86, floor - 1.5]], 0.05, { h: 0.4, a: 0.17 });
     p.line([[x0 + 2.5, floor - 3.4], [x0 + 3, floor - 4.1], [x0 + 3.5, floor - 4.36]], 0.24, { h: 0.95, a: 0.4, t: LINEN });
     // The table by the bed, a glass of water with a skin on it, and a lamp.
-    p.rect(x0 + 10.6, floor - 3, 2, 0.24, EDGE);
-    for (const u of [10.8, 12.2]) p.rect(x0 + u, floor - 2.8, 0.2, 1.7, WOOD);
-    tableLamp(p, x0 + 11.7, floor - 3);
-    p.rect(x0 + 10.8, floor - 3.6, 0.34, 0.6, { h: 0.9, a: 0.36, t: BLUING });
+    p.rect(x0 + 10.1, floor - 3, 2, 0.24, EDGE);
+    for (const u of [10.3, 11.7]) p.rect(x0 + u, floor - 2.8, 0.2, 1.7, WOOD);
+    tableLamp(p, x0 + 11.25, floor - 3);
+    p.rect(x0 + 10.15, floor - 3.6, 0.34, 0.6, { h: 0.9, a: 0.36, t: BLUING });
     shoes(p, x0 + 3.6, floor - 1.12, 0.6, 6, 0.24);
+    farEnd(p, x0, ceil, floor);
   },
   stir: (b) => {
-    lamplight(b, 11.7, 4.7);
+    lamplight(b, 11.25, 4.7);
     valet(b, 4, 8.6);
   }
 };
 
-export const gallery: Room = {
+/** Where the first of the long windows is, how wide each is, and from one to the next. */
+const [FIRST, WIDE, EVERY] = [1.2, 2.4, 4];
+/** Three windows alike. Somebody waits between two of them, and somebody goes by; or else nobody does, and all but one are shut up. */
+export const gallery = (visited: boolean): Room => ({
   paint: (p, x0, ceil, floor) => {
-    for (const [u, k] of [[1.6, 0.55], [6, 0.55], [10.4, 0.4]] as const) pane(p, x0 + u, ceil, 2.4, k);
-    // Two chairs, against the wall, for people who were asked to wait.
-    for (const u of [4.75, 9.2]) {
-      p.rect(x0 + u, floor - 3, 1, 0.24, EDGE);
-      p.rect(x0 + u + 0.06, floor - 4.8, 0.88, 1.7, { h: 0.7, a: 0.19, t: SHELL });
-      for (const o of [0.04, 0.82]) p.rect(x0 + u + o, floor - 4.9, 0.14, 3.8, WOOD);
+    for (let i = 0; i < 3; i++) {
+      const u = x0 + FIRST + i * EVERY;
+      if (visited || i === 2) pane(p, u, ceil, WIDE, visited ? 0.5 : 0.24);
+      else drawn(p, u, ceil, WIDE);
     }
-    suitcase(p, x0 + 9.7, floor - 1.12, 1.3, 0.9, WALNUT, 0.22);
-    parcel(p, x0 + 5.25, floor - 3.95, 0.8, 0.3, "beetle");
+    if (visited) {
+      // Two chairs, against the wall, for people who were asked to wait.
+      for (const i of [0, 1]) {
+        const u = FIRST + WIDE + i * EVERY + 0.3;
+        p.rect(x0 + u, floor - 3, 1, 0.24, EDGE);
+        p.rect(x0 + u + 0.06, floor - 4.8, 0.88, 1.7, { h: 0.7, a: 0.19, t: SHELL });
+        for (const o of [0.04, 0.82]) p.rect(x0 + u + o, floor - 4.9, 0.14, 3.8, WOOD);
+      }
+      suitcase(p, x0 + 8.4, floor - 1.12, 1.3, 0.9, WALNUT, 0.22);
+      parcel(p, x0 + 4.4, floor - 3.95, 0.8, 0.3, "beetle");
+    }
     p.rect(x0, floor - 1.14, 19, 0.34, { h: 0.5, a: 0.26, t: SHELL });
+    farEnd(p, x0, ceil, floor);
   },
-  stir: (b) => passer(b, b.id % 2 ? -1.5 : 15, b.id % 2 ? 15 : -1.5, 26)
-};
+  // He stops with the moon behind him.
+  stir: visited ? (b) => passer(b, FIRST + EVERY + WIDE / 2) : undefined
+});
 
-/** The staff's own beds. They are very light sleepers. */
-export const dormitory: Room = {
+/** From one cradle to the next, and the middle of the first. */
+const [COT, APART] = [1.5, 2.45];
+/** The staff's own beds, in as many rows as there are. They are very light sleepers. */
+export const dormitory = (rows: 1 | 2): Room => ({
   paint: (p, x0, ceil, floor) => {
-    for (let r = 0; r < 2; r++) for (let i = 0; i < 5; i++) {
-      const [x, y] = [x0 + 2 + i * 2.7, floor - 2.6 - r * 3.7];
+    for (let r = 2 - rows; r < 2; r++) for (let i = 0; i < 5; i++) {
+      const [x, y] = [x0 + COT + i * APART, floor - 2.6 - r * 3.7];
       p.wash("C", x, y + 1, 1.3, 0.7, 0, 0.5);
       p.line([[x - 0.9, y], [x, y - 1.7], [x + 0.9, y]], 0.035, { h: 0.9, a: 0.4, t: SILK });
       p.line([[x, y - 1.7], [x, ceil]], 0.03, { h: 0.9, a: 0.3, t: SILK }, 0.6);
@@ -73,16 +88,15 @@ export const dormitory: Room = {
       // A heap in each, under something knitted.
       p.oval(x, y + 0.02, 0.72, 0.36, { h: 0.7, a: 0.2, t: (i + r) % 2 ? SHELL : BLUING });
     }
-    p.wash("E", x0 + 13.4, floor - 3, 3.4, 3, 1, 0.24);
     strand(p, x0, ceil + 1.9, x0 + 16, ceil + 1.7, 0.5, 0.03, 0.4);
     for (let i = 0; i < 9; i++) star(p, x0 + 1.5 + i * 1.7, ceil + 2.4 + (i % 3) * 0.2, 0.22, { h: 0.8, a: 0.34, t: i % 2 ? SHELL : LINEN });
-    p.rect(x0 + 13, floor - 2.4, 0.7, 1.2, { h: 0.7, a: 0.22, t: BRASS });
+    farEnd(p, x0, ceil, floor);
   },
   stir: (b) => {
     // Somebody wakes when you come level, and watches you past, and does not tell the others.
     const awake = ease((4 - Math.abs(b.above + 5)) / 1.4);
     const i = Math.abs(b.id * 7) % 5;
-    if (awake > 0) eyes(b, 2 + i * 2.7, 2.78, 0.17, 0.075, 2, awake);
-    if (awake > 0.6) eyes(b, 2 + ((i + 2) % 5) * 2.7, 6.46, 0.14, 0.06, 4, awake);
+    if (awake > 0 && rows > 1) eyes(b, COT + i * APART, 2.78, 0.17, 0.075, 2, awake);
+    if (awake > 0.6) eyes(b, COT + ((i + 2) % 5) * APART, 6.46, 0.14, 0.06, 4, awake);
   }
-};
+});

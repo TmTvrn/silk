@@ -1,13 +1,13 @@
 /** Rooms for sitting in. */
 import { ease } from "../../../shared/math.ts";
 import { parcel } from "../paint/guests.ts";
-import type { Pad } from "../paint/pad.ts";
+import type { Ink, Pad } from "../paint/pad.ts";
 import { BRASS, DAY, LINEN, SHELL, SOOT, WALNUT } from "../paint/pigments.ts";
 import { cobweb } from "../paint/surfaces.ts";
 import { fiddle } from "../paint/traces.ts";
-import { eyes, lamplight, railing } from "./company.ts";
+import { eyes, lamplight } from "./company.ts";
 import type { Room } from "./room.ts";
-import { EDGE, frame, METAL, tableLamp, WOOD } from "./room.ts";
+import { EDGE, farEnd, frame, METAL, tableLamp, WOOD } from "./room.ts";
 
 /** A wing chair, with its back to nobody. */
 function armchair(p: Pad, x: number, y: number): void {
@@ -46,23 +46,22 @@ export const musicRoom: Room = {
     parcel(p, x0 + 2.4, y - 2.75, 1.05, 0.36, "cricket");
     // Its programme, open at the place.
     for (const s of [-1, 1]) p.poly([[x0 + 2.5, y - 1.8], [x0 + 2.5 + s * 0.44, y - 1.95], [x0 + 2.5 + s * 0.4, y - 2.4], [x0 + 2.5, y - 2.25]], { h: 0.95, a: 0.44, t: LINEN });
-    for (const [u, v, w, h, a] of [[1.4, 2.6, 1.5, 2, 0.03], [6.9, 2.5, 1.9, 1.5, -0.04], [10.2, 2.6, 1.6, 2.1, 0.02]] as const) frame(p, x0 + u, ceil + v, w, h, a);
-    p.rect(x0 + 12.9, y - 2.4, 1.4, 0.2, EDGE);
-    p.line([[x0 + 13.6, y - 2.3], [x0 + 13.6, y]], 0.2, WOOD);
-    tableLamp(p, x0 + 13.6, y - 2.4);
+    // Three of the family, hung as straight as each other, and a lamp to play by.
+    for (const u of [1.65, 4.35, 7.05]) frame(p, x0 + u, ceil + 2.6, 1.5, 1.9);
+    tableLamp(p, x0 + 10.6, y - 4.6);
     cobweb(p, x0 + 0.2, ceil + 0.1, 3, 0.1, 1.45, 0.4);
+    farEnd(p, x0, ceil, floor);
   },
   stir: (b) => {
-    lamplight(b, 13.6, 5.2);
-    railing(b, 10.06, 5, 13);
+    lamplight(b, 10.6, 7.42);
     // One of the portraits is of somebody who is standing behind it.
     const seen = ease((3.4 - Math.abs(b.above + 7)) / 1.2);
-    if (seen > 0) eyes(b, 11, 8.06, 0.12, 0.05, 6, seen);
+    if (seen > 0) eyes(b, 7.8, 8.06, 0.12, 0.05, 6, seen);
   }
 };
 
-/** Trunks, a gramophone, and the weather. */
-export const loft: Room = {
+/** The weather, and whatever was carried up out of it: trunks and a gramophone, or only somebody's umbrella. */
+export const loft = (kept: boolean): Room => ({
   paint: (p, x0, ceil, floor) => {
     p.rect(x0, ceil, 19, floor - ceil, { h: 0.4, a: 0.56, e: 0.05, t: DAY });
     p.stain(x0 + 9, floor - 1, 14, 4.5, SHELL, 0.9);
@@ -75,23 +74,39 @@ export const loft: Room = {
     p.rect(x0, floor - 1.3, 19, 1.3, { h: 0.6, a: 0.12, e: 0, t: WALNUT });
     const dark = { h: 0.7, a: 0.11, e: 0, t: WALNUT };
     // Chimneys, across the way.
-    for (const [u, h] of [[11, 2.6], [12.2, 3.4], [13.1, 2.2]] as const) {
+    for (const [u, h] of [[9.3, 2.6], [10.4, 3.4], [11.3, 2.2]] as const) {
       p.rect(x0 + u, floor - 1.3 - h, 0.8, h, dark);
       p.rect(x0 + u - 0.1, floor - 1.4 - h, 1, 0.22, dark);
     }
-    for (const [u, w, h] of [[1, 3, 1.7], [1.5, 2, 1.1]] as const) {
-      const y = floor - 1.3 - (w < 3 ? 1.7 : 0);
-      p.rect(x0 + u, y - h, w, h, dark);
-      p.line([[x0 + u, y - h * 0.7], [x0 + u + w, y - h * 0.7]], 0.05, { h: 1, a: 0.26, e: 0 });
-      for (const o of [0.2, 0.76]) p.rect(x0 + u + w * o, y - h, 0.14, h, { h: 0.9, a: 0.2, e: 0, t: BRASS });
+    if (kept) hoard(p, x0, floor - 1.3, dark);
+    else {
+      const [x, y] = [x0 + 3.2, floor - 1.3];
+      const dome = new Path2D();
+      dome.moveTo(x - 1.5, y - 1);
+      dome.quadraticCurveTo(x - 0.9, y - 2.7, x + 0.5, y - 2.5);
+      dome.quadraticCurveTo(x + 1.7, y - 1.9, x + 1.5, y);
+      for (const [u, v] of [[0.75, 0.5], [0, 0.55], [-0.75, 0.85]] as const) dome.quadraticCurveTo(x + u + 0.4, y - v - 0.5, x + u - 0.1, y - v);
+      dome.closePath();
+      p.fill(dome, dark);
+      p.line([[x + 0.5, y - 2.5], [x - 0.5, y - 0.2], [x - 0.8, y - 0.05], [x - 0.95, y - 0.35]], 0.09, dark);
     }
-    p.rect(x0 + 6.2, floor - 2.5, 1.5, 1.2, dark);
-    const horn = new Path2D();
-    horn.moveTo(x0 + 7, floor - 2.6);
-    horn.quadraticCurveTo(x0 + 7.1, floor - 4, x0 + 5.8, floor - 5.3);
-    horn.lineTo(x0 + 8.4, floor - 4.9);
-    horn.quadraticCurveTo(x0 + 7.5, floor - 4, x0 + 7.2, floor - 2.6);
-    p.fill(horn, dark);
-    p.oval(x0 + 7.1, floor - 5.1, 1.34, 0.4, { ...dark, a: 0.2, t: BRASS }, 1, 0.16);
+    farEnd(p, x0, ceil, floor);
   }
-};
+});
+
+function hoard(p: Pad, x0: number, y0: number, dark: Ink): void {
+  for (const [u, w, h] of [[1, 3, 1.7], [1.5, 2, 1.1]] as const) {
+    const y = y0 - (w < 3 ? 1.7 : 0);
+    p.rect(x0 + u, y - h, w, h, dark);
+    p.line([[x0 + u, y - h * 0.7], [x0 + u + w, y - h * 0.7]], 0.05, { h: 1, a: 0.26, e: 0 });
+    for (const o of [0.2, 0.76]) p.rect(x0 + u + w * o, y - h, 0.14, h, { h: 0.9, a: 0.2, e: 0, t: BRASS });
+  }
+  p.rect(x0 + 6.2, y0 - 1.2, 1.5, 1.2, dark);
+  const horn = new Path2D();
+  horn.moveTo(x0 + 7, y0 - 1.3);
+  horn.quadraticCurveTo(x0 + 7.1, y0 - 2.7, x0 + 5.8, y0 - 4);
+  horn.lineTo(x0 + 8.4, y0 - 3.6);
+  horn.quadraticCurveTo(x0 + 7.5, y0 - 2.7, x0 + 7.2, y0 - 1.3);
+  p.fill(horn, dark);
+  p.oval(x0 + 7.1, y0 - 3.8, 1.34, 0.4, { ...dark, a: 0.2, t: BRASS }, 1, 0.16);
+}
