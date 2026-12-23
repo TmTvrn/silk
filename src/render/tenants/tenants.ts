@@ -50,7 +50,7 @@ export class Tenants {
 
   /** `shapes` is whatever the rest of the scene is drawn with. */
   constructor(gl: GL, shapes: ShapeBatch) {
-    this.shapes = new ShapeBatch(gl, 1200, shapes);
+    this.shapes = new ShapeBatch(gl, 2000, shapes);
   }
 
   clear(): void {
