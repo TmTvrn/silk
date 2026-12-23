@@ -177,6 +177,8 @@ async function main() {
     }
 
     const audioProcess = spawn('afplay', ['/System/Library/Sounds/Pop.aiff'], { detached: true, stdio: 'ignore' });
+    // Only a Mac has this sound; anywhere else the file is written all the same.
+    audioProcess.on('error', () => {});
     audioProcess.unref();
     exec('open -g docs');
 

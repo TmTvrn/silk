@@ -2,7 +2,7 @@
 │                    PROJECT SILK                  │
 │              TypeScript + WebGL 2                │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/23/2026, 12:54:46 AM
+ [SYSTEM] Generated: 12/23/2026, 12:55:05 AM
  [BASELINE]: TypeScript 6, WebGL 2, Web Audio, Vite 8. No runtime dependencies.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -1133,6 +1133,8 @@ async function main() {
     }
 
     const audioProcess = spawn('afplay', ['/System/Library/Sounds/Pop.aiff'], { detached: true, stdio: 'ignore' });
+    // Only a Mac has this sound; anywhere else the file is written all the same.
+    audioProcess.on('error', () => {});
     audioProcess.unref();
     exec('open -g docs');
 
