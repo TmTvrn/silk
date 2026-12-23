@@ -1,0 +1,140 @@
+import type { Climb, Save } from "../save/save.ts";
+import { newClimb } from "../save/save.ts";
+import type { EventHandlers, SimEvent } from "../sim/events.ts";
+import { dispatch } from "../sim/events.ts";
+import { floorOfLeg } from "../sim/floors.ts";
+import type { Sim } from "../sim/sim.ts";
+import type { Difficulty } from "../sim/types.ts";
+import { clock } from "../ui/text.ts";
+
+/**
+ * The climb you are on, and what of it is worth keeping. Everything the game
+ * does to the save as you play happens here.
+ */
+export class Progress {
+  readonly save: Save;
+  climb: Climb;
+  /** Playing a floor off the board while another climb waits: this one is not kept. */
+  private visiting = false;
+  /** Time already on the climb's clock when this attempt began. */
+  private before: number;
+
+  /** `floor` is where a climb starts if there is none to go on with. */
+  constructor(save: Save, floor: number) {
+    this.save = save;
+    this.climb = save.data.climb ?? newClimb("true", floor);
+    this.before = this.climb.time;
+  }
+
+  /** Another try at it. */
+  attempt(): void {
+    this.before = this.climb.time;
+  }
+  /** Puts this attempt's time on the climb's clock. */
+  bank(sim: Sim): void {
+    this.climb.time = this.before + sim.stats.time;
+  }
+  /** Writes the climb down, unless it is only a visit or is over. */
+  keep(sim: Sim): void {
+    const { data } = this.save;
+    if (!this.visiting && sim.act !== "won") data.climb = this.climb;
+    data.reached = Math.max(data.reached, this.climb.floor);
+    this.save.write();
+  }
+  /** Leaves off here, to go on another time. */
+  leave(sim: Sim): void {
+    this.bank(sim);
+    if (!this.visiting) this.keep(sim);
+  }
+
+  // ── Choosing a climb ────────────────────────────────────────────────────
+
+  /** Whatever climb is waiting, or a new one much like the last. */
+  goHome(): void {
+    this.visiting = false;
+    this.climb = this.save.data.climb ?? newClimb(this.climb.ease === "gentle" ? "gentle" : "true");
+  }
+  goToFloor(n: number): void {
+    const waiting = this.save.data.climb;
+    if (waiting && waiting.floor === n) {
+      this.climb = waiting;
+      this.climb.duel = false;
+      this.visiting = false;
+      return;
+    }
+    this.visiting = waiting !== null;
+    // Those already out stay out, so whoever is left is easy to see.
+    this.climb = newClimb(this.climb.ease, n, this.save.data.freed);
+  }
+  startOver(ease: Difficulty): void {
+    this.save.data.climb = null;
+    this.climb = newClimb(ease);
+    this.save.write();
+    this.visiting = false;
+  }
+  setGentle(on: boolean): void {
+    this.climb.ease = on ? "gentle" : "true";
+    if (!this.visiting) this.save.data.climb = this.climb;
+    this.save.write();
+  }
+
+  // ── What happens on it ──────────────────────────────────────────────────
+
+  on(event: SimEvent, sim: Sim): void {
+    dispatch(HANDLERS, event, this, sim);
+  }
+
+  /** To the top. Returns what there is to say about it. */
+  finish(sim: Sim): string {
+    this.bank(sim);
+    const { climb, save } = this;
+    const first = !save.finished;
+    save.data.endings[sim.kept ? "kept" : "let"] = true;
+    const whole = climb.from === 0;
+    const best = save.data.best[climb.ease] ?? 0;
+    const fastest = best === 0 || climb.time < best;
+    if (whole && fastest) save.data.best[climb.ease] = climb.time;
+    if (!this.visiting) save.data.climb = null;
+    save.write();
+    if (first) return "There is another way up now, on one strand.";
+    if (!whole) return "";
+    return fastest ? "your fastest yet" : `best ${clock(best)}`;
+  }
+}
+
+const HANDLERS: EventHandlers<[me: Progress, sim: Sim]> = {
+  floor(e, me, sim) {
+    me.bank(sim);
+    me.climb.floor = e.floor;
+    me.climb.duel = false;
+    me.keep(sim);
+  },
+  climb(_e, me, sim) {
+    me.bank(sim);
+    me.climb.since = me.climb.time;
+  },
+  duel(_e, me, sim) {
+    me.bank(sim);
+    me.climb.duel = true;
+    me.keep(sim);
+  },
+  leg(e, me, sim) {
+    me.bank(sim);
+    const { floors } = me.save.data;
+    const n = floorOfLeg(e.left);
+    const took = me.climb.time - me.climb.since;
+    const best = floors[n] ?? 0;
+    if (best === 0 || took < best) floors[n] = took;
+    me.save.write();
+  },
+  freed(e, me, sim) {
+    const { freed } = me.save.data;
+    me.climb.freed.push(e.id);
+    if (!freed.includes(e.id)) freed.push(e.id);
+    me.keep(sim);
+  },
+  dead(_e, me, sim) {
+    me.climb.falls++;
+    me.leave(sim);
+  }
+};

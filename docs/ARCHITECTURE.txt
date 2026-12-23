@@ -1,0 +1,230 @@
+===========================================================================
+  SILK // SYSTEMS ARCHITECTURE                                 Version 3.0
+===========================================================================
+
+1. THE IDEA
+-----------
+One line, one verb. She holds your thread and climbs; clinging to a wall
+stretches it; letting go sends you along it. Every system hangs off that, and
+so does the story: she will not let go of you, and at the end you are asked
+whether you will let go of her.
+
+  - The thread is the charge meter (slack, taut, full) in colour and in pitch.
+  - Eight floors, eight legs. Each floor is a landing (rest), a climb and a duel
+    (Sim.phase). The legs are the only progress bar there is.
+
+  CLIMB. She is out of sight above, so a release carries you up the shaft
+  (state "soar"). Your screen height is capped and the shaft takes the rest of
+  the speed. She aims for the gaps in the beams, so the line itself shows the
+  way; the skill is waiting until it is clear.
+        beam     fixed, with a gap of three columns or more
+        slide    the same on a runner, from wall to wall
+        cocoon   one of twenty-four siblings; touch to free, mends a strand
+
+  DUEL. Her attacks are four answers to "do I let go now?"
+        spit   yes, first      (a taut hit while she aims staggers her;
+                                too late and you are wrapped and reeled in)
+        drop   not here        (leap clear, then punish her at the bottom)
+        yank   no              (hold on, and her own pull staggers her)
+        weave  yes, or wait    (she is open while she strings the shaft; after
+                                that there is one gap, or tear through at a cost)
+  Each floor has an opening deck and a second one from when the leg is half gone.
+
+  WHAT LIVES THERE asks the same question in smaller ways:
+        brood    hangs on threads. A taut line cuts it.
+        thorn    crawls down a wall and owns that stretch of it. Leap, or let go.
+        lantern  a hold in mid-air. It sinks under you, so the line fills about
+                 twice as fast; kick off a taut line and it bursts and mends a
+                 strand. Higher up it is armoured down one side.
+        slime    does not hurt, it holds. A shot that hits you wraps you, and
+                 she reels you in until you wriggle free. A patch on a wall
+                 glues you there: your grip cannot slip, and the line stretches
+                 past full. Spikes and brood take the slime, not a strand.
+
+  GROWING. A silkworm moults. Three landings shed a skin (larva.instar), and
+  each finds one more use for the two buttons:
+        1 teeth       hold a direction as you hit her; let go before her claws
+        2 thread      tap the same way twice in the air to cross to that wall
+        3 clear skin  hold a full line and it goes on filling, until it slips
+
+  ENDINGS. The last leg gone, she hangs from you. Take hold, then let go; or
+  hold on for KEEP seconds and never let go at all.
+
+Colour carries meaning and nothing else gets to use it (render/palette.ts):
+ink is her and the shaft, bone is silk, gold is an opening, red will hurt you.
+
+
+THE STORY (src/story/story.ts holds every word)
+  She was small once and somebody held her thread. Silk moths live about six
+  days and never come back from the light, so she stopped letting anyone go.
+  Two voices speak: hers, and the plain gold words that teach the game. For
+  seven floors they agree. At the top they do not.
+  What is in each doorway tells the rest without words.
+
+
+2. LAYOUT
+---------
+Each folder of src may only know about the ones named after it here, and about
+shared. eslint.config.js holds the same list and refuses anything else.
+
+  src/sim/       The whole game: no DOM, no picture, no clock.      (nothing)
+  src/story/     Every written line, and when each word begins.     (nothing)
+  src/shared/    Small sums, lists and jobs. Knows of no game.      (nothing)
+  src/bot/       Players of five skill levels.                      (sim)
+  src/render/    Turns a Sim into a picture. Never writes to it.    (sim)
+  src/audio/     Turns a Sim into sound.                            (sim story)
+  src/save/      What is remembered between visits.                 (sim audio)
+  src/ui/        The words on the page, and the menu.     (sim story audio save)
+  src/app/       Puts them together: the loop, the climb you are on. (all of it)
+  src/main.ts    Reads the address and starts the game.
+
+Where to look first:
+
+  sim/floors.ts           the eight floors, drawn as text, and the pace of each
+  sim/tuning.ts           every other number that shapes the feel
+  sim/sim.ts              class Sim: step(dir), drain() -> events
+  sim/events.ts           everything that can happen, and dispatch()
+  sim/larva/              you: a file for each thing you can be doing
+  sim/weaver/             her: attacks, behaviours, what hurting her does
+  sim/hazards/            a file for each thing in the way
+
+  render/scene.ts         what moves before what, and what is drawn over what
+  render/palette.ts       every colour, and the mood of every floor
+  render/engine/          WebGL: programs, layers, capsules, bloom
+  render/hotel/floors/    what each floor of the hotel is made of
+  render/hotel/shaft/     the walls, rails, rooms and landings they share
+  render/hotel/paint/     the brushes
+  render/props/           what lives in the shaft, a file each
+  render/weaver/          posture, temper, spool, palps, line; legs/ is the climb
+  render/larva/           body, face, husk, slime
+  render/line/            the thread between you: rope, bow, title
+  render/effects/         sparks and dust; reactions/ says what makes them
+
+  audio/cues/             what each event sounds like
+  audio/music/            the lullaby; floorStyles.ts is how each floor plays it
+  audio/sounds/           recordings, the bow on your line, the air
+  audio/desk.ts           the mixing desk; instruments.ts is what is plugged in
+  audio/voiceSynth.ts     says her lines, without words
+
+  ui/hud/                 sign, card, prompt, strands
+  ui/hints/               the gold words; lessons.ts is what you have learned
+  ui/subtitles/           her lines, and those of the freed
+  ui/menu/                pages.ts is what is in it, menu.ts how you get about
+
+  app/game.ts             where they all meet
+  app/loop.ts             real time in, steps out
+  app/progress.ts         the climb you are on, and what of it is saved
+  app/narrator.ts         who says what, and when
+  app/qa.ts               loaded only with ?qa
+
+Outside src: test/ holds the rules, scripts/ the tools, public/ what ships as it
+is, assets/ the source material that does not ship, docs/archive/ old logs.
+
+
+3. LOOP, AND HOW THINGS HEAR ABOUT EACH OTHER
+---------------------------------------------
+The simulation always advances in steps of 1/120 s. app/loop.ts accumulates real
+time, runs whole steps, and app/interpolation.ts blends positions between the
+last two for drawing, so the fight is identical at any refresh rate. Hit-stop
+and slow motion live inside the simulation (freeze, slow), which keeps them
+deterministic too. If frames run long, app/resolution.ts draws fewer pixels; the
+simulation does not change.
+
+Sim emits events (hit, leg, windup, cut, ...). Everybody else has a table with a
+handler for each event that matters to them, and never hears from each other:
+
+  render/effects/reactions/   audio/cues/   ui/hints/lessons.ts
+  app/progress.ts             app/narrator.ts                 app/haptics.ts
+
+To make something happen when an event does, add a line to one of those tables.
+To add an event, add it to sim/events.ts; the compiler checks every handler.
+
+To add a floor: its map and pace in sim/floors.ts, its stone in
+render/hotel/floors/, its mood in render/palette.ts, its music in
+audio/music/floorStyles.ts and its lines in story/story.ts.
+
+
+4. RENDERING
+------------
+Background to foreground: painted landings, rig of rails and cables, brick
+walls with the hotel rooms behind them, creatures, blurred foreground.
+
+Each painted layer is a pair of textures drawn once with Canvas 2D (height in
+one channel, colour, own light, coverage) and lit in the shader from the sky
+above, from up to four moving lights, and by the red "danger" column that marks
+where she is about to drop.
+
+Creatures are batches of capsules drawn in painter's order in one instanced
+call. The fragment shader finds the surface normal from the signed distance and
+lights it with the same lights as the walls. Nothing uses a mesh or an image.
+
+
+5. THE WEAVER
+-------------
+Why she goes up: she hangs head down from a line fixed to the top of the
+building, and winds herself up it. The line runs down into her spinnerets and
+on to her abdomen, which is the spool. As it turns, she rises.
+
+How she does it: the last pair of legs feeds the line hand over hand. The other
+three pairs brace across the shaft in two sets that take turns. One set is
+planted and hauls while the other lifts, reaches, finds a hold and grips. Both
+are locked to sim.weaver.stride, so the heave you see is the heave that
+stretches your thread and the beat of the music.
+
+What she holds: only things that are there. render/weaver/legs/gait.ts lists
+them (the wall, the guide rail, the pilaster, the jamb) with the pace each goes
+past at. A planted foot belongs to what it is holding and moves only as that
+moves. If a layer is repainted with its columns elsewhere, change HOLDS to match.
+
+What it costs her: each leg you take is a hold she no longer has. The spool
+does more of the work, she swings more heavily, and less and less silk is left
+on the core. With none left there is nothing to climb with, and she hangs from
+you instead.
+
+
+FAIRNESS IN THE SHAFT
+  - Every climb can be done unhurt while freeing everyone on it. That is a test,
+    not a hope: scripts/routes.ts searches for the way.
+  - She never starts a yank ("hold on") with a thorn about to reach you.
+  - Nothing of hers takes away the gap in her own web: until it has gone by she
+    only aims, which is an opening for you.
+  - Her landing shakes every thorn off the walls; her scream as a leg goes
+    clears the shaft.
+  - A fall costs the climb or the duel, never both, and never anyone you freed.
+
+
+6. SOUND
+--------
+The score is one lullaby in D minor, eight bars long. Each floor has its own
+instruments and its own way of getting it wrong, and only the last morning
+plays it in the major and to the end. It leans on her heaves, so when your
+weight slows her down, it slows down too.
+
+The line is bowed from D3 upward and reaches the octave exactly when it is
+full, so a release can be timed by ear. Each attack has its own warning.
+
+She is voiced by a reed and three formants that sing the vowels of the line on
+the page in its own rhythm. The freed have the same throat, a tenth the size.
+
+
+7. CHANGING THE GAME
+--------------------
+Redraw a map or change a pace in sim/floors.ts, or a number in tuning.ts, then:
+
+  npm test                      the rules hold and every climb can be done
+  npm run balance               how each floor goes for five levels of skill
+  node scripts/routes.ts 4      the best way up floor 4, if there is one
+  node scripts/qa/strip.js      a film strip of any moment, for judging motion
+
+After touching a shader, also run npm run qa:capture: the type checker and the
+linter cannot see inside one, and a broken shader stops the game from starting.
+
+Healthy numbers: a novice bot falls eight or so times over the whole hotel, a
+practised one twice, an expert hardly ever. Climbs take 15 to 30 seconds, duels
+15 to 40. The floors should get harder in order, more or less.
+
+
+8. DEPLOYMENT
+-------------
+.github/workflows/deploy.yml builds main and publishes dist/ to GitHub Pages
+and itch.io. Asset paths are relative, so the build runs from any folder.

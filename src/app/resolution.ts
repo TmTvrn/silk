@@ -1,0 +1,61 @@
+/**
+ * How many pixels to draw. If the machine cannot keep up, trade sharpness for
+ * smoothness, but only while that helps: a phone capped at 30 frames a second is
+ * not slow, and should stay sharp.
+ */
+/** More pixels than this are spent on nothing the eye can find in fog. */
+const MOST = 3.4e6;
+const STEP = 0.78;
+/** Seconds a frame may take, on average, before it counts as slow. */
+const SLOW = 0.0215;
+
+export class Resolution {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly onResize: (w: number, h: number) => void;
+  private scale = Math.min(2, devicePixelRatio);
+  /** Frames counted, starting late: the first second is loading, not playing. */
+  private count = -60;
+  private spent = 0;
+  /** The average before the last step down, or 0. */
+  private before = 0;
+  private settled = false;
+
+  constructor(canvas: HTMLCanvasElement, onResize: (w: number, h: number) => void) {
+    this.canvas = canvas;
+    this.onResize = onResize;
+    this.fit();
+    addEventListener("resize", () => this.fit());
+  }
+
+  private fit(): void {
+    const k = Math.min(this.scale, Math.sqrt(MOST / Math.max(1, innerWidth * innerHeight)));
+    const w = Math.max(1, Math.round(innerWidth * k));
+    const h = Math.max(1, Math.round(innerHeight * k));
+    if (this.canvas.width === w && this.canvas.height === h) return;
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.onResize(w, h);
+  }
+
+  /** Takes note of how long a frame took, in seconds. */
+  measure(frame: number): void {
+    if (this.settled || frame > 0.25) return;
+    if (this.count++ < 0) return;
+    this.spent += frame;
+    if (this.count < 60) return;
+    const mean = this.spent / this.count;
+    this.count = this.spent = 0;
+    if (this.before && mean > this.before * 0.88) {
+      // It did not help. Put it back, and leave it.
+      this.scale /= STEP;
+      this.settled = true;
+    } else if (mean > SLOW && this.scale > 0.6) {
+      this.before = mean;
+      this.scale *= STEP;
+    } else {
+      this.before = 0;
+      return;
+    }
+    this.fit();
+  }
+}

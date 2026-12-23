@@ -1,0 +1,183 @@
+/**
+ * A scripted player used to balance the fight, and to play it for the cameras.
+ * It sees the world late and misreads some of it, as much as its skill says, so
+ * it can stand in for anyone. Climbing is in climbing.ts; this is the rest.
+ */
+import { gapNear } from "../sim/hazards/barriers.ts";
+import type { Sim } from "../sim/sim.ts";
+import { ARENA, DROP, DT, LANTERN, LINE, SLIME, THORN } from "../sim/tuning.ts";
+import type { Dir, Larva, WeaverMode } from "../sim/types.ts";
+import { climb } from "./climbing.ts";
+import { toward } from "./flight.ts";
+import { BotMind, FAR } from "./mind.ts";
+import type { BotSkill } from "./skills.ts";
+
+/** What it saw, a moment ago. */
+interface Seen {
+  mode: WeaverMode;
+  /** How far through that she was, 0 to 1. */
+  frac: number;
+  wx: number;
+  aimX: number;
+  thorns: { id: number; side: Dir; y: number }[];
+  lantern: { x: number; y: number; armour: Dir; shyTime: number } | null;
+}
+
+const isDrop = (mode: WeaverMode): boolean => mode === "dropWindup" || mode === "drop";
+/** She is busy with something that cannot hurt whoever is stuck to a wall. */
+const CALM: readonly WeaverMode[] = ["prowl", "spit", "stagger", "yankWindup"];
+
+export class Bot {
+  private readonly mind: BotMind;
+  private readonly log: Seen[] = [];
+  private lastMode: WeaverMode = "sleep";
+  /** It has taken what she is doing now for something else. */
+  private misread = false;
+  /** Seconds it has held a line that is as full as it cares for. */
+  private held = 0;
+  /** Seconds since it was last slimed, as of the last step, and how long that has it frozen. */
+  private lastSlimed = FAR;
+  private startled = 0;
+  /** Seconds it has stood on this landing. */
+  private rested = 0;
+
+  constructor(skill: BotSkill, seed: number) {
+    this.mind = new BotMind(skill, seed);
+  }
+
+  decide(sim: Sim): Dir {
+    const { larva: l, weaver: w } = sim;
+    const { mind } = this;
+    const seen = this.look(sim);
+    if (sim.act === "fight" && sim.phase === "rest") return this.wait(sim);
+    // The finale only asks for one thing.
+    if (sim.act === "finale") return w.mode === "hang" && w.modeTime > 1.9 && w.modeTime < 2.4 ? 1 : 0;
+
+    if (seen.mode !== this.lastMode) {
+      this.lastMode = seen.mode;
+      this.misread = mind.rng.next() < mind.skill.slip;
+    }
+    // Your own body is felt at once; only she is seen late.
+    if (sim.phase === "duel" && l.slime === 0 && l.state !== "bite" && l.state !== "fling") {
+      const way = this.throughWeb(sim, seen);
+      if (way !== null) return way;
+    }
+    if (l.slime > 0) return this.wriggle(sim, seen);
+    this.lastSlimed = FAR;
+    if (l.state === "bite") return this.chew(sim);
+    if (l.state === "fling" && l.instar > 0 && mind.skill.delay < 0.35) return mind.want;
+
+    const thornAbove = (side: Dir): number => this.thornAbove(l, seen, side);
+    if (sim.act === "fight" && sim.phase === "climb") return climb(sim, mind, thornAbove);
+    const holding = l.state === "cling" && l.tension >= (sim.act === "sleep" ? 0.9 : mind.skill.greed);
+    this.held = holding ? this.held + DT : 0;
+    const mode = this.misread ? "prowl" : seen.mode;
+    return l.state === "cling" ? this.onTheWall(sim, seen, mode, thornAbove) : this.inTheAir(sim, seen, mode, thornAbove);
+  }
+
+  /** Takes in the world as it is, and returns it as it was. */
+  private look({ weaver: w, thorns, lanterns: [lantern] }: Sim): Seen {
+    this.log.push({
+      mode: w.mode, wx: w.x, aimX: w.aimX, frac: w.modeLength > 0 ? w.modeTime / w.modeLength : 0,
+      thorns: thorns.map((n) => ({ id: n.id, side: n.side, y: n.y })),
+      lantern: lantern ? { ...lantern } : null
+    });
+    if (this.log.length > Math.round(this.mind.skill.delay / DT) + 1) this.log.shift();
+    return this.log[0] as Seen;
+  }
+
+  /** Distance to the nearest noticed thorn coming down a wall, or a long way. */
+  private thornAbove(l: Larva, seen: Seen, side: Dir): number {
+    let near = FAR;
+    for (const n of seen.thorns) {
+      const noticed = this.mind.sees(n.id, 0.8);
+      if (n.side === side && noticed && n.y - l.y > -THORN.HALF_HEIGHT - 1) near = Math.min(near, n.y - l.y);
+    }
+    return near;
+  }
+
+  /** On a landing: look about, then take hold of a wall. */
+  private wait({ larva: l, weaver: w }: Sim): Dir {
+    this.rested += DT;
+    if (w.mode !== "perch" || l.moult > 0) this.rested = 0;
+    return this.rested > 0.6 ? 1 : 0;
+  }
+
+  /** Her webs come down the shaft at you like beams, and are read the same way. Null if none is coming at you. */
+  private throughWeb({ barriers, larva: l }: Sim, seen: Seen): Dir | null {
+    if (isDrop(seen.mode)) return null;
+    const near = barriers.filter((n) => n.y > l.y - 1 && n.y < l.y + 9);
+    const row = near.reduce((m, n) => Math.min(m, n.y), FAR);
+    if (!near.some((n) => n.y === row && l.x > n.x0 - 1 && l.x < n.x1 + 1)) return null;
+    if (l.state === "cling" && l.tension > LINE.TAUT) return 0;
+    const gap = gapNear(barriers, row, l.x);
+    if (Math.abs(gap) > 4) return this.mind.go(gap > 0 ? 1 : -1);
+    return toward(gap - l.x, 1);
+  }
+
+  private wriggle({ larva: l }: Sim, seen: Seen): Dir {
+    const { rng, skill } = this.mind;
+    if (l.slimeTime < this.lastSlimed) this.startled = rng.next() < skill.slip ? 0.5 + rng.next() : 0;
+    this.lastSlimed = l.slimeTime;
+    const clinging = l.state === "cling";
+    const wait = skill.delay + this.startled;
+    if (l.slimeTime < wait) return clinging ? l.side : 0;
+    // Stuck to a wall with nothing coming, a patient player lets the line overfill.
+    const patient = skill.patience >= 0.6 && l.slime <= 2 && l.overfill < SLIME.MAX_OVERFILL * 0.6;
+    if (clinging && patient && CALM.includes(seen.mode)) return l.side;
+    const beat = Math.floor((l.slimeTime - wait) / skill.tap) % 2;
+    return ((beat ? 1 : -1) * (l.side || 1)) as Dir;
+  }
+
+  /** Teeth in her: hold on as long as nerve allows. */
+  private chew({ weaver: w }: Sim): Dir {
+    const nerve = this.mind.skill.bite + (this.misread ? 0.3 : 0);
+    return w.modeTime < w.modeLength - 0.05 && w.modeTime / w.modeLength < nerve ? this.mind.want : 0;
+  }
+
+  private onTheWall(sim: Sim, seen: Seen, mode: WeaverMode, thornAbove: (side: Dir) => number): Dir {
+    const { larva: l } = sim;
+    const { mind } = this;
+    const { side } = l;
+    const taut = l.tension >= LINE.TAUT;
+    if (!l.lanternId && thornAbove(side) < 3.4 && mode !== "yankWindup") return taut && !isDrop(mode) ? 0 : mind.go(-side);
+    switch (mode) {
+      case "yankWindup":
+        return side;
+      case "dropWindup":
+      case "drop":
+        return Math.abs(l.x - seen.aimX) < DROP.HALF_WIDTH + 0.4 ? mind.go(-side) : side;
+      case "weaveWindup":
+      case "spitWindup":
+        if (taut) return 0;
+        return seen.frac > 0.55 ? mind.go(-side) : side;
+      case "dropped":
+      case "stagger":
+        return l.tension >= LINE.TAUT + 0.03 ? 0 : side;
+      default:
+        if (l.strainTime > LINE.GRIP_TIME * 0.75 || l.overfill > 0.15) return 0;
+        return this.held > (sim.act === "sleep" ? 0 : mind.skill.patience) ? 0 : side;
+    }
+  }
+
+  /** Picks a wall, preferring the far one for a longer line. */
+  private inTheAir({ larva: l }: Sim, seen: Seen, mode: WeaverMode, thornAbove: (side: Dir) => number): Dir {
+    const { mind } = this;
+    if (l.stateTime < 0.05 && l.state === "air") {
+      if (Math.abs(seen.wx) > 0.8) mind.go(seen.wx > 0 ? -1 : 1);
+      if (mind.rng.next() < 0.3) mind.go(-mind.want);
+    }
+    if (isDrop(mode) && Math.abs(mind.want * ARENA.HALF_WIDTH - seen.aimX) < DROP.HALF_WIDTH + 1) mind.go(-mind.want);
+    // Take the wall without a thorn on the way down it.
+    if (thornAbove(mind.want) < 6 && thornAbove(-mind.want as Dir) > 6) mind.go(-mind.want);
+    // A lantern within reach, soft side facing: worth the detour.
+    const lamp = seen.lantern;
+    const free = !this.misread && !isDrop(mode) && mode !== "yankWindup";
+    if (lamp && lamp.shyTime <= 0 && free && Math.abs(lamp.y - l.y) < LANTERN.RADIUS + (l.hp < 4 ? 4 : 2)) {
+      const to = lamp.x > l.x ? 1 : -1;
+      if (lamp.armour !== -to) mind.go(to);
+      else if (Math.abs(lamp.x - l.x) < 3.5) mind.go(-to);
+    }
+    return mind.want;
+  }
+}

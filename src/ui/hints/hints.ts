@@ -1,0 +1,149 @@
+/**
+ * The thread's voice: the two or three gold words that say what your hands
+ * should be doing. Each thing is spelled out until you have done it, and then
+ * not again unless it catches you out (lessons.ts).
+ */
+import type { Taught } from "../../save/save.ts";
+import { instarAt } from "../../sim/floors.ts";
+import { slideSpan } from "../../sim/hazards/barriers.ts";
+import type { Sim } from "../../sim/sim.ts";
+import { ARENA, DROP, LINE, SLIME } from "../../sim/tuning.ts";
+import type { Attack } from "../../sim/types.ts";
+import { MOULT } from "../../story/story.ts";
+import type { Moult } from "../hud/sign.ts";
+import type { Lessons } from "./lessons.ts";
+
+/** What to do about each attack: [on a wall, in the air]. */
+const ANSWER: Readonly<Record<Exclude<Attack, "drop">, readonly [string, string]>> = {
+  spit: ["let go", "keep moving"], yank: ["hold on", "grab a wall"], weave: ["let go", "find the gap"]
+};
+/** Seconds before she lets herself fall that you are told which way to go. */
+const SOON = 0.9;
+
+/** What each skin can do that the one before could not. */
+const SKILLS: readonly (Taught | null)[] = [null, "bite", "zip", "clear"];
+
+export const holdEither = (touch: boolean): string => (touch ? "hold either side" : "hold  ←  or  →");
+
+export class Hints {
+  on = true;
+  readonly lessons: Lessons;
+  private pulled = false;
+  /** Seconds you have been doing nothing in particular. */
+  private idle = 0;
+  /** The way out of this drop, once it has been said. */
+  private out = "";
+
+  constructor(lessons: Lessons) {
+    this.lessons = lessons;
+  }
+
+  begin(): void {
+    this.pulled = false;
+    this.idle = 0;
+  }
+
+  /** What this floor's skin is for, if it still needs saying. */
+  newSkin(floor: number): Moult | null {
+    const n = instarAt(floor);
+    const skill = SKILLS[n];
+    return skill && this.on && !this.lessons.knows(skill) ? MOULT[n] ?? null : null;
+  }
+
+  /** The words for now, or none. */
+  update(sim: Sim, dt: number, touch: boolean): string {
+    const { larva: l } = sim;
+    this.idle = l.state === "air" ? this.idle + dt : 0;
+    if (sim.act === "sleep") return this.asleep(sim, touch);
+    // The two voices disagree here, and that is the story: no option turns it off.
+    if (sim.act === "finale" && sim.weaver.mode === "hang" && sim.weaver.modeTime > 2.2) return "let go";
+    if (!this.on || sim.act !== "fight" || l.state === "dead" || l.moult > 0) return "";
+    // Slime comes first: nothing else you know how to do works until it is off.
+    if (l.slime > 0) return touch ? "wriggle:  left, right" : "wriggle  ←  →";
+    if (l.state === "bite") return this.unsure("bite") ? (sim.clawing ? "let go" : "keep holding") : "";
+
+    const attack = sim.windingUp;
+    if (attack && this.lessons.needs(attack) && l.state !== "fling" && (sim.phase === "duel" || l.state === "cling")) {
+      return attack === "drop" ? this.getClear(sim) : ANSWER[attack][l.state === "cling" ? 0 : 1];
+    }
+    if (l.state === "air") return this.inTheAir(sim, touch);
+    // Not a moment to be told to let go.
+    if (l.state !== "cling" || attack === "yank" || attack === "drop") return "";
+    return this.onTheWall(sim);
+  }
+
+  private unsure(k: "bite" | "zip"): boolean {
+    return this.lessons.needs(k) && !this.lessons.knows(k);
+  }
+
+  /** The first pull, before she has woken. */
+  private asleep({ larva: l }: Sim, touch: boolean): string {
+    if (l.state === "cling") {
+      this.pulled = true;
+      return l.tension >= LINE.FULL ? "let go" : "keep holding";
+    }
+    if (l.state === "fling" || l.state === "tumble") return "";
+    if (l.side === 0 && Math.abs(l.vx) > 5) return "";
+    return this.pulled ? "hold until it sings" : holdEither(touch);
+  }
+
+  private inTheAir(sim: Sim, touch: boolean): string {
+    const { larva: l, weaver: w } = sim;
+    const patience = sim.floor === 0 ? (sim.phase === "duel" ? 1.6 : 1.1) : 2.5;
+    if (this.idle > patience && w.mode !== "shift" && w.mode !== "wake") return holdEither(touch);
+    if (l.instar >= 2 && !this.lessons.knows("zip") && sim.phase === "climb" && this.idle > 0.35) return l.x > 0 ? "tap twice  →" : "←  tap twice";
+    return "";
+  }
+
+  private onTheWall(sim: Sim): string {
+    const { larva: l, lift } = sim;
+    const { lessons } = this;
+    const full = l.tension >= LINE.FULL;
+    if (l.lanternId) return lessons.needs("lantern") ? (full ? "let go" : "it sinks: hold on") : "";
+    if (lift && lessons.needs("lift") && lift.y > l.y - 14 && l.tension >= LINE.TAUT && !lineBlocked(sim)) return "let go";
+    const thorn = sim.thorns.some((n) => n.side === l.side && n.y > l.y - 1 && n.y < l.y + 7);
+    if (thorn && lessons.needs("thorn")) return leap(l.side);
+    if (sim.phase === "climb") return this.climbing(sim, full);
+    return sim.phase === "duel" && sim.weaver.mode !== "enter" ? this.duelling(sim, full) : "";
+  }
+
+  private climbing(sim: Sim, full: boolean): string {
+    const { larva: l } = sim;
+    if (!this.lessons.needs("beam")) return "";
+    if (!lineBlocked(sim)) return full ? "let go" : "keep holding";
+    if (l.strainTime > LINE.GRIP_TIME * 0.45) return leap(l.side);
+    return l.tension > LINE.TAUT * 0.7 ? "wait" : "keep holding";
+  }
+
+  private duelling({ larva: l }: Sim, full: boolean): string {
+    const { lessons } = this;
+    if (l.instar >= 3 && !lessons.knows("clear") && full) return l.tension + l.overfill >= SLIME.OVERFULL ? "let go" : "it goes on filling";
+    if (lessons.needs("hit")) return full ? "let go" : "keep holding";
+    return l.instar >= 1 && !lessons.knows("bite") && full ? "let go, then hold" : "";
+  }
+
+  /** Which way is out from under her: the near side if there is room for you there. */
+  private getClear({ larva: l, weaver: w }: Sim): string {
+    // She follows you, so going early is no use; and once told, you are not told otherwise.
+    if (w.modeLength - w.modeTime > SOON) return (this.out = "");
+    if (this.out) return this.out;
+    const near = l.x >= w.aimX ? 1 : -1;
+    const side = ARENA.HALF_WIDTH - near * w.aimX > DROP.HALF_WIDTH + 1.2 ? near : -near;
+    return (this.out = side < 0 ? "←  get clear" : "get clear  →");
+  }
+}
+
+/** Away from the wall you are on. */
+const leap = (side: number): string => (side > 0 ? "←  leap" : "leap  →");
+
+/** Whether letting go now would carry you into a beam. */
+function lineBlocked({ barriers, larva: l, weaver: w }: Sim): boolean {
+  const rise = 12 + Math.max(0, l.tension + l.overfill - LINE.TAUT) * 42;
+  return barriers.some((n) => {
+    const up = n.y - l.y;
+    if (up < 0.6 || up > rise) return false;
+    const x = l.x + (w.x - l.x) * (up / Math.max(1, w.y - l.y));
+    const [x0, x1] = n.kind === "slide" ? slideSpan(n, up / 50) : [n.x0, n.x1];
+    return x > x0 - 0.7 && x < x1 + 0.7;
+  });
+}

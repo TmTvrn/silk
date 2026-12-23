@@ -82,9 +82,13 @@ Custom Tooling:
 
   - `npm run balance` has bots of five skill levels play every floor and reports how it went.
 
+  - `npm run routes` searches for the best way up each floor.
+
   - Floors are drawn as text in `src/sim/floors.ts`. What you see there is what you climb.
 
-  - `npm run qa:capture` photographs the running game at set moments.
+  - `docs/ARCHITECTURE.txt` is the map: what each folder is for, and what it may know about. ESLint holds it to that.
+
+  - `npm run qa:capture` photographs the running game at set moments, and `npm run qa:strip` makes a film strip of one. Both need Playwright.
 
   - create_source_context.js script to programmatically bundle code into a single .txt file for LLM chat interfaces.
 

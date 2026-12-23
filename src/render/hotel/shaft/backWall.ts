@@ -1,0 +1,27 @@
+/** The back of the shaft: three storeys that repeat for as long as the climb takes. */
+import type { Job } from "../../../shared/job.ts";
+import { Rng } from "../../../sim/rng.ts";
+import type { Relief } from "../../engine/relief.ts";
+import { decorOf } from "../floors/index.ts";
+import { Pad } from "../paint/pad.ts";
+import { BACK_WIDTH, STOREY, TILE } from "../paint/sizes.ts";
+import { age, silkOver } from "../paint/surfaces.ts";
+
+export function* paintBackWall(floor: number, px: number): Job<Relief> {
+  const p = new Pad(BACK_WIDTH, TILE, px, 11 + floor * 17, { h: 0.34, a: 0.36, e: 0 }, true);
+  yield;
+  const { back, silk } = decorOf(floor);
+  back.ground(p);
+  yield;
+  for (let f = 0; f < 3; f++) {
+    // The first and last run off the tile, and must come back in at its other end exactly as they left.
+    for (const dy of f === 2 ? [-TILE, 0] : f === 0 ? [0, TILE] : [0]) {
+      p.rng = new Rng(floor * 31 + f + 1);
+      p.at(0, dy, () => back.storey(p, f * STOREY, (f + 1) * STOREY, f));
+      yield;
+    }
+  }
+  yield* age(p, back.stains, back.cracks);
+  yield* silkOver(p, silk * 0.8, BACK_WIDTH);
+  return yield* p.bake(9);
+}

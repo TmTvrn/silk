@@ -3,7 +3,8 @@
  *   node scripts/balance.ts [tries per floor and skill] [skill]        (Node 22.18 or newer)
  * Every try starts at the landing, as a player does after losing.
  */
-import { Bot, SKILLS } from "../src/sim/bot.ts";
+import { Bot } from "../src/bot/bot.ts";
+import { BOT_SKILLS } from "../src/bot/skills.ts";
 import { FLOORS } from "../src/sim/floors.ts";
 import { Sim } from "../src/sim/sim.ts";
 
@@ -12,9 +13,9 @@ const ONLY = process.argv[3];
 const LIMIT = 120 * 300;
 
 const mid = (xs: number[]): string =>
-  xs.length ? (xs.toSorted((a, b) => a - b)[Math.floor(0.5 * (xs.length - 1))] ?? 0).toFixed(0) : "-";
+  xs.length ? ([...xs].sort((a, b) => a - b)[Math.floor(0.5 * (xs.length - 1))] ?? 0).toFixed(0) : "-";
 
-for (const [name, skill] of Object.entries(SKILLS)) {
+for (const [name, skill] of Object.entries(BOT_SKILLS)) {
   if (ONLY && ONLY !== name) continue;
   console.log(`\n${name}`);
   let deaths = 0;
@@ -35,22 +36,22 @@ for (const [name, skill] of Object.entries(SKILLS)) {
       let start = 0;
       let turned = 0;
       let i = 0;
-      while (sim.floor === f && sim.scene !== "lost" && sim.scene !== "finale" && i++ < LIMIT) {
+      while (sim.floor === f && sim.act !== "lost" && sim.act !== "finale" && i++ < LIMIT) {
         sim.step(bot.decide(sim));
         for (const e of sim.drain()) {
-          if (e.k === "climb") start = sim.t;
-          if (e.k === "duel") {
-            turned = sim.t;
-            up.push(sim.t - start);
+          if (e.type === "climb") start = sim.time;
+          if (e.type === "duel") {
+            turned = sim.time;
+            up.push(sim.time - start);
           }
         }
       }
-      if (sim.scene === "lost") {
+      if (sim.act === "lost") {
         if (!turned) lostUp++;
       } else if (i >= LIMIT) stuck++;
       else {
         won++;
-        duel.push(sim.t - turned);
+        duel.push(sim.time - turned);
       }
       freed += sim.freed.length;
       chews += sim.stats.chews;

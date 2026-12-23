@@ -1,0 +1,22 @@
+/** The other twenty-four, hung up along the climbs. Touch one and it is out. */
+import { retain } from "../../shared/lists.ts";
+import { mendStrand } from "../larva/harm.ts";
+import type { Sim } from "../sim.ts";
+import { COCOON } from "../tuning.ts";
+
+export function stepCocoons(sim: Sim, dt: number): void {
+  const { larva: l } = sim;
+  const down = sim.scrollV * dt;
+  retain(sim.cocoons, (c) => {
+    c.y -= down;
+    if (l.state === "dead" || Math.hypot(c.x - l.x, c.y - l.y) >= COCOON.RADIUS) return c.y > -28;
+    // Their thread is yours now, whether they are still in it or not.
+    if (c.open) sim.emit({ type: "cut", x: c.x, y: c.y, byLine: false });
+    else {
+      sim.freed.push(c.id);
+      sim.emit({ type: "freed", id: c.id, x: c.x, y: c.y });
+    }
+    mendStrand(sim);
+    return false;
+  });
+}

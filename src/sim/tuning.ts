@@ -7,14 +7,14 @@ export const DT = 1 / 120;
 
 export const ARENA = {
   /** Half-width of the shaft. */
-  W: 10,
+  HALF_WIDTH: 10,
   TOP: 15,
   /** Lowest a clinging larva can slide before the wall just runs past it. */
   FLOOR: -13.2
 } as const;
 
 export const LARVA = {
-  R: 0.42,
+  RADIUS: 0.42,
   GRAVITY: -40,
   STEER: 118,
   MAX_VX: 21,
@@ -35,35 +35,35 @@ export const LINE = {
   HANG: 8.2,
   /** Slack she pays out while you pull for a wall. */
   PAYOUT: 9.5,
-  PAY_RATE: 26,
+  PAYOUT_RATE: 26,
   REEL_RATE: 15,
-  STIFF: 46,
-  DAMP: 5.5,
+  STIFFNESS: 46,
+  DAMPING: 5.5,
   /** Grabbing a wall fixes the line's length; this much more stretch fills it. */
   STRETCH: 11,
   TAUT: 0.45,
   FULL: 0.86,
   /** How long you can hold a full line before your grip slips. */
-  HOLD: 1.5,
+  GRIP_TIME: 1.5,
   SLIP_STUN: 0.55,
   /** Radius around a taut line that cuts brood. */
-  CUT_R: 0.62
+  CUT_RADIUS: 0.62
 } as const;
 
 export const FLING = {
   SPEED: 36,
   SPEED_PER_TENSION: 52,
   STEER: 16,
-  MAX_T: 0.9,
+  MAX_TIME: 0.9,
   /** Below this the larva just hops off the wall. */
-  MIN: 0.16
+  MIN_POWER: 0.16
 } as const;
 
 export const WEAVER = {
   HOME_Y: 5.9,
   /** Mouth (where the line is held) relative to the thorax, head-down. */
   MOUTH: 2.75,
-  HIT_R: 2.7,
+  HIT_RADIUS: 2.7,
   LEGS: 8,
   X_LIMIT: 5.2,
   /** Where she waits above a landing, and how far above you she climbs. */
@@ -72,50 +72,51 @@ export const WEAVER = {
   /** Places she likes to fight from. */
   POSTS: [-3.4, -1.2, 1.2, 3.4],
   /** How far each heave lifts her body against her planted feet. */
-  LIFT: 0.3
+  HEAVE: 0.3
 } as const;
 
-export const SPIT = { SPEED: 30, R: 0.55, LOCK: 0.2, LIFE: 2.2 } as const;
+export const SPIT = { SPEED: 30, RADIUS: 0.55, LOCK_TIME: 0.2, LIFETIME: 2.2 } as const;
 export const DROP = {
-  LOCK: 0.36,
+  LOCK_TIME: 0.36,
   /** How fast her aim follows you: slower than you can leap, so moving always beats waiting. */
-  CHASE: 11,
+  CHASE_SPEED: 11,
   SPEED: 76,
   BOTTOM: -8.2,
-  HALF_W: 3.8,
-  TRACK: 13,
+  HALF_WIDTH: 3.8,
+  TRACK_SPEED: 13,
   /** Her claws go before her: how far below and above the thorax they catch you. */
   REACH: 6.2,
   OVER: 1.6,
   X_LIMIT: 6.6,
-  RETURN: 0.95,
+  RETURN_TIME: 0.95,
   /** The jolt of her landing leaves a held line at least this tight. */
   JOLT: 0.62
 } as const;
-export const YANK = { HAUL: 52, BITE_R: 1.6, STAGGER: 1.7 } as const;
-export const STAGGER = 1.5;
-export const BROOD = { R: 0.62, FALL: 2.5, X: 8.2 } as const;
+export const YANK = { HAUL_SPEED: 52, BITE_RADIUS: 1.6, STAGGER_TIME: 1.7 } as const;
+/** How long a counter leaves her reeling. */
+export const STAGGER_TIME = 1.5;
+export const BROOD = { RADIUS: 0.62, FALL_SPEED: 2.5, X_LIMIT: 8.2 } as const;
 
 /** Raw silk. It does not hurt, it holds: in the air she reels you in, on a wall you cannot let go. */
 export const SLIME = {
   WRIGGLES: 4,
-  MORE: 2,
-  MAX: 6,
+  MORE_WRIGGLES: 2,
+  MAX_WRIGGLES: 6,
   /** What is left of your steering inside it. */
   STEER: 0.2,
   /** Glued to a wall your grip cannot slip, so the line stretches this far past full. */
-  EXTRA: 0.4,
+  MAX_OVERFILL: 0.4,
   /** Power from which an overstretched fling hits harder than a full one. */
   OVERFULL: 1.18,
   /** After tearing loose, a moment before a held key counts as a leap. */
   GRACE: 0.14,
-  PATCH_R: 1.05,
-  PATCH_LIFE: 9
+  PATCH_RADIUS: 1.05,
+  PATCH_LIFETIME: 9
 } as const;
 
 /** Spiked crawlers. They cannot be cut; they own the stretch of wall they are on. */
 export const THORN = {
-  HALF: 1.2,
+  HALF_HEIGHT: 1.2,
   DEPTH: 1.55,
   /** Kept between thorns on opposite walls, so there is always somewhere to go. */
   GAP: 10
@@ -123,61 +124,62 @@ export const THORN = {
 
 /** Winged grubs that hang in the shaft. Hold one and it sinks; kick off hard and it bursts. */
 export const LANTERN = {
-  R: 1.0,
-  X: 4.6,
-  RISE: 6.5,
+  RADIUS: 1.0,
+  X_LIMIT: 4.6,
+  RISE_SPEED: 6.5,
   /** Where your swing passes, so it is always nearly in your way. */
   HOVER: [-6.6, -3.6],
-  LIFE: 12,
+  LIFETIME: 12,
   /** Falling under your weight stretches the line about twice as fast as her climb does. */
-  SINK: 11,
-  LATCH: 0.62,
+  SINK_SPEED: 11,
+  LATCH_REACH: 0.62,
   /** How far round from its armoured side the spikes reach (cosine). */
-  ARC: 0.2,
-  SHY: 0.55,
+  ARMOUR_ARC: 0.2,
+  SHY_TIME: 0.55,
   /** Her drop only crushes what is right beneath her; the rest it blows aside. */
-  CRUSH: 1.9
+  CRUSH_REACH: 1.9
 } as const;
 /** A landing, a climb, a duel, and the run between floors. */
 export const SHAFT = {
   /** How far she runs from one floor to the next landing, and how fast. */
-  RUN: 58,
-  RUN_V: 27,
+  RUN_HEIGHT: 58,
+  RUN_SPEED: 27,
   /** Height of the first row of a climb above the landing, and where rows come into being. */
-  BASE: 9,
-  SPAWN: 30,
+  FIRST_ROW: 9,
+  SPAWN_Y: 30,
   /** Extra shaft after the last row before she turns on you. */
-  TAIL: 18,
-  MOULT: 2.4,
-  ENTER: 1.35
+  LAST_STRETCH: 18,
+  MOULT_TIME: 2.4,
+  ENTER_TIME: 1.35
 } as const;
 
 /** Letting go on a climb. Rises about 12 units from a taut line, 30 from a full one, 43 overfull. */
 export const SOAR = {
   SPEED: 14,
   SPEED_PER_TENSION: 52,
-  G: 30,
+  GRAVITY: 30,
   DRAG: 1.1,
   STEER: 74,
   /** As high as you get on screen; from there the shaft moves instead. */
-  CEIL: 1.5
+  CEILING: 1.5
 } as const;
 
 /** Broken beams. */
-export const SPAR = {
-  H: 0.42,
+export const BARRIER = {
+  HALF_HEIGHT: 0.42,
   /** How fast a slide runs, in radians a second: there and back takes this into 2 pi. */
-  SLIDE: 1.15
+  SLIDE_RATE: 1.15
 } as const;
-/** Her web: the gap she leaves, how long before it can hurt, and what tearing it leaves of your speed. */
-export const WEB = { GAP: 6.4, SET: 0.3, TORN: 0.55, APART: 11 } as const;
+/** Her web: how long she takes over it, the gap she leaves, how long before it can hurt, and what tearing it leaves of your speed. */
+export const WEB = { WINDUP: 1.15, GAP: 6.4, SET_TIME: 0.3, TORN_SPEED: 0.55, SPACING: 11 } as const;
 /** The lift: where it starts from, the furthest behind it ever is, and how it takes a knock. */
-export const LIFT = { FROM: -36, BEHIND: -19, EASE: 7, STALL: 1.5, REACH: 0.7 } as const;
-export const COCOON = { R: 1.45 } as const;
+export const LIFT = { START_Y: -36, FURTHEST_Y: -19, ACCELERATION: 7, STALL_TIME: 1.5, REACH: 0.7 } as const;
+export const COCOON = { RADIUS: 1.45 } as const;
 
 /** Holding a direction as you hit her sinks your teeth in. */
-export const BITE = { EVERY: 0.3, SHUT: 1.2, OPEN: 1.8, TELL: 0.36, REACH: 1.9 } as const;
+export const BITE = { CHEW_EVERY: 0.3, TIME: 1.2, TIME_WHEN_OPEN: 1.8, CLAW_TELL: 0.36, REACH: 1.9 } as const;
 /** Tapping the same way twice in the air throws a thread to that wall. */
-export const ZIP = { TAP: 0.23, SPEED: 62, JOLT: 0.35 } as const;
-/** Finale: hold on this long and you never let go. */
-export const KEEP = 11;
+export const ZIP = { DOUBLE_TAP: 0.23, SPEED: 62, JOLT: 0.35 } as const;
+
+/** The end of it: where you hang on, how long a line she hangs from, and how long a hold is for good. */
+export const FINALE = { PERCH: { x: 0, y: 10.4 }, LINE_LENGTH: 13, KEEP_TIME: 11 } as const;
