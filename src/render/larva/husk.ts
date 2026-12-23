@@ -1,7 +1,7 @@
 /** The old skin, once you are out of it: empty, papery, still ringed where you were. */
 import { damp, ease } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Rgb } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import type { Pose } from "./anatomy.ts";
 import { CREASE, DROPS, OPENS, RADII, SEGMENTS } from "./anatomy.ts";

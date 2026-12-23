@@ -1,8 +1,8 @@
 import { damp } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import { FLOORS, LEG_ORDER } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { WeaverMode } from "../../sim/types.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import type { Pair } from "./anatomy.ts";
 import { HIPS, LEG_COUNT, isArm, isHung, isPulling, pairOf, sideOf, tiredness } from "./anatomy.ts";

@@ -4,9 +4,9 @@
  * the masonry and disappears on to the spool: that is what lifts her.
  */
 import { damp, hash } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import type { Bead } from "../engine/verlet.ts";
 import { beadAt, coast } from "../engine/verlet.ts";

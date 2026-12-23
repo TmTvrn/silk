@@ -1,6 +1,6 @@
 import { clamp, damp } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
-import type { Point } from "../engine/point.ts";
 import { BODY_SCALE, isHung, isPulling, turnBetween } from "./anatomy.ts";
 
 /**

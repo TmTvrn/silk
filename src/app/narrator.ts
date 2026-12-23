@@ -1,0 +1,111 @@
+import type { SoundEngine } from "../audio/soundEngine.ts";
+import type { Camera } from "../render/camera.ts";
+import type { Scene } from "../render/scene.ts";
+import { shuffled } from "../shared/shuffled.ts";
+import type { EventHandlers, SimEvent } from "../sim/events.ts";
+import { dispatch } from "../sim/events.ts";
+import { COCOONS_PER_FLOOR, floorOfLeg } from "../sim/floors.ts";
+import type { Sim } from "../sim/sim.ts";
+import { utter } from "../story/speech.ts";
+import type { FloorStory } from "../story/story.ts";
+import { FLOOR_STORY, FREED, HANGING, KEPT, TAKEN, WAKE } from "../story/story.ts";
+import { Murmurs } from "../ui/subtitles/murmurs.ts";
+import type { Staging } from "../ui/subtitles/subtitles.ts";
+import { Subtitles } from "../ui/subtitles/subtitles.ts";
+
+/** Who says what, and when. She does not repeat herself after a fall. */
+export class Narrator {
+  readonly hers: Subtitles;
+  private readonly theirs: Murmurs;
+  private readonly sound: SoundEngine;
+  private readonly camera: Camera;
+  /** What she has already said this climb. */
+  private readonly said = new Set<string>();
+  private readonly nextTaken = shuffled(TAKEN);
+
+  constructor(box: HTMLElement, sound: SoundEngine, scene: Scene) {
+    this.hers = new Subtitles(box);
+    this.theirs = new Murmurs(box);
+    this.sound = sound;
+    this.camera = scene.camera;
+    this.hers.onSpeak = (u) => {
+      sound.speak(u);
+      scene.weaver.temper.talk = u.dur;
+    };
+    this.hers.onHush = () => {
+      sound.hush();
+      scene.weaver.temper.talk = 0;
+    };
+  }
+
+  /** Another climb, on which none of it has been said. */
+  forget(): void {
+    this.said.clear();
+  }
+  /** Nobody says anything. */
+  clear(): void {
+    this.hers.clear();
+    this.theirs.clear();
+  }
+
+  /** She says her piece as you reach a landing. */
+  arrive(floor: number, first: number): void {
+    this.once(`arrive${floor}`, storyOf(floor).arrive, first, 0.5);
+  }
+
+  on(event: SimEvent, sim: Sim): void {
+    dispatch(Narrator.HANDLERS, event, this, sim);
+  }
+
+  update(dt: number, staging: Staging): void {
+    this.theirs.update(dt, staging.top);
+    this.hers.update(dt, staging);
+  }
+
+  private once(key: string, lines: readonly string[], first = 0, wait?: number): void {
+    if (this.said.has(key)) return;
+    this.said.add(key);
+    this.hers.say(lines, first, wait);
+  }
+
+  private static readonly HANDLERS: EventHandlers<[me: Narrator, sim: Sim]> = {
+    wake: (_e, me) => me.once("wake", WAKE, 0.5, 0.3),
+    climb: (_e, me) => me.hers.trail(),
+    duel(e, me) {
+      me.hers.hush();
+      me.once(`duel${e.floor}`, [storyOf(e.floor).duel], 0.5);
+    },
+    half: (_e, me, { floor }) => me.once(`half${floor}`, [storyOf(floor).half], 0.5),
+    lift(e, me, { floor }) {
+      const { lift } = storyOf(floor);
+      if (e.on && lift) me.once(`lift${floor}`, [lift], 0.8);
+    },
+    leg(e, me) {
+      const floor = floorOfLeg(e.left);
+      me.hers.hush(false);
+      me.once(`leg${floor}`, [storyOf(floor).leg], 0.45);
+    },
+    freed(e, me) {
+      const line = FREED[e.id] ?? "";
+      me.theirs.add(line, me.camera.project(e.x, e.y));
+      me.sound.squeak(utter(line, 0.115), e.id);
+      // She has noticed, after they have had their say.
+      const key = `taken${Math.floor(e.id / COCOONS_PER_FLOOR)}`;
+      if (!me.said.has(key) && !me.hers.speaking) me.once(key, [me.nextTaken()], 2.4);
+    },
+    hanging(_e, me) {
+      // Nothing else is asked of you here. She goes first.
+      me.hers.hush(false);
+      me.hers.say(HANGING, 1.1, 4);
+      me.hers.setForEnding();
+    },
+    letgo: (_e, me) => me.hers.hush(false),
+    kept(_e, me) {
+      me.hers.hush(false);
+      me.hers.say(KEPT, 1.4, 1.8);
+    },
+    dead: (_e, me) => me.hers.hush(false)
+  };
+}
+
+const storyOf = (floor: number): FloorStory => FLOOR_STORY[floor] as FloorStory;

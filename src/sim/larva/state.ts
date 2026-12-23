@@ -4,6 +4,12 @@ import type { Sim } from "../sim.ts";
 import { ARENA, LARVA, LINE } from "../tuning.ts";
 import type { Difficulty, Dir, Larva, LarvaState } from "../types.ts";
 
+/** How many strands hold you together. */
+export function strandsFor(instar: number, difficulty: Difficulty): number {
+  const strands = STRANDS_BY_INSTAR[instar] as number;
+  return difficulty === "gentle" ? strands + 2 : difficulty === "bare" ? 1 : strands;
+}
+
 export function setLarvaState(larva: Larva, state: LarvaState): void {
   larva.state = state;
   larva.stateTime = 0;
@@ -11,9 +17,8 @@ export function setLarvaState(larva: Larva, state: LarvaState): void {
 
 /** A new skin, and as many strands as go with it. */
 export function growTo(larva: Larva, instar: number, difficulty: Difficulty): void {
-  const strands = STRANDS_BY_INSTAR[instar] as number;
   larva.instar = instar;
-  larva.maxHp = difficulty === "gentle" ? strands + 2 : difficulty === "bare" ? 1 : strands;
+  larva.maxHp = strandsFor(instar, difficulty);
   larva.hp = larva.maxHp;
 }
 

@@ -2,11 +2,15 @@
  * What the game remembers between visits. One versioned record in localStorage.
  * Anything missing, foreign or damaged is replaced by its default, field by
  * field, so an old or broken record costs you as little as possible.
+ *
+ * The names of these fields are the names on players' disks. Renaming one loses
+ * it for everybody who has already played.
  */
-import { COCOONS_PER_FLOOR, FLOORS } from "../sim/floors.ts";
+import type { Levels } from "../audio/levels.ts";
+import { LOUD } from "../audio/levels.ts";
+import { FLOORS, SIBLINGS } from "../sim/floors.ts";
 import type { Difficulty } from "../sim/types.ts";
 
-export const SIBLINGS = FLOORS.length * COCOONS_PER_FLOOR;
 const VERSION = 1;
 const KEY = "silk.save";
 
@@ -30,11 +34,7 @@ export interface Climb {
   freed: number[];
 }
 
-export interface Options {
-  /** Each 0 to 5. */
-  music: number;
-  sound: number;
-  voice: number;
+export interface Options extends Levels {
   muted: boolean;
   shake: boolean;
   flashes: boolean;
@@ -55,8 +55,6 @@ export interface Memory {
   learned: Record<Taught, boolean>;
   options: Options;
 }
-
-export const LOUD = 5;
 
 export const newClimb = (ease: Difficulty, from = 0, freed: readonly number[] = []): Climb => ({
   from, floor: from, duel: false, time: 0, since: 0, falls: 0, ease, freed: [...freed]

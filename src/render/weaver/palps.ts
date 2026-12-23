@@ -1,9 +1,9 @@
 /** The two little arms by her mouth. They have your line, and they give her away. */
 import { clamp01, ease, lerp, smooth } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { WEAVER } from "../../sim/tuning.ts";
 import type { Weaver } from "../../sim/types.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { INK } from "../palette.ts";
 import { BODY_SCALE } from "./anatomy.ts";

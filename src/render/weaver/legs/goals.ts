@@ -1,8 +1,8 @@
 import { clamp, smooth } from "../../../shared/math.ts";
+import type { Point } from "../../../shared/point.ts";
 import type { Sim } from "../../../sim/sim.ts";
 import { ARENA } from "../../../sim/tuning.ts";
 import type { WeaverMode } from "../../../sim/types.ts";
-import type { Point } from "../../engine/point.ts";
 import { isArm, pairOf } from "../anatomy.ts";
 import type { Posture } from "../posture.ts";
 import type { Temper } from "../temper.ts";

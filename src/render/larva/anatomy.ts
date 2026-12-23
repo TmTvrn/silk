@@ -1,8 +1,8 @@
 import { clamp01 } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import { SHAFT, SLIME } from "../../sim/tuning.ts";
 import type { Larva } from "../../sim/types.ts";
 import type { Rgb } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 
 /**
  * What the silkworm is made of. Eight soft segments, and four animals in turn: a

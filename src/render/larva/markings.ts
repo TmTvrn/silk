@@ -1,7 +1,7 @@
 /** What is on the skin, and what shows through it. */
 import { ease } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import { mix3 } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, GOLD, PALE } from "../palette.ts";
 import type { Pose } from "./anatomy.ts";

@@ -547,5 +547,9 @@ export const MOULT_FLOORS = [2, 4, 6] as const;
 export const instarAt = (floor: number): number => MOULT_FLOORS.filter((f) => floor >= f).length;
 export const STRANDS_BY_INSTAR = [3, 4, 4, 5] as const;
 export const COCOONS_PER_FLOOR = 3;
+/** All the others there are to let out. */
+export const SIBLINGS = FLOORS.length * COCOONS_PER_FLOOR;
+/** The floor whose leg has just gone, by how many she has left. */
+export const floorOfLeg = (left: number): number => FLOORS.length - 1 - left;
 /** Which leg each floor costs her: she is left hanging by the uppermost. */
 export const LEG_ORDER = [1, 5, 2, 6, 0, 4, 3, 7] as const;

@@ -26,3 +26,5 @@ export const hash = (n: number): number => {
 };
 /** The same for the `i`th thing about somebody. */
 export const vary = (id: number, i: number): number => hash(id * 127.1 + i * 311.7);
+/** `clamp` for a space that may be too small: then the near end wins. */
+export const confine = (v: number, lo: number, hi: number): number => clamp(v, lo, Math.max(lo, hi));

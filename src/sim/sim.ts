@@ -47,6 +47,7 @@ import { stepSlimePatches } from "./hazards/slimePatches.ts";
 import { stepThorns } from "./hazards/thorns.ts";
 import type { LarvaControl } from "./larva/larva.ts";
 import { createControl, createLarva, stepLarva } from "./larva/larva.ts";
+import { strandsFor } from "./larva/state.ts";
 import { Rng } from "./rng.ts";
 import type { ShaftState } from "./shaft.ts";
 import { beginPhase, createShaft, startOnLanding, stepShaft } from "./shaft.ts";
@@ -158,6 +159,15 @@ export class Sim {
   /** Tells last longer for those who asked for it. */
   get patience(): number {
     return this.difficulty === "gentle" ? 1.3 : 1;
+  }
+
+  /** Changes how kind it is part of the way up. The strands that go with it come or go at once. */
+  setDifficulty(to: Difficulty): void {
+    const l = this.larva;
+    const before = l.maxHp;
+    this.difficulty = to;
+    l.maxHp = strandsFor(l.instar, to);
+    l.hp = l.maxHp > before ? l.hp + l.maxHp - before : Math.max(1, Math.min(l.maxHp, l.hp));
   }
 
   // ── Running it ──────────────────────────────────────────────────────────

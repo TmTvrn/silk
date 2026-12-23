@@ -3,10 +3,10 @@
  * way is clear, and it dies where a beam crosses.
  */
 import { clamp01, damp } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { LARVA, LINE, SOAR } from "../../sim/tuning.ts";
 import { mix3 } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { GOLD, PALE, RED } from "../palette.ts";
 

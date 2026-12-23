@@ -1,9 +1,9 @@
-import { LOUD } from "../app/save.ts";
 import type { SimEvent } from "../sim/events.ts";
 import type { Sim } from "../sim/sim.ts";
 import type { Utterance } from "../story/speech.ts";
 import { utter } from "../story/speech.ts";
-import type { Levels } from "./orchestra.ts";
+import type { Levels } from "./levels.ts";
+import { LOUD } from "./levels.ts";
 import { Orchestra } from "./orchestra.ts";
 
 /**
@@ -13,8 +13,6 @@ import { Orchestra } from "./orchestra.ts";
  */
 export class SoundEngine {
   muted = false;
-  /** How many of the freed are there to sing at the end. */
-  company = 0;
   private levels: Levels = { music: LOUD, sound: LOUD, voice: LOUD };
   private orchestra: Orchestra | null = null;
 
@@ -71,8 +69,8 @@ export class SoundEngine {
   on(event: SimEvent, sim: Sim): void {
     this.orchestra?.on(event, sim);
   }
-  /** Called every frame, playing or not. */
-  update(sim: Sim, title: boolean, menu: boolean): void {
-    this.orchestra?.update(sim, title, menu, this.company);
+  /** Called every frame, playing or not. `company` is how many of the freed are there to sing at the end. */
+  update(sim: Sim, title: boolean, menu: boolean, company: number): void {
+    this.orchestra?.update(sim, title, menu, company);
   }
 }

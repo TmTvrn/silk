@@ -4,11 +4,11 @@
  * is over. Before any of that it is the title.
  */
 import { clamp01, damp } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { LINE, SLIME } from "../../sim/tuning.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, GOLD, PALE, RED } from "../palette.ts";
 import { ROPE, Rope } from "./rope.ts";

@@ -1,9 +1,9 @@
 /** The front of her: the shield, the jaws, the eyes, and what they give away. */
 import { ease } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, GOLD, INK, PALE, RED } from "../palette.ts";
 import type { Pair } from "./anatomy.ts";

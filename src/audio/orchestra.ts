@@ -1,10 +1,11 @@
-import { LOUD } from "../app/save.ts";
 import type { SimEvent } from "../sim/events.ts";
 import { dispatch } from "../sim/events.ts";
 import type { Sim } from "../sim/sim.ts";
 import type { Band } from "./cues/cues.ts";
 import { CUES } from "./cues/cues.ts";
 import { Desk } from "./desk.ts";
+import type { Levels } from "./levels.ts";
+import { LOUD } from "./levels.ts";
 import { Music } from "./music/music.ts";
 import { Ambience } from "./sounds/ambience.ts";
 import { loadClips } from "./sounds/clips.ts";
@@ -18,14 +19,7 @@ import { VoiceSynth } from "./voiceSynth.ts";
  * The line is the lead instrument: its pitch is its tension. Everything else
  * (drone, plucked ostinato, heartbeat) is in D minor around it.
  */
-export interface Levels {
-  /** Each 0 to 5. */
-  music: number;
-  sound: number;
-  voice: number;
-}
-
-/** How loud a setting of 0 to 5 is. */
+/** What a setting comes to at the desk. */
 const loudness = (n: number): number => Math.pow(n / LOUD, 1.6);
 const OPEN = 20000;
 

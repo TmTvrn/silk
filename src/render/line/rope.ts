@@ -1,5 +1,5 @@
 /** The line between her and you, when it is only a rope: it swings, sags and pulls straight. */
-import type { Point } from "../engine/point.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Bead } from "../engine/verlet.ts";
 import { beadAt, coast } from "../engine/verlet.ts";
 

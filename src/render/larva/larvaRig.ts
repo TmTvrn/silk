@@ -3,10 +3,10 @@
  * and whatever it happens to be covered in.
  */
 import { clamp01, damp, ease, lerp } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Larva } from "../../sim/types.ts";
 import { mix3 } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { GOLD, INK, PALE } from "../palette.ts";
 import type { Pose, Skin } from "./anatomy.ts";

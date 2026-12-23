@@ -1,7 +1,7 @@
+import type { Point } from "../../shared/point.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Larva } from "../../sim/types.ts";
 import { mix3 } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, WET } from "../palette.ts";
 import type { Pose } from "./anatomy.ts";

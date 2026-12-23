@@ -1,0 +1,368 @@
+import { SoundEngine } from "../audio/soundEngine.ts";
+import type { Scene } from "../render/scene.ts";
+import { shuffled } from "../shared/shuffled.ts";
+import type { SimEvent } from "../sim/events.ts";
+import { Sim } from "../sim/sim.ts";
+import { DT } from "../sim/tuning.ts";
+import type { Dir, Hurt } from "../sim/types.ts";
+import { utter } from "../story/speech.ts";
+import { ENDINGS, LOST } from "../story/story.ts";
+import { el } from "../ui/dom.ts";
+import { Hints, holdEither } from "../ui/hints/hints.ts";
+import { Lessons } from "../ui/hints/lessons.ts";
+import { Hud } from "../ui/hud/hud.ts";
+import type { MenuHost } from "../ui/menu/menu.ts";
+import { Menu } from "../ui/menu/menu.ts";
+import type { AfterwardsHost } from "./afterwards.ts";
+import { Afterwards } from "./afterwards.ts";
+import { rumbleFor } from "./haptics.ts";
+import type { Input } from "./input.ts";
+import { Interpolation } from "./interpolation.ts";
+import { Narrator } from "./narrator.ts";
+import { Pause } from "./pause.ts";
+import { Progress } from "./progress.ts";
+import type { Save } from "./save.ts";
+import { besideHer, besideYou, wallEdge } from "./staging.ts";
+
+/**
+ * The game in front of the simulation: the title, the climb you are on, what is
+ * shown and heard of it, and the menu over it. This is where they meet; what
+ * each of them does is in its own file.
+ */
+export interface Beginning {
+  save: Save;
+  /** The first climb, if none is waiting. */
+  floor: number;
+  seed: number;
+}
+
+export class Game {
+  sim: Sim;
+  readonly scene: Scene;
+  readonly input: Input;
+  readonly pause = new Pause();
+  readonly progress: Progress;
+  readonly narrator: Narrator;
+  private readonly save: Save;
+  private readonly sound = new SoundEngine();
+  private readonly hud: Hud;
+  private readonly hints: Hints;
+  private readonly menu: Menu;
+  private readonly after: Afterwards;
+  private readonly between: Interpolation;
+  private readonly nextLost = shuffled(LOST);
+  private seed: number;
+  /** Waiting at the title for the first pull. */
+  private title = true;
+  private lastDir: Dir = 0;
+  private killer: Hurt = "drop";
+  /** Seconds you have been holding on, at the end. */
+  private holding = 0;
+
+  constructor(scene: Scene, input: Input, { save, floor, seed }: Beginning) {
+    this.scene = scene;
+    this.input = input;
+    this.save = save;
+    this.seed = seed;
+    this.progress = new Progress(save, floor);
+    this.hints = new Hints(new Lessons(save));
+    this.narrator = new Narrator(el("voices"), this.sound, scene);
+    this.sim = this.newSim();
+    this.between = new Interpolation(this.sim);
+    this.hud = new Hud(() => this.toggleMuted(), () => {
+      this.sound.unlock();
+      this.openMenu();
+    });
+    this.after = new Afterwards(this.endings());
+    this.menu = new Menu(this.menuHost());
+
+    this.sound.muted = save.data.options.muted;
+    this.hud.setMuted(this.sound.muted);
+    this.applyOptions();
+    this.listen();
+    this.hud.title(true, this.progress.climb.floor);
+  }
+
+  // ── Beginning, and beginning again ──────────────────────────────────────
+
+  private newSim(how: { duel?: boolean; awake?: boolean } = {}): Sim {
+    const { climb } = this.progress;
+    return new Sim(this.seed, { floor: climb.floor, difficulty: climb.ease, freed: climb.freed, ...how });
+  }
+
+  /** At the title, on a landing, or in the thick of it. */
+  restart(toTitle: boolean, how: { duel?: boolean; awake?: boolean } = {}): void {
+    this.progress.attempt();
+    this.seed++;
+    this.sim = this.newSim(how);
+    this.scene.reset(this.sim);
+    this.title = toTitle;
+    if (!toTitle) this.scene.thread.straighten();
+    this.after.clear();
+    this.pause.clear();
+    this.holding = 0;
+    // The key that retries is also your first swing; the title waits for a fresh one.
+    if (toTitle) this.input.clear();
+    this.hud.begin();
+    this.narrator.clear();
+    this.hints.begin();
+    this.hud.title(toTitle, this.progress.climb.floor);
+    this.between.remember(this.sim);
+  }
+  /** Straight on to a landing, with no title first. */
+  skipTitle(): void {
+    this.title = false;
+    this.scene.thread.straighten();
+    this.hud.title(false);
+    this.arrive(1);
+  }
+  /** A landing says its name, and she says her piece after `first` seconds. */
+  arrive(first: number): void {
+    const { floor } = this.sim;
+    this.hud.sign.arrive(floor, this.hints.newSkin(floor));
+    this.narrator.arrive(floor, first);
+  }
+
+  private toTitle(): void {
+    this.closeMenu();
+    this.progress.goHome();
+    this.narrator.forget();
+    this.restart(true);
+  }
+  /** The first pull on the line. */
+  private setOff(): void {
+    this.title = false;
+    this.scene.thread.pull();
+    this.hud.title(false);
+    if (this.sim.act === "sleep") return;
+    if (this.progress.climb.duel) this.sim.begin("duel");
+    else this.arrive(0.9);
+  }
+
+  // ── Every step, and every frame ─────────────────────────────────────────
+
+  step(dir: Dir): void {
+    this.between.remember(this.sim);
+    if (this.title && dir !== 0) this.setOff();
+    this.lastDir = dir;
+    const { sim } = this;
+    if (sim.act === "finale" && sim.weaver.mode === "hang") this.holding = dir === 0 ? 0 : this.holding + DT;
+    sim.step(dir);
+    for (const e of sim.drain()) this.react(e);
+  }
+
+  private react(e: SimEvent): void {
+    const { sim } = this;
+    this.scene.on(e, sim);
+    this.sound.on(e, sim);
+    this.hints.lessons.on(e, sim);
+    this.feel(e);
+    this.progress.on(e, sim);
+    this.narrator.on(e, sim);
+    if (e.type === "floor") this.arrive(1.2);
+    else if (e.type === "climb" || e.type === "duel") this.hud.sign.depart();
+    else if (e.type === "dead") this.killer = e.by;
+  }
+  private feel(e: SimEvent): void {
+    // Whoever turned off the shaking screen would not thank us for a shaking hand.
+    const rumble = this.save.data.options.shake ? rumbleFor(e) : null;
+    if (rumble) this.input.rumble(...rumble);
+  }
+
+  /** Shows the moment `a` of the way from the last step to this one, `dt` seconds after the last shown. */
+  present(dt: number, a: number, draw = true): void {
+    if (!this.after.update(this.sim, dt)) return;
+    this.between.at(a, this.sim, (simDt, lag) => {
+      this.scene.lag = lag;
+      this.scene.update(this.sim, dt, simDt);
+      if (draw) this.scene.render(this.sim);
+      if (!(this.title && this.menu.open)) this.write(dt);
+    });
+    this.hear(this.menu.open && !this.title);
+  }
+  /** Moves the picture on without the words, for scripts that take many steps at once. */
+  settle(): void {
+    this.between.at(1, this.sim, (simDt, lag) => {
+      this.scene.lag = lag;
+      this.scene.update(this.sim, simDt || DT, simDt);
+    });
+  }
+  /** The picture stops, the music goes on behind a door. */
+  playOn(): void {
+    this.hear(true);
+  }
+
+  private hear(menu: boolean): void {
+    this.sound.update(this.sim, this.title, menu, this.progress.climb.freed.length);
+  }
+  /** Everything there is to read. */
+  private write(dt: number): void {
+    const { sim, hud } = this;
+    const { camera } = this.scene;
+    hud.strands.hang(wallEdge(camera));
+    const fade = 1 - Math.min(0.72, this.holding * 0.075);
+    const word = hud.update(sim, dt, this.wanted(dt), besideYou(sim, camera), fade);
+    this.narrator.update(dt, besideHer(sim, camera, word));
+  }
+  /** What your hands should be doing. */
+  private wanted(dt: number): string {
+    const { touch } = this.input;
+    const { awaited } = this.pause;
+    if (awaited !== 0) return touch ? "hold on" : awaited < 0 ? "hold  ←" : "hold  →";
+    if (this.title && this.sim.act !== "sleep") return holdEither(touch);
+    return this.hints.update(this.sim, dt, touch);
+  }
+
+  // ── When it is over ─────────────────────────────────────────────────────
+
+  private endings(): AfterwardsHost {
+    const { hud, input, progress } = this;
+    const { card } = hud;
+    return {
+      lost: () => {
+        const line = this.nextLost();
+        card.lost(line, this.killer, input.touch);
+        this.sound.speak(utter(line));
+      },
+      again: () => this.restart(false, { duel: progress.climb.duel, awake: true }),
+      won: () => hud.quiet(),
+      finish: () => {
+        const { sim } = this;
+        const note = progress.finish(sim);
+        card.won(sim.kept ? ENDINGS.kept : ENDINGS.let, progress.climb, note, sim.kept);
+      },
+      ask: () => card.ask(input.touch ? "tap to go on" : "any key to go on"),
+      credits: () => {
+        if (this.menu.open) return;
+        card.clear();
+        this.giveMenuControls();
+        this.menu.roll();
+      }
+    };
+  }
+
+  // ── The menu ────────────────────────────────────────────────────────────
+
+  private openMenu(): void {
+    if (this.menu.open || (this.after.begun && this.sim.act === "won")) return;
+    if (!this.title) {
+      this.pause.begin(this.lastDir);
+      this.progress.bank(this.sim);
+      if (this.sim.act !== "won") this.save.write();
+    }
+    this.giveMenuControls();
+    this.menu.show();
+  }
+  private giveMenuControls(): void {
+    this.input.clear();
+    this.input.menu = true;
+  }
+  private closeMenu(): void {
+    this.menu.close();
+    this.input.clear();
+    this.input.menu = false;
+    this.pause.end();
+  }
+
+  private menuHost(): MenuHost {
+    const { progress, save, sound } = this;
+    return {
+      save,
+      playing: () => !this.title,
+      ease: () => progress.climb.ease,
+      resume: () => this.closeMenu(),
+      floor: (n) => {
+        this.closeMenu();
+        progress.goToFloor(n);
+        this.narrator.forget();
+        this.restart(false, { awake: true });
+        progress.keep(this.sim);
+        this.arrive(1.2);
+      },
+      fresh: (ease) => {
+        this.closeMenu();
+        progress.startOver(ease);
+        this.narrator.forget();
+        this.restart(true);
+      },
+      title: () => {
+        progress.leave(this.sim);
+        this.toTitle();
+      },
+      erase: () => {
+        save.erase();
+        this.toTitle();
+      },
+      gentle: (on) => {
+        if (on === (progress.climb.ease === "gentle")) return;
+        progress.setGentle(on);
+        // At once: whoever asks for this needs it now, not at the next landing.
+        this.sim.setDifficulty(progress.climb.ease);
+      },
+      changed: (k) => {
+        this.applyOptions();
+        if (k === "music" || k === "sound" || k === "voice") sound.sample(k);
+        save.write();
+      },
+      tick: (on) => {
+        sound.unlock();
+        sound.tick(on);
+      }
+    };
+  }
+
+  /** Puts how you like things into effect. */
+  private applyOptions(): void {
+    const { options } = this.save.data;
+    const { camera, lighting } = this.scene;
+    camera.jolt = options.shake ? 1 : 0;
+    camera.reduced = !options.shake;
+    lighting.glare = options.flashes ? 1 : 0.2;
+    this.hints.on = options.hints;
+    this.sound.setLevels(options);
+  }
+  private toggleMuted(): void {
+    const { sound, save } = this;
+    sound.unlock();
+    sound.setMuted(!sound.muted);
+    this.hud.setMuted(sound.muted);
+    save.data.options.muted = sound.muted;
+    save.write();
+  }
+
+  // ── What comes from outside ─────────────────────────────────────────────
+
+  private listen(): void {
+    const { input, menu, sound } = this;
+    input.onStep = (x, y) => menu.step(x, y);
+    input.onConfirm = () => menu.confirm();
+    input.onBack = () => menu.back();
+    input.onPause = () => this.openMenu();
+    input.onMute = () => this.toggleMuted();
+    input.onPress = () => {
+      sound.unlock();
+      this.after.press(this.sim);
+    };
+    // On touch screens sound may only start as a finger lifts.
+    addEventListener("pointerup", () => sound.unlock());
+  }
+
+  /** Stops for you when you look away, and keeps your place if you do not come back. */
+  watchForLeaving(): void {
+    const stop = (): void => {
+      if (!this.title && !this.after.begun) this.openMenu();
+    };
+    addEventListener("blur", stop);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stop();
+        this.sound.suspend();
+      } else this.sound.resume();
+    });
+    addEventListener("pagehide", () => {
+      if (this.title || this.sim.act === "won") return;
+      this.progress.bank(this.sim);
+      this.save.write();
+    });
+  }
+}

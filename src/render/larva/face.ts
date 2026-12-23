@@ -1,9 +1,9 @@
 import { ease } from "../../shared/math.ts";
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Larva } from "../../sim/types.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
-import type { Point } from "../engine/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import type { Pose } from "./anatomy.ts";
 import { radiusAt, shedding } from "./anatomy.ts";
