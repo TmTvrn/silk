@@ -91,7 +91,7 @@ const back: BackWall = {
 export const nursery: Decor = {
   silk: 0.8, doorSilk: 0.8, cables: true, parcels: true,
   picture, spill, hang: () => undefined, back,
-  rooms: [dormitory, shelves(true), dormitory],
+  rooms: [dormitory(1), shelves(true), dormitory(2)],
   course: { of: [BLUING, SHELL, BLUING], rows: 39, bite: 0.4, tone: 0.38, height: 0.6, uneven: 0.1 },
   iron: ZINC,
   frame: [BLUING, SHELL],

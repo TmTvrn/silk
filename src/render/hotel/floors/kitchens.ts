@@ -129,7 +129,7 @@ const back: BackWall = {
 export const kitchens: Decor = {
   silk: 0.26, doorSilk: 0.15, cables: true, parcels: false,
   picture, hang, back,
-  rooms: [scullery, shelves(true), scullery],
+  rooms: [scullery(false), shelves(true), scullery(true)],
   course: { of: [SOOT, WALNUT, SOOT, DAMP], rows: 52, bite: 0.6, tone: 0.42, height: 0.66, uneven: 0.12 },
   iron: IRON,
   frame: [ZINC, COPPER],

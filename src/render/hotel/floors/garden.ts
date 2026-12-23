@@ -103,7 +103,7 @@ const back: BackWall = {
 export const garden: Decor = {
   silk: 0.55, doorSilk: 0.5, cables: true, parcels: true,
   picture, spill, hang, back,
-  rooms: [glasshouse, bedroom, glasshouse],
+  rooms: [glasshouse(false), bedroom, glasshouse(true)],
   course: { of: [SLATE, MOSS, DAMP], rows: 45, bite: 1, tone: 0.32, height: 0.55, uneven: 0.3 },
   iron: VERDIGRIS,
   frame: [VERDIGRIS, BRASS],

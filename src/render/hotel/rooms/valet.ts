@@ -1,7 +1,8 @@
 /** One of the small ones does the bedrooms. There is a picture in each of them that will not hang straight. */
 import type { Rgb } from "../../engine/colour.ts";
-import { habit, ring } from "../life/life.ts";
+import { ring } from "../life/life.ts";
 import { beat, blink, during, little } from "../life/little.ts";
+import { turn } from "./company.ts";
 import type { Beyond } from "./room.ts";
 
 const GILT: Rgb = [0.13, 0.11, 0.08];
@@ -16,10 +17,8 @@ const [W, H] = [0.95, 0.72];
 /** A picture on a nail at (u, v), and whoever has come to see to it. */
 export function valet(b: Beyond, u: number, v: number): void {
   const { s, t, calm, id, x, foot } = b;
-  const every = 23;
-  const LONG = 11;
-  const p = habit(t, every, LONG, 0.3 + id * 0.37);
-  const now = p < 0 ? -1 : p * LONG;
+  // Not until whoever is in the corridor has gone by.
+  const now = turn(b, 18.5, 11);
   const way = x(1) > x(0) ? 1 : -1;
   // Down; a push, and it goes past, and comes back; a good look at it; up again, content. And then.
   const push = beat(now, 2.2, 3);

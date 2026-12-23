@@ -144,9 +144,9 @@ export class Hotel {
       const wall = (mirror: boolean, left: number, shift: number, light: number, x0: number, x1: number): void =>
         c.draw(near, { left, mirror, scroll: wrap(scroll + shift, near.height), bump: 3.4, fog: AIR.near, light, lamps: 0.42, clip: [x0, x1, y0, y1] });
       wall(false, EDGE, 0, 0.85, EDGE, FAR);
-      if (wide) wall(false, -EDGE - ROOM * 2, 26, 0.7, -FAR, FAR);
+      if (wide) wall(false, -EDGE - ROOM * 2, 26, 0.45, -FAR, FAR);
       wall(true, -EDGE, 26, 0.85, -FAR, -EDGE);
-      if (wide) wall(true, EDGE + ROOM * 2, 0, 0.7, -FAR, FAR);
+      if (wide) wall(true, EDGE + ROOM * 2, 0, 0.45, -FAR, FAR);
     });
     if ((view[2] as number) > EDGE + THICK) this.drawCompany(sim, view);
   }

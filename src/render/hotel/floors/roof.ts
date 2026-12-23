@@ -127,7 +127,7 @@ const back: BackWall = {
 export const roof: Decor = {
   silk: 0.35, doorSilk: 0.4, cables: false, parcels: false,
   picture, hang, back,
-  rooms: [loft, spoolStore, loft],
+  rooms: [loft(false), spoolStore(4), loft(true)],
   course: { of: [IRON, ZINC, RUST, DAMP], rows: 27, bite: 1.1, tone: 0.3, height: 0.62, uneven: 0.2, rivets: true },
   iron: IRON,
   frame: [ZINC, RUST],

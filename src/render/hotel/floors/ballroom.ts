@@ -149,7 +149,7 @@ const back: BackWall = {
 export const ballroom: Decor = {
   silk: 0.38, doorSilk: 0.3, cables: true, parcels: true,
   picture, spill, hang, back,
-  rooms: [gallery, musicRoom, gallery],
+  rooms: [gallery(false), musicRoom, gallery(true)],
   course: { of: [MARBLE_ROSE, SLATE, VERDIGRIS], rows: 33, bite: 0.5, tone: 0.4, height: 0.6, uneven: 0.16 },
   iron: IRON,
   frame: [MARBLE_ROSE, GILT],

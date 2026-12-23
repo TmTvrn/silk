@@ -4,6 +4,16 @@ import { habit } from "../life/life.ts";
 import type { Beyond } from "./room.ts";
 import { EYES, SHADOW } from "./room.ts";
 
+/** Seconds from one to the next of them on the same side. */
+const ROUND = 30;
+/** Where each side is in it when the lights go up: somebody is about to do something, on either. */
+const [LEFT, RIGHT] = [17.5, 28.7];
+/** They take turns: on one side of the shaft there is never more than one of them to look at. Seconds into this one's, or -1. */
+export function turn({ t, id }: Beyond, from: number, lasts: number): number {
+  const u = habit(t, ROUND, lasts, ((id % 2 ? RIGHT : LEFT) - from) / ROUND);
+  return u < 0 ? -1 : u * lasts;
+}
+
 /** Lamplight, until you are nearly level with it. Then somebody would rather you had not seen. */
 export function lamplight({ s, t, x, foot, above, mood }: Beyond, u: number, v: number): void {
   const k = ease((above + 5.5) / 1.6);
@@ -22,19 +32,28 @@ export function eyes({ s, t, id, x, foot }: Beyond, u: number, v: number, gap: n
   for (const o of [-1, 1]) s.line(x(u + o * gap), foot + v - r * 0.5 * k, x(u + o * gap), foot + v + r * 0.5 * k, r, r, EYES, 0.8 * open);
 }
 
-/** Somebody tall goes along past the windows. Halfway, he stops, and looks this way. */
-export function passer(b: Beyond, from: number, to: number, every: number): void {
+/** From behind the shaft wall to behind the one at the far end, and how long he takes over it. */
+const [HERE, GONE] = [-1.5, 19.5];
+const PASSING = 17.6;
+const STANDS = 3.6;
+/** Somebody tall goes along past the windows. At `stop`, he does, and looks this way. */
+export function passer(b: Beyond, stop: number): void {
   const { s, t, calm, id, x, foot } = b;
-  const u = habit(t, every, 15, vary(id, 3));
+  const u = turn(b, 0, PASSING);
   if (u < 0) return;
-  const gone = u < 0.42 ? smooth(u / 0.42) * 0.5 : u < 0.66 ? 0.5 : 0.5 + smooth((u - 0.66) / 0.34) * 0.5;
-  const looks = ease(Math.min((u - 0.44) * 16, (0.64 - u) * 16));
-  const at = from + (to - from) * gone;
-  const step = gone * Math.abs(to - from) * 1.9;
+  const way = id % 2 ? 1 : -1;
+  const from = way > 0 ? HERE : GONE;
+  const to = way > 0 ? GONE : HERE;
+  // The same pace on both sides of where he stops.
+  const first = (PASSING - STANDS) * Math.abs((stop - from) / (to - from));
+  const on = u - first - STANDS;
+  const still = u > first && on < 0;
+  const at = on > 0 ? stop + (to - stop) * smooth(on / (PASSING - STANDS - first)) : from + (stop - from) * smooth(Math.min(1, u / first));
+  const looks = ease(Math.min((u - first - 0.3) * 2.4, (-on - 0.3) * 2.4));
+  const step = Math.abs(at - from) * 1.9;
   const bob = Math.abs(Math.sin(step)) * 0.12 * calm;
   const y = foot + 1.2 + bob;
-  const way = to > from ? 1 : -1;
-  const lean = u < 0.42 || u > 0.66 ? way * 0.16 : 0;
+  const lean = still ? 0 : way * 0.16;
   s.limb(x(at), y + 1.2, x(at + lean), y + 3.6, 0.95, 0.52, SHADOW, 0.35, 0.05);
   s.limb(x(at + lean), y + 3.7, x(at + lean), y + 3.9, 0.56, 0.5, SHADOW, 0.35, 0.05);
   // Six feet, in the order he was taught.
