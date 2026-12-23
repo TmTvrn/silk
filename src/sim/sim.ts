@@ -1033,7 +1033,7 @@ export class Sim {
     const a = this.here;
     const k = this.patience * (again ? 0.74 : 1);
     this.last = attack;
-    if (!again) this.chain = attack === "spit" && this.phase === "duel" ? a.spitChain - 1 : attack === "drop" ? a.dropChain - 1 : 0;
+    if (!again) this.chain = attack === "spit" && this.phase === "duel" ? a.spitChain - 1 : attack === "drop" && this.half ? a.dropChain - 1 : 0;
     this.events.push({ k: "wind", attack });
     if (attack === "spit") this.setWeaver("spitWind", a.spitWind * k);
     else if (attack === "drop") this.setWeaver("dropWind", a.dropWind * k);

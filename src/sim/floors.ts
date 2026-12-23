@@ -265,9 +265,9 @@ export const FLOORS: readonly Floor[] = [
   },
   {
     name: "Winter Garden",
-    leg: 34, haul: 5.6, climb: 7.2, prowlSpeed: 8, rest: [0.95, 1.4],
-    spitWind: 0.86, spitShots: 3, spitSpread: 0.27, spitChain: 1,
-    dropWind: 0.88, dropChain: 1, recover: 1.2, yankWind: 1.0, reelT: 1.9, thornCrawl: 2.6, snipe: 5,
+    leg: 31, haul: 5.6, climb: 7.2, prowlSpeed: 8, rest: [0.95, 1.4],
+    spitWind: 0.92, spitShots: 3, spitSpread: 0.27, spitChain: 1,
+    dropWind: 0.96, dropChain: 1, recover: 1.2, yankWind: 1.06, reelT: 1.9, thornCrawl: 2.6, snipe: 6,
     lift: 0, webs: 0, deck: ["spit", "yank", "drop", "spit"], turn: ["spit", "drop", "spit", "yank", "drop"],
     up: [
       "..........",
@@ -277,7 +277,7 @@ export const FLOORS: readonly Floor[] = [
       "..........",
       "..........",
       "<.........",
-      ".........)",
+      "..........",
       "..........",
       "#######...",
       "..........",
@@ -331,9 +331,9 @@ export const FLOORS: readonly Floor[] = [
   },
   {
     name: "Nursery",
-    leg: 37, haul: 5.8, climb: 7.4, prowlSpeed: 8.5, rest: [0.85, 1.3],
-    spitWind: 0.84, spitShots: 3, spitSpread: 0.28, spitChain: 1,
-    dropWind: 0.86, dropChain: 2, recover: 1.25, yankWind: 0.98, reelT: 1.8, thornCrawl: 2.8, snipe: 0,
+    leg: 35, haul: 5.8, climb: 7.4, prowlSpeed: 8.5, rest: [0.85, 1.3],
+    spitWind: 0.88, spitShots: 3, spitSpread: 0.28, spitChain: 1,
+    dropWind: 0.92, dropChain: 2, recover: 1.25, yankWind: 0.98, reelT: 1.8, thornCrawl: 2.8, snipe: 0,
     lift: 0, webs: 0, deck: ["drop", "spit", "drop", "yank"], turn: ["drop", "yank", "drop", "spit"],
     up: [
       "..........",
