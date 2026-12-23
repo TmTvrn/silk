@@ -5,6 +5,7 @@ import type { Sim } from "../../sim/sim.ts";
 import { WEAVER } from "../../sim/tuning.ts";
 import type { Weaver } from "../../sim/types.ts";
 import type { Rgb } from "../engine/colour.ts";
+import { NEEDLE, PEG } from "../engine/shaders/carapace.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BODY_SCALE } from "./anatomy.ts";
 import type { Posture } from "./posture.ts";
@@ -39,16 +40,25 @@ export class Palps {
   draw(s: ShapeBatch, posture: Posture, low: Rgb): void {
     this.hands.forEach((h, i) => {
       const o = i ? 1 : -1;
-      const a = posture.onHead(o * 0.56, 1.2);
-      const e = posture.onHead(o * 1.12, 1.82);
+      const a = posture.onHead(o * 0.68, 1.5);
+      const e = posture.onHead(o * 1.16, 1.96);
       const far = clamp01((distance(h.x - a[0], h.y - a[1]) - 1.9) / 2);
       const ex = lerp(e[0], (a[0] + h.x) / 2 + (e[0] - a[0]) * 0.35, far);
       const ey = lerp(e[1], (a[1] + h.y) / 2, far);
-      s.shell(a[0], a[1], ex, ey, 0.19, 0.15, low, 1, 0.4, 0.09, i * 3);
-      s.plate(ex, ey, ex, ey, 0.155, 0.155, low, 1, 0.6);
-      s.shell(ex, ey, h.x, h.y, 0.15, 0.06, low, 1, 0.4, 0.11, i * 5);
+      // A bone needle, with your line through the eye of it, held in half a clothes peg.
+      link(s, NEEDLE, ex, ey, h.x, h.y, 0.2, 0.05, low, i * 5);
+      link(s, PEG, a[0], a[1], ex, ey, 0.3, 0.1, low, i * 3 + 1);
     });
   }
+}
+
+/** One piece from joint to joint, and `past` each of them. */
+function link(s: ShapeBatch, kind: number, ax: number, ay: number, bx: number, by: number, half: number, past: number, low: Rgb, seed: number): void {
+  const l = distance(bx - ax, by - ay) || 1;
+  const ux = (bx - ax) / l;
+  const uy = (by - ay) / l;
+  const long = l / 2 + past;
+  s.drawn(kind, (ax + bx) / 2, (ay + by) / 2, uy * half, -ux * half, ux * long, uy * long, low, seed);
 }
 
 /** `o` is which hand, `rest` where it would be with nothing to do, `d` how far away you are. */
