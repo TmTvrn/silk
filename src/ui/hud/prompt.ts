@@ -1,5 +1,7 @@
+import { confine } from "../../shared/math.ts";
 import type { Dir } from "../../sim/types.ts";
 import { el, node, standAt } from "../dom.ts";
+import { edge } from "../edge.ts";
 import { drawing, path } from "../marks/svg.ts";
 import { calm } from "../motion.ts";
 
@@ -52,7 +54,8 @@ export class Prompt {
     if (this.stale) this.half = this.box.offsetWidth / 2;
     this.stale = false;
     const { half } = this;
-    standAt(this.box, Math.max(half + 14, Math.min(innerWidth - half - 14, at.x + at.lean * half)), at.y);
+    const { left, right } = edge();
+    standAt(this.box, confine(at.x + at.lean * half, left + half, innerWidth - right - half), at.y);
     return want ? at.y : null;
   }
 

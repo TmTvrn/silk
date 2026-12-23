@@ -5,6 +5,7 @@ import { cocoon } from "../marks/creatures.ts";
 import { emblem } from "../marks/emblems.ts";
 import { strung } from "../marks/threads.ts";
 import { floorName } from "../text.ts";
+import { wide } from "../window.ts";
 
 /** A new skin: what it is called, and what to do with it. */
 export interface Moult {
@@ -23,9 +24,9 @@ export class Sign {
   private gap = 0;
   private next: Moult | null = null;
 
-  /** Whether it has the foot of the window to itself. */
+  /** Whether it has the foot of the shaft to itself. In a wide window it hangs in the room, and your place is still yours. */
   get up(): boolean {
-    return this.box.classList.contains("on") && !this.box.classList.contains("done");
+    return this.box.classList.contains("on") && !this.box.classList.contains("done") && !wide();
   }
 
   clear(): void {
