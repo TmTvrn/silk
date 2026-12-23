@@ -102,8 +102,9 @@ export class Spool {
     for (let i = 1; i <= n; i++) {
       const u = 1 - i * 0.013;
       const a = i * 0.42 - this.spin;
-      const r = radius * girth(u) * Math.sin(a) * 1.01;
-      pts.push([bx + ux * d * u - uy * r, by + uy * d * u + ux * r, clamp(Math.cos(a) * 6 + 1, 0, 1) * Math.min(1, (n - i) / 5)]);
+      // Round the bare end of what it is wound on, then down on to the silk.
+      const r = radius * girth(u) * Math.sin(a) * (u > 0.89 ? 0.85 : 1.02);
+      pts.push([bx + ux * d * u - uy * r, by + uy * d * u + ux * r, clamp(Math.cos(a) * 6 + 1, 0, 1) * Math.min(1, (n - i) / 3)]);
     }
     drawThread(s, pts, 0.036, SILK, 0.06);
   }

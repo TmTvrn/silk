@@ -45,7 +45,7 @@ export class LooseEnd {
       for (let i = 1; i <= PIECES; i++) {
         const [px, py] = round(((i - 1) / PIECES) * LINKS);
         const [qx, qy] = round((i / PIECES) * LINKS);
-        const w = 0.042 * (1 - i / PIECES) + 0.016 + 0.009 * Math.sin(i * 1.3);
+        const w = 0.036 * Math.min(1, i / 3) * (1 - i / PIECES) + 0.016 + 0.009 * Math.sin(i * 1.3);
         s.line(px, py, qx, qy, ink ? w + 0.03 : w, ink ? w + 0.026 : w * 0.9, ink ? NIB : BONE, 1);
       }
     }

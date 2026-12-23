@@ -39,8 +39,9 @@ vec4 spool(vec2 p, vec2 a, vec2 ba, float r, vec3 tint, vec4 par){
   float spin = par.x, gold = par.y, wear = par.z, tens = par.w;
   // Hers, or one of the little ones: fewer threads on those, and a finer nib.
   bool big = r > 1.2;
-  float N = big ? 33.0 : 13.0, nib = big ? 1.0 : 0.42;
-  vec2 size = big ? vec2(1.75, 4.6) : vec2(0.35, 1.0);
+  float more = big ? 1.0 : max(1.0, floor(len / 1.3)); // a shuttle's is long and thin
+  float N = big ? 33.0 : 13.0 * more, nib = big ? 1.0 : 0.42;
+  vec2 size = big ? vec2(1.75, 4.6) : vec2(0.35, more);
   float prof = spindle(u), side = v > 0.0 ? 1.0 : -1.0;
 
   // Where the outline is, the silk is seen edge on: thick here, thin there, and it changes as she turns.
@@ -56,7 +57,7 @@ vec4 spool(vec2 p, vec2 a, vec2 ba, float r, vec3 tint, vec4 par){
   vec3 c = NIB;
   // A small light in the middle of it while your line is tight; the whole of it alight when she can be hurt.
   float lamp = exp(-(u - 0.52) * (u - 0.52) * 14.0);
-  vec3 warm = mix(vec3(1.0, 0.78, 0.46) * 0.2 * tens * lamp * lamp, vec3(1.0, 0.46, 0.09) * 2.4 * (0.25 + 0.75 * lamp), gold);
+  vec3 warm = mix(vec3(1.0, 0.78, 0.46) * 0.2 * tens * lamp * lamp, vec3(1.0, 0.42, 0.07) * 2.0 * (0.25 + 0.75 * lamp), gold);
 
   if (wound < 1.0 && abs(v) < rc + uPx) {
     // What it is wound on: ribs, hooped like a petticoat, and nothing in between.
@@ -79,7 +80,7 @@ vec4 spool(vec2 p, vec2 a, vec2 ba, float r, vec3 tint, vec4 par){
     // Through the gaps, the far side of it, going the other way.
     float back = (3.1416 - ac + spin) * 1.75;
     float far = clamp((0.15 * wide - abs(fract(back) - 0.5) * wide) / uPx + 0.5, 0.0, 1.0);
-    vec3 hollow = mix(NIB + warm * pow(face, 3.0) * (1.0 - 0.75 * hatch(on.yx, 0.17 * nib, 0.62, 9.0)), NIB + wood * 0.13, far * 0.8);
+    vec3 hollow = mix(NIB + warm * pow(face, 3.0) * (1.0 - 0.75 * hatch(on.yx, 0.17 * nib, 0.42, 9.0)), NIB + wood * 0.13, far * 0.8);
     c = mix(hollow, mix(wood, NIB, ink * 0.95), max(rib, ring));
     // The last of the silk hangs over the edge of what has gone, and keeps the light off.
     float eave = max(silkLeft(u + 0.035, th, wear), silkLeft(u - 0.02, th, wear));
@@ -103,14 +104,14 @@ vec4 spool(vec2 p, vec2 a, vec2 ba, float r, vec3 tint, vec4 par){
       float px = uPx * fat * length(vec2(N / len, way.x / (rs * face)));
       vec4 t = laid((u * N + th * way.x) * fat, th, way.y, way.z, way.w, clamp(dark, 0.0, 1.0), 11.0 + float(i) * 6.0, px);
       ink = mix(max(ink, t.w * (i == 3 ? 0.95 : 0.72)), t.y, t.x);
-      gap = mix(gap, t.y, t.x);
+      gap = mix(gap, t.y * (i < 2 ? 1.0 : 0.12), t.x); // the last on are black against the light
       pale = mix(pale, i == 3 ? 1.35 : t.z + 0.1 * float(i), t.x);
     }
     // A knot, where a thread broke and she tied it.
-    vec2 kc = vec2(th * 1.15, u * 6.0), ki = floor(kc);
+    vec2 kc = vec2(th * 1.15, u * 6.0 * more), ki = floor(kc);
     if (hash(ki + 0.5) > 0.6) {
       vec2 at = ki + 0.3 + 0.4 * vec2(hash(ki + 3.0), hash(ki + 8.0));
-      vec2 e = (kc - at) * vec2(size.x / 1.15 * face, size.y / 6.0) / nib;
+      vec2 e = (kc - at) * vec2(size.x / 1.15 * face, size.y / 6.0 / more) / nib;
       float d = length(e * vec2(0.8, 1.15)) - 0.075;
       float tail = abs(e.y + 0.9 * e.x + 0.5 * sin(e.x * 9.0) * 0.2) - 0.02;
       tail = max(tail, abs(e.x - 0.02) - 0.26);
@@ -132,7 +133,8 @@ vec4 spool(vec2 p, vec2 a, vec2 ba, float r, vec3 tint, vec4 par){
     w = mix(w, NIB, max(max(ink, strokes), max(edge, cut)) * 0.94);
     // Light held inside the winding: it comes out between the threads, and a little through them.
     float core = pow(face, mix(3.6, 1.7, gold));
-    w += warm * core * (gap * 0.95 + 0.2 * (1.0 - gap)) * (1.0 - 0.55 * strokes);
+    w *= 1.0 - 0.78 * gold * core; // against the light
+    w += warm * core * mix(0.13, 0.95 - 0.6 * hatch(on, 0.16 * nib, 0.6, 9.0), gap) * (1.0 - 0.55 * strokes);
     c = mix(c, w, wound);
     cov = max(cov, wound);
   }
@@ -142,7 +144,7 @@ vec4 spool(vec2 p, vec2 a, vec2 ba, float r, vec3 tint, vec4 par){
   if (cov < 1.0) {
     float al = 0.0, core = 0.0;
     for (int i = 0; i < 2; i++) {
-      float f = float(i), many = 5.0 + f * 3.0;
+      float f = float(i), many = (5.0 + f * 3.0) * more;
       float k = u * many + f * 0.4 + side * 0.23, id = floor(k), x = fract(k);
       float turn = rim * 0.8 + hash(vec2(id, 20.0 + f));
       float high = (hash(vec2(id + side * 9.0, floor(turn) + f)) - 0.35) * sin(fract(turn) * 3.1416) * (big ? 0.62 : 0.16);

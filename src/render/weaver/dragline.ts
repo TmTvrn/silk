@@ -159,8 +159,8 @@ export class Dragline {
       const pen = near(h);
       const own = hash(k * 91.7 + 1.3);
       const ink = mix3(GROOVE, NIB, pen);
-      s.line(c.x - r * 1.35, c.y - 0.21, c.x, c.y + 0.01, 0.024 + 0.02 * own * pen, 0.036, ink, 0.9);
-      s.line(c.x, c.y + 0.01, c.x + r * 1.35, c.y + 0.13, 0.036, 0.024 + 0.03 * pen, ink, 0.9);
+      s.line(c.x - r * 1.1, c.y - 0.19, c.x, c.y + 0.01, 0.024 + 0.02 * own * pen, 0.036, ink, 0.9);
+      s.line(c.x, c.y + 0.01, c.x + r * 1.1, c.y + 0.13, 0.036, 0.024 + 0.03 * pen, ink, 0.9);
       if (pen <= 0) continue;
       // A fibre along the shaded side of it, not on every turn.
       if (own > 0.35) s.line(c.x + r * 0.45, c.y - 0.16, c.x + r * 0.62, c.y - 0.42, 0.018, 0.006, NIB, 0.7 * pen);
