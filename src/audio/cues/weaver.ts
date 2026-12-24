@@ -1,4 +1,5 @@
 import type { Cues } from "./cues.ts";
+import { soundHit } from "./hits.ts";
 import { soundWindup } from "./windups.ts";
 
 /** What she does, and what you do to her. */
@@ -42,14 +43,7 @@ export const WEAVER_CUES: Cues = {
     s.ring("box", 30, 0.16, { after: 0.01, wet: 0.6 });
   },
   hit(e, { s }) {
-    if (e.damage === 0) {
-      s.hiss("lowpass", 700, 200, 0.7, 0.08, 0.3);
-      return;
-    }
-    s.tone("sine", 170, 38, 0.34, 0.85 + e.damage * 0.06, { wet: 0.3 });
-    s.hiss("lowpass", 5200, 260, 0.8, 0.16, 0.55, { attack: 0.001, wet: 0.35 });
-    s.clip("hit", 0.36 + e.damage * 0.06, { rate: 1.05 });
-    if (e.damage >= 3) s.clip("shriek", 0.3, { rate: 1.1, wet: 0.4, dur: 1.6 });
+    soundHit(s, e.damage);
   },
   leg(e, band, sim) {
     const { s } = band;

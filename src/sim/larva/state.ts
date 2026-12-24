@@ -41,13 +41,13 @@ export function takeHold(sim: Sim, side: Dir, lanternId = 0): void {
   l.gripLength = Math.hypot(mouth.x - l.x, mouth.y - l.y);
   control.zipsLeft = 1;
   control.releaseTime = 0;
-  control.wasTaut = control.wasFull = false;
+  control.charge = 0;
   setLarvaState(l, "cling");
 }
 
 export function catchWall(sim: Sim, side: Dir): void {
   takeHold(sim, side);
-  sim.larva.vy = -sim.scrollV - LARVA.CRAWL;
+  sim.larva.vy = -LINE.PULL;
   sim.emit({ type: "cling", x: sim.larva.x, y: sim.larva.y, side });
 }
 

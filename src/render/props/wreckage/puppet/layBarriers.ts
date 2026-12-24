@@ -14,10 +14,10 @@ import type { Stock } from "./stock.ts";
 /** Behind whoever lives in the shaft. */
 const Z = -2;
 
-export function thorn(stock: Stock, x: number, y: number, z: number, a: number, len: number, hook = 0, stout = 1): void {
+export function thorn(stock: Stock, x: number, y: number, z: number, a: number, len: number, hook = 0, stout = 1, piece = "thorn"): void {
   // It is turned over until it bends as far as it should, and the right way.
   const roll = Math.acos(clamp((Math.sin(hook) * 0.55 * len) / (BEND * stout), -1, 1));
-  stock.put("thorn", x, y, z, a, { sx: len * (0.45 + 0.55 * Math.cos(hook)), sy: stout, sz: stout, roll });
+  stock.put(piece, x, y, z, a, { sx: len * (0.45 + 0.55 * Math.cos(hook)), sy: stout, sz: stout, roll });
 }
 
 /** `w` is already where the thing is. */

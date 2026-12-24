@@ -1,15 +1,17 @@
 /** How it carries itself: for each thing it can be doing, what that does to every segment behind the head. */
-import { clamp01, distance, ease, lerp, smooth } from "../../shared/math.ts";
+import { clamp01, distance, ease } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { ARENA, LANTERN, LINE } from "../../sim/tuning.ts";
+import { ARENA, LANTERN } from "../../sim/tuning.ts";
 import type { Larva, LarvaState } from "../../sim/types.ts";
 import type { Bead } from "../engine/verlet.ts";
 import { RADII, SEGMENTS, shedding } from "./anatomy.ts";
+import type { Grip } from "./grip.ts";
 
 const WALL = ARENA.HALF_WIDTH;
-/** How far its feet hold it off whatever it is standing on. */
-const STAND = 0.1;
+
+/** How much further it goes into a lantern than against a wall, in its own radii. */
+export const SINKS_IN = 0.2;
 
 export interface Bearing {
   l: Larva;
@@ -19,11 +21,11 @@ export interface Bearing {
   gap: number;
   /** How stout it is. */
   fat: number;
-  /** How hard it is holding on, 0 to 1, and how far past that. */
+  /** How it holds on, and how hard, 0 to 1. */
+  grip: Grip;
   effort: number;
-  strain: number;
-  /** Drawn in to spring, 0 to 1. */
-  crouch: number;
+  /** How far each bead of it reaches, as it is seen. */
+  solid: (i: number) => number;
   /** Curling its tail up, and to which side; what it does with itself while it waits. */
   curl: number;
   /** A quick wag of the tail. */
@@ -35,7 +37,7 @@ export interface Bearing {
 }
 
 /** How long it is, against how long it is at rest. */
-export function lengthOf({ l, effort, strain, crouch, yawn }: Bearing): number {
+export function lengthOf({ l, grip, yawn }: Bearing): number {
   switch (l.state) {
     case "fling":
     case "soar":
@@ -45,7 +47,7 @@ export function lengthOf({ l, effort, strain, crouch, yawn }: Bearing): number {
     case "hauled":
       return 1.5;
     case "cling":
-      return lerp(0.9, 1.2, effort) + strain * 0.2 - crouch * 0.34;
+      return grip.long.at;
     case "dead":
       return 0.92;
     default:
@@ -106,37 +108,44 @@ export function bear(s: Bead, i: number, b: Bearing, head: Point, sim: Sim): voi
   }
 }
 
-/** Standing on the wall. Humped, with nothing to pull against; drawn out straight from its last feet when there is. */
-function clingTo(s: Bead, i: number, { l, t, gap, fat, effort, strain, crouch }: Bearing, head: Point): void {
-  const u = i / (SEGMENTS - 1);
-  const slack = 1 - effort;
-  const hump = slack * (0.13 + 0.03 * Math.sin(t * 1.9)) * Math.sin(clamp01((u - 0.14) / 0.86) * Math.PI);
-  // Send a wave down the body from the first foothold.
-  const walking = Math.max(0, Math.sin(t * 9 - i * 0.95)) * 0.07;
-  const stand = (RADII[i] as number) * fat * 0.96 + STAND + hump + walking + crouch * 0.12 * Math.sin(u * Math.PI);
-  const from = WALL - l.side * head.x;
-  const off = lerp(from, stand, smooth(clamp01(i / (2 + 2.2 * effort))));
-  // Its grip goes from the tail up, and it swings out from the wall before it falls.
-  const going = l.strainTime / LINE.GRIP_TIME;
-  const loose = 0.9 * Math.pow(going, 1.5) * u * u;
-  s.x += (l.side * (WALL - off - loose) - s.x) * (l.slime > 0 ? 0.1 : 0.2);
-  s.y += (head.y - i * gap - s.y) * 0.1;
-  // The strain of it shows first at the end that is being pulled.
-  const shake = Math.max(0, effort - 0.86) * 0.05 + strain * 0.022 + going * going * 0.07;
-  if (shake > 0) s.x += Math.sin(t * 84 + i * 1.7) * shake * (1 - u * 0.6);
+/** Flat on the wall, stomach to it, from the tail up as far as the line lets it; and from there up and away in one bow. */
+function clingTo(s: Bead, i: number, { l, t, gap, grip, solid }: Bearing, head: Point): void {
+  const off = standsOff(i, WALL - l.side * head.x, grip, solid);
+  // A wave down the body from the first foothold, for as long as it is only walking.
+  const walking = grip.charge === 0 ? Math.max(0, Math.sin(t * 13 - i * 0.95)) * 0.05 : 0;
+  const k = l.slime > 0 ? 0.14 : 0.34;
+  s.x += (l.side * (WALL - off - walking) - s.x) * k;
+  s.y += (head.y - i * gap - s.y) * 0.17;
+  tremble(s, i, t, grip);
 }
 
-/** Round the belly of a lantern, which is warm. */
-function hug(s: Bead, i: number, { l, gap, fat }: Bearing, head: Point): void {
-  const ring = LANTERN.RADIUS + (RADII[i] as number) * fat * 0.9 + 0.06;
+/** How far off what it is on the middle of a bead is, when the head is `from` off it. */
+function standsOff(i: number, from: number, { peel, press }: Grip, solid: (i: number) => number): number {
+  const lie = solid(i) * press.at;
+  const u = i / (SEGMENTS - 1);
+  const away = u < peel.at ? Math.pow((peel.at - u) / peel.at, 1.35) : 0;
+  return lie + Math.max(0, from - solid(0) * press.at) * away;
+}
+
+/** The strain of it shows first at the end that is being pulled. */
+function tremble(s: Bead, i: number, t: number, { shake }: Grip): void {
+  if (shake > 0.01) s.x += Math.sin(t * 84 + i * 1.7) * shake * 0.03 * (1 - (i / (SEGMENTS - 1)) * 0.7);
+}
+
+/** Round the belly of a lantern, which is warm: all of it, until the line begins to take it off again. */
+function hug(s: Bead, i: number, { l, t, gap, grip, solid }: Bearing, head: Point): void {
   const cx = l.x + l.side * (LANTERN.RADIUS + 0.26);
-  const turn = (i * gap) / ring;
-  // As far as its arms go. After that it hangs.
-  const held = Math.min(turn, 0.95);
-  const x = cx - l.side * Math.cos(held) * ring;
-  const y = head.y - Math.sin(held) * ring - (turn - held) * ring;
-  s.x += (x - s.x) * 0.16;
-  s.y += (y - s.y) * 0.12;
+  const { y } = l;
+  const from = distance(head.x - cx, head.y - y) - LANTERN.RADIUS;
+  // It gives more than bricks do.
+  const ring = LANTERN.RADIUS + standsOff(i, from, grip, solid) - solid(i) * SINKS_IN;
+  // From where the head is, down and under.
+  const top = Math.atan2(head.y - y, l.side * (cx - head.x));
+  const turn = top - (i * gap) / (LANTERN.RADIUS + solid(i) * 0.8);
+  const held = Math.max(turn, -1.75);
+  s.x += (cx - l.side * Math.cos(held) * ring - s.x) * 0.3;
+  s.y += (y + Math.sin(held) * ring - s.y) * 0.3;
+  tremble(s, i, t, grip);
 }
 
 /** Out behind you, straight as the line was, with a ripple of pure pleasure in it. */
@@ -189,7 +198,7 @@ function reachForWall(s: Bead, i: number, l: Larva, head: Point): void {
   const way = Math.sign(l.vx);
   const near = clamp01((way * head.x - 5.2) / 3.6) * clamp01((Math.abs(l.vx) - 5) / 8);
   if (near <= 0 || i < 2) return;
-  s.x += way * near * 0.017 * (i - 1);
+  s.x += way * near * 0.03 * (i - 1);
   s.y -= near * 0.004 * (i - 1);
 }
 

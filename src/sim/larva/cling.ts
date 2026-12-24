@@ -1,11 +1,13 @@
 /** Holding on: the line fills as she climbs away from you, and letting go spends it. */
-import { clamp, damp } from "../../shared/math.ts";
+import { clamp01, damp } from "../../shared/math.ts";
 import { burstLantern } from "../hazards/lanterns.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, FLING, LANTERN, LARVA, LINE, SLIME, SOAR } from "../tuning.ts";
-import type { Dir, Lantern } from "../types.ts";
+import { FLING, LANTERN, LARVA, LINE, SLIME, SOAR } from "../tuning.ts";
+import type { Dir, Lantern, Larva } from "../types.ts";
+import { announce, fillLine, givingWay, stretchOf, wear } from "./line.ts";
 import { snap } from "./rescue.ts";
 import { setLarvaState } from "./state.ts";
+import { lanternPace, windUpWall } from "./wind.ts";
 
 export function stepCling(sim: Sim, dir: Dir, dt: number): void {
   const { larva: l, control } = sim;
@@ -15,15 +17,22 @@ export function stepCling(sim: Sim, dir: Dir, dt: number): void {
       setLarvaState(l, "air");
       return;
     }
-    sinkWith(sim, lantern, dt);
-  } else crawlWall(sim, dt);
+    goWith(sim, lantern, dt);
+  } else followWall(sim, dt);
 
   const glued = l.slime > 0;
   fillLine(sim, glued, dt);
-  if (strainGrip(sim, glued, dt, dir)) return;
+  const worn = wear(sim, glued, dt);
+  announce(sim);
+  // A release already inside the leap grace period still counts.
+  if (worn && dir === l.side) {
+    leaveLantern(sim, false);
+    snap(sim);
+    return;
+  }
 
-  // You cannot let go of what will not let go of you.
-  if (dir === l.side || glued) {
+  // You cannot let go of what will not let go of you, nor while the line is the thing you are holding.
+  if (dir === l.side || glued || (sim.reeling && dir === 0)) {
     control.releaseTime = 0;
     return;
   }
@@ -37,70 +46,37 @@ export function stepCling(sim: Sim, dir: Dir, dt: number): void {
 
 const heldLantern = (sim: Sim): Lantern | undefined => sim.lanterns.find((n) => n.id === sim.larva.lanternId);
 
-/** It cannot carry you: the two of you fall away from her together. */
-function sinkWith(sim: Sim, lantern: Lantern, dt: number): void {
+/** It cannot carry you: the two of you fall away from her together, or are rolled up to her together. */
+function goWith(sim: Sim, lantern: Lantern, dt: number): void {
   const { larva: l } = sim;
-  lantern.vy += (-(sim.exposed ? 1.5 : LANTERN.SINK_SPEED) - lantern.vy) * damp(5, dt);
-  lantern.y += lantern.vy * dt;
-  if (lantern.y < ARENA.FLOOR) {
-    l.sunk += ARENA.FLOOR - lantern.y;
-    lantern.y = ARENA.FLOOR;
-  }
+  const want = sim.reeling ? lanternPace(lantern.y) : -LANTERN.SINK_SPEED * (givingWay(l) / LINE.PULL);
+  lantern.vy += (want - lantern.vy) * damp(sim.reeling ? 14 : 6, dt);
+  lantern.y += sinking(l, lantern.y, lantern.vy * dt);
   const k = damp(30, dt);
   l.x += (lantern.x - l.side * (LANTERN.RADIUS + 0.26) - l.x) * k;
   l.y += (lantern.y - l.y) * k;
   l.vy = lantern.vy;
 }
 
-/** Each step pulls out silk even when she stops climbing. */
-function crawlWall(sim: Sim, dt: number): void {
-  const { larva: l } = sim;
-  l.vy = sim.act === "sleep" ? -5.2 : -sim.scrollV - LARVA.CRAWL;
-  // Only these grips can last forever. Let the silk resist once fully stretched.
-  if (l.slime > 0 || sim.act === "sleep") {
-    const beyond = l.gripLength + LINE.STRETCH * (1 + SLIME.MAX_OVERFILL) - (sim.mouth.y - l.y);
-    l.vy *= Math.exp(Math.min(0, beyond));
-  }
-  l.y += l.vy * dt;
+/** Near the bottom the silk goes on stretching, but you stay where you can be seen. Returns how far you do go. */
+function sinking(l: Larva, y: number, by: number): number {
+  if (by >= 0) return by;
+  const room = clamp01((y - LINE.DEEPEST) / 1.5);
+  l.sunk -= by * (1 - room);
+  return by * room;
 }
 
-function fillLine(sim: Sim, glued: boolean, dt: number): void {
-  const { larva: l, control, mouth } = sim;
-  const length = Math.hypot(mouth.x - l.x, mouth.y - l.y) + l.sunk;
-  l.gripLength = Math.min(l.gripLength, length);
-  if (!sim.exposed) l.forced = Math.max(0, l.forced - dt * 1.6);
-  const pull = (length - l.gripLength) / LINE.STRETCH;
-  l.tension += (clamp(Math.max(l.forced, pull), 0, 1) - l.tension) * damp(14, dt);
-  if (glued) l.overfill = Math.max(l.overfill, clamp(pull - 1, 0, SLIME.MAX_OVERFILL));
-
-  const taut = l.tension >= LINE.TAUT;
-  const full = l.tension >= LINE.FULL;
-  if (taut && !control.wasTaut) sim.emit({ type: "taut" });
-  if (full && !control.wasFull) sim.emit({ type: "full" });
-  control.wasTaut = taut;
-  control.wasFull = full;
-}
-
-/** You can only hold a full line for so long. Returns true if it has just been too long. */
-function strainGrip(sim: Sim, glued: boolean, dt: number, dir: Dir): boolean {
-  const { larva: l } = sim;
-  // While she is hauling on the line you cannot lose your grip.
-  const clear = l.instar >= 3;
-  const active = sim.act === "fight" && sim.phase !== "rest" && sim.weaver.mode !== "enter";
-  const wearing = active && l.tension > 0.965 && sim.weaver.mode !== "yankWindup" && !glued;
-  // Measure wear in ordinary grip seconds so the warning and the bots share one clock.
-  if (wearing) l.strainTime += dt * (clear ? LINE.GRIP_TIME / LINE.CLEAR_TIME : 1);
-  else l.strainTime = Math.max(0, l.strainTime - dt * 1.5);
-  if (!glued) {
-    const bonus = (clear ? SLIME.MAX_OVERFILL : LINE.EXTRA_POWER) * Math.min(1, l.strainTime / LINE.GRIP_TIME);
-    // Keep the extra stretch earned by tearing free of slime through the release.
-    l.overfill = Math.max(bonus, l.overfill - dt * 0.35);
+/** Drawn up it by your own line, or taken down it until the silk will give no more. */
+function followWall(sim: Sim, dt: number): void {
+  const { larva: l, mouth } = sim;
+  if (sim.reeling) windUpWall(sim, dt);
+  else {
+    // Only a glued grip, and one on a sleeper, can last for ever: those pull out the most.
+    const most = l.slime > 0 || sim.act === "sleep" ? SLIME.MAX_OVERFILL : 0.1;
+    const beyond = l.gripLength + stretchOf(sim) * (1 + most) - Math.hypot(mouth.x - l.x, mouth.y - l.y) - l.sunk;
+    l.vy = -givingWay(l) * Math.exp(Math.min(0, beyond * 3));
   }
-  // A release already inside the leap grace period still counts.
-  if (!wearing || l.strainTime + 1e-9 < LINE.GRIP_TIME || dir !== l.side) return false;
-  leaveLantern(sim, false);
-  snap(sim);
-  return true;
+  l.y += sinking(l, l.y, l.vy * dt);
 }
 
 /** Leaves the lantern being held, if there is one: gently, or hard enough to burst it. */
@@ -127,22 +103,19 @@ export function leap(sim: Sim): void {
   setLarvaState(l, "air");
 }
 
-/** Along the line toward her: into her in a duel, or up the shaft when she is out of reach. */
+/** Along the line toward her: into her in a duel, or up the shaft when she is out of reach. There is always something in it. */
 function launch(sim: Sim): void {
   const { larva: l, weaver: w } = sim;
-  const power = l.tension + l.overfill;
+  const power = Math.max(FLING.MIN_POWER, l.tension + l.overfill);
   leaveLantern(sim, power >= LINE.TAUT);
-  const nowhereToGo = w.mode === "shift" || w.mode === "enter" || (sim.phase === "rest" && sim.act === "fight");
-  if (power < FLING.MIN_POWER || nowhereToGo) {
-    l.vx = -l.side * 9;
-    l.vy = 6;
-    l.power = 0;
-    setLarvaState(l, "air");
+  if (w.mode === "shift" || w.mode === "enter" || (sim.phase === "rest" && sim.act === "fight")) {
+    hop(l, power);
     return;
   }
   const soaring = sim.phase === "climb" && sim.act === "fight";
-  const dx = w.x - l.x;
-  const dy = w.y - l.y;
+  const to = (power < LINE.TAUT && lanternNear(sim)) || w;
+  const dx = to.x - l.x;
+  const dy = to.y - l.y;
   const d = Math.hypot(dx, dy) || 1;
   const { SPEED, SPEED_PER_TENSION } = soaring ? SOAR : FLING;
   const speed = SPEED + SPEED_PER_TENSION * power;
@@ -153,4 +126,26 @@ function launch(sim: Sim): void {
   if (!soaring) sim.stats.flings++;
   sim.emit({ type: soaring ? "soar" : "fling", x: l.x, y: l.y, power, side: l.side });
   setLarvaState(l, soaring ? "soar" : "fling");
+}
+
+/** Nowhere to be thrown to yet: up off the wall, and back down on to the line. */
+function hop(l: Larva, power: number): void {
+  l.vx = -l.side * 8;
+  l.vy = 9 + 9 * power;
+  l.power = 0;
+  setLarvaState(l, "air");
+}
+
+/** A loose throw cannot hurt her, so if there is a lantern almost in its way that is what it is for. */
+export function lanternNear({ larva: l, lanterns, weaver: w }: Sim): Lantern | undefined {
+  const wx = w.x - l.x;
+  const wy = w.y - l.y;
+  const far = Math.hypot(wx, wy) || 1;
+  return lanterns.find((n) => {
+    const dx = n.x - l.x;
+    const dy = n.y - l.y;
+    const d = Math.hypot(dx, dy) || 1;
+    return n.shyTime <= 0 && !(n.armour !== 0 && (-dx / d) * n.armour > LANTERN.ARMOUR_ARC)
+      && d < Math.min(far, FLING.LANTERN_REACH) && (dx * wx + dy * wy) / (d * far) > FLING.LANTERN_CONE;
+  });
 }

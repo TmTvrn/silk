@@ -1,4 +1,4 @@
-import { clamp, clamp01, damp, distance, ease } from "../../shared/math.ts";
+import { clamp, clamp01, damp, distance, ease, lerp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Larva } from "../../sim/types.ts";
 import type { Rgb } from "../engine/colour.ts";
@@ -32,15 +32,16 @@ export class Face {
   /** How far down it is looking, over its own cheeks. */
   down = 0;
 
-  update(pose: Pose, gaze: Point, dt: number): void {
+  /** `held` is how little say it has in the matter, 0 to 1: rolled up, its head goes where its neck goes. */
+  update(pose: Pose, gaze: Point, held: number, dt: number): void {
     const h = pose.segments[0] as Point;
     const n = pose.segments[1] as Point;
     const neck = Math.atan2(h.y - n.y, h.x - n.x);
     let turn = Math.atan2(gaze.y, gaze.x) - neck;
     turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2;
-    const nod = clamp(turn, -TWIST, TWIST);
+    const nod = clamp(turn, -TWIST, TWIST) * (1 - held);
     const { crown } = this;
-    const k = damp(20, dt);
+    const k = lerp(damp(20, dt), 1, held);
     const x = crown.x + (Math.cos(neck + nod) - crown.x) * k;
     const y = crown.y + (Math.sin(neck + nod) - crown.y) * k;
     const d = distance(x, y);

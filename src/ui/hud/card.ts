@@ -10,7 +10,7 @@ import { flourish } from "../marks/threads.ts";
 import { clock } from "../text.ts";
 
 const LESSON: Readonly<Record<Hurt, string>> = {
-  snap: "Let go before the thread breaks, or reel yourself in.",
+  snap: "Let go before the thread breaks, or roll some of it up.",
   drop: "When the stone turns red, get out from under her.",
   claws: "When her claws turn red, stay away from her.",
   bite: "Teeth in, let go before her claws close.",
@@ -20,6 +20,7 @@ const LESSON: Readonly<Record<Hurt, string>> = {
   spines: "One side of that lantern is all spines. Take it by the other.",
   barrier: "Your line shows the way through the beams. Let go when it is clear.",
   web: "Her web has one gap. Find it, or let go of a tight thread and tear through.",
+  shuttle: "A red wire, then the shuttle. Roll up over it, or wait on a wall below it.",
   lift: "It never gets tired. Let go and climb.",
   brood: "A tight thread cuts her brood. Sweep it through them."
 };

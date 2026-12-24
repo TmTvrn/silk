@@ -12,6 +12,10 @@ import type { Rgb } from "../engine/colour.ts";
 export const SEGMENTS = 8;
 /** Head to tail: a round head, a neck to turn it on, a chest, and all the rest is stomach. */
 export const RADII = [0.445, 0.415, 0.44, 0.45, 0.425, 0.375, 0.3, 0.19] as const;
+/** The puppet's head against the drawn one: a face this small has to be all face. */
+export const BIG = 1.2;
+/** The same for its body, bead by bead: a drawn bead bulges past its neighbours, and a stuffed one has to be cut fuller toward the tail. */
+export const STOUT = [0.9, 1, 1.02, 1.04, 1.06, 1.1, 1.18, 1.3] as const;
 export const CREASE: Rgb = [0.3, 0.2, 0.17];
 
 /** Each skin: how far apart its segments sit, how stout it is, how big its head is for it, and its colour, in the light and out of it. */

@@ -25,7 +25,7 @@ const PAPER = 0.42;
 /** What a claw is when she means it: hot all through. */
 const CLAW: Rgb = [RED[0] * 1.7, RED[1] * 1.7, RED[2] * 1.7];
 /** How far each bone is bowed, for its length. */
-export const BOW = { thigh: 0.035, shin: 0.05, needle: -0.06 } as const;
+const BOW = { thigh: 0.035, shin: 0.05, needle: -0.06 } as const;
 
 /** What it keeps the light off: sharp and close where the foot meets the wall, and loose where the knee stands away from it. */
 export function castLeg(s: ShapeBatch, l: Leg, size: number): void {

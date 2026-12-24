@@ -9,8 +9,11 @@ import { beadAt, coast } from "../engine/verlet.ts";
 import { SEGMENTS, measureAcross } from "./anatomy.ts";
 import type { Bearing } from "./bearing.ts";
 import { airOf, bear, lengthOf } from "./bearing.ts";
+import type { Roll } from "./roll.ts";
 
-const EDGE = ARENA.HALF_WIDTH - 0.2;
+/** How far a soft thing can be pressed into a wall, in its own radii from the middle. */
+const FLAT = 0.6;
+const SLAP = 0.13;
 /** Further than this in a frame is a new scene, not a movement. */
 const TELEPORT = 6;
 
@@ -43,7 +46,7 @@ export class Body {
   }
 
   /** On to where the head is now, `dt` seconds later. */
-  update(sim: Sim, b: Bearing, x: number, y: number, skinGap: number, dt: number): void {
+  update(sim: Sim, b: Bearing, roll: Roll, x: number, y: number, skinGap: number, dt: number): void {
     const { hx, hy } = this;
     if (distance(x - hx, y - hy) > TELEPORT) {
       this.place(x, y, skinGap);
@@ -52,7 +55,7 @@ export class Body {
     this.steps.run(dt, (at, h) => this.step(sim, b, lerp(hx, x, at), lerp(hy, y, at), skinGap, h));
     this.hx = x;
     this.hy = y;
-    this.show(skinGap);
+    this.show(skinGap, roll);
   }
 
   private remember(): void {
@@ -70,7 +73,7 @@ export class Body {
     const head = this.beads[0] as Bead;
     head.x = x;
     head.y = y;
-    this.stretch += (lengthOf(b) - this.stretch) * damp(b.l.state === "cling" ? 13 : 26, dt);
+    this.stretch += (lengthOf(b) - this.stretch) * damp(b.l.state === "cling" ? 34 : 26, dt);
     b.gap = skinGap * this.stretch;
     const { keep, fall } = airOf(b.l.state);
     for (let i = 1; i < SEGMENTS; i++) {
@@ -79,7 +82,16 @@ export class Body {
       bear(s, i, b, head, sim);
     }
     for (let k = 0; k < 5; k++) this.hold(b.gap);
-    for (const s of this.beads) s.x = clamp(s.x, -EDGE, EDGE);
+    // It arrives anyhow. For as long as it takes to slap down, the wall straightens it out.
+    if (b.l.state === "cling" && b.l.stateTime < SLAP) for (let k = 0; k < 2; k++) for (let i = 1; i < SEGMENTS; i++) bear(this.beads[i] as Bead, i, b, head, sim);
+    // Whatever it was doing, it does it on this side of the wall.
+    for (let i = 1; i < SEGMENTS; i++) {
+      const s = this.beads[i] as Bead;
+      const edge = ARENA.HALF_WIDTH - b.solid(i) * FLAT;
+      const inside = clamp(s.x, -edge, edge);
+      // It does not bounce: it is a stocking full of wool.
+      if (inside !== s.x) s.px = s.x = inside;
+    }
   }
 
   /** Keeps the segments about a segment apart, springily, and a soft body from folding in half. */
@@ -128,7 +140,7 @@ export class Body {
   }
 
   /** Between the last two steps, and always on the head. What is squeezed swells, and what is drawn out thins. */
-  private show(skinGap: number): void {
+  private show(skinGap: number, roll?: Roll): void {
     const { beads, before, girth, shown, hx, hy } = this;
     const head = beads[0] as Bead;
     const { into } = this.steps;
@@ -137,6 +149,18 @@ export class Body {
       const p = shown[i] as Point;
       p.x = hx + lerp(before[i * 2] as number, s.x - head.x, into);
       p.y = hy + lerp(before[i * 2 + 1] as number, s.y - head.y, into);
+      if (!roll || roll.tight === 0) continue;
+      const [x, y] = [p.x, p.y];
+      roll.curl(i, p);
+      // The rope goes with it, so that it comes out of the ball as a rope.
+      if (i === 0) continue;
+      const [dx, dy] = [p.x - x, p.y - y];
+      s.x += dx;
+      s.px += dx;
+      s.y += dy;
+      s.py += dy;
+      before[i * 2] = (before[i * 2] as number) + dx;
+      before[i * 2 + 1] = (before[i * 2 + 1] as number) + dy;
     }
     for (let i = 0; i < SEGMENTS; i++) {
       const a = shown[Math.max(0, i - 1)] as Point;

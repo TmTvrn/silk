@@ -2,11 +2,12 @@
 import { clamp, damp } from "../../shared/math.ts";
 import { smashThrough } from "../hazards/clearing.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, FLING, LARVA, LINE, SLIME, WEAVER } from "../tuning.ts";
+import { ARENA, FLING, LARVA, WEAVER } from "../tuning.ts";
 import type { Dir } from "../types.ts";
 import { damageLeg } from "../weaver/damage.ts";
 import { sinkTeeth } from "./bite.ts";
-import { leap } from "./cling.ts";
+import { chargeOf } from "./charge.ts";
+import { lanternNear, leap } from "./cling.ts";
 import { hurt } from "./harm.ts";
 import { startHaul } from "./hauled.ts";
 import { bounceOff, setLarvaState } from "./state.ts";
@@ -18,26 +19,28 @@ export function stepFling(sim: Sim, dir: Dir, dt: number): void {
     return;
   }
   // Turned toward her without losing any speed, so it only misses if she moves faster than you do.
-  const dx = w.x - l.x;
-  const dy = w.y - l.y;
+  // A loose one does tire, and has time for a lantern on the way.
+  const loose = chargeOf(l.power) === 0;
+  const to = (loose && lanternNear(sim)) || w;
+  const dx = to.x - l.x;
+  const dy = to.y - l.y;
   const d = Math.hypot(dx, dy) || 1;
-  const speed = Math.hypot(l.vx, l.vy);
+  const speed = Math.max(0, Math.hypot(l.vx, l.vy) - (loose ? FLING.LOOSE_DRAG * dt : 0));
   const k = damp(FLING.STEER, dt);
   l.vx += ((dx / d) * speed - l.vx) * k;
   l.vy += ((dy / d) * speed - l.vy) * k;
   l.x += l.vx * dt;
   l.y += l.vy * dt;
   l.x = clamp(l.x, -ARENA.HALF_WIDTH + LARVA.RADIUS, ARENA.HALF_WIDTH - LARVA.RADIUS);
-  if (l.power >= LINE.TAUT) smashThrough(sim);
-  if (d < WEAVER.HIT_RADIUS) strike(sim, dx / d, dy / d, dir);
-  else if (l.stateTime > FLING.MAX_TIME) setLarvaState(l, "air");
+  smashThrough(sim);
+  if (to === w && d < WEAVER.HIT_RADIUS) strike(sim, dx / d, dy / d, dir);
+  else if (l.stateTime > FLING.MAX_TIME || speed < 8) setLarvaState(l, "air");
 }
 
 function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
   const { larva: l, weaver: w } = sim;
   const { power } = l;
-  // Punish only flings released after the tell was there to read.
-  const fair = w.modeTime - l.stateTime > 0.16;
+  const fair = couldTell(sim, l.stateTime);
   // Bared claws: the one moment she must not be touched.
   if ((w.mode === "dropWindup" && fair) || w.mode === "drop") {
     bounceOff(l, nx, ny, 0.6);
@@ -50,13 +53,15 @@ function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
     return;
   }
 
-  const counter = (w.mode === "spitWindup" || w.mode === "weaveWindup") && power >= LINE.TAUT;
+  const counter = countering(sim, power);
   const open = sim.exposed || counter;
-  const damage = damageOf(sim, power, open);
+  const damage = damageOf(sim, power, l.stateTime);
   sim.emit({ type: "hit", x: w.x - nx * 1.4, y: w.y - ny * 1.4, dx: nx, dy: ny, power, damage, counter, open });
   bounceOff(l, nx, ny, power);
   l.invulnerable = Math.max(l.invulnerable, 0.7);
   if (damage === 0) {
+    // No harm done, on either side: you are back on your line, and ready.
+    sim.control.zipsLeft = 1;
     sim.freeze = 0.03;
     return;
   }
@@ -72,9 +77,22 @@ function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
   if (l.instar >= 1 && dir !== 0 && stillThere) sinkTeeth(sim, dir, nx, ny, open);
 }
 
-/** A slack line does nothing to her, and nothing does anything while she is only passing through. */
-function damageOf(sim: Sim, power: number, open: boolean): number {
+/** Punish only flings released after the tell was there to read. */
+const couldTell = ({ weaver: w }: Sim, ago: number): boolean => w.modeTime - ago > 0.16;
+
+/** She is busy with both hands, and a taut line catches her at it. */
+const countering = ({ weaver: { mode } }: Sim, power: number): boolean => (mode === "spitWindup" || mode === "weaveWindup") && chargeOf(power) > 0;
+
+/**
+ * What a throw with this much in it does to her as she is now: one for each step
+ * the line has reached, and one more if she is open. Nothing if it is loose, if
+ * she is only passing through or out of reach, or if it is you who would be hurt.
+ * `ago` is how long since you let go.
+ */
+export function damageOf(sim: Sim, power: number, ago = 0): number {
   const { mode } = sim.weaver;
-  if (power < LINE.TAUT || mode === "shift" || mode === "wake" || mode === "enter") return 0;
-  return (power >= SLIME.OVERFULL ? 3 : power >= LINE.FULL ? 2 : 1) + (open ? 2 : 0);
+  const charge = chargeOf(power);
+  if (charge === 0 || sim.phase === "climb" || mode === "shift" || mode === "wake" || mode === "enter" || mode === "perch" || mode === "drop") return 0;
+  if ((mode === "dropWindup" || mode === "yankWindup") && couldTell(sim, ago)) return 0;
+  return charge + (sim.exposed || countering(sim, power) ? 1 : 0);
 }

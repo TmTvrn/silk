@@ -1,13 +1,11 @@
-import type { Sim } from "../sim/sim.ts";
 import { DT } from "../sim/tuning.ts";
-import type { Dir } from "../sim/types.ts";
 import type { Game } from "./game.ts";
 import type { Resolution } from "./resolution.ts";
 
 /** Real time in, steps of 120 Hz out, and a picture of wherever that leaves you. */
 export class Loop {
   /** Has the controls instead of you, if it is there. */
-  pilot: ((sim: Sim) => Dir) | null = null;
+  pilot: (() => void) | null = null;
   private readonly game: Game;
   private readonly resolution: Resolution;
   private last = 0;
@@ -51,7 +49,8 @@ export class Loop {
     while (this.owed >= DT) {
       const mine = !this.pilot && !game.input.menu;
       game.sim.control.again = mine && game.input.again;
-      game.step(this.pilot ? this.pilot(game.sim) : mine ? game.input.take() : 0, mine && game.input.reel);
+      if (this.pilot) this.pilot();
+      else game.step(mine ? game.input.take() : 0, mine && game.input.reel);
       this.owed -= DT;
     }
     game.present(dt, this.owed / DT);

@@ -22,11 +22,11 @@ export const LARVA = {
   MAX_VX: 21,
   AIR_DRAG: 2.6,
   /** Pulling for a wall swings you out flat instead of dropping you. */
-  STEER_GRAVITY: 0.34,
+  STEER_GRAVITY: 0.24,
   /** Extra damping with no input, so letting go of the keys settles you. */
   IDLE_DRAG: 1.5,
-  /** Downward speed relative to the moving wall. */
-  CRAWL: 3.5,
+  /** Downward speed relative to the wall, at the least. */
+  CRAWL: 0.8,
   LEAP_VX: 24,
   LEAP_VY: 9,
   /** Pressing away this soon after releasing is a leap, not a fling. Every fling waits this long to be sure, and is felt to. */
@@ -38,37 +38,72 @@ export const LARVA = {
 
 export const LINE = {
   /** Length she keeps you dangling at. */
-  HANG: 8.2,
-  /** Slack she pays out while you pull for a wall. */
-  PAYOUT: 9.5,
+  HANG: 7.4,
+  /** Slack she pays out while you pull for a wall: enough for the far one, wherever she stands. */
+  PAYOUT: 7.6,
+  /** On the way there you dip this far below where you hang, and what is more than that is taken in again. */
+  DIP: 1.3,
+  TAKE_IN: 9,
+  /** The bottom of every grip: from here the silk stretches and you stay. */
+  DEEPEST: -11.8,
   PAYOUT_RATE: 26,
   REEL_RATE: 15,
   STIFFNESS: 46,
   DAMPING: 5.5,
   /** Grabbing a wall fixes the line's length; this much more stretch fills it. */
-  STRETCH: 11,
+  STRETCH: 4.2,
+  /** The same with her far above: a long line has more give in it. */
+  LONG_STRETCH: 5.7,
+  /** How fast you go down on a wall as it fills, whatever she is doing, and how much of that a full line takes away. */
+  PULL: 6.3,
+  RESIST: 0.8,
   TAUT: 0.45,
   FULL: 0.86,
-  /** How long you can hold a full line before the silk snaps. */
-  GRIP_TIME: 1.5,
-  EXTRA_POWER: 0.25,
-  CLEAR_TIME: 2.1,
-  REEL_IN: 12,
-  SHORT_HANG: 3.5,
+  /** How long you can hold a full line before the silk snaps. A little past half of that it is past full. */
+  GRIP_TIME: 1.7,
+  EXTRA_POWER: 0.34,
+  CLEAR_TIME: 2.3,
   SLIP_STUN: 0.55,
   /** Radius around a taut line that cuts brood. */
   CUT_RADIUS: 0.62
 } as const;
 
+/** Rolling yourself up the line, and being let down it again. */
+export const WIND = {
+  /** Up the line in the air, up a wall, and with a lantern under your arm. */
+  SPEED: 9,
+  WALL_SPEED: 7.5,
+  LANTERN_SPEED: 5.5,
+  /** How quickly it takes hold: up to speed in about four frames. */
+  GRASP: 24,
+  /** The shortest it gets. */
+  SHORT: 2.6,
+  LET_DOWN: 5,
+  /** Line in one turn round you, and how fast it spins off you when you are thrown. */
+  TURN: 2.6,
+  UNWIND: 20,
+  /** Tension spent in a second of it, on top of what the shorter line gives back. */
+  SPEND: 1.2,
+  /** What is left of your steering, rolled up. */
+  SWAY: 0.45,
+  /** How much further you hang than the line is long, for what you weigh. */
+  SAG: 0.87
+} as const;
+
 export const RESCUE = { FALL: 0.55, TIED: 1, TOTAL: 1.75 } as const;
 
 export const FLING = {
-  SPEED: 36,
-  SPEED_PER_TENSION: 52,
+  SPEED: 26,
+  SPEED_PER_TENSION: 62,
   STEER: 16,
   MAX_TIME: 0.9,
-  /** Below this the larva just hops off the wall. */
-  MIN_POWER: 0.16
+  /** The least there ever is in a throw, however soon you let go. */
+  MIN_POWER: 0.16,
+  /** What a loose throw loses of its speed in a second. From across the shaft it only just gets to her. */
+  LOOSE_DRAG: 22,
+  /** A loose throw finds a lantern this far off, and this near to the way it was going (cosine). */
+  LANTERN_REACH: 12,
+  LANTERN_CONE: 0.86
 } as const;
 
 export const WEAVER = {
@@ -140,10 +175,10 @@ export const LANTERN = {
   X_LIMIT: 4.6,
   RISE_SPEED: 6.5,
   /** Where your swing passes, so it is always nearly in your way. */
-  HOVER: [-6.6, -3.6],
+  HOVER: [-6, -3],
   LIFETIME: 12,
   /** Falling under your weight stretches the line about twice as fast as her climb does. */
-  SINK_SPEED: 11,
+  SINK_SPEED: 9,
   LATCH_REACH: 0.62,
   /** How far round from its armoured side the spikes reach (cosine). */
   ARMOUR_ARC: 0.2,
@@ -165,9 +200,9 @@ export const SHAFT = {
   ENTER_TIME: 1.35
 } as const;
 
-/** Letting go on a climb. Rises about 12 units from a taut line, 30 from a full one, 43 overfull. */
+/** Letting go on a climb. Rises about 7 units from a loose line, 16 from a taut one, 30 from a full one, 39 past full. */
 export const SOAR = {
-  SPEED: 14,
+  SPEED: 15,
   SPEED_PER_TENSION: 52,
   GRAVITY: 30,
   DRAG: 1.1,
@@ -182,14 +217,25 @@ export const BARRIER = {
   /** How fast a slide runs, in radians a second: there and back takes this into 2 pi. */
   SLIDE_RATE: 1.15
 } as const;
+/** A weaver's shuttle on its wire. Drawn exactly this size; what hurts is a little smaller. */
+export const SHUTTLE = {
+  HALF_LENGTH: 1.7,
+  HALF_HEIGHT: 0.65,
+  KINDNESS: 0.15,
+  SPEED: 20,
+  /** Seconds the wire shows before it is let go, the least there is between two wires, and how far below you its row may be. */
+  WARNING: 1.5,
+  APART: 0.8,
+  PAST: 6
+} as const;
 /** Her web: how long she takes over it, the gap she leaves, how long before it can hurt, and what tearing it leaves of your speed. */
 export const WEB = { WINDUP: 1.15, GAP: 6.4, SET_TIME: 0.3, TORN_SPEED: 0.55, SPACING: 11 } as const;
 /** The lift: where it starts from, the furthest behind it ever is, and how it takes a knock. */
-export const LIFT = { START_Y: -36, FURTHEST_Y: -19, ACCELERATION: 7, STALL_TIME: 1.5, REACH: 0.7 } as const;
+export const LIFT = { START_Y: -36, FURTHEST_Y: -24, ACCELERATION: 7, STALL_TIME: 1.5, REACH: 0.7 } as const;
 export const COCOON = { RADIUS: 1.45 } as const;
 
 /** Holding a direction as you hit her sinks your teeth in. */
-export const BITE = { CHEW_EVERY: 0.3, TIME: 1.2, TIME_WHEN_OPEN: 1.8, CLAW_TELL: 0.36, REACH: 1.9 } as const;
+export const BITE = { CHEW_EVERY: 0.8, TIME: 1.2, TIME_WHEN_OPEN: 1.8, CLAW_TELL: 0.36, REACH: 1.9 } as const;
 /** Tapping the same way twice in the air throws a thread to that wall. */
 export const ZIP = { DOUBLE_TAP: 0.23, SPEED: 62, JOLT: 0.35 } as const;
 

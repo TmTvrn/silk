@@ -4,9 +4,10 @@ import type { Desk } from "../desk.ts";
 import { hz } from "../pitch.ts";
 
 /**
- * The bow on your line. It rises through the octave and settles on it exactly
- * when the line is full, so the fight can be played by ear. Past full, in slime
- * or a clear skin, it climbs on to a place no grip could take it.
+ * The bow on your line. Loose, it is only breath. Taut, it finds its note, and
+ * it rises to settle on the octave exactly when the line is full, so the fight
+ * can be played by ear. Past full, in slime or a clear skin, it climbs on to a
+ * place no grip could take it.
  */
 export class LineBow {
   private readonly strings: readonly OscillatorNode[];
@@ -15,6 +16,9 @@ export class LineBow {
   /** An octave up: heard only when it is full. */
   private readonly over: OscillatorNode;
   private readonly overGain: GainNode;
+  /** Hair over a slack string. */
+  private readonly breath: BiquadFilterNode;
+  private readonly breathGain: GainNode;
 
   constructor(desk: Desk) {
     const c = desk.ctx;
@@ -31,12 +35,22 @@ export class LineBow {
     this.gain.gain.value = 0;
     this.overGain = c.createGain();
     this.overGain.gain.value = 0;
+    const air = c.createBufferSource();
+    air.buffer = desk.noise;
+    air.loop = true;
+    this.breath = c.createBiquadFilter();
+    this.breath.type = "bandpass";
+    this.breath.Q.value = 1.1;
+    this.breathGain = c.createGain();
+    this.breathGain.gain.value = 0;
+    air.connect(this.breath).connect(this.breathGain);
     a.connect(this.body);
     b.connect(this.body);
     this.body.connect(this.gain);
     this.over.connect(this.overGain);
     for (const n of [this.gain, this.overGain]) desk.send(n, "sfx", 1);
-    for (const n of [a, b, this.over]) n.start();
+    desk.send(this.breathGain, "sfx", 0.3);
+    for (const n of [a, b, this.over, air]) n.start();
   }
 
   /** `held` is whether you have hold of a wall, and so of a tight line. */
@@ -48,7 +62,11 @@ export class LineBow {
     for (const s of this.strings) s.frequency.setTargetAtTime(freq, now, 0.02);
     this.over.frequency.setTargetAtTime(freq * 2, now, 0.02);
     this.body.frequency.setTargetAtTime(freq * (1.4 + k * 2.6), now, 0.03);
-    this.gain.gain.setTargetAtTime(k > 0.05 ? 0.04 + 0.1 * k * k : 0, now, held ? 0.05 : 0.025);
-    this.overGain.gain.setTargetAtTime(k >= LINE.FULL ? 0.05 + strain * 0.03 : 0, now, 0.03);
+    const taut = k >= LINE.TAUT;
+    const loose = k > 0.02 && !taut;
+    this.breath.frequency.setTargetAtTime(380 + k * 900, now, 0.04);
+    this.breathGain.gain.setTargetAtTime(loose ? 0.16 + k * 0.2 : 0, now, loose ? 0.05 : 0.02);
+    this.gain.gain.setTargetAtTime(taut ? 0.04 + 0.1 * k * k : 0, now, taut ? 0.012 : 0.025);
+    this.overGain.gain.setTargetAtTime(k >= LINE.FULL ? 0.05 + strain * 0.03 : 0, now, 0.012);
   }
 }

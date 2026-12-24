@@ -5,10 +5,13 @@ import type { Sim } from "../sim.ts";
 import { ARENA, BARRIER, BROOD, LARVA, LINE, SOAR, THORN } from "../tuning.ts";
 import type { Barrier, Dir } from "../types.ts";
 import { swing } from "./air.ts";
+import { givingWay } from "./line.ts";
 
 const FAR = 99;
 /** Seconds on the other wall before a leap can be said to have worked. */
 const LAND = 0.4;
+/** How quickly she gets going again once you have let go. */
+const PICK_UP = 18;
 
 /** Whoever is flying. */
 export interface Hand {
@@ -39,7 +42,7 @@ export function steer(x: number, vx: number, y: number, beams: readonly Barrier[
 }
 
 /** Pictures the flight before letting go: would it get there without touching anything? */
-export function wouldGetThrough({ larva: l, weaver: w, plan }: Sim, beams: readonly Barrier[], hand: Hand): boolean {
+export function wouldGetThrough({ larva: l, weaver: w, plan, scrollV }: Sim, beams: readonly Barrier[], hand: Hand): boolean {
   const d = Math.hypot(w.x - l.x, w.y - l.y) || 1;
   const v = SOAR.SPEED + SOAR.SPEED_PER_TENSION * (l.tension + l.overfill);
   const dt = 1 / 60;
@@ -55,7 +58,8 @@ export function wouldGetThrough({ larva: l, weaver: w, plan }: Sim, beams: reado
     vx *= Math.exp(-1.6 * dt);
     vy = (vy - SOAR.GRAVITY * dt) * Math.exp(-SOAR.DRAG * dt);
     x = clamp(x + vx * dt, -edge, edge);
-    const up = (vy + plan.haulSpeed) * dt;
+    // Your weight had all but stopped her: she needs a moment to be going again.
+    const up = (vy + Math.min(plan.haulSpeed, scrollV + PICK_UP * t)) * dt;
     y += up;
     if (then.some((n) => Math.abs(n.y - y) < BARRIER.HALF_HEIGHT + 0.3 + up && x > n.x0 - berth && x < n.x1 + berth)) return false;
   }
@@ -64,11 +68,14 @@ export function wouldGetThrough({ larva: l, weaver: w, plan }: Sim, beams: reado
 
 /** The same for a leap to the other wall, `wait` seconds from now: is there anything in the way, or waiting where you land? */
 export function wouldGetAcross(sim: Sim, wait: number): boolean {
-  const { barriers, brood, plan, scrollV, thorns } = sim;
+  const { barriers, brood, plan, thorns } = sim;
+  const pace = sim.phase === "climb" ? plan.haulSpeed : plan.climbSpeed;
+  // Let go, and she is soon going at her own pace again.
+  const passed = (t: number): number => sim.scrollV * Math.min(t, wait + 0.1) + pace * Math.max(0, t - wait - 0.1);
   const l = { ...sim.larva };
   const way = l.side > 0 ? -1 : 1;
   const edge = ARENA.HALF_WIDTH - LARVA.RADIUS;
-  l.y -= (scrollV + LARVA.CRAWL) * wait;
+  l.y -= givingWay(l) * wait;
   l.vx = way * LARVA.LEAP_VX;
   l.vy = LARVA.LEAP_VY;
   l.slack = LINE.PAYOUT;
@@ -78,16 +85,16 @@ export function wouldGetAcross(sim: Sim, wait: number): boolean {
     if (landed || l.x * way >= edge) {
       landed += dt;
       l.x = way * edge;
-      l.y -= (scrollV + LARVA.CRAWL) * dt;
+      l.y -= LINE.PULL * dt;
     } else swing(sim, l, way, dt);
     const { x, y } = l;
     const beam = barriers.some((n) => {
       const [x0, x1] = n.kind === "slide" ? slideSpan(n, t) : [n.x0, n.x1];
-      return Math.abs(n.y - scrollV * t - y) < BARRIER.HALF_HEIGHT + LARVA.RADIUS && x > x0 - LARVA.RADIUS && x < x1 + LARVA.RADIUS;
+      return Math.abs(n.y - passed(t) - y) < BARRIER.HALF_HEIGHT + LARVA.RADIUS && x > x0 - LARVA.RADIUS && x < x1 + LARVA.RADIUS;
     });
-    const thorn = thorns.some((n) => Math.abs(n.y - (scrollV + plan.thornCrawl) * t - y) < THORN.HALF_HEIGHT + LARVA.RADIUS
+    const thorn = thorns.some((n) => Math.abs(n.y - passed(t) - plan.thornCrawl * t - y) < THORN.HALF_HEIGHT + LARVA.RADIUS
       && ARENA.HALF_WIDTH - n.side * x < THORN.DEPTH + LARVA.RADIUS && (n.side === way || t > wait + 0.1));
-    if (beam || thorn || brood.some((n) => distance(n.x - x, n.y - scrollV * t - y) < BROOD.RADIUS + LARVA.RADIUS + 0.2)) return false;
+    if (beam || thorn || brood.some((n) => distance(n.x - x, n.y - passed(t) - y) < BROOD.RADIUS + LARVA.RADIUS + 0.2)) return false;
   }
   return true;
 }

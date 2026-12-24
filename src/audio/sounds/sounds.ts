@@ -30,8 +30,12 @@ export class Sounds {
   }
 
   /** A note that slides from one pitch to another. */
-  tone(type: OscillatorType, from: number, to: number, dur: number, peak: number, { after = 0, wet = 0.2 }: Space = {}): void {
-    this.play.tone(type, from, to, dur, peak, this.now + after, wet);
+  tone(type: OscillatorType, from: number, to: number, dur: number, peak: number, { after = 0, wet = 0.2, pan = 0 }: Space = {}): void {
+    this.play.tone(type, from, to, dur, peak, this.now + after, wet, pan);
+  }
+  /** A felt ball off a drum. */
+  boing(peak: number, { after = 0, wet = 0.2 }: Space = {}): void {
+    this.play.boing(this.now + after, peak, wet);
   }
   /** A breath of noise through a moving filter. */
   hiss(type: BiquadFilterType, from: number, to: number, q: number, dur: number, peak: number, { attack = 0.004, after = 0, wet = 0.2, pan = 0 }: Space & { attack?: number } = {}): void {

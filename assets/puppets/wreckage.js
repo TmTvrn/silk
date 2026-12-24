@@ -92,6 +92,8 @@ const pieces = () => ({
   prow: [[card('prow', SHUTTLE, { swell: .3, rows: 6, mirror: true })], 'wreck', 3], prowL: [[card('prow', SHUTTLE, { swell: .3, rows: 6 })], 'wreck', 3], hollow: [[hollow()], 'wreck', 24],
   bobbin: [[rod('bobbin', [[0, .06], [.06, .11, .08], [.065, .17, .1], [.2, .25, .5], [.355, .29, .9], [.5, .31, .5], [.645, .29, .1], [.8, .25, .5], [.935, .17, .9], [.94, .11, .92], [1, .06]], 12)], 'wreck', 3], string: [[card('string', SHUTTLE)], 'wreck', 60],
 });
+/** The pieces of the shuttle that is shot across, which has its own of each: `fly.` and the name. */
+const FLYING = ['prow', 'prowL', 'hollow', 'bobbin', 'thorn', 'string'];
 /** One slat of nine, a little proud in the middle. They are one below the other in the picture. */
 function slat() {
   const { px, u, v } = spot('slats'), h = (px[3] - px[1]) / SLATS, [a, b] = [px[0], px[2]];
@@ -115,6 +117,21 @@ function shifted(m) {
   m.customProgramCacheKey = () => 'shifted';
   return m;
 }
+/** The same paint, with nothing of it past the walls of the shaft: what flies out of the brick is not seen until it is out. */
+function walled(m) {
+  const n = m.clone();
+  // Wood is brown: what stands still in the shaft is lifted, and this would come up as pale as iron.
+  if (m.emissive.r === 0) n.color.setRGB(1.35, 1.05, .82);
+  // Its thorns have the light on them already, and more would wash the dark root out of them.
+  else n.emissive.multiplyScalar(.55);
+  n.onBeforeCompile = shader => {
+    m.onBeforeCompile(shader);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAcross;').replace('#include <project_vertex>', '#include <project_vertex>\nvAcross = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).x;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAcross;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (abs(vAcross) > 10.0) discard;');
+  };
+  n.customProgramCacheKey = () => 'walled';
+  return n;
+}
 /** `maps(sheet)` gives its [colour, relief]. */
 export function build(maps) {
   const paint = (sheet, o = {}) => { const [map, normalMap] = maps(sheet); return shifted(new THREE.MeshStandardMaterial({ map, normalMap, roughness: .62, metalness: .25, alphaTest: .45, side: THREE.DoubleSide, normalScale: new THREE.Vector2(1.2, 1.2), ...o })); };
@@ -123,5 +140,8 @@ export function build(maps) {
     wreck, thorn: paint('wreck', { color: new THREE.Color(.75, .7, .72), emissive: new THREE.Color(2.4, 1.1, .7), roughness: .5, metalness: 0 }), lamp: paint('wreck', { emissive: new THREE.Color(1, .74, .46), metalness: 0 }),
     ...Object.fromEntries(Object.keys(BARS).map(n => [n, paint(`wreck-${n}`, { color: new THREE.Color(1.8, 1.8, 1.85) })])),
   };
-  return Object.entries(pieces()).map(([name, [shapes, p, room]]) => ({ name, shapes, material: paints[p], room }));
+  const all = pieces(), shut = new Map();
+  const behind = p => shut.get(p) ?? shut.set(p, walled(paints[p])).get(p);
+  const flying = Object.entries(pieces()).filter(([name]) => FLYING.includes(name)).map(([name, [shapes, p, room]]) => ({ name: `fly.${name}`, shapes, material: behind(p), room }));
+  return [...Object.entries(all).map(([name, [shapes, p, room]]) => ({ name, shapes, material: paints[p], room })), ...flying];
 }

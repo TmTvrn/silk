@@ -57,7 +57,7 @@ export type WeaverMode =
 
 export type Attack = "spit" | "drop" | "yank" | "weave";
 /** `claws` met you on your way into her; `bite` is hers closing on you because you held on too long. `spines` are a lantern's. */
-export type Hurt = "snap" | "drop" | "yank" | "reel" | "claws" | "bite" | "brood" | "thorn" | "spines" | "barrier" | "web" | "lift";
+export type Hurt = "snap" | "drop" | "yank" | "reel" | "claws" | "bite" | "brood" | "thorn" | "spines" | "barrier" | "web" | "lift" | "shuttle";
 export type Act = "sleep" | "fight" | "finale" | "won" | "lost";
 
 /** rest: a landing between floors. climb: the way up to her. duel: her. */
@@ -94,7 +94,7 @@ export interface Larva {
   slack: number;
   /** Line length fixed when the wall was grabbed. */
   gripLength: number;
-  /** Extra stretch when a sinking lantern reaches the bottom edge. */
+  /** Stretch pulled out after you had gone as far down as you go. */
   sunk: number;
   /** Tension she is forcing into the line (a landing jolt or her own pull). */
   forced: number;
@@ -108,6 +108,8 @@ export interface Larva {
   overfill: number;
   /** Id of the lantern being held, 0 for a wall. */
   lanternId: number;
+  /** Turns of your own line wound round you: up as you roll yourself up it, down as it lets you down again. */
+  wound: number;
 }
 
 export interface Weaver {
@@ -203,6 +205,20 @@ export interface Lift {
   /** Seconds before it goes on, after it has hit you. */
   stallTime: number;
   age: number;
+}
+
+/**
+ * Shot across the shaft on a wire at the height you hang at. It keeps to that
+ * height, and there is no gap in it: be over it, or be under it.
+ */
+export interface Shuttle {
+  id: number;
+  y: number;
+  /** Its middle, once it is off, and which way it goes. */
+  x: number;
+  dir: -1 | 1;
+  /** Seconds until it is let go; the wire shows from the start. Below zero it is on its way. */
+  wait: number;
 }
 
 /** Someone she has wrapped up. `id` is the same in every climb. */

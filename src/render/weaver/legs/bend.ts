@@ -58,6 +58,20 @@ export function bendLeg(l: Leg, i: number, size: number, claw: number, dt: numbe
   settle(l, s * Math.max(0.35, kx * s), (dy / d) * along + (dx / d) * s * off, dt);
 }
 
+/** Below a knee that has given way: straight down, swinging, and dragged behind whichever way she goes. `k` is how far it has dropped. */
+export function hangShin(l: Leg, i: number, k: number, vy: number, t: number): void {
+  const s = sideOf(i);
+  const bones = bonesOf(i);
+  const [kx, ky] = l.knee;
+  const swing = s * 0.22 + 0.13 * Math.sin(t * 2.3 + i) - s * 0.03 * clamp(vy, -8, 8);
+  const ax = kx + Math.sin(swing) * bones.tibia;
+  const ay = ky - Math.cos(swing) * bones.tibia;
+  l.ankle[0] += (ax - l.ankle[0]) * k;
+  l.ankle[1] += (ay - l.ankle[1]) * k;
+  l.x += (ax + s * 0.45 * bones.tarsus - l.x) * k;
+  l.y += (ay - 0.85 * bones.tarsus - l.y) * k;
+}
+
 /** The fastest a knee can come round, in units a second. A foot can whip past the hip; a thigh cannot. */
 const KNEE_SPEED = 62;
 

@@ -13,6 +13,7 @@ import { ThornLife } from "./thorns/thorns.ts";
 import { View } from "./view.ts";
 import { BarrierLife } from "./wreckage/barriers.ts";
 import { LiftLife } from "./wreckage/lift.ts";
+import { ShuttleLife } from "./wreckage/shuttles.ts";
 
 /** What shakes the building, and what frightens everybody in it. */
 const SHOCKS: EventHandlers<[now: Senses]> = {
@@ -50,6 +51,7 @@ export class Residents {
   readonly view = new View();
   readonly barriers = new BarrierLife(this.now);
   readonly lift = new LiftLife(this.now);
+  readonly shuttles = new ShuttleLife(this.now);
   readonly brood = new BroodLife(this.now);
   readonly cocoons = new CocoonLife(this.now);
   readonly lanterns = new LanternLife(this.now);
@@ -61,6 +63,7 @@ export class Residents {
     this.now.clear();
     this.barriers.clear();
     this.lift.clear();
+    this.shuttles.clear();
     this.brood.clear();
     this.cocoons.clear();
     this.lanterns.clear();
@@ -80,6 +83,7 @@ export class Residents {
     this.now.update(sim, reduced, dt);
     this.barriers.update(sim.barriers, sim.scrollV);
     this.lift.update(sim.lift);
+    this.shuttles.update(sim.shuttles);
     this.brood.update(sim.brood, sim.scrollV);
     this.thorns.update(sim.thorns, sim.scrollV);
     this.lanterns.update(sim);
@@ -101,6 +105,7 @@ export class Residents {
   drawWreckage(s: ShapeBatch, sim: Sim): void {
     if (sim.lift) this.lift.draw(s, sim.lift, this.view);
     this.barriers.draw(s, sim.barriers, this.view);
+    this.shuttles.draw(s, this.view);
   }
   drawCocoons(s: ShapeBatch, sim: Sim): void {
     this.cocoons.draw(s, sim.cocoons, this.view);
@@ -115,6 +120,7 @@ export class Residents {
   drawOverShaft(s: ShapeBatch, sim: Sim): void {
     if (sim.lift) this.lift.drawOver(s, sim.lift, this.view);
     this.barriers.drawOver(sim.barriers, this.view);
+    this.shuttles.drawOver(s, this.view);
     this.cocoons.drawOver(s);
     this.brood.drawOver(s, sim.brood, this.view);
     this.thorns.drawOver(s, sim.thorns, this.view);

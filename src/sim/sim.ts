@@ -13,6 +13,7 @@
  *
  * What lives in the shaft asks it again in smaller ways:
  *   barrier - a broken beam: is the line clear of it?
+ *   shuttle - shot across at the height you hang at: roll up out of its way, or be on a wall and under it
  *   lift    - comes up after you on two of the climbs: you cannot just hang there
  *   brood   - hangs on threads; a taut line cuts it
  *   thorn   - takes a wall away from you: leap, or let go
@@ -43,6 +44,7 @@ import { stepBrood } from "./hazards/brood.ts";
 import { stepCocoons } from "./hazards/cocoons.ts";
 import { stepLanterns } from "./hazards/lanterns.ts";
 import { stepLift } from "./hazards/lift.ts";
+import { stepShuttles } from "./hazards/shuttles.ts";
 import { stepSlimePatches } from "./hazards/slimePatches.ts";
 import { stepThorns } from "./hazards/thorns.ts";
 import type { LarvaControl } from "./larva/larva.ts";
@@ -53,7 +55,7 @@ import { Rng } from "./rng.ts";
 import type { ShaftState } from "./shaft.ts";
 import { beginPhase, createShaft, startOnLanding, stepShaft } from "./shaft.ts";
 import { BITE, DT, SHAFT, WEAVER } from "./tuning.ts";
-import type { Act, Attack, Barrier, Bolt, Brood, Cocoon, Difficulty, Dir, Lantern, Larva, Lift, Phase, RunStart, SlimePatch, Stats, Thorn, Weaver } from "./types.ts";
+import type { Act, Attack, Barrier, Bolt, Brood, Cocoon, Difficulty, Dir, Lantern, Larva, Lift, Phase, RunStart, Shuttle, SlimePatch, Stats, Thorn, Weaver } from "./types.ts";
 import type { WeaverMind } from "./weaver/weaver.ts";
 import { createMind, createWeaver, stepWeaver } from "./weaver/weaver.ts";
 
@@ -78,6 +80,7 @@ export class Sim {
   patches: SlimePatch[] = [];
   barriers: Barrier[] = [];
   cocoons: Cocoon[] = [];
+  shuttles: Shuttle[] = [];
   lift: Lift | null = null;
 
   /** How far up the shaft you have come, and how fast you are going. */
@@ -197,6 +200,7 @@ export class Sim {
       return;
     }
     const l = this.larva;
+    // Slimed, or thrown, you have other things on your hands.
     this.reeling = up && this.act === "fight" && l.slime <= 0 && (l.state === "air" || l.state === "cling");
     stepShaft(this, dt);
     if (this.act === "finale" || this.act === "won") {
@@ -212,6 +216,7 @@ export class Sim {
     stepThorns(this, dt);
     stepLanterns(this, dt);
     stepBarriers(this, dt);
+    stepShuttles(this, dt);
     stepCocoons(this, dt);
     stepLift(this, dt);
     if (this.larva.state === "dead" && this.act === "fight" && this.larva.stateTime > 0.9) this.act = "lost";

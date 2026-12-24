@@ -12,10 +12,10 @@ import type { FinaleView } from "../../finale/finaleView.ts";
 import type { Cast } from "../../stage/cast.ts";
 import type { Stage } from "../../stage/stage.ts";
 import type { Company, Now } from "../../stage/troupe.ts";
-import { shedding } from "../anatomy.ts";
+import { BIG, shedding } from "../anatomy.ts";
 import type { Husk } from "../husk.ts";
 import type { LarvaRig } from "../larvaRig.ts";
-import { BIG, Doll } from "./doll.ts";
+import { Doll } from "./doll.ts";
 import { Slough } from "./slough.ts";
 
 /** Fine enough for a dense screen: it is what you look at most, and it is small. */

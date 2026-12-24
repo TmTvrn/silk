@@ -11,8 +11,13 @@ import type { Game } from "./game.ts";
 const newBot = (): Bot => new Bot(BOT_SKILLS.expert, 1);
 
 /** Puts `window.silk` there for scripts. */
-export function attach(game: Game): Bot["decide"] {
+export function attach(game: Game): () => void {
   let bot = newBot();
+  /** Which way first: `up` is what it made up its mind to as it decided. */
+  const botStep = (): void => {
+    const dir = bot.decide(game.sim);
+    game.step(dir, bot.up);
+  };
   const restart = (title: boolean, climb: Climb): void => {
     game.progress.climb = climb;
     game.narrator.forget();
@@ -36,7 +41,7 @@ export function attach(game: Game): Bot["decide"] {
     play(until: (s: Sim) => boolean, max = 60000): boolean {
       for (let i = 0; i < max; i++) {
         if (until(game.sim)) return true;
-        game.step(bot.decide(game.sim));
+        botStep();
         if (i % 2 === 1) game.settle();
       }
       return false;
@@ -56,9 +61,12 @@ export function attach(game: Game): Bot["decide"] {
       for (let t = 0; t < seconds; t += 1 / 60) game.present(1 / 60, 1, false);
     },
     /** Both together, as they are when somebody is playing; left out, the bot plays. */
-    live(seconds: number, dir?: Dir): void {
+    live(seconds: number, dir?: Dir, up = false): void {
       for (let t = 0; t < seconds; t += 1 / 30) {
-        for (let i = 0; i < 4; i++) game.step(dir ?? bot.decide(game.sim));
+        for (let i = 0; i < 4; i++) {
+          if (dir === undefined) botStep();
+          else game.step(dir, up);
+        }
         game.present(1 / 30, 1, false);
       }
     },
@@ -72,5 +80,5 @@ export function attach(game: Game): Bot["decide"] {
   };
   Object.assign(window, { silk: api });
   game.present(1 / 60, 1);
-  return (sim) => bot.decide(sim);
+  return botStep;
 }

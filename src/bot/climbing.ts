@@ -1,9 +1,10 @@
 /** On a climb she is out of sight, and the trouble is what is fixed to the shaft. */
 import { gapNear } from "../sim/hazards/barriers.ts";
 import type { Sim } from "../sim/sim.ts";
-import { ARENA, BARRIER, LARVA, LINE } from "../sim/tuning.ts";
+import { SHUTTLE_Y, shuttleComes } from "../sim/hazards/shuttles.ts";
+import { ARENA, BARRIER, LARVA, LINE, SHUTTLE } from "../sim/tuning.ts";
 import type { Barrier, Dir } from "../sim/types.ts";
-import { steer, toward, wouldGetThrough } from "../sim/larva/flight.ts";
+import { steer, toward, wouldGetAcross, wouldGetThrough } from "../sim/larva/flight.ts";
 import type { BotMind } from "./mind.ts";
 import { FAR } from "./mind.ts";
 
@@ -17,7 +18,32 @@ export function climb(sim: Sim, mind: BotMind, thornAbove: (side: Dir) => number
     over: (x, room) => beams.reduce((m, n) => (x > n.x0 - room && x < n.x1 + room ? Math.min(m, n.y - l.y) : m), FAR),
     swept: (way) => beams.some((n) => sweeps(sim, n, way))
   };
-  return l.state === "cling" ? onTheWall(sim, mind, look) : dangling(sim, mind, look);
+  return fromShuttle(sim, mind, look) ?? (l.state === "cling" ? onTheWall(sim, mind, look) : dangling(sim, mind, look));
+}
+
+/** Over it or under it, whichever is nearer, or null if there is none to be out of the way of. */
+function fromShuttle(sim: Sim, mind: BotMind, { over }: Look): Dir | null {
+  const { larva: l } = sim;
+  const { skill } = mind;
+  const next = sim.shuttles.reduce((m, n) => {
+    const read = SHUTTLE.WARNING * sim.patience - n.wait > skill.delay + 0.1 && mind.sees(n.id, 0.5);
+    const t = read ? shuttleComes(n, l.x) : -1;
+    return t > -0.1 ? Math.min(m, t) : m;
+  }, FAR);
+  const off = l.y - SHUTTLE_Y;
+  if (next > 1) return null;
+  if (l.state === "cling") {
+    if (off < -1.1) return next < 0.35 && l.strainTime < LINE.GRIP_TIME * 0.85 ? l.side : null;
+    // Going down it already: too low to be worth coming back up.
+    if (off < 0.4 && next > 0.25) return l.side;
+    mind.up = off < 2;
+    return l.side;
+  }
+  // Nothing to be rolled up into: a wall, then.
+  if (over(l.x, 0.8) < 6 && next > 0.4) return null;
+  if (next > 0.7) return null;
+  mind.up = off < 1.6;
+  return 0;
 }
 
 interface Look {
@@ -40,7 +66,7 @@ function sweeps({ larva: l, plan }: Sim, n: Barrier, way: Dir): boolean {
   return n.y - sink * far - l.y < 2.6 && n.y - sink * Math.max(0, near) - l.y > -1.5;
 }
 
-function onTheWall(sim: Sim, mind: BotMind, { beams, over, swept, thornAbove }: Look): Dir {
+function onTheWall(sim: Sim, mind: BotMind, { beams, over, thornAbove }: Look): Dir {
   const { larva: l, lift } = sim;
   const { side } = l;
   const across = -side as Dir;
@@ -49,10 +75,19 @@ function onTheWall(sim: Sim, mind: BotMind, { beams, over, swept, thornAbove }: 
   const pressed = lift !== null && lift.y > l.y - 5.5 - mind.skill.berth;
   const ready = l.tension >= Math.max(LINE.TAUT, mind.skill.greed) || ((soon < 6 || pressed) && l.tension > LINE.TAUT);
   if (ready && wouldGetThrough(sim, beams, mind.skill)) return 0;
-  if (pressed && lift.y > l.y - 3 && l.tension > LINE.TAUT) return 0;
-  if (soon < 5.5 && (soon < 2.6 || !swept(across))) return mind.go(across);
-  // A full line and no way through: cross over and look again.
-  return l.strainTime > LINE.GRIP_TIME * 0.62 && !swept(across) ? mind.go(across) : side;
+  const clear = wouldGetAcross(sim, 0);
+  if (pressed && lift.y > l.y - 3) {
+    if (clear) return mind.go(across);
+    // Up, away from it, if there is any up to go to.
+    mind.up = soon > 4;
+    return mind.up || l.tension < LINE.TAUT ? side : 0;
+  }
+  if (soon < 5.5 && (soon < 2 || clear)) return mind.go(across);
+  if (l.strainTime < LINE.GRIP_TIME * 0.55) return side;
+  // A full line and no way through: cross over and look again, or use some of it up.
+  if (clear) return mind.go(across);
+  mind.up = mind.skill.delay < 0.3 || l.strainTime > LINE.GRIP_TIME * 0.8;
+  return side;
 }
 
 /** The next beam decides. Get under its gap in time, or on to a wall that is clear of it. */

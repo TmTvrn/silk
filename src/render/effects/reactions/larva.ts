@@ -7,6 +7,8 @@ import type { Reactions } from "./reactions.ts";
 
 /** Broken mortar. */
 const GRIT: Rgb = [0.12, 0.12, 0.14];
+/** Grey wool, off her. */
+const FELT: Rgb = [0.3, 0.28, 0.3];
 
 /** What the shaft does about you: every grip, leap, bite and bruise, as light, matter and a knock to the camera. */
 export const LARVA_REACTIONS: Reactions = {
@@ -48,26 +50,30 @@ export const LARVA_REACTIONS: Reactions = {
     if (k >= LINE.TAUT) lighting.flash(e.x, e.y - 0.8, 3.5, 0.38 * k, mix3(PALE, GOLD, 0.5));
     camera.nudge(e.side * 0.16 * k, 0.12 * k);
   },
-  hit(e, { larva, particles, camera, impact, lighting }) {
+  hit(e, { larva, particles, camera, impact, lighting, weaver }) {
     if (e.damage === 0) {
-      // On the shell, and no harm done.
-      particles.spray("dust", 3, e.x, e.y, -e.dx, -e.dy, { spread: 0.9, speed: [2, 6], life: 0.4, size: 0.5, colour: MIST, gravity: 0, drag: 5 });
-      particles.spray("spark", 3, e.x, e.y, -e.dx, -e.dy, { spread: 0.7, speed: [5, 12], life: 0.2, size: 0.04, colour: PALE, gravity: -10, drag: 4 });
-      camera.nudge(e.dx * 0.1, e.dy * 0.1);
+      // A soft, dull bump: felt knocked off, and she rocks. Nothing shines, and nothing is torn.
+      weaver.bump(e.dx, e.dy);
+      particles.spray("tuft", 9, e.x, e.y, -e.dx, -e.dy, { spread: 1.5, speed: [2, 9], life: 0.9, size: 0.2, colour: FELT, gravity: -9, drag: 3 });
+      particles.spray("dust", 3, e.x, e.y, -e.dx, -e.dy, { spread: 0.9, speed: [2, 6], life: 0.4, size: 0.6, colour: MIST, gravity: 0, drag: 5 });
+      camera.nudge(e.dx * 0.07, e.dy * 0.07);
       return;
     }
-    const k = e.damage / 4;
+    // One, two or three: each a size up in everything. The stitches themselves come off the leg (weaver/legs/stitches.ts).
+    const n = Math.min(3, e.damage) - 1;
+    const k = [0.25, 0.55, 1][n] as number;
     larva.gloat();
-    impact.strike(e.x, e.y, 0.5 + k * 0.7, Math.atan2(e.dy, e.dx));
-    lighting.flash(e.x + e.dx * 0.8, e.y + e.dy * 0.8, 6 + 4 * k, 0.5 + 0.7 * k, mix3(PALE, GOLD, 0.45));
-    camera.kick(e.x, e.y, 0.35 + 0.65 * k);
+    impact.strike(e.x, e.y, e.damage, Math.atan2(e.dy, e.dx));
+    lighting.flash(e.x + e.dx * 0.8, e.y + e.dy * 0.8, 4 + 6 * k, 0.25 + 0.95 * k, mix3(PALE, GOLD, 0.45));
+    camera.kick(e.x, e.y, 0.2 + 0.75 * k);
     camera.nudge(e.dx * 0.3 * k, e.dy * 0.3 * k);
-    camera.shake(0.24 + 0.46 * k);
+    camera.shake(0.1 + 0.68 * k);
     // Light goes on through her; pieces of her go with it; and your silk springs back.
-    particles.spray("spark", 6 + e.damage * 3, e.x, e.y, e.dx, e.dy, { spread: 0.7, speed: [14, 36], life: 0.42, size: 0.055, colour: mix3(PALE, GOLD, 0.6), gravity: -16, drag: 3.4 });
-    particles.spray("spark", 3 + e.damage * 2, e.x, e.y, -e.dx, -e.dy, { spread: 1.1, speed: [6, 16], life: 0.35, size: 0.045, colour: mix3(PALE, GOLD, 0.4), gravity: -18, drag: 3 });
-    particles.spray("shard", 4 + e.damage * 2, e.x, e.y, e.dx, e.dy, { spread: 1, speed: [6, 20], life: 1.2, size: 0.17, colour: INK, gravity: -34, drag: 0.5 });
-    particles.spray("silk", 2 + e.damage, e.x, e.y, -e.dx, e.dy, { spread: 1.3, speed: [3, 12], life: 1, size: 0.13, colour: BONE, gravity: -8, drag: 2.2 });
+    const sparks = [5, 12, 22][n] as number;
+    particles.spray("spark", sparks, e.x, e.y, e.dx, e.dy, { spread: 0.7, speed: [14, 36], life: 0.42, size: 0.055, colour: mix3(PALE, GOLD, 0.6), gravity: -16, drag: 3.4 });
+    particles.spray("spark", sparks >> 1, e.x, e.y, -e.dx, -e.dy, { spread: 1.1, speed: [6, 16], life: 0.35, size: 0.045, colour: mix3(PALE, GOLD, 0.4), gravity: -18, drag: 3 });
+    particles.spray("shard", [2, 8, 18][n] as number, e.x, e.y, e.dx, e.dy, { spread: 1, speed: [6, 20], life: 1.2, size: 0.17, colour: INK, gravity: -34, drag: 0.5 });
+    particles.spray("silk", 1 + n * 3, e.x, e.y, -e.dx, e.dy, { spread: 1.3, speed: [3, 12], life: 1, size: 0.13, colour: BONE, gravity: -8, drag: 2.2 });
   },
   hurt(e, { larva, lighting, camera, streaks, particles }) {
     larva.hurt();
@@ -96,7 +102,13 @@ export const LARVA_REACTIONS: Reactions = {
     particles.spray("mote", 4, e.x, e.y, -e.side, 0.6, { spread: 1.1, speed: [2, 5], life: 0.8, size: 0.3, colour: GOLD, gravity: 1, drag: 3 });
     lighting.flash(e.x, e.y, 4, 0.35, GOLD);
   },
-  burst(e, { lighting, camera, particles }, sim) {
+  burst(e, { lighting, camera, particles, impact }, sim) {
+    // A lantern going is a treat, whatever threw you into it.
+    impact.strike(e.x, e.y, e.fed ? 2 : 1, Math.PI / 2);
+    lighting.flash(e.x, e.y, 5, 0.55, mix3(GOLD, PALE, 0.25));
+    camera.shake(0.16);
+    particles.spray("mote", 9, e.x, e.y, 0, 1, { spread: 3.1, speed: [2, 9], life: 1.2, size: 0.3, colour: GOLD, gravity: -3, drag: 2 });
+    particles.spray("tuft", 12, e.x, e.y, 0, 1, { spread: 3.1, speed: [5, 16], life: 1.1, size: 0.22, colour: [0.85, 0.45, 0.2], gravity: -18, drag: 2 });
     if (e.fed) {
       lighting.flash(e.x, e.y, 6, 0.9, GOLD);
       camera.kick(e.x, e.y, 0.3);

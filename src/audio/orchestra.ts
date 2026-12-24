@@ -12,6 +12,8 @@ import { Ambience } from "./sounds/ambience.ts";
 import { Walls } from "./sounds/walls.ts";
 import { loadClips } from "./sounds/clips.ts";
 import { LineBow } from "./sounds/lineBow.ts";
+import { LineCreaks } from "./sounds/catches.ts";
+import { ShuttleRush } from "./sounds/shuttle.ts";
 import { Sounds } from "./sounds/sounds.ts";
 import { VoiceSynth } from "./voiceSynth.ts";
 
@@ -34,6 +36,10 @@ export class Orchestra implements Band {
   readonly voice: VoiceSynth;
   broken = 0;
   freed = 0;
+  wound = 0;
+  ticked = 0;
+  caught = -1;
+  step = 0;
   private readonly desk: Desk;
   /** Music gives way to her and to her warnings, and goes behind a door for the menu. */
   private readonly duck: GainNode;
@@ -41,6 +47,8 @@ export class Orchestra implements Band {
   private readonly ambience: Ambience;
   private readonly walls: Walls;
   private readonly bow: LineBow;
+  private readonly creaks: LineCreaks;
+  private readonly rush: ShuttleRush;
 
   constructor(ctx: AudioContext, muted: boolean, levels: Levels) {
     this.ctx = ctx;
@@ -59,6 +67,8 @@ export class Orchestra implements Band {
     this.walls = new Walls(this.s);
     this.setLevels(levels);
     this.bow = new LineBow(this.desk);
+    this.creaks = new LineCreaks(this.s);
+    this.rush = new ShuttleRush(this.desk, this.s);
     this.ambience.start();
     loadClips(ctx, (name, sound) => {
       this.s.clips.set(name, sound);
@@ -90,7 +100,10 @@ export class Orchestra implements Band {
     this.ambience.hush(menu, now);
     this.door.frequency.setTargetAtTime(menu ? 520 : lastStrand(sim) ? FAINT : OPEN, now, menu ? 0.08 : 0.25);
     const warning = sim.windingUp !== null && !menu;
-    this.duck.gain.setTargetAtTime(speaking ? 0.55 : warning ? 0.63 : 1, now, speaking || warning ? 0.08 : 0.35);
+    this.creaks.update(sim.larva, !menu && sim.act !== "lost", now);
+    this.rush.update(sim, !menu && sim.act === "fight", now);
+    const room = now - this.caught < 0.22;
+    this.duck.gain.setTargetAtTime(speaking ? 0.55 : warning ? 0.63 : room ? 0.6 : 1, now, room ? 0.02 : speaking || warning ? 0.08 : 0.35);
 
     const held = sim.larva.state === "cling" && sim.act !== "lost" && !menu;
     this.bow.update(sim.larva, held, now);

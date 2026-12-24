@@ -3,12 +3,17 @@ import type { EventOf, EventType, SimEvent } from "../sim/events.ts";
 
 type Rumble = readonly [number, number, number];
 
+const HITS: readonly Rumble[] = [[0, 0.25, 50], [0.3, 0.45, 80], [0.6, 0.65, 140], [0.95, 0.9, 240]];
+
 const RUMBLES: { readonly [T in EventType]?: (e: EventOf<T>) => Rumble | null } = {
-  hit: ({ damage }) => (damage > 0 ? [0.35 + damage * 0.12, 0.5, 90 + damage * 25] : null),
+  // In steps, as her stitches go: a tap, a knock, a thud, the lot.
+  hit: ({ damage }) => HITS[Math.min(3, damage)] ?? null,
   hurt: () => [0.9, 0.7, 240],
   leg: () => [1, 1, 460],
   land: () => [0.8, 0.2, 180],
-  full: () => [0, 0.35, 45],
+  taut: () => [0, 0.2, 35],
+  full: () => [0, 0.4, 45],
+  over: () => [0.45, 0.7, 110],
   chew: () => [0.3, 0.6, 60],
   claws: () => [0, 0.6, 140],
   hanging: () => [0.7, 0.3, 300]

@@ -1,5 +1,6 @@
 import { damp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
+import { Spring } from "../../shared/spring.ts";
 import { FLOORS, LEG_ORDER } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { WeaverMode } from "../../sim/types.ts";
@@ -15,7 +16,7 @@ import { drawCloth } from "./cloth.ts";
 import { Dragline } from "./dragline.ts";
 import { drawEyes } from "./eyes.ts";
 import { drawBead, drawHips, drawHoods, drawJaws, drawShield } from "./head.ts";
-import { bendLeg } from "./legs/bend.ts";
+import { bendLeg, hangShin } from "./legs/bend.ts";
 import { castLeg, drawLeg } from "./legs/drawLeg.ts";
 import { drawContact, drawPeel } from "./legs/foot.ts";
 import { Footing } from "./legs/footing.ts";
@@ -25,7 +26,8 @@ import { clawOf, goalOf } from "./legs/goals.ts";
 import type { Leg } from "./legs/leg.ts";
 import { newLeg } from "./legs/leg.ts";
 import { SeveredLegs } from "./legs/severedLegs.ts";
-import { drawCracks, drawStump, drawTorn, stumpSwing } from "./legs/wounds.ts";
+import { Stitches } from "./legs/stitches.ts";
+import { drawStump, drawTorn, stumpSwing } from "./legs/wounds.ts";
 import { Palps } from "./palps.ts";
 import { Posture } from "./posture.ts";
 import type { Figure } from "./puppet/figure.ts";
@@ -61,6 +63,9 @@ export class WeaverRig {
   private readonly palps = new Palps();
   private readonly line = new Dragline();
   private readonly severed = new SeveredLegs();
+  private readonly stitches = new Stitches();
+  /** How far the shin of a broken knee has dropped, 0 to 1. */
+  private readonly limp = new Spring();
   /** 0 curled and asleep, 1 fully braced. */
   private open = 0;
   private t = 0;
@@ -80,6 +85,11 @@ export class WeaverRig {
   /** Whether a leg has come off and is still on its way down. */
   isFalling(i: number): boolean {
     return this.severed.has(i);
+  }
+
+  /** Struck, and none the worse: she rocks, and that is all. */
+  bump(dx: number, dy: number): void {
+    this.posture.jolt(dy * 4.5, dx * 6);
   }
 
   crack(i: number): void {
@@ -123,6 +133,7 @@ export class WeaverRig {
     line.update(dt, tip, w.mode === "drop" ? 0 : isPulling(sim) ? 0.75 + 0.25 * Math.sin(w.stride * Math.PI * 4) : 0.35);
 
     this.walk(sim, tip, dt);
+    this.stitches.update(sim, dt);
     this.severed.update(dt);
     this.palps.update(sim, posture, temper.jaw(t), t);
   }
@@ -172,7 +183,16 @@ export class WeaverRig {
       }
       if (pair === 3) this.pinch(leg, side, tip);
       bendLeg(leg, i, size, clawOf(sim, temper, i), dt);
+      if (i === sim.targetLeg) this.letHang(sim, leg, i, dt);
     });
+  }
+
+  /** With the knee gone, what is below it only hangs, and drags after her. */
+  private letHang(sim: Sim, leg: Leg, i: number, dt: number): void {
+    const gone = (sim.weaver.legHp[i] as number) <= kneeGone(sim);
+    if (!gone) this.limp.at = this.limp.speed = 0;
+    else this.limp.to(1, dt, 9, 0.35);
+    if (gone) hangShin(leg, i, this.limp.at, this.posture.vy, this.t);
   }
 
   /** Her line gives a little toward the foot that has hold of it. */
@@ -215,6 +235,9 @@ export class WeaverRig {
     drawBead(s, sim, { x, y }, t);
     drawEyes(s, sim, posture, temper, this.attention);
     drawHoods(s, sim, posture, temper, low);
+    const leg = this.legs[sim.targetLeg] as Leg;
+    this.stitches.seat(leg.hip, leg.knee, leg.ankle);
+    this.stitches.draw(s, sim, t);
   }
 
   /** `bare` when the puppet has drawn the legs themselves. */
@@ -242,12 +265,13 @@ export class WeaverRig {
         drawTorn(s, hip, sideOf(i), this.stumpGlow[i] as number, i);
         return;
       }
-      drawCracks(s, { hip, knee, ankle, bulge: 0 }, hurtOf(sim, i), this.crackFlash[i] as number, sideOf(i));
+      if (i === sim.targetLeg) this.stitches.seat(hip, knee, ankle);
       const claw = clawOf(sim, temper, i);
       if (claw <= 0.02) return;
       s.glowLine(ankle[0], ankle[1], foot[0], foot[1], 0.62, 0.3, RED, claw * 0.5);
       s.line(ankle[0], ankle[1], foot[0], foot[1], 0.05, 0.09, RED, claw * 1.6, 0.5);
     });
+    this.stitches.draw(s, sim, t);
     if (temper.menace > 0.02) s.glow(her.face.x, her.face.y, 1.7, RED, 0.15 * temper.menace);
     drawBead(s, sim, her.mouth, t);
     if (sim.weaver.mode === "weaveWindup") {
@@ -280,7 +304,6 @@ export class WeaverRig {
       return;
     }
     drawLeg(s, leg, { claw: clawOf(sim, this.temper, i), side, size: 0.7 + 0.3 * this.open, low: this.low, index: i });
-    drawCracks(s, leg, hurtOf(sim, i), this.crackFlash[i] as number, side);
   }
 }
 
@@ -289,3 +312,6 @@ function hurtOf(sim: Sim, i: number): number {
   const full = FLOORS[LEG_ORDER.findIndex((n) => n === i)]?.legHp ?? 1;
   return Math.max(0, 1 - (sim.weaver.legHp[i] as number) / full);
 }
+
+/** What is left of a leg when its knee has given: the hip's half of it. */
+const kneeGone = (sim: Sim): number => sim.plan.legHp / 2;

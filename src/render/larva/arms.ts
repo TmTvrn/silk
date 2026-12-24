@@ -2,7 +2,6 @@
 import { clamp01, damp, distance, ease, lerp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { ARENA } from "../../sim/tuning.ts";
 import type { Larva, LarvaState } from "../../sim/types.ts";
 import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -21,6 +20,11 @@ export interface Hands {
   cheer: number;
   yawn: number;
   side: number;
+  /** Where on the wall or the lantern the one it can spare is, from the middle of the head, and how surely it is up to it. */
+  prop: Point;
+  propped: number;
+  /** Rolled up, 0 to 1. */
+  rolled: number;
   /** One to its brow, for somebody who has lifted his hat. */
   salute: number;
 }
@@ -60,7 +64,7 @@ export class Arms {
       this.aim(arm, sim, line, will, t);
       const hand = this.hands[arm > 0 ? 1 : 0];
       this.onLine[arm > 0 ? 1 : 0] = goal.held;
-      const k = damp(goal.held ? 34 : 20, dt);
+      const k = damp(goal.held ? 34 : will.propped > 0.5 && arm === this.free ? 60 : 20, dt);
       hand.x += (goal.x - hand.x) * k;
       hand.y += (goal.y - hand.y) * k;
       // The line comes to whichever hand is higher up it.
@@ -82,6 +86,8 @@ export class Arms {
       reach(line.x * far, line.y * far);
       goal.held = true;
     };
+    // Both arms round its own knees.
+    if (will.rolled > 0.35) return reach(arm * 0.14 + 0.1, -0.5);
     if (sim.reeling) return onLine(0.48 + arm * 0.22 * Math.sin(t * 15));
     if (sim.act === "sleep") return mine ? reach(arm * 0.3, -0.16) : onLine(0.58);
     if (l.moult > 0 && l.state === "air") return this.struggle(arm, l, onLine, t);
@@ -90,8 +96,8 @@ export class Arms {
     if (mine && will.salute > 0.1) return reach(arm * 0.26, 0.4);
     if (l.state === "cling") {
       // One hand for the wall, until it takes both.
-      if (mine && will.effort < 0.28 && l.slime === 0) return reach(l.lanternId ? l.side * 0.42 : l.side * (ARENA.HALF_WIDTH - 0.06) - l.x, 0.36);
-      return onLine(mine ? 0.5 + will.effort * 0.05 : 0.58 + will.effort * 0.1);
+      if (mine && will.propped > 0.3 && l.slime === 0) return reach(will.prop.x, will.prop.y);
+      return onLine(mine ? 0.6 + will.effort * 0.12 : 0.68 + will.effort * 0.24);
     }
     if (!mine) return onLine(0.6);
     if (will.rub > 0.1) return reach(arm * 0.2 + 0.13 * Math.sin(t * 15), 0.36 + 0.05 * Math.cos(t * 15));

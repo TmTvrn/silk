@@ -6,24 +6,26 @@
 import { clamp01, damp, distance, ease, lerp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
+import type { Charge } from "../../sim/larva/charge.ts";
 import { LINE, RESCUE, SLIME } from "../../sim/tuning.ts";
-import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE, GOLD, INK, PALE, RED } from "../palette.ts";
+import { BONE, INK, RED } from "../palette.ts";
 import type { Along } from "./fray.ts";
 import { drawBeads, drawFibres, drawParted, drawPulse } from "./fray.ts";
 import { Ripple } from "./ripple.ts";
 import { ROPE, Rope } from "./rope.ts";
+import { LOOKS, Steps, breaking, drawBars, drawHum } from "./step.ts";
 import { Verdict } from "./verdict.ts";
+import { RUNNING_TWIST, Winding } from "./winding.ts";
 import { drawWord } from "./wordmark.ts";
 
 /** Seconds for the word to pull out straight. */
 const UNRAVELS = 0.75;
 /** How tight it is by the time the last of the slack is out of it: just before it is any use to you. */
 const STRAIGHT = 0.42;
-/** What it is like with some of your pull in it, before it is gold. */
-const WARM: Rgb = [1, 0.7, 0.36];
+/** How ready to throw you it looks at each step, for the light it casts. */
+const GLEAM = [0, 0.6, 0.85, 1] as const;
 /** How many beads long the bands are on a line she is about to haul on. Not everybody can tell red from gold, and one says hold on and the other let go. */
 const BAND = 2;
 /** Turns of its plies round each other in a unit of it. The word is wound the same. */
@@ -49,6 +51,8 @@ export class Thread {
   private readonly rope = new Rope();
   private readonly ripple = new Ripple();
   private readonly verdict = new Verdict();
+  private readonly steps = new Steps();
+  private readonly winding = new Winding();
   /** The rope as it is drawn this frame: x and y in turn. */
   private readonly path = new Float64Array(ROPE * 2);
   private readonly along: Along = (u) => this.at(u);
@@ -61,6 +65,13 @@ export class Thread {
     this.rope.clear();
     this.ripple.clear();
     this.verdict.reset();
+    this.steps.reset();
+    this.winding.reset();
+  }
+
+  /** It has just reached this step. */
+  step(charge: Charge): void {
+    this.steps.reach(charge);
   }
 
   /** The first pull on it. */
@@ -101,13 +112,16 @@ export class Thread {
     if (this.pulled && this.unravelled < 1) this.unravelled = Math.min(1, this.unravelled + dt / UNRAVELS);
     this.parted += simDt;
 
-    this.gold += ((held ? clamp01((l.tension - 0.2) / 0.66) : 0) - this.gold) * damp(12, dt);
+    this.steps.update(sim, dt);
+    this.winding.update(sim, dt);
+    this.gold += ((held ? GLEAM[this.steps.charge] : 0) - this.gold) * damp(30, dt);
     this.redden(sim, dt);
     this.hum += simDt * (26 + 70 * (l.tension + l.overfill));
     this.verdict.update(sim, dt);
 
     const apart = distance(hand.x - yours.x, hand.y - yours.y);
-    this.slack += (slackOf(sim) - this.slack) * damp(9, simDt);
+    // Pulled taut it snaps straight: nothing of it is left lying about.
+    this.slack = held && this.steps.charge > 0 ? 0 : this.slack + (slackOf(sim) - this.slack) * damp(9, simDt);
     // In the air there is always a little more of it than she can get in at once.
     const length = Math.max(apart * (1 + this.slack), l.state === "air" && !sim.reeling && !sim.rescue ? lerp(apart, 7.8, 0.4) : 0);
     // Whoever is taking it in takes in all of it, and leaves no heap of it by the way.
@@ -172,6 +186,7 @@ export class Thread {
   private drawLive(s: ShapeBatch, sim: Sim, t: number): void {
     const l = sim.larva;
     const { mode } = sim.weaver;
+    const { steps } = this;
     const held = l.state === "cling";
     const tense = held || sim.act === "finale" ? l.tension : 0;
     /** 0..1 as a line goes past what a grip could hold. */
@@ -182,42 +197,47 @@ export class Thread {
     const coming = mode === "yankWindup";
     this.layPath(sim, tense, fray, coming);
 
-    const gold = sim.act === "finale" ? 0 : this.gold;
-    const taut = held && l.tension >= LINE.TAUT;
-    const full = held && l.tension >= LINE.FULL;
-    const colour = mix3(mix3(BONE, WARM, gold * 0.85), PALE, beyond);
-    // Soft and thick while it hangs; drawn fine as it tightens; and swollen with light when it is too much.
-    const width = 0.056 - 0.01 * ease(tense * 1.6) + 0.03 * beyond;
-    // Pulled tight it lies smooth; when it is giving way it is all hair.
-    const fuzz = 1.1 - 0.5 * ease(tense * 1.4) + 0.9 * fray;
     const { red, path } = this;
     const anger = coming || mode === "yank" ? 1 : mode === "reel" ? 0.35 + 0.65 * red : red;
-    const glow = 0.03 + 0.09 * gold + (full ? 0.045 : 0);
-    const hot = mix3(colour, RED, anger);
+    const swell = steps.swell;
     for (let i = 0; i < ROPE - 2; i += 2) {
       s.cast((path[i * 2] as number) + CAST_X, (path[i * 2 + 1] as number) + CAST_Y, (path[i * 2 + 4] ?? l.x) + CAST_X, (path[i * 2 + 5] ?? l.y) + CAST_Y, 0.15, 0.15, 0.36);
     }
-    let far = 0;
+    let far = -this.winding.run;
+    const twist = this.winding.moving > 0.3 ? RUNNING_TWIST : TWIST;
     for (let i = 0; i < ROPE - 1; i++) {
       const x0 = path[i * 2] as number;
       const y0 = path[i * 2 + 1] as number;
       const x1 = path[i * 2 + 2] as number;
       const y1 = path[i * 2 + 3] as number;
-      const k = red > 0.01 && (!coming || i / (ROPE - 1) <= red) ? anger : 0;
+      const u = i / (ROPE - 1);
+      const charge = steps.at(u);
+      const look = LOOKS[charge] as (typeof LOOKS)[number];
+      const k = red > 0.01 && (!coming || u <= red) ? anger : 0;
       // Too much light would burn her red out to gold, which says the opposite.
-      const over = beyond * (1 - k);
-      if (taut) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * over, 0.2 + 0.25 * over, GOLD, glow + 0.1 * over);
+      const clear = 1 - k;
+      if (look.glow > 0) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, look.colour, (look.glow + 0.12 * swell) * clear);
       const dark = k > 0.5 && Math.floor(i / BAND) % 2 === 0;
+      const width = look.width * (1 + 0.7 * swell);
       const thick = k > 0.5 ? width * (dark ? 1.65 : 1.3) : width;
-      s.cord(x0, y0, x1, y1, thick, thick, dark ? INK : k > 0 ? hot : colour, 1, dark ? 0 : 0.03 + gold * 0.2 + k * 0.3 + over * 0.5, far, TWIST, fuzz);
+      const colour = dark ? INK : k > 0 ? mix3(look.colour, RED, k) : look.colour;
+      s.cord(x0, y0, x1, y1, thick, thick, colour, 1, dark ? 0 : look.self * clear + k * 0.3, far, twist, look.fuzz + 0.9 * fray);
       if (k > 0 && !dark) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, RED, 0.17 * k);
       far += distance(x1 - x0, y1 - y0);
     }
-    // And over your hands, and in at your mouth.
-    s.cord(path[ROPE * 2 - 2] as number, path[ROPE * 2 - 1] as number, l.x, l.y, width, width, red > 0.98 ? hot : colour, 1, 0.03, far, TWIST, fuzz);
+    // It ends in your hands, or at the edge of the ball you are rolled into: the turns round you are the body's.
+    const charge = steps.charge;
+    const look = LOOKS[charge] as (typeof LOOKS)[number];
 
-    drawBeads(s, this.along, tense, gold, full, colour, t);
-    if (fray > 0.08) drawFibres(s, this.along, fray, colour, t);
+    // Dew is for a slack line.
+    if (charge === 0) drawBeads(s, this.along, tense, 0, false, look.colour, t);
+    if (anger < 0.5) {
+      if (charge === 2) drawHum(s, this.along, look.colour, t);
+      if (charge === 3) drawBars(s, this.along, breaking(sim), t);
+    }
+    if (fray > 0.08) drawFibres(s, this.along, fray, look.colour, t);
+    steps.drawRun(s, this.along);
+    this.winding.draw(s, sim, this.along, far + this.winding.run, t);
     // The rope runs from her to you; the verdict counts from your end.
     this.verdict.draw(s, sim, (u) => this.at(1 - u), t);
     if (coming) drawPulse(s, this.along, red, t);
@@ -235,16 +255,22 @@ export class Thread {
     const d = distance(dx, dy) || 1;
     const nx = -dy / d;
     const ny = dx / d;
+    const { charge } = this.steps;
+    const held = sim.larva.state === "cling";
     const front = (tense / STRAIGHT) * 1.4;
-    const amp = tense > 0.3 ? (0.026 + 0.085 * fray) * ease((tense - 0.3) / 0.5) : 0;
+    // It lies dead still when it is only taut, and trembles when it is full.
+    const amp = charge >= 2 ? (charge === 2 ? 0.045 : 0.06) + 0.08 * fray : 0;
+    // Loose on a wall, it sags: downward, or in toward the shaft when it hangs upright.
+    const sag = held && charge === 0 && sim.act !== "finale" ? 1.15 - 0.45 * clamp01(tense / LINE.TAUT) : 0;
+    const down = (Math.abs(ny) > 0.25 ? -Math.sign(ny) : -sim.larva.side * Math.sign(nx)) || 1;
     const low = Math.sin(this.hum);
     const high = Math.sin(this.hum * 1.7);
     for (let i = 0; i < ROPE; i++) {
       const u = i / (ROPE - 1);
       const p = beads[i] as Point;
-      const straight = sim.act === "finale" ? clamp01(tense * 3) : ease((front - (1 - u)) / 0.4);
+      const straight = sim.act === "finale" ? clamp01(tense * 3) : held && charge > 0 ? 1 : ease((front - (1 - u)) / 0.4) * 0.85;
       let v = Math.sin(u * Math.PI * 3) * low * amp + Math.sin(u * Math.PI * 7 + 1) * high * amp * 0.4 * Math.min(1, (1 - u) * 9);
-      v += off[i] as number;
+      v += (off[i] as number) + down * sag * Math.sin(u * Math.PI);
       if (coming) v += bulge(u - red) * Math.min(1, (1 - u) * 8) * Math.min(1, u * 8);
       path[i * 2] = p.x + (a.x + dx * u - p.x) * straight + nx * v;
       path[i * 2 + 1] = p.y + (a.y + dy * u - p.y) * straight + ny * v;

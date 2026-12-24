@@ -18,14 +18,34 @@ export class Instruments {
   }
 
   /** A note that slides from one pitch to another. */
-  tone(type: OscillatorType, from: number, to: number, dur: number, peak: number, t: number, wet = 0.2): void {
+  tone(type: OscillatorType, from: number, to: number, dur: number, peak: number, t: number, wet = 0.2, pan = 0): void {
     const o = this.desk.ctx.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(from, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + dur);
-    o.connect(this.envelope(t, peak, 0.004, dur, wet));
+    o.connect(this.envelope(t, peak, 0.004, dur, wet, pan));
     o.start(t);
     o.stop(t + dur + 0.1);
+  }
+  /** Something rubbery struck: its pitch springs up and wobbles to rest. */
+  boing(t: number, peak: number, wet = 0.2): void {
+    const c = this.desk.ctx;
+    const o = c.createOscillator();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(230, t);
+    o.frequency.exponentialRampToValueAtTime(520, t + 0.07);
+    o.frequency.exponentialRampToValueAtTime(340, t + 0.34);
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 17;
+    const depth = c.createGain();
+    depth.gain.setValueAtTime(90, t);
+    depth.gain.exponentialRampToValueAtTime(4, t + 0.34);
+    lfo.connect(depth).connect(o.frequency);
+    o.connect(this.envelope(t, peak, 0.006, 0.34, wet));
+    for (const n of [o, lfo]) {
+      n.start(t);
+      n.stop(t + 0.45);
+    }
   }
   /** A breath of noise through a moving filter. */
   puff(type: BiquadFilterType, from: number, to: number, q: number, dur: number, peak: number, attack: number, t: number, wet: number, pan = 0): void {

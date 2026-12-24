@@ -34,6 +34,9 @@ export class Mind implements Look {
   readonly gaze: Point = { x: 0, y: 1 };
   /** 1 shut. */
   blink = 0;
+  /** The room is still going round, 0 to 1. */
+  giddy = 0;
+  private swim = 0;
   private pride = 0;
   private sore = 0;
   private pain = 0;
@@ -80,7 +83,7 @@ export class Mind implements Look {
     this.blinkNow(sim, dt);
   }
 
-  private feel(sim: Sim, manners: Manners, { yawn, effort, strain }: Bearing): Look {
+  private feel(sim: Sim, manners: Manners, { yawn, grip }: Bearing): Look {
     const { larva: l, weaver: w } = sim;
     face.open = 1;
     face.brow = face.joy = face.wince = 0;
@@ -89,16 +92,22 @@ export class Mind implements Look {
     else if (l.moult > 0) feelMoult(shedding(l));
     else if (yawn > 0.3) face.joy = 1;
     else FEELINGS[l.state]?.(sim);
+    if (this.giddy > 0.2) {
+      face.open = 0.62;
+      face.brow = -0.45;
+    }
     if (l.state === "cling") {
-      face.open = lerp(1, 0.55, effort);
-      face.brow = effort * 0.9;
+      const set = HOLDING[grip.charge];
+      face.open = set.open;
+      face.brow = set.brow;
+      face.wince = set.wince;
       // It can feel that coming, all the way down the line.
       if (w.mode === "yankWindup") {
         const near = w.modeTime / w.modeLength;
         face.open = near < 0.66 ? 1.3 : 0.4;
         face.brow = near < 0.66 ? -0.9 : 1;
       }
-      if (strain > 0.15 || l.strainTime > LINE.GRIP_TIME * 0.45) face.wince = 1;
+      if (l.strainTime > LINE.GRIP_TIME * 0.6) face.wince = 1;
     }
     if (l.slime > 0) {
       face.brow = -0.7;
@@ -122,6 +131,11 @@ export class Mind implements Look {
     const d = distance(x, y) || 1;
     x = x / d + glance * 0.75;
     y = y / d - Math.abs(glance) * 0.25;
+    if (this.giddy > 0) {
+      this.swim += dt * 11;
+      x = lerp(x, Math.cos(this.swim), this.giddy * 0.8);
+      y = lerp(y, 0.35 + Math.sin(this.swim) * 0.7, this.giddy * 0.8);
+    }
     const n = distance(x, y) || 1;
     // Eyes jump to a thing and then stay on it.
     const k = damp(18, dt);
@@ -158,6 +172,14 @@ function feelMoult(shed: number): void {
   } else if (shed < 0.92) face.joy = 1;
   else face.open = 1.15;
 }
+
+/** Holding on, step by step: at ease, set, gritted, and with its eyes shut. */
+const HOLDING: readonly [Look, Look, Look, Look] = [
+  { open: 0.95, brow: -0.05, joy: 0, wince: 0 },
+  { open: 0.82, brow: 0.55, joy: 0, wince: 0 },
+  { open: 0.5, brow: 1, joy: 0, wince: 0 },
+  { open: 0.4, brow: 1, joy: 0, wince: 0.75 }
+];
 
 /** Everything but holding on, which is all in how hard. */
 const FEELINGS: Partial<Record<Sim["larva"]["state"], (sim: Sim) => void>> = {

@@ -29,8 +29,15 @@ const SKILLS: readonly (Taught | null)[] = [null, "bite", "zip", "clear"];
 
 /** Somebody who has only just read the words. */
 const READER: Hand = { delay: 0.3, berth: 0.8 };
+/** How near your own height a shuttle's wire has to be to be your business. */
+const LEVEL = 1.6;
+/** Seconds the reason for a bounce stays up. */
+const WHY = 2.8;
+
 /** Seconds it takes them to do as they are told. */
 const HEED = 0.3;
+
+const rollUp = (touch: boolean): string => (touch ? "swipe up to roll up" : "↑  roll up");
 
 export const holdEither = (touch: boolean, taps: boolean): string => `${taps ? "tap" : "hold"} ${touch ? "either side" : " ←  or  →"}`;
 /** The way you were holding when it all stopped. */
@@ -49,6 +56,8 @@ export class Hints {
   private out = "";
   /** The wall you have been told to tap twice toward, so that you are not told the other one next. */
   private toward = 0;
+  /** Seconds left of saying why you bounced. */
+  private why = 0;
 
   constructor(lessons: Lessons) {
     this.lessons = lessons;
@@ -57,6 +66,7 @@ export class Hints {
   begin(): void {
     this.pulled = false;
     this.idle = 0;
+    this.why = 0;
   }
 
   /** What this floor's skin is for, if it still needs saying. */
@@ -73,15 +83,21 @@ export class Hints {
     const listening = speaking && sim.phase === "rest";
     this.idle = l.state === "air" && !listening ? this.idle + dt : 0;
     if (!this.idle) this.toward = 0;
+    this.why = this.lessons.takeBounce() ? WHY : Math.max(0, this.why - dt);
     if (sim.act === "sleep") return this.asleep(sim, touch);
     // The two voices disagree here, and that is the story: no option turns it off.
     if (sim.act === "finale" && sim.weaver.mode === "hang" && sim.weaver.modeTime > 2.2) return this.atTheEnd(sim, touch);
     if (!this.on || sim.act !== "fight" || l.state === "dead" || l.moult > 0) return "";
     // Slime comes first: nothing else you know how to do works until it is off.
     if (l.slime > 0) return touch ? "wriggle:  left, right" : "wriggle  ←  →";
-    if (sim.rescue || sim.reeling) return "";
+    if (sim.rescue) return "";
+    // A wire at your height: the one thing to know is the way over it.
+    if (this.wired(sim)) return rollUp(touch);
+    if (sim.reeling) return "";
+    // Until the line is gold in your hands, which is the answer.
+    if (this.why > 0 && l.tension < LINE.TAUT) return "hold until it's gold";
     if (l.state === "cling" && l.strainTime > LINE.GRIP_TIME * 0.68 && sim.weaver.mode !== "yankWindup") {
-      return touch ? "swipe up to reel in" : "↑  reel in";
+      return rollUp(touch);
     }
     if (l.state === "bite") return this.unsure("bite") ? (sim.clawing ? "let go" : "keep holding") : "";
 
@@ -95,6 +111,12 @@ export class Hints {
     // Not a moment to be told to let go.
     if (l.state !== "cling" || attack === "yank" || attack === "drop") return "";
     return this.onTheWall(sim);
+  }
+
+  /** A shuttle's wire, or the shuttle, where you hang, and you have not yet shown you can get over one. */
+  private wired({ shuttles, larva: l }: Sim): boolean {
+    if (this.lessons.knows("roll")) return false;
+    return shuttles.some((n) => Math.abs(n.y - l.y) < LEVEL);
   }
 
   private unsure(k: "bite" | "zip"): boolean {
@@ -114,7 +136,7 @@ export class Hints {
     }
     if (l.state === "fling" || l.state === "tumble") return "";
     if (l.side === 0 && Math.abs(l.vx) > 5) return "";
-    return this.pulled ? "hold until it's tight" : holdEither(touch, this.taps);
+    return this.pulled ? "hold until it's gold" : holdEither(touch, this.taps);
   }
 
   private inTheAir(sim: Sim, touch: boolean): string {

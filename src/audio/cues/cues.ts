@@ -15,6 +15,15 @@ export interface Band {
   broken: number;
   /** How many of the others have been let out, for the note the next goes up by. */
   freed: number;
+  /** The turns round you at the last tick, to know which way you are going. */
+  wound: number;
+  /** When that tick was, so that a fast spin does not pile them up. */
+  ticked: number;
+  /** When the line last caught, so that the band can make room for it. */
+  caught: number;
+  /** Which step that was. */
+  step: number;
+  readonly ctx: BaseAudioContext;
 }
 
 export type Cues = EventHandlers<[band: Band, sim: Sim]>;

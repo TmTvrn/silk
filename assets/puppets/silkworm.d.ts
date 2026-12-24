@@ -1,6 +1,8 @@
 import type { Color, MeshStandardMaterial, SkinnedMesh, Bone, Matrix4, Vector3 } from "three";
 
 export { sheet, surfacesFor, build, setState, live, flex, states } from "./puppet.js";
+/** How far to either side there is a wall for it to go flat against, in the game's own large units. */
+export const wall: { value: number };
 /** The skin it leaves behind, slit down the front as far as `userData.slit.value` says, 0 to 1. */
 export function slough(): MeshStandardMaterial;
 

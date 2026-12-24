@@ -41,6 +41,11 @@ export class Bot {
   /** Seconds it has stood on this landing. */
   private rested = 0;
 
+  /** Whether it is rolling itself up, as of the last decision. */
+  get up(): boolean {
+    return this.mind.up;
+  }
+
   constructor(skill: BotSkill, seed: number) {
     this.mind = new BotMind(skill, seed);
   }
@@ -48,6 +53,7 @@ export class Bot {
   decide(sim: Sim): Dir {
     const { larva: l, weaver: w } = sim;
     const { mind } = this;
+    mind.up = false;
     const seen = this.look(sim);
     if (sim.act === "fight" && sim.phase === "rest") return this.wait(sim);
     // The finale only asks for one thing.
@@ -130,7 +136,9 @@ export class Bot {
   }
 
   /** Teeth in her: hold on as long as nerve allows. */
-  private chew({ weaver: w }: Sim): Dir {
+  private chew({ weaver: w, stats }: Sim): Dir {
+    // Those who never let go of anything do not always let go of this.
+    if (this.mind.skill.bite > 1 && !this.mind.sees(-1 - stats.hits, 0.2)) return this.mind.want;
     const nerve = this.mind.skill.bite + (this.misread ? 0.3 : 0);
     return w.modeTime < w.modeLength - 0.05 && w.modeTime / w.modeLength < nerve ? this.mind.want : 0;
   }

@@ -11,6 +11,9 @@ import type { Dir } from "../src/sim/types.ts";
 /** Steps between decisions: 18 is nimble, 40 is a third of a second, a slow hand. */
 const CHOICE = Number(process.env["CHOICE"] ?? 18);
 
+/** What hands can ask for: either wall, neither, or up; and up the wall you are on. */
+const HANDS: readonly (readonly [Dir, boolean])[] = [[-1, false], [0, false], [1, false], [0, true]];
+
 const clone = (s: Sim): Sim => {
   s.events = [];
   const n = Object.setPrototypeOf(structuredClone(s), Sim.prototype) as Sim;
@@ -35,9 +38,9 @@ export function route(floor: number, seed: number, keep: number, greedy: boolean
   for (let turn = 0; turn < 900; turn++) {
     const next: { s: Sim; score: number; key: string }[] = [];
     for (const s of crowd) {
-      for (const dir of [-1, 0, 1] as Dir[]) {
+      for (const [dir, up] of HANDS) {
         const n = clone(s);
-        for (let i = 0; i < CHOICE; i++) n.step(dir);
+        for (let i = 0; i < CHOICE; i++) n.step(dir, up);
         if (n.stats.hurts > 0 || n.larva.state === "dead") continue;
         if (n.phase === "duel") return { clean: true, seconds: n.time, freed: n.freed.length, reached: 1 };
         const l = n.larva;

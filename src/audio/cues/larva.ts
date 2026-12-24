@@ -1,7 +1,13 @@
 /** What you do, and what is done to you. */
-import { LINE } from "../../sim/tuning.ts";
+import { chargeOf } from "../../sim/larva/charge.ts";
+import type { Charge } from "../../sim/larva/charge.ts";
+import { ARENA, LINE } from "../../sim/tuning.ts";
 import type { Hurt } from "../../sim/types.ts";
-import type { Cues } from "./cues.ts";
+import { hz } from "../pitch.ts";
+import { catchNote } from "../sounds/catches.ts";
+import { clack } from "../sounds/shuttle.ts";
+import type { Sounds } from "../sounds/sounds.ts";
+import type { Band, Cues } from "./cues.ts";
 
 /** What goes in, rather than knocks you. */
 const SHARP: ReadonlySet<Hurt> = new Set(["thorn", "spines", "barrier", "web"]);
@@ -9,13 +15,35 @@ const SHARP: ReadonlySet<Hurt> = new Set(["thorn", "spines", "barrier", "web"]);
 /** A line sings as it lets go, an octave up if it was full. */
 const pitchOf = (power: number): number => (power >= LINE.FULL ? 12 : Math.round(power * 12));
 
+/** A step caught: the note, and a moment's room for it. */
+function caught(band: Band, step: Exclude<Charge, 0>): void {
+  const now = band.ctx.currentTime;
+  // A line trembling on a threshold says it once.
+  if (step === band.step && now - band.caught < 0.35) return;
+  band.step = step;
+  band.caught = now;
+  catchNote(band.s, step);
+}
+/** A loose line has no note in it: only you, going by. */
+const toss = (s: Sounds): void => {
+  s.hiss("bandpass", 420, 1500, 1.4, 0.16, 1.1, { attack: 0.05, wet: 0.15 });
+};
+/** D minor without its awkward notes, two octaves and a bit, for the reel. */
+const LADDER = [12, 15, 17, 19, 22, 24, 27, 29, 31, 34, 36, 39] as const;
+
 export const LARVA_CUES: Cues = {
   cling(_e, { s }) {
     s.clip("stick", 0.9);
     s.hiss("lowpass", 900, 200, 0.7, 0.07, 0.3, { attack: 0.002, wet: 0.1 });
   },
-  full(_e, { s }) {
-    s.pluck(12, 0.5, 6000, { wet: 0.6 });
+  taut(_e, band) {
+    caught(band, 1);
+  },
+  full(_e, band) {
+    caught(band, 2);
+  },
+  over(_e, band) {
+    caught(band, 3);
   },
   slip(_e, { s }) {
     s.clip("snap", 0.4, { rate: 1.3 });
@@ -25,13 +53,32 @@ export const LARVA_CUES: Cues = {
     s.hiss("bandpass", 700, 1500, 1.2, 0.12, 0.16);
   },
   fling(e, { s }) {
+    if (chargeOf(e.power) === 0) return toss(s);
     s.pluck(pitchOf(e.power), 0.55 + e.power * 0.55, 1600 + e.power * 6500);
     if (e.power > 0.3) s.clip("fling", 0.3 + 0.35 * e.power, { rate: 0.95 + e.power * 0.15 });
     s.hiss("bandpass", 500, 2400 * (0.4 + e.power), 1, 0.26, 0.24 * e.power, { attack: 0.03 });
   },
   soar(e, { s }) {
+    if (chargeOf(e.power) === 0) return toss(s);
     s.pluck(pitchOf(e.power), 0.5 + e.power * 0.5, 1600 + e.power * 6500, { wet: 0.6 });
     if (e.power > 0.3) s.clip("fling", 0.25 + 0.3 * e.power, { rate: 0.9 + e.power * 0.15 });
+  },
+  wind(e, band, sim) {
+    const { s } = band;
+    const { wound } = sim.larva;
+    const up = wound >= band.wound;
+    band.wound = wound;
+    const now = band.ctx.currentTime;
+    if (now - band.ticked < 0.045) return;
+    band.ticked = now;
+    // A rung of the scale for each half turn: up the ladder as you wind, down it as you are let out.
+    const rung = Math.max(0, Math.min(LADDER.length - 1, Math.round(wound * 2)));
+    const f = hz(LADDER[rung] as number);
+    const pan = Math.max(-0.5, Math.min(0.5, e.x / ARENA.HALF_WIDTH));
+    s.tone("triangle", f, f * (up ? 1.04 : 0.96), 0.055, up ? 0.3 : 0.2, { wet: 0.15, pan });
+    s.hiss("bandpass", f * 4, f * 3, 6, 0.012, up ? 0.55 : 0.25, { attack: 0.001, wet: 0.1, pan });
+    // The pawl dropping in behind: only on the way up.
+    if (up) s.hiss("bandpass", f * 5, f * 4, 6, 0.01, 0.35, { attack: 0.001, after: 0.035, wet: 0.1, pan });
   },
   sink(_e, { s }) {
     s.clip("bite", 0.4, { rate: 0.75, wet: 0.2 });
@@ -74,6 +121,7 @@ export const LARVA_CUES: Cues = {
   },
   hurt(e, { s }) {
     s.clip(SHARP.has(e.by) ? "bite" : "struck", 0.6);
+    if (e.by === "shuttle") clack(s, 0);
     if (e.by === "barrier" || e.by === "web" || e.by === "lift") {
       s.ring("bell", -9, 0.55, { wet: 0.6 });
       s.hiss("bandpass", 1900, 900, 5, 0.09, 0.5, { attack: 0.001, wet: 0.3 });

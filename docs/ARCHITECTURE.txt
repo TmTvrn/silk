@@ -9,9 +9,15 @@ stretches it; letting go sends you along it. Every system hangs off that, and
 so does the story: she will not let go of you, and at the end you are asked
 whether you will let go of her.
 
-  - The thread is the charge meter (slack, taut, full) in colour and in pitch.
+  - The thread is the charge meter, in four steps you can see, hear and count
+    (sim/larva/charge.ts): loose throws you and does her no harm, taut takes 1,
+    full 2, past full 3, and then it snaps. An opening adds 1. The events taut,
+    full and over mark the moments. Any letting go is a throw.
+  - The line is short: she and you are two people on one thread. A grip runs from
+    about y -5 to -12, taut in half a second, full in a little over one.
   - Eight floors, eight legs. Each floor is a landing (rest), a climb and a duel
-    (Sim.phase). The legs are the only progress bar there is.
+    (Sim.phase). The legs are the only progress bar there is. A leg gives twice,
+    knee and then hip, 6 stitches each on the first floor and 12 on the last.
 
   CLIMB. She is out of sight above, so a release carries you up the shaft
   (state "soar"). Your screen height is capped and the shaft takes the rest of
@@ -20,6 +26,9 @@ whether you will let go of her.
         beam     fixed, with a gap of three columns or more
         slide    the same on a runner, from wall to wall
         cocoon   one of twenty-four siblings; touch to free, mends a strand
+        shuttle  shot across at the height you hang at, after its wire has come
+                 tight. It has no gap: roll up over it, or be on a wall below it.
+                 The Linen floor teaches it, the Ballroom is built of it.
 
   DUEL. Her attacks are four answers to "do I let go now?"
         spit   yes, first      (a taut hit while she aims staggers her;
@@ -47,11 +56,12 @@ whether you will let go of her.
         2 thread      tap the same way twice in the air to cross to that wall
         3 clear skin  a longer warning and a stronger overcharge before silk breaks
 
-  REEL. Up shortens the silk hand over hand. On a wall or lantern it spends
-  the charge without attacking. Down has no action. Grab a surface to descend.
-  SNAP. At full stretch, 1.5 seconds of wear adds up to 25% power (2.1 seconds
-  and 40% in clear skin). The thread frays, then breaks. She dives, takes one
-  strand, ties you back on and climbs away. The shaft waits for the rescue.
+  WIND. Up rolls you up your own line, in the air, up a wall, or with a lantern
+  in your arms. On a wall it spends the charge as you rise. Let go of it and the
+  line lets you down. Down has no action: grab a surface to get lower.
+  SNAP. Hold on past full and the thread frays, then breaks, about three seconds
+  after you took hold (longer in clear skin). She dives, takes one strand, ties
+  you back on and climbs away. The shaft waits for the rescue.
   Slime and her yank windup protect a grip. The title and landings are safe.
 
   ENDINGS. The last leg gone, she hangs from you. Take hold, then let go; or
@@ -314,9 +324,9 @@ Redraw a map or change a pace in sim/floors.ts, or a number in tuning.ts, then:
 After touching a shader, also run npm run qa:capture: the type checker and the
 linter cannot see inside one, and a broken shader stops the game from starting.
 
-Healthy numbers: a novice bot falls eight or so times over the whole hotel, a
-practised one twice, an expert hardly ever. Climbs take 15 to 30 seconds, duels
-15 to 40. The floors should get harder in order, more or less.
+Healthy numbers: a novice bot falls about three times over the whole hotel, a
+practised one less than once, an expert hardly ever. (People fall more: a bot
+never misreads.) Climbs take 12 to 36 seconds, duels 14 to 32. The floors should get harder in order, more or less.
 
 
 8. DEPLOYMENT

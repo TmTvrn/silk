@@ -12,6 +12,7 @@ import { eachEnd, giveWay } from "../barriers.ts";
 import type { Stance } from "../lift.ts";
 import { layBeam, layBracket, layBreak, laySlide, layWeb } from "./layBarriers.ts";
 import { layLift } from "./layLift.ts";
+import { layShuttles } from "./layShuttle.ts";
 import { Stock } from "./stock.ts";
 
 const ART = import.meta.glob<string>("../../../../../assets/puppets/textures/art/wreck*.webp", { query: "?url", import: "default", eager: true });
@@ -48,7 +49,7 @@ export class Wreckage implements Company {
     stock.root.visible = false;
     stage.at("shaft").world.add(stock.root);
     const { barriers, lift } = residents;
-    barriers.modelled = lift.modelled = true;
+    barriers.modelled = lift.modelled = residents.shuttles.modelled = true;
     barriers.follow = lift.follow = (lag) => {
       stock.root.position.y = lag;
     };
@@ -102,6 +103,7 @@ export class Wreckage implements Company {
         if (stance.real) this.stand(stance);
       });
     }
+    layShuttles(stock, residents.shuttles, residents.view);
     stock.settle();
   }
 
@@ -121,6 +123,7 @@ export class Wreckage implements Company {
   dismiss(): void {
     this.residents.barriers.unmodel();
     this.residents.lift.unmodel();
+    this.residents.shuttles.unmodel();
     this.stock.dispose();
   }
 }

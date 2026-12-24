@@ -41,6 +41,10 @@ function placeRow(sim: Sim, rows: readonly string[], up: number, y: number): voi
         sim.patches.push({ id, x: side * ARENA.HALF_WIDTH, y, side, age: 0 });
         break;
       }
+      case "{":
+      case "}":
+        sim.shaft.loaded.push({ y, dir: mark === "}" ? 1 : -1 });
+        break;
       case "o":
         sim.brood.push({ id, x: clamp(x, -BROOD.X_LIMIT, BROOD.X_LIMIT), y, age: 0, sway: sim.rng.range(0, 6.28) });
         break;

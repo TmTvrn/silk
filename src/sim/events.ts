@@ -25,8 +25,14 @@ export type SimEvent =
   | { type: "crush"; x: number; y: number }
   | { type: "cling"; x: number; y: number; side: Dir }
   | { type: "latch"; x: number; y: number; side: Dir }
+  /** Another half turn of the line round you, winding up it. */
+  | { type: "wind"; x: number; y: number }
+  /** Its wire has come tight across the shaft; and then it is let go. */
+  | { type: "shuttle"; y: number; dir: -1 | 1; off: boolean }
   | { type: "taut" }
   | { type: "full" }
+  /** Past full: it will do the most it can, and it will not last. */
+  | { type: "over" }
   | { type: "slip"; x: number; y: number }
   | { type: "leap"; x: number; y: number; side: Dir }
   | { type: "fling"; x: number; y: number; power: number; side: Dir }

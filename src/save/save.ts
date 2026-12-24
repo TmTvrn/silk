@@ -15,8 +15,8 @@ const VERSION = 1;
 const KEY = "silk.save";
 
 export type Ending = "let" | "kept";
-/** Things only one skin can do, spelled out until you have done them. */
-export type Taught = "bite" | "zip" | "clear";
+/** Things you do on purpose, mostly a new skin's, spelled out until you have done them. */
+export type Taught = "bite" | "zip" | "clear" | "roll";
 
 /** One way up, from the first floor or from one picked on the board. Falls and all. */
 export interface Climb {
@@ -106,7 +106,7 @@ function mend(found: unknown, calm: boolean): Memory {
     floors: FLOORS.map((_, i) => num(times[i], 0, LONG, 0)),
     best,
     endings: { let: bool(e.let, false), kept: bool(e.kept, false) },
-    learned: { bite: bool(k.bite, false), zip: bool(k.zip, false), clear: bool(k.clear, false) },
+    learned: { bite: bool(k.bite, false), zip: bool(k.zip, false), clear: bool(k.clear, false), roll: bool(k.roll, false) },
     options: {
       music: int(o.music, 0, LOUD, LOUD), sound: int(o.sound, 0, LOUD, LOUD), voice: int(o.voice, 0, LOUD, LOUD),
       muted: bool(o.muted, false), shake: moves(o.shake), flashes: moves(o.flashes), hints: bool(o.hints, true), latch: bool(o.latch, false), calm

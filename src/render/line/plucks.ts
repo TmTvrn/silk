@@ -15,10 +15,16 @@ export const PLUCKS: EventHandlers<[thread: Thread, sim: Sim]> = {
     thread.pluck(0.96, side * 0.14);
   },
   taut(_e, thread) {
-    thread.pluck(0.9, 0.07);
+    thread.step(1);
+    thread.pluck(0.9, 0.13);
   },
   full(_e, thread) {
-    thread.pluck(0.5, 0.09);
+    thread.step(2);
+    thread.pluck(0.5, 0.15);
+  },
+  over(_e, thread) {
+    thread.step(3);
+    thread.pluck(0.7, 0.18);
   },
   slip(_e, thread) {
     thread.snap();

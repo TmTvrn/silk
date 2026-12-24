@@ -3,14 +3,14 @@ import type { Save, Taught } from "../../save/save.ts";
 import type { EventHandlers, SimEvent } from "../../sim/events.ts";
 import { dispatch } from "../../sim/events.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { FLING, SLIME } from "../../sim/tuning.ts";
+import { FLING, LINE, SLIME } from "../../sim/tuning.ts";
 import type { Attack, Hurt } from "../../sim/types.ts";
 
-const TIMES = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, lift: 1, hit: 4, bite: 2, zip: 2, clear: 2 };
+const TIMES = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, lift: 1, hit: 4, bite: 2, zip: 2, clear: 2, roll: 1, loose: 1 };
 export type Lesson = keyof typeof TIMES;
 
 /** What was missing, for each way of being hurt. */
-const MISSED: { readonly [H in Hurt]?: Lesson } = { yank: "yank", thorn: "thorn", barrier: "beam", lift: "lift", drop: "drop", claws: "drop", bite: "bite", web: "weave" };
+const MISSED: { readonly [H in Hurt]?: Lesson } = { yank: "yank", thorn: "thorn", barrier: "beam", lift: "lift", drop: "drop", claws: "drop", bite: "bite", web: "weave", shuttle: "roll" };
 
 export class Lessons {
   private readonly save: Save;
@@ -25,6 +25,8 @@ export class Lessons {
   private bitten = false;
   /** Whether you left the wall cleanly. */
   private wasClear = false;
+  /** A loose throw has just come off her, and nobody has said why yet. */
+  private bounced = false;
 
   constructor(save: Save) {
     this.save = save;
@@ -37,6 +39,13 @@ export class Lessons {
   /** Skills that need no more explaining, unless they are what hurts you. */
   knows(k: Taught): boolean {
     return this.save.data.learned[k];
+  }
+
+  /** Whether there is a bounce to explain. Asking takes it. */
+  takeBounce(): boolean {
+    const { bounced } = this;
+    this.bounced = false;
+    return bounced;
   }
 
   on(event: SimEvent, sim: Sim): void {
@@ -93,6 +102,10 @@ export class Lessons {
     tear: (_e, me) => me.unwebbed(),
     hit(e, me, sim) {
       if (e.counter) me.done(me.wound);
+      if (e.damage === 0 && e.power < LINE.TAUT && me.needs("loose")) {
+        me.bounced = true;
+        me.done("loose");
+      }
       if (e.damage > 0 && sim.phase === "duel") me.done("hit");
       if (e.power >= SLIME.OVERFULL && sim.larva.instar >= 3) me.learn("clear");
     },
@@ -103,6 +116,10 @@ export class Lessons {
       if (sim.thorns.some((n) => n.side === e.side && Math.abs(n.y - e.y) < 9)) me.done("thorn");
     },
     zip: (_e, me) => me.learn("zip"),
+    // Rolled up with a shuttle's wire across the shaft: that is what it is for.
+    wind(_e, me, sim) {
+      if (sim.shuttles.some((n) => sim.larva.y > n.y + 0.5)) me.learn("roll");
+    },
     chew(_e, me) {
       me.bitten = true;
     },
@@ -125,6 +142,7 @@ export class Lessons {
       me.caught = true;
       if (e.by === "web") me.webbed = false;
       if (e.by === "bite") me.forget("bite");
+      if (e.by === "shuttle") me.forget("roll");
       me.bitten = false;
       const missed = MISSED[e.by];
       if (missed) me.again(missed);

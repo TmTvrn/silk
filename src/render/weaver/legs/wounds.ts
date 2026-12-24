@@ -1,55 +1,9 @@
 /** What you have done to a leg, and what is left when it has gone. */
-import { distance } from "../../../shared/math.ts";
 import type { Weaver } from "../../../sim/types.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { GOLD } from "../../palette.ts";
 import type { Pair } from "../anatomy.ts";
-import { BOW } from "./drawLeg.ts";
-
-/** All that needs knowing of a leg to split it. */
-interface Split {
-  hip: Pair;
-  knee: Pair;
-  ankle: Pair;
-  bulge: number;
-}
-const GOUGE: Rgb = [0.002, 0.002, 0.004];
-const STEPS = 7;
-
-/** Split along the grain from the knee, and the light coming out: a gouge of ink, and gold in it. `flash` is how lately you hit it. */
-export function drawCracks(s: ShapeBatch, l: Split, hurt: number, flash: number, side: number): void {
-  if (hurt < 0.01 && flash < 0.01) return;
-  const [kx, ky] = l.knee;
-  const g = Math.min(1.8, hurt * 1.1 + flash * 1.8);
-  const reach = 0.16 + hurt * 0.4;
-  for (const [end, bow] of [[l.hip, -BOW.thigh], [l.ankle, BOW.shin]] as const) {
-    const dx = end[0] - kx;
-    const dy = end[1] - ky;
-    const d = distance(dx, dy) || 1;
-    const at = (i: number): Pair => {
-      const u = i / STEPS;
-      const v = u * reach;
-      const j = Math.sin(i * 23.7 + side * 3) * 0.085 * (1 - u * 0.4) + 4 * v * (1 - v) * bow * side * l.bulge * d;
-      return [kx + dx * v - (dy / d) * j, ky + dy * v + (dx / d) * j];
-    };
-    // All the ink first, so that none of it lies over the gold.
-    for (const gold of [false, true]) {
-      for (let i = 1; i <= STEPS; i++) {
-        const [qx, qy] = at(i - 1);
-        const [nx, ny] = at(i);
-        const w = 0.055 * (1 - (i - 1) / STEPS);
-        if (gold) s.line(qx, qy, nx, ny, w, w * 0.75, GOLD, g, 0.6);
-        else s.line(qx, qy, nx, ny, w + 0.045, w * 0.75 + 0.04, GOUGE, Math.min(1, g * 2));
-        // A splinter has lifted, now on this side and now on that.
-        if (!gold || i % 3 !== 1) continue;
-        const o = (i % 2 ? 0.17 : -0.17) / d;
-        s.line(nx, ny, nx + dx * 0.05 - dy * o, ny + dy * 0.05 + dx * o, 0.02, 0.004, GOLD, g * 0.8, 0.6);
-      }
-    }
-  }
-  s.glow(kx, ky, 1.15, GOLD, g * 0.34);
-}
 
 /** It still tries to walk. Hanging from you, they all try, one after another, and less and less. */
 export function stumpSwing({ mode, modeTime, stride }: Weaver, i: number, t: number): number {

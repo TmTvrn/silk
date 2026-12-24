@@ -8,6 +8,8 @@ export class BotMind {
   readonly rng: Rng;
   /** The way it means to go. */
   want: Dir = 1;
+  /** It is rolling itself up its line. */
+  up = false;
   /** What it has laid eyes on, by id, and whether it took it in. */
   private readonly noticed = new Map<number, boolean>();
 

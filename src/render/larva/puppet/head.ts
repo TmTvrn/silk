@@ -2,7 +2,7 @@
 import type { Object3D } from "three";
 import * as THREE from "three";
 import type { Measure } from "../../../../assets/puppets/silkworm.js";
-import { clamp, clamp01, lerp } from "../../../shared/math.ts";
+import { clamp, clamp01, ease, lerp } from "../../../shared/math.ts";
 import type { Point } from "../../../shared/point.ts";
 import { Spring } from "../../../shared/spring.ts";
 import type { Sim } from "../../../sim/sim.ts";
@@ -66,7 +66,7 @@ export class Head {
     const at = segments[0] as Point;
     const size = R / this.made;
     // Round toward what it is looking at, and down over its own cheeks, or a little up, toward her.
-    turned.set(face.tip, yawOf(rig), 0, "YXZ");
+    turned.set(lerp(face.tip, 0.3, ease(rig.rolling.tight)), yawOf(rig), 0, "YXZ");
     y.set(crown.x, crown.y, 0);
     x.set(crown.y, -crown.x, 0);
     m.makeBasis(x, y, z.set(0, 0, 1)).multiply(own.makeRotationFromEuler(turned));
@@ -134,8 +134,8 @@ export class Head {
       let to = Math.atan2(dy, dx) - grew;
       to -= Math.round(to / (Math.PI * 2)) * Math.PI * 2;
       to = clamp(to + s * (alarm - DROOP + 0.05 * Math.sin(t * 1.3 + s) + 0.12 * Math.max(0, Math.sin(t * 0.9 + s * 2) - 0.86) * 7 * Math.sin(t * 22)), -SWING, SWING);
-      // There is a wall in the way.
-      if (l.state === "cling" && l.side === s) to -= s * 0.5 * clamp01((Math.abs(at.x) + R * 1.7 - ARENA.HALF_WIDTH) / R);
+      // There is a wall in the way: it lies up along that.
+      if (l.state === "cling" && l.side === s) to = lerp(to, s * 0.75, clamp01((Math.abs(at.x) + R * 1.7 - ARENA.HALF_WIDTH) / R));
       feeler.rotation.z = root.to(to, dt);
       tip.rotation.z = end.to(to * 0.75, dt);
     }
@@ -143,7 +143,7 @@ export class Head {
 }
 
 /** How far round its face is: far enough to see that there is a side to it, never so far that you lose the other eye. */
-export const yawOf = ({ face }: LarvaRig): number => face.turn * 1.12;
+export const yawOf = ({ away, face, rolling }: LarvaRig): number => lerp(face.turn * 1.12 - away.at, rolling.way * 0.42, ease(rolling.tight));
 
 const turned = new THREE.Euler();
 const m = new THREE.Matrix4();

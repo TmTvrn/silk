@@ -2,7 +2,7 @@
 import { clamp01, smooth } from "../../shared/math.ts";
 import { smashThrough } from "../hazards/clearing.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, LINE, SOAR } from "../tuning.ts";
+import { ARENA, SOAR } from "../tuning.ts";
 import type { Dir } from "../types.ts";
 import { catchWall, setLarvaState, touchWall } from "./state.ts";
 
@@ -24,7 +24,7 @@ export function stepSoar(sim: Sim, dir: Dir, dt: number): void {
     }
     l.vx = 0;
   }
-  if (l.power >= LINE.TAUT) smashThrough(sim);
+  smashThrough(sim);
   if (l.vy < 4) {
     l.vy = 4;
     setLarvaState(l, "air");

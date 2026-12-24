@@ -47,6 +47,27 @@ export const SHAFT_CUES: Cues = {
   burst(e, { s }) {
     s.clip("pop", e.fed ? 0.75 : 0.35, { rate: e.fed ? 0.9 : 1.1, wet: 0.3 });
     s.hiss("lowpass", 2600, 300, 0.8, 0.14, e.fed ? 0.4 : 0.2, { attack: 0.001, wet: 0.3 });
+    if (!e.fed) return;
+    // However softly you got there, a lantern going is a treat: its light runs out up the scale.
+    [24, 31, 36, 39, 43].forEach((n, i) => s.ring("box", n, 0.34 - i * 0.04, { after: 0.03 + i * 0.045, wet: 0.8 }));
+    s.tone("sine", 300, 900, 0.09, 0.4, { wet: 0.3 });
+  },
+  shuttle(e, { s }) {
+    // It comes from the side it is not going to.
+    const from = -e.dir * 0.85;
+    if (!e.off) {
+      // A wire hauled tight, and two hard taps on it: nothing else in the house sounds like this.
+      s.tone("sawtooth", 370, 988, 0.22, 0.45, { wet: 0.25, pan: from });
+      s.tone("sine", 740, 1976, 0.22, 0.4, { wet: 0.25, pan: from });
+      for (const after of [0.24, 0.38]) {
+        s.tone("square", 988, 932, 0.07, 0.42, { after, wet: 0.2, pan: from });
+        s.hiss("bandpass", 3000, 2600, 5, 0.02, 1.4, { attack: 0.001, after, wet: 0.2, pan: from });
+      }
+      return;
+    }
+    // Let go: the wire kicks. The rush after it goes with it (sounds/shuttle.ts).
+    s.pluck(-5, 0.3, 3000, { wet: 0.3 });
+    s.hiss("bandpass", 700, 2600, 2, 0.14, 0.6, { attack: 0.01, wet: 0.2, pan: from });
   },
   shed(_e, { s }) {
     for (let i = 0; i < 4; i++) s.hiss("bandpass", 2600 - i * 300, 1500, 8, 0.03, 0.34, { attack: 0.002, after: i * 0.055, wet: 0.3 });

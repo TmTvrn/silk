@@ -37,7 +37,7 @@ for (const [name, skill] of Object.entries(BOT_SKILLS)) {
       let turned = 0;
       let i = 0;
       while (sim.floor === f && sim.act !== "lost" && sim.act !== "finale" && i++ < LIMIT) {
-        sim.step(bot.decide(sim));
+        sim.step(bot.decide(sim), bot.up);
         for (const e of sim.drain()) {
           if (e.type === "climb") start = sim.time;
           if (e.type === "duel") {

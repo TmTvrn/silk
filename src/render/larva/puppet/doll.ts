@@ -2,11 +2,14 @@
 import type { Group, Object3D } from "three";
 import * as THREE from "three";
 import type { Mood, Supple } from "../../../../assets/puppets/silkworm.js";
+import { wall } from "../../../../assets/puppets/silkworm.js";
+import { G } from "../../../../assets/weaver-puppet/moves/body.js";
 import { damp, ease, lerp } from "../../../shared/math.ts";
 import type { Sim } from "../../../sim/sim.ts";
+import { ARENA } from "../../../sim/tuning.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import { GOLD, PALE } from "../../palette.ts";
-import { OPENS, SEGMENTS, aside, radiusAt } from "../anatomy.ts";
+import { BIG, OPENS, SEGMENTS, STOUT, aside, radiusAt } from "../anatomy.ts";
 import type { LarvaRig } from "../larvaRig.ts";
 import type { Complexion } from "../skin.ts";
 import { swellOf } from "../skin.ts";
@@ -15,10 +18,6 @@ import { Chain } from "./chain.ts";
 import { Head, yawOf } from "./head.ts";
 import { Arms3, Feet3, loosen } from "./limbs.ts";
 
-/** Its head against the drawn one: a face this small has to be all face. */
-export const BIG = 1.2;
-/** The same for its body, bead by bead: a drawn bead bulges past its neighbours, and a stuffed one has to be cut fuller toward the tail. */
-const STOUT = [0.9, 1, 1.02, 1.04, 1.06, 1.1, 1.18, 1.3] as const;
 /** Light of its own, so that it is the palest thing in the shaft wherever it is. */
 const OWN: Rgb = [0.21, 0.205, 0.2];
 const EMBER: Rgb = [1, 0.72, 0.42];
@@ -67,6 +66,7 @@ export class Doll {
     this.head = new Head(root, bones, data.measure);
     this.tailMade = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromRotationMatrix(data.bind[8] as THREE.Matrix4)).invert();
     this.mood = (data.skin.material as THREE.Material).userData.mood as Mood;
+    wall.value = ARENA.HALF_WIDTH * G;
     this.within = data.u;
   }
 
@@ -93,7 +93,8 @@ export class Doll {
   /** The neck goes with the face, and the rest comes round after it, the tail last. */
   private turn(rig: LarvaRig, dt: number): void {
     // Its own turn goes round and round when it tumbles; a stuffed neck cannot.
-    const body = Math.sin(rig.roll) * 1.3;
+    const { tight, way } = rig.rolling;
+    const body = lerp(Math.sin(rig.roll) * 1.3, way * 1.4, ease(tight));
     const yaw = yawOf(rig);
     const { rolls } = this;
     for (let j = 0; j < rolls.length; j++) {

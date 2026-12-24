@@ -36,9 +36,9 @@ const finish = (start: RunStart): { sim: Sim; bot: Bot } => {
 
 test("the maps are drawn right", () => {
   for (const f of FLOORS) {
-    for (const row of [...f.climbMap, ...f.duelMap]) assert.match(row, /^[.#=<>o*@()[\]]{10}$/, f.name);
+    for (const row of [...f.climbMap, ...f.duelMap]) assert.match(row, /^[.#=<>o*@()[\]{}]{10}$/, f.name);
     assert.equal(f.climbMap.join("").split("@").length - 1, COCOONS_PER_FLOOR, `${f.name}: three to free`);
-    assert.doesNotMatch(f.duelMap.join(""), /[#=@]/, `${f.name}: she needs the room`);
+    assert.doesNotMatch(f.duelMap.join(""), /[#=@{}]/, `${f.name}: she needs the room`);
     for (const row of f.climbMap) {
       if (!/[#=]/.test(row)) continue;
       const gaps = row.split(/[#=]+/).map((g) => g.length);
@@ -50,7 +50,7 @@ test("the maps are drawn right", () => {
 
 test("there is a way up every climb without a scratch, taking everyone with you", () => {
   FLOORS.forEach((f, floor) => {
-    const r = route(floor, 7, 60, true);
+    const r = route(floor, 7, 110, true);
     assert.ok(r.clean, `${f.name}: only ${(100 * r.reached).toFixed(0)}% of the way`);
     assert.equal(r.freed, COCOONS_PER_FLOOR, f.name);
   });
@@ -85,7 +85,7 @@ test("nobody gets stuck, and practice pays", () => {
         const bot = new Bot(BOT_SKILLS[name], seed);
         let i = 0;
         for (; i < 120 * 240 && sim.floor === floor && sim.act !== "lost" && sim.act !== "finale"; i++) {
-          sim.step(bot.decide(sim));
+          sim.step(bot.decide(sim), bot.up);
           sim.drain();
         }
         assert.ok(i < 120 * 240, `${name} is stuck on ${f.name}, seed ${seed}: ${sim.phase}/${sim.weaver.mode}/${sim.larva.state}`);

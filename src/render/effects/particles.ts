@@ -8,7 +8,7 @@ import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { CRUMB, SPLINTER, TUFT } from "../engine/shapeBatch.ts";
 import { PALE } from "../palette.ts";
 
-export type Matter = "spark" | "mote" | "shard" | "dust" | "silk" | "goo";
+export type Matter = "spark" | "mote" | "shard" | "dust" | "silk" | "goo" | "tuft";
 
 /** What a bit of matter is like. */
 interface Nature {
@@ -132,6 +132,10 @@ const DRAW: Readonly<Record<Matter, (s: ShapeBatch, p: Particle, u: number) => v
     s.glowLine(mx, my, mx - p.hx * long * 0.6, my - p.hy * long * 0.6, wide * 0.7, wide * 0.25, p.colour, faint * 0.8);
     // And in it, what it is made of.
     if (p.spin > 0) s.scrap(CRUMB, p.x - p.hx * long * 0.3, p.y - p.hy * long * 0.3, 0.028 + 0.004 * p.spin, p.angle, p.angle, p.colour, p.spin, Math.min(1, u * 1.6), 0.12);
+  },
+  tuft(s, p, u) {
+    // A pinch of felt, with no light in it.
+    s.scrap(TUFT, p.x, p.y, p.size * Math.min(1, u * 2), 0.6 * Math.sin(p.age * 6 + p.spin), p.angle * 0.5, p.colour, p.spin, 1, 0.12);
   },
   goo(s, p, u) {
     // Heavy drops that string out as they fly.

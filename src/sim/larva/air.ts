@@ -1,9 +1,10 @@
 /** Dangling: you steer, she reels, and the line only lets you go so far. */
 import { approach, clamp } from "../../shared/math.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, LARVA, LINE, SLIME, YANK } from "../tuning.ts";
+import { ARENA, LARVA, LINE, SLIME, WIND, YANK } from "../tuning.ts";
 import type { Dir, Larva } from "../types.ts";
 import { catchWall, touchWall } from "./state.ts";
+import { windInAir } from "./wind.ts";
 
 /** Her body is solid, but harmless unless she is dropping. */
 const BODY_RADIUS = 2.3;
@@ -38,10 +39,14 @@ export function stepAir(sim: Sim, dir: Dir, dt: number): void {
 /** One step at the end of the line, for you or for a picture of you. */
 export function swing(sim: Sim, l: Larva, dir: Dir, dt: number): void {
   const slimed = l.slime > 0;
-  steer(l, dir, slimed, dt);
-  l.slack = slackAfter(sim, l, dir, slimed, dt);
-  pullOfTheLine(sim, l, dt);
-  if (sim.reeling) l.vy = Math.min(l.vy, LINE.REEL_IN);
+  if (sim.reeling) {
+    sway(l, dir, dt);
+    windInAir(sim, l, dt);
+  } else {
+    steer(l, dir, slimed, dt);
+    l.slack = slackAfter(sim, l, dir, slimed, dt);
+    pullOfTheLine(sim, l, dt);
+  }
   l.x += l.vx * dt;
   l.y += l.vy * dt;
 }
@@ -55,15 +60,26 @@ function steer(l: Larva, dir: Dir, slimed: boolean, dt: number): void {
   l.vy = clamp(l.vy, -30, 34);
 }
 
+/** Rolling up, the line has all of your weight, and most of your steering. */
+function sway(l: Larva, dir: Dir, dt: number): void {
+  l.vx += dir * LARVA.STEER * WIND.SWAY * dt;
+  l.vx *= Math.exp(-(LARVA.AIR_DRAG + LARVA.IDLE_DRAG) * dt);
+  l.vy *= Math.exp(-0.9 * dt);
+}
+
 /** She pays line out while you pull for a wall, and takes it back when you do not. */
-function slackAfter(sim: Sim, { slack }: Larva, dir: Dir, slimed: boolean, dt: number): number {
-  if (sim.reeling) return Math.min(slack, approach(slack, LINE.SHORT_HANG - LINE.HANG, LINE.REEL_IN * dt));
+function slackAfter(sim: Sim, l: Larva, dir: Dir, slimed: boolean, dt: number): number {
+  const { slack } = l;
   if (slimed && sim.weaver.mode === "reel") {
     const rate = LINE.HANG / (sim.plan.reelTime * sim.patience);
     return approach(slack, YANK.BITE_RADIUS * 0.6 - LINE.HANG, rate * dt);
   }
-  if (slimed || dir === 0) return approach(slack, 0, LINE.REEL_RATE * dt);
-  return approach(slack, LINE.PAYOUT, LINE.PAYOUT_RATE * dt);
+  // What you had rolled up lets you down at its own pace.
+  if (slimed || dir === 0) return approach(slack, 0, (slack < 0 ? WIND.LET_DOWN : LINE.REEL_RATE) * dt);
+  // As much as it takes to go straight across, wherever she is, and no more.
+  const hang = LINE.HANG + sim.shaft.lead;
+  const across = Math.hypot(sim.mouth.x - l.x, hang + WIND.SAG + LINE.DIP) - hang;
+  return approach(slack, Math.min(LINE.PAYOUT, across), (slack > across ? LINE.TAKE_IN : LINE.PAYOUT_RATE) * dt);
 }
 
 function pullOfTheLine({ mouth, shaft }: Sim, l: Larva, dt: number): void {

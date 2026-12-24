@@ -3,7 +3,12 @@ import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { GOLD, PALE } from "../palette.ts";
 
-const LASTS = 0.26;
+/** How long, how big, how many blades and how many snapped loops: for one stitch torn, two, and three or more. */
+const GRADES = [
+  { lasts: 0.2, size: 0.55, blades: 4, arcs: 0 },
+  { lasts: 0.27, size: 0.85, blades: 7, arcs: 1 },
+  { lasts: 0.36, size: 1.2, blades: 10, arcs: 2 }
+] as const;
 /** Round the blow, in radians from the way it was going, and how long each is: most of it goes on through. */
 const BLADES = [
   [0, 3.1], [0.42, 1.7], [-0.36, 2.1], [0.95, 1.05], [-1.05, 1.25], [1.75, 0.8], [-1.6, 0.7], [Math.PI, 2.3], [2.72, 1.2], [-2.8, 1.0]
@@ -14,13 +19,13 @@ export class Impact {
   private x = 0;
   private y = 0;
   private angle = 0;
-  private power = 0;
+  private grade: (typeof GRADES)[number] = GRADES[0];
   private age = Infinity;
 
-  strike(x: number, y: number, power: number, angle: number): void {
+  strike(x: number, y: number, stitches: number, angle: number): void {
     this.x = x;
     this.y = y;
-    this.power = power;
+    this.grade = GRADES[Math.min(3, Math.max(1, stitches)) - 1] as (typeof GRADES)[number];
     this.angle = angle;
     this.age = 0;
   }
@@ -32,13 +37,14 @@ export class Impact {
   }
 
   draw(s: ShapeBatch): void {
-    const { x, y, angle, power } = this;
-    const u = this.age / LASTS;
+    const { x, y, angle } = this;
+    const { lasts, size: power, blades, arcs } = this.grade;
+    const u = this.age / lasts;
     if (u >= 1) return;
     // Nearly all the way there at once, and then a long time arriving.
     const out = 1 - (1 - u) ** 4;
     const left = (1 - u) ** 2;
-    BLADES.forEach(([turn, length], i) => {
+    BLADES.slice(0, blades).forEach(([turn, length], i) => {
       const a = angle + turn;
       const c = Math.cos(a);
       const n = Math.sin(a);
@@ -58,13 +64,13 @@ export class Impact {
         s.cord(mx, my, x + bc * end, y + bn * end, 0.045 * power * left, 0.006, colour, left, 0.5, mid - from, 5, 0, 0.4);
       }
     });
-    this.drawArc(s, out, left);
+    for (let n = 0; n < arcs; n++) this.drawArc(s, out, left, power * (1 - 0.42 * n));
     s.glow(x, y, (0.9 + out) * power, mix3(PALE, GOLD, 0.35), 0.55 * left);
   }
 
   /** What the air does about it. */
-  private drawArc(s: ShapeBatch, out: number, left: number): void {
-    const { x, y, angle, power } = this;
+  private drawArc(s: ShapeBatch, out: number, left: number, power: number): void {
+    const { x, y, angle } = this;
     const r = (0.7 + 2.5 * out) * power;
     const joints = 12;
     const half = 1.15;

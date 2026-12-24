@@ -1,7 +1,7 @@
 /** Its arms and feet: soft sleeves with nothing in them but wool, so they bend while they can, and then they stretch. */
 import * as THREE from "three";
 import type { Supple } from "../../../../assets/puppets/silkworm.js";
-import { clamp01, damp, ease, lerp } from "../../../shared/math.ts";
+import { clamp, damp, ease, lerp } from "../../../shared/math.ts";
 import type { Point } from "../../../shared/point.ts";
 import type { Sim } from "../../../sim/sim.ts";
 import type { Arm } from "../arms.ts";
@@ -50,8 +50,9 @@ export class Arms3 {
   pose(rig: LarvaRig, sim: Sim, chain: Chain, size: number, R: number, dt: number): void {
     const { crown, segments, skin } = rig;
     const head = segments[0] as Point;
+    const curled = ease(rig.rolling.tight);
     this.bound += ((isBound(sim.larva) ? 1 : 0) - this.bound) * damp(16, dt);
-    const { bound } = this;
+    const bound = Math.max(this.bound, curled);
     for (const sleeve of this.sleeves) {
       const { arm, bones, shoulder, spans, ways } = sleeve;
       const hand = rig.arms.hands[arm > 0 ? 1 : 0];
@@ -139,11 +140,13 @@ export class Feet3 {
 
   pose(rig: LarvaRig, sim: Sim, chain: Chain, t: number, dt: number): void {
     const l = sim.larva;
-    const gripping = l.state === "cling";
-    const tucked = isBound(l) ? 0.7 : 1;
+    const curled = ease(rig.rolling.tight);
+    const tucked = isBound(l) ? 0.7 : lerp(1, 0.75, curled);
+    const beam = l.state === "anchor";
     for (const foot of this.feet) {
       const { bone, pair, row, spot, way: made } = foot;
-      foot.held += ((gripping ? 1 : 0) - foot.held) * damp(gripping ? 26 : 14, dt);
+      const sole = rig.feet.sole(pair - 1, row);
+      foot.held += ((beam ? 0.6 : 0) - foot.held) * damp(14, dt);
       const size = chain.carry(spot, from, turn);
       const own = this.long * size;
       way.copy(made).applyQuaternion(turn);
@@ -151,16 +154,20 @@ export class Feet3 {
       // Hanging, they tread the air a little, one pair after another.
       way.addScaledVector(along, 0.32 * Math.sin(t * 5 - pair * 1.2 + row)).normalize();
       let long = own * 1.12 * tucked;
-      if (foot.held > 0.01) {
-        const [x, y] = rig.feet.sole(sim, rig, pair - 1, t);
-        to.set(x, y, from.z * 0.8).sub(from);
-        const far = to.length();
-        // Not through the body to the wall behind it, and not as far as all that.
-        const good = gripping ? clamp01(to.dot(way) / far + 0.6) : 0;
-        way.lerp(to.divideScalar(far), foot.held * good).normalize();
-        long = lerp(long, Math.min(far, own * 3.2), foot.held * good);
+      const hold = sole.hold * (1 - curled);
+      let wide = Math.min(1.1, Math.sqrt((own * 1.4) / long));
+      if (hold > 0.01) {
+        // The near row stands a little toward you, or you would never know it had feet.
+        const near = Math.max(0.12, from.z + 0.06);
+        to.set(sole.x, sole.y, near);
+        from.lerp(hip.set(lerp(from.x, sole.x, -0.25), from.y, near * 0.9), 0.6 * hold);
+        to.sub(from);
+        const far = Math.max(0.05, to.length());
+        way.lerp(to.divideScalar(far), hold).normalize();
+        long = lerp(long, Math.min(far * 1.08, own * 4), hold);
+        wide = lerp(wide, clamp(Math.sqrt((own * 2) / long), 0.8, 1.35), hold);
       }
-      stretch(bone, from, way, made, size * Math.min(1.1, Math.sqrt((own * 1.4) / long)), long / this.long, along, UP);
+      stretch(bone, from, way, made, size * wide, long / this.long, along, UP);
     }
   }
 }
@@ -198,6 +205,6 @@ const UP = new THREE.Vector3(0, 1, 0);
 const now = new THREE.Matrix4();
 const then = new THREE.Matrix4();
 const turn = new THREE.Quaternion();
-const [x, y, z, sizes, to, from, cheek, way, out, elbow, wrist, dir, along] = Array.from({ length: 13 }, () => new THREE.Vector3()) as [
-  THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3
+const [x, y, z, sizes, to, from, hip, cheek, way, out, elbow, wrist, dir, along] = Array.from({ length: 14 }, () => new THREE.Vector3()) as [
+  THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3
 ];

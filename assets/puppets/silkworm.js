@@ -40,10 +40,14 @@ const [FELT, NAP] = await Promise.all([art('felt-c', true), art('felt-n', true)]
 /** Dresses a surface in that felt. `pink` colors the cheeks. */
 const felted = (m, pink) => { m.map = FELT; m.normalMap = NAP; m.roughnessMap = m.aoMap = m.metalnessMap = null; m.metalness = 0; return also(m, `felted${!!pink}`, s => { if (!pink) return; s.uniforms.wC.value = FELT; s.uniforms.wN.value = NAP;
   s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb*=mix(vec3(1.),vec3(1.02,.5,.44),smoothstep(.02,.4,vWear));'); }); };
+/** How far to either side there is a wall: soft as it is, it is squeezed flat against that and never goes through it. Nowhere, unless the game says so. */
+export const wall = { value: 1e6 };
+const walled = s => { s.uniforms.uWall = wall; if (s.vertexShader.includes('uWall')) return; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWall;').replace('#include <project_vertex>', '#include <project_vertex>\n{ float give=uWall*.022,past=abs(mvPosition.x)-uWall+give; if(past>0.) { mvPosition.x=sign(mvPosition.x)*(uWall-give+give*tanh(past/give)); gl_Position=projectionMatrix*mvPosition; } }'); };
+also(bead, 'walled', walled);
 /** What the game does to all of its wool at once: `uTint` colors what the light makes of it, and `uShine` is light of its own. Both are in `body.userData.mood`. */
 export const moody = m => {
   const u = { uTint: { value: new THREE.Color(1, 1, 1) }, uShine: { value: new THREE.Color(0, 0, 0) } };
-  for (const k of ['head', 'body', 'firm', 'tail', 'seam', 'down']) also(m[k], 'moody', s => { Object.assign(s.uniforms, u);
+  for (const k of ['head', 'body', 'firm', 'tail', 'seam', 'down']) also(m[k], 'moody', s => { Object.assign(s.uniforms, u); walled(s); if (s.fragmentShader.includes('uTint')) return;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint,uShine;').replace('#include <opaque_fragment>', 'outgoingLight=outgoingLight*uTint+uShine*max(diffuseColor.rgb,vec3(.2));\n  // pale wool under a full moon would burn out, and take the face with it\n  { float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)); outgoingLight/=1.+max(0.,most-.58)*.65; }\n#include <opaque_fragment>'); });
   m.body.userData.mood = u; return m;
 };
