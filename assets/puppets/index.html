@@ -35,8 +35,8 @@ async function show(id) {
   size(); const box = new THREE.Box3().setFromObject(now.group), s = box.getSize(new THREE.Vector3()), t = box.getCenter(new THREE.Vector3()), f = Math.tan(cam.fov * Math.PI / 360);
   now.at = t; now.far = Math.max(s.y * 1.22 / 2 / f, Math.hypot(s.x, s.z) * 1.05 / 2 / f / cam.aspect) * room + s.z / 2; turn(-35); wait.hidden = true; return now;
 }
-const STATE = { asleep: 'Asleep', awake: 'Awake', gone: 'Gone' };
-function states() { const n = document.getElementById('states'); n.replaceChildren(); n.hidden = !now.m.states; for (const s of now.m.states ?? []) button('states', STATE[s], () => { now.m.setState(now.group, s); for (const t of now.m.states) bar[STATE[t]].ariaPressed = t === s; }); if (now.m.states) bar[STATE[now.m.states[0]]].click(); }
+const NAMES = { asleep: 'Asleep', awake: 'Awake', gone: 'Gone' }; let STATE = NAMES;
+function states() { const n = document.getElementById('states'); n.replaceChildren(); n.hidden = !now.m.states; STATE = Object.fromEntries((now.m.states ?? []).map(s => [s, now.m.stateNames?.[s] ?? NAMES[s] ?? s[0].toUpperCase() + s.slice(1)])); for (const s of now.m.states ?? []) button('states', STATE[s], () => { if (now.rest) rest(); now.m.setState(now.group, s); now.rest = null; rest(); for (const t of now.m.states) bar[STATE[t]].ariaPressed = t === s; }); if (now.m.states) bar[STATE[now.m.states[0]]].click(); }
 function rest() { now.rest ??= Object.entries(now.group.userData.bones).map(([k, b]) => [b, b.rotation.clone()]); for (const [b, r] of now.rest) b.rotation.copy(r); }
 function turn(deg, y = 0) { const a = deg * Math.PI / 180; ctl.target.copy(now.at); cam.position.set(Math.sin(a), y, Math.cos(a)).multiplyScalar(now.far).add(now.at); ctl.update(); }
 for (const id in CAST) button('who', CAST[id].name, () => show(id));
