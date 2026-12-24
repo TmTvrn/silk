@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 512
+SIZE = int(sys.argv[1]) if len(sys.argv) > 1 else 1024
 #          even out light, relief, roughness (middle, spread), metal, color gain
 SPEC = {
     'legs':     (.6, 1.8, .50, 1.0, 0, 1.0),
@@ -34,6 +34,11 @@ FLIP = {'legs', 'metal', 'pins'}   # bright hairlines here are scratches, so the
 
 def sheet(name):
     return np.asarray(Image.open(glob.glob(f'sheets/{name}.*')[0]).convert('RGB'), np.float32) / 255
+
+
+def mean(t):
+    """In 64 bits: millions of 32-bit pixels drift, each channel its own way."""
+    return t.mean((0, 1), dtype=np.float64).astype(np.float32)
 
 
 def resize(t, s):
@@ -60,7 +65,7 @@ def join(t, ax, b):
     n = len(t) - b
     w = np.linspace(0, 1, b, dtype=np.float32)[:, None, None]
     w = w * w * (3 - 2 * w)
-    o, m = t[:n].copy(), t[:n].mean((0, 1))
+    o, m = t[:n].copy(), mean(t[:n])
     o[:b] = m + ((t[n:] - m) * (1 - w) + (t[:b] - m) * w) / np.sqrt(w * w + (1 - w) ** 2)
     return o.transpose(1, 0, 2) if ax else o
 
@@ -80,7 +85,7 @@ def soft(t, r):
 
 def save(name, a):
     im = Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('uint8'))
-    im.save(f'maps/{name}.jpg', quality=92, subsampling=0)
+    im.save(f'maps/{name}.jpg', quality=85, subsampling=0)
     im.resize((256, 256), Image.LANCZOS).save(f'small/{name}.jpg', quality=88, subsampling=0)     # for the game
 
 
@@ -97,14 +102,14 @@ for i, (name, (even, relief, rm, rs, metal, gain)) in enumerate(SPEC.items()):
         return a[y:y + s, x:x + s]
     col, hei, rou = cut(C), cut(H).mean(2, keepdims=True), cut(R).mean(2, keepdims=True)
     lo = wide(col, 15)
-    col = col * (1 + even * (lo.mean((0, 1)) / np.maximum(lo, .016) - 1))
+    col = col * (1 + even * (mean(lo) / np.maximum(lo, .016) - 1))
     hei = hei - wide(hei, 12)
     rou = rou - wide(rou, 15) * .8
     if name in FLIP:
-        fine = hei - resize(resize(hei, hei.shape[0] // 6), hei.shape[0])
+        fine = hei - resize(resize(hei, 80), hei.shape[0])
         hei = hei - 2 * np.maximum(fine, 0)
     col, hei, rou = repeat(col), repeat(hei)[..., 0], repeat(rou)[..., 0]
-    out[name] = [np.clip(np.float32(col * gain), 0, 1), hei, np.clip(rm + (rou - rou.mean()) * rs, .04, 1), np.full_like(hei, metal), relief]
+    out[name] = [np.clip(np.float32(col * gain), 0, 1), hei, np.clip(rm + (rou - rou.mean(dtype=np.float64)) * rs, .04, 1), np.full_like(hei, metal), relief]
 
 # rubbed knees: dark brown bare wood between the painted patches, from the dry wood square
 k, p = out['knees'][0], out['peg'][0]
@@ -123,7 +128,7 @@ for name, (col, hei, rou, met, relief) in out.items():
     save(name + '-c', col)
     save(name + '-n', n * .5 + .5)
     save(name + '-m', np.stack([cav, rou, met], -1))
-    print(f'{name:8} color {col.mean():.2f}  rough {rou.mean():.2f}  slope {np.hypot(dx, dy).mean():.2f}  cavity {cav.mean():.2f}')
+    print(f'{name:8} color {col.mean():.2f}  rough {rou.mean(dtype=np.float64):.2f}  slope {np.hypot(dx, dy).mean():.2f}  cavity {cav.mean():.2f}')
 # how many strands the silk square holds, for wrapping one strand round one tube
 f = np.abs(np.fft.rfft(out['silk'][1].mean(1)))
 print('silk strands:', int(f[20:80].argmax()) + 20)

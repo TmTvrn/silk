@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Silk puppet bench</title><meta name="claude:search" content="A 3D turntable for six handmade stop-motion puppets from the game Silk: a beetle gentleman, a felt silkworm, a sibling in a cocoon, a spider house servant, a spiderling and a lantern grub. Pick one, drag to spin, scroll to zoom, and set its joints moving. Plain gray background.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light}[hidden]{display:none!important}*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#808080;color:#111;font:500 16px/1.3 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#wait{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;margin:0}
+#bar{position:fixed;inset:auto 0 max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+nav{pointer-events:auto;display:flex;gap:2px;background:#111;border-radius:12px;padding:4px;max-width:calc(100vw - 16px);overflow-x:auto}
+button{font:inherit;font-size:15px;color:#e9e6df;background:none;border:0;border-radius:8px;min-height:44px;padding:0 13px;cursor:pointer;white-space:nowrap}
+button:hover{background:#2b2a29}button[aria-pressed=true]{background:#e8dfc9;color:#111}button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+</head><body><p id="wait" role="status">Setting up the bench…</p>
+<div id="bar"><nav id="who" aria-label="Puppets"></nav><nav id="states" aria-label="States" hidden></nav><nav id="views" aria-label="Views"></nav></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { surfaces } from './surfaces.js';
+import { CAST } from './cast.js';
+import { studio } from '../weaver-puppet/materials.js';
+const R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; document.body.prepend(R.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 1, 200); scene.environment = studio(R); scene.environmentIntensity = .85;
+const rig = new THREE.Group(); scene.add(rig);
+const key = new THREE.DirectionalLight('#f1f4ff', 2.6); key.position.set(-6, 8, 11); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.normalBias = .025; key.shadow.bias = -.0004; Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
+const rimL = new THREE.DirectionalLight('#dbe6ff', 2.4), rimR = new THREE.DirectionalLight('#dbe6ff', 2.4); rimL.position.set(-9, 3, -8); rimR.position.set(9, 4, -8); rig.add(key, rimL, rimR);
+const ctl = new OrbitControls(cam, R.domElement); ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = 4; ctl.maxDistance = 70;
+const bar = {}, button = (nav, n, f) => { const b = bar[n] = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = f; b.ariaPressed = 'false'; document.getElementById(nav).append(b); };
+const had = {}; let now, room = 1, flex = false, spin = false, clock = 0;
+async function show(id) {
+  const c = CAST[id], wait = document.getElementById('wait'); if (!had[id]) { wait.hidden = false; await new Promise(r => setTimeout(r, 30)); } had[id] ??= (async () => { const m = await c.load(); return { m, group: m.build(m.surfacesFor(await surfaces(m.sheet.sets))) }; })();
+  const it = await had[id]; if (now) scene.remove(now.group); now = it; scene.add(now.group); rest(); states(); for (const k in CAST) bar[CAST[k].name].ariaPressed = k === id;
+  size(); const box = new THREE.Box3().setFromObject(now.group), s = box.getSize(new THREE.Vector3()), t = box.getCenter(new THREE.Vector3()), f = Math.tan(cam.fov * Math.PI / 360);
+  now.at = t; now.far = Math.max(s.y * 1.22 / 2 / f, Math.hypot(s.x, s.z) * 1.05 / 2 / f / cam.aspect) * room + s.z / 2; turn(-35); wait.hidden = true; return now;
+}
+const STATE = { asleep: 'Asleep', awake: 'Awake', gone: 'Gone' };
+function states() { const n = document.getElementById('states'); n.replaceChildren(); n.hidden = !now.m.states; for (const s of now.m.states ?? []) button('states', STATE[s], () => { now.m.setState(now.group, s); for (const t of now.m.states) bar[STATE[t]].ariaPressed = t === s; }); if (now.m.states) bar[STATE[now.m.states[0]]].click(); }
+function rest() { now.rest ??= Object.entries(now.group.userData.bones).map(([k, b]) => [b, b.rotation.clone()]); for (const [b, r] of now.rest) b.rotation.copy(r); }
+function turn(deg, y = 0) { const a = deg * Math.PI / 180; ctl.target.copy(now.at); cam.position.set(Math.sin(a), y, Math.cos(a)).multiplyScalar(now.far).add(now.at); ctl.update(); }
+for (const id in CAST) button('who', CAST[id].name, () => show(id));
+button('views', 'Front', () => turn(0)); button('views', 'Three-quarter', () => turn(-45)); button('views', 'Back', () => turn(180));
+button('views', 'Spin', e => { spin = !spin; e.target.ariaPressed = spin; }); button('views', 'Move the joints', e => { flex = !flex; e.target.ariaPressed = flex; if (!flex) rest(); });
+function size() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight;      // stands in the space above the buttons
+  const low = document.getElementById('bar').offsetHeight + 20, k = innerHeight / (innerHeight - low); cam.setViewOffset(innerWidth, innerHeight, 0, low / 2, innerWidth, innerHeight); room = k; } addEventListener('resize', size); size();
+export function draw(t = 0) {
+  if (flex) { rest(); for (const [b, ax, by, fast, off = 0] of now.m.flex) now.group.userData.bones[b].rotation[ax] += off + by * Math.sin(t * fast); }
+  rig.position.copy(now.at); rig.rotation.y = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z); now.m.live?.(now.group, t); R.render(scene, cam);
+}
+await show(new URLSearchParams(location.search).get('who') ?? Object.keys(CAST)[0]);
+let last = 0; R.setAnimationLoop(t => { const dt = Math.min(.05, (t - last) / 1000); last = t; clock += dt; if (spin) { const o = cam.position.clone().sub(ctl.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * .45); cam.position.copy(ctl.target).add(o); } ctl.update(); draw(clock); });
+globalThis.bench = { THREE, R, scene, cam, ctl, rig, show, turn, draw, get now() { return now; }, setFlex(v) { flex = v; } };
+</script></body></html>
