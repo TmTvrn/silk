@@ -22,3 +22,6 @@
 | ballroom-1-back-wall | NB3 | 3504x4672 | Pass. Mirrors and breaks align. Moulding continues at repeat. |
 | loom-1-back-wall | NB3 | 3504x4672 | Pass. Tapestries, silk openings and beams align. |
 | roof-1-back-wall | NB3 | 3504x4672 | Failed. HOTEL is correctly reversed, but the sky exceeds middle gray and both wheels have solid faces. Leave only rims and hubs for moving spokes. |
+| roof-1-back-wall (reference) | NB3 | 3504x4672 | Review. Use as reference for doorway and depth. Mask wheel interiors and darken sky before integration. |
+| dumbwaiter | NB3 | 4992x3328 | Pass. Shutter, knives, thorns and frame match layout. |
+| lobby-5-barrier | NB3 | 6122x2624 | Review. Main and broken beams match guide. Check downward thorn at the rope attachment. |
