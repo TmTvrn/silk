@@ -238,15 +238,20 @@ export function build(mats) {
   // eight eyes: two great, three small on each side
   for (const s of [-1, 1]) for (const [x, y, r] of [[.185, -1.42, s < 0 ? .152 : .145], [.405, -1.47, .064], [.432, -1.345, .046], [.525, -1.405, .052]]) {
     const z = onFace(x, y) - (r > .1 ? .015 : 0);
-    add('eyes', 'eye', ball(V(x * s, y, z), r, { seg: 40, rows: 28, tilt: true }));
+    const which = root.userData.eyes.length, globe = ball(V(x * s, y, z), r, { seg: 40, rows: 28, tilt: true }), gp = globe.attributes.position, dir = new Float32Array(gp.count * 4);
+    for (let i = 0; i < gp.count; i++) dir.set([(gp.getX(i) - x * s) / r, (gp.getY(i) - y) / r, (gp.getZ(i) - z) / r, which], i * 4);
+    globe.setAttribute('_eye', new THREE.BufferAttribute(dir, 4));      // which way each bit of it faces, for the pupil (materials.js)
+    on = `eye${which}`; add('eyes', 'eye', globe); on = 'head';
     const c = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * PI * 2; c.push(V(x * s + cos(a) * r * 1.03, y + sin(a) * r * 1.03, z + r * .18)); }
     add('lids', 'wood', tube(c, () => r * .13 + .006, { seg: 40, sides: 8, cap: false, wear: () => .35 }));
-    // a shutter, turned away inside her head until she blinks
-    const lid = new THREE.SphereGeometry(r * 1.05, 28, 14, 0, PI * 2, 0, PI / 2); lid.rotateX(-PI / 2); lid.translate(x * s, y, z);
-    lid.setAttribute('color', new THREE.Float32BufferAttribute(new Array(lid.attributes.position.count * 3).fill(.8), 3));
-    lid.setAttribute('_wear', new THREE.Float32BufferAttribute(new Array(lid.attributes.position.count).fill(0), 1));
-    on = `lid${root.userData.eyes.length}`; root.userData.eyes.push(V(x * s, y, z));
-    add('shutters', 'face', lid); on = 'head';
+    // two shutters, upper and lower, turned away inside her head until she needs them
+    for (const [bone, out] of [['lid', 1.055], ['low', 1.045]]) {
+      const lid = new THREE.SphereGeometry(r * out, 28, 14, 0, PI * 2, 0, PI / 2); lid.rotateX(-PI / 2); lid.translate(x * s, y, z);
+      lid.setAttribute('color', new THREE.Float32BufferAttribute(new Array(lid.attributes.position.count * 3).fill(.8), 3));
+      lid.setAttribute('_wear', new THREE.Float32BufferAttribute(new Array(lid.attributes.position.count).fill(0), 1));
+      on = `${bone}${which}`; add('shutters', 'face', lid); on = 'head';
+    }
+    root.userData.eyes.push(V(x * s, y, z));
   }
   for (const s of [-1, 1]) {
     // jaw: ringed root, then the horn
@@ -260,7 +265,7 @@ export function build(mats) {
     add('jaws', 'wood', tube([V(.735 * s, -1.60, 1.0), V(.665 * s, -1.755, 1.02)], turn([[0, .062], [.14, .084], [.40, .078], [.60, .078], [.86, .084], [1, .062]]), { straight: true, seg: 40, sides: 16, wear: t => .25 + .5 * abs(t - .5) }));
     add('needles', 'peg', tube([V(.70 * s, -1.70, .955 + .022 * s), V(-.14 * s, -2.12, .945 + .022 * s)], t => .034 - t * .020, { straight: true, seg: 20, sides: 12, tile: .9 }));
   }
-  on = 'head';
+  on = 'whiskers';
   for (let i = 0; i < 13; i++) { const u = (i - 6) / 6; add('beard', 'wood', tube([V(u * .13, -1.57, 1.02), V(u * .20, -1.66, 1.07), V(u * .24 , -1.76 + .07 * abs(u) , 1.06 + rnd(-.03, .03))], t => .017 * (1 - t) + .003, { seg: 8, sides: 6, wear: () => .7 })); }
 
   /* ---------- the spool ---------- */

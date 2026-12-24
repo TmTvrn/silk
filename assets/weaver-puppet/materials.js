@@ -55,6 +55,17 @@ export async function materials(base = 'textures/maps/') {
     fuzz: new THREE.MeshStandardMaterial({ color: '#b5a688', roughness: 1 }),
     eye: patch(std('eye', { color: '#b9bfc2', roughness: 1.6, clearcoat: 1, clearcoatRoughness: .03 }), null, .16),
   };
+  // Her eyes: something dark moves about inside the pearl. Each has its own color, light and width of pupil; the ball itself turns.
+  M.eye.color.set('#ffffff');
+  const eye = M.eye.userData.eye = { tint: { value: Array.from({ length: 8 }, () => new THREE.Color('#b9bfc2')) }, pupil: { value: new Array(8).fill(0) }, glow: { value: new Array(8).fill(0) } }, plain = M.eye.onBeforeCompile;
+  M.eye.onBeforeCompile = s => {
+    plain(s); Object.assign(s.uniforms, { eyeTint: eye.tint, eyePupil: eye.pupil, eyeGlow: eye.glow });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _eye;varying vec4 vEye;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEye=_eye;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vEye;uniform vec3 eyeTint[8];uniform float eyePupil[8];uniform float eyeGlow[8];')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nint eyeN=int(vEye.w+.5);float eyeOff=acos(clamp(normalize(vEye.xyz).z,-1.,1.)),eyeWide=eyePupil[eyeN];float eyeHole=eyeWide<.02?0.:1.-smoothstep(eyeWide*.80,eyeWide*1.12,eyeOff);float eyeIris=eyeWide<.02?0.:1.-smoothstep(eyeWide+.10,eyeWide+.48,eyeOff);diffuseColor.rgb*=eyeTint[eyeN]*(1.-.42*eyeIris);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.004,.004,.006),eyeHole);')
+      .replace('#include <lights_physical_fragment>', 'totalEmissiveRadiance+=eyeTint[eyeN]*eyeGlow[eyeN]*(1.-eyeHole);\n#include <lights_physical_fragment>');
+  };
+  M.eye.customProgramCacheKey = () => 'eye';
   M.bead = new THREE.MeshPhysicalMaterial({ color: '#efe9da', roughness: .22, clearcoat: 1, clearcoatRoughness: .08 });
   M.linen = new THREE.MeshStandardMaterial({ color: '#d3c7ab', roughness: .95, side: THREE.DoubleSide });
   for (const [k, m] of Object.entries(M)) m.name = k;

@@ -1,13 +1,19 @@
 // Moves the 3D Weaver with the game's own animation (moves/game.js).
 // The game says where her body, joints and feet are, on a flat plane; this turns that into 3D on her own proportions.
 import * as THREE from 'three';
-import { FLOORS, MANNERS, SHAFT, Sim, WEAVER, WeaverRig, createLarva, gapeOf, setWeaverMode, startHaul, startReel, stepWeaver, washes, windUp } from './game.js';
+import { FLOORS, Sim, WEAVER, WeaverRig, createLarva, gapeOf, setWeaverMode, stepWeaver } from './game.js';
+import { actor, color } from './acting.js';
+import { MOVES as ATTACKS } from './acts/attacks.js';
+import { MOVES as MANNERS } from './acts/manners.js';
+import { MOVES as FINALE } from './acts/finale.js';
 import { solidLegs } from './solid.js';
 
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 const { PI, sin, cos, abs, max, min, exp, hypot, sqrt } = Math;
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+
+export const MOVES = { ...ATTACKS, ...MANNERS, ...FINALE };
 
 /** Puppet units to one of the game's. Her legs match at this; her head and spool are bigger than the drawing's. */
 const G = .42;
@@ -20,50 +26,6 @@ const HOLD = .5;
 /** Her line repeats in this length: ten turns of the twist, seven of the texture. */
 const LAY = 5.6, TURNS = 10, TILES = 7;
 
-// ---------------------------------------------------------------- what she can be asked to do
-
-const manner = (i, length) => ({
-  start(s) { setWeaverMode(s.sim, 'perch'); s.manner = i < 0 ? washes : MANNERS[i]; s.wait = .9; }, over: s => s.time > (length ?? s.manner.length) + 1.7,
-  tick(s) { if (s.time > s.wait && s.manner) { s.rig.temper.manner = s.manner; s.rig.temper.mannerTime = 0; s.wait = 1e9; } },
-});
-const attack = name => ({ start: s => windUp(s.sim, name), over: s => s.sim.weaver.mode === 'prowl' });
-
-export const MOVES = {
-  Climb: { start(s) { s.post = 0; }, over: s => s.time > 6, tick(s) { const n = Math.floor(s.time / 1.5); if (n !== s.post) { s.post = n; s.sim.mind.post = [1.6, -3.2, 3.2, 0][n % 4]; s.sim.weaver.modeTime = 0; } } },
-  Spit: attack('spit'),
-  Drop: attack('drop'),
-  Yank: {
-    start(s) { s.larva = 'air'; windUp(s.sim, 'yank'); }, over: s => s.sim.weaver.mode === 'prowl',
-    tick(s) { if (s.sim.weaver.mode === 'yank') { s.reel += s.dt * 52; if (s.sim.weaver.modeTime > .45) setWeaverMode(s.sim, 'prowl', 1e9); } },
-  },
-  'Yank, held': { start(s) { s.larva = 'cling'; windUp(s.sim, 'yank'); }, over: s => s.sim.weaver.mode === 'prowl' },
-  Web: attack('weave'),
-  'Reel in': { start(s) { s.larva = 'air'; s.sim.larva.slime = 3; startReel(s.sim); }, over: s => s.sim.weaver.mode === 'prowl', tick(s) { s.reel += s.dt * 5; } },
-  Bitten: {
-    start(s) { s.bite = true; setWeaverMode(s.sim, 'bitten', 1.9); }, over: s => s.sim.weaver.mode === 'prowl',
-    tick(s) { if (s.sim.weaver.mode === 'bitten' && s.sim.weaver.modeTime > 1.93) { s.sim.stats.hurts++; setWeaverMode(s.sim, 'prowl', 1e9); s.bite = false; } },
-  },
-  Stagger: { start(s) { setWeaverMode(s.sim, 'stagger', 1.7); s.rig.posture.jolt(5, 5); s.rig.crack(1); }, over: s => s.sim.weaver.mode === 'prowl' },
-  'Lose a leg': {
-    start(s) { s.cut(1); s.rig.temper.noticeLeg(1); setWeaverMode(s.sim, 'stagger', 1.5); }, over: s => s.time > 3.6,
-    end(s) { s.grow(1); },
-  },
-  'Sleep and wake': {
-    start: s => setWeaverMode(s.sim, 'sleep'), over: s => s.time > 6.2,
-    tick(s) { const w = s.sim.weaver; if (w.mode === 'sleep' && w.modeTime > 3.6) setWeaverMode(s.sim, 'wake', 1.9); else if (w.mode === 'wake' && w.modeTime > 1.85) setWeaverMode(s.sim, 'prowl', 1e9); },
-  },
-  Talk: { start(s) { setWeaverMode(s.sim, 'perch'); s.rig.temper.talk = 3.6; }, over: s => s.time > 4.4, tick(s) { s.rig.temper.nextManner = 9; } },
-  'Pat the wall': manner(0),
-  'Fold a sheet': manner(1),
-  'About so big': manner(2),
-  Waltz: manner(3),
-  'Stroke her leg': manner(4),
-  'Count the beds': manner(5),
-  'Pluck her line': manner(6),
-  'Count the days': manner(7),
-  'Wash her face': manner(-1),
-};
-
 // ---------------------------------------------------------------- her
 
 export function animate(root, mats) {
@@ -72,7 +34,8 @@ export function animate(root, mats) {
   const beads = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), mats.bead); m.castShadow = true; return m; });
   const props = new THREE.Group(); props.add(rope, thread, spun, sheet, ...beads); props.visible = false; root.add(props);
   const still = root.children.find(m => m.isMesh && m.name === 'rope');
-  const eyeCalm = mats.eye.color.clone(), eyeAngry = new THREE.Color('#8e0f0a');
+  const eye = mats.eye.userData.eye, cast = actor(), C = cast.now, stage = new THREE.Group(); props.add(stage);
+  let want = cast.blank();
 
   // each leg's own measurements, and the plane it bends in
   const legs = Array.from({ length: 8 }, (_, i) => {
@@ -101,7 +64,9 @@ export function animate(root, mats) {
   }
   function fresh() {
     state = {
-      sim, rig, time: 0, dt: 0, larva: 'cling', reel: 0, bite: false,
+      sim, rig, stage, mats, time: 0, dt: 0, speed: 1,        // `speed` is how fast the game runs under a performance: slow it to hold a pose
+      line: true,                                          // the silk she hangs from
+       larva: 'cling', reel: 0, bite: false,
       cut(i) { sim.weaver.legHp[i] = 0; const l = legs[i]; rig.sever(i, l.side); l.cut = { from: l.now.hip.clone(), at: [...rig.legs[i].hip], gone: false }; },
       grow(i) { sim.weaver.legHp[i] = FLOORS[1].legHp; legs[i].cut = null; },
     };
@@ -110,7 +75,7 @@ export function animate(root, mats) {
   }
   function begin(n) {
     if (state) MOVES[name]?.end?.(state);
-    name = n; fresh();
+    stage.clear(); name = n; fresh();
     const w = sim.weaver;
     if (w.mode !== 'prowl') setWeaverMode(sim, 'prowl', 1e9);
     drop = .55;                                            // a breath before each one
@@ -120,7 +85,9 @@ export function animate(root, mats) {
   function step(dt) {
     if (drop > 0) { drop -= dt; if (drop <= 0) { state.time = 0; MOVES[name].start(state); } }
     const w = sim.weaver, l = sim.larva, m = MOVES[name];
-    state.dt = dt; state.time += dt; sim.time += dt;
+    state.dt = dt; state.time += dt;
+    dt *= state.speed; sim.time += dt;
+    if (drop <= 0 && m.run) { m.run(state, dt); rig.update(sim, dt); rig.footfalls.length = 0; if (m.over(state)) next(); return; }
     // her climb
     const goes = ['perch', 'sleep', 'wake', 'drop', 'dropped', 'stagger', 'bitten'].includes(w.mode) ? 0 : sim.plan.climbSpeed;
     const k = (goes > sim.scrollV ? 18 : 40) * dt; sim.scrollV += clamp(goes - sim.scrollV, -k, k); sim.shaft.pace = sim.scrollV;
@@ -136,10 +103,11 @@ export function animate(root, mats) {
     for (const b of sim.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.age += dt; } sim.bolts = sim.bolts.filter(b => b.age < .7);
     sim.drain(); sim.freeze = sim.slowTime = 0;
     rig.update(sim, dt); rig.footfalls.length = 0;
-    if (drop <= 0 && state.time > .3 && m.over(state)) begin(tour ? tour[(tour.indexOf(name) + 1) % tour.length] : name);
+    if (drop <= 0 && state.time > .3 && m.over(state)) next();
   }
+  const next = () => begin(tour ? tour[(tour.indexOf(name) + 1) % tour.length] : name);
 
-  const D = { body: new THREE.Matrix4(), head: new THREE.Matrix4(), spool: new THREE.Matrix4(), tip: new THREE.Matrix4() };
+  const D = { stage: new THREE.Matrix4(), hang: new THREE.Matrix4(), body: new THREE.Matrix4(), head: new THREE.Matrix4(), spool: new THREE.Matrix4(), tip: new THREE.Matrix4() };
   const heart = V(0, 0), hood = V(0, 0);
   const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
   const about = (p, q, s, move) => { const o = p.clone(); if (move) o.add(move); return new THREE.Matrix4().compose(o, q, s ?? V(1, 1, 1)).multiply(m2.makeTranslation(-p.x, -p.y, -p.z)); };
@@ -148,32 +116,47 @@ export function animate(root, mats) {
 
   function pose() {
     const { posture, temper, spool, line, palps } = rig, w = sim.weaver, t = rig.t;
-    // body
-    D.body.compose(V(G * posture.x, G * (posture.y - HOME)), turnZ(posture.roll), V(1, 1, 1)); put('body', D.body);
-    D.head.copy(D.body).multiply(about(NECK, turnZ(posture.head.at), null, V(posture.nodX.at * .5, posture.nodY.at * .5, 0).applyQuaternion(turnZ(-posture.roll)))); put('head', D.head);
+    // what the game has on her face, and then the performance on top of it
+    want = cast.blank();
+    const { menace } = temper, turned = posture.roll + posture.head.at, on = rig.attention.on, gx = on.x - posture.x, gy = on.y - posture.y, far = max(6, hypot(gx, gy));
+    want.look = [(gx * cos(turned) + gy * sin(turned)) / far * .6, (gy * cos(turned) - gx * sin(turned)) / far * .6];
+    want.mood = ['calm', 'anger', menace]; want.glow = .16 * menace;
+    want.browTilt = [menace * .24, menace * .24]; want.browY = [.02 * menace, .02 * menace]; want.browIn = menace * .5;
+    const heavy = w.mode === 'sleep' ? .97 : temper.dim * .55; want.lid = [heavy, heavy];
+    if (drop <= 0) MOVES[name]?.act?.(want, state);
+    cast.follow(want, tick);
+    // body: the game's, and turned about the waist by the performance
+    const turns = c => new THREE.Quaternion().setFromEuler(new THREE.Euler(-c.pitch, c.yaw, -c.roll, 'ZYX'));
+    D.stage.compose(V(G * posture.x, G * (posture.y - HOME)), turnZ(posture.roll), V(1, 1, 1)); D.hang.copy(D.stage).multiply(about(NECK, turnZ(posture.head.at), null, V(0, 0)));
+    D.body.copy(D.stage).multiply(about(WAIST, turns(C.body), null, V(C.body.x, C.body.y, C.body.z))); put('body', D.body);
+    D.head.copy(D.body).multiply(about(NECK, turnZ(posture.head.at).multiply(turns(C.head)), null, V(posture.nodX.at * .5, posture.nodY.at * .5, 0).applyQuaternion(turnZ(-posture.roll)).add(V(C.head.x, C.head.y, C.head.z)))); put('head', D.head);
     // face
-    const gape = gapeOf(sim, temper, t), { menace } = temper;
-    for (const s of [-1, 1]) {
-      put(`brow${s}`, m1.copy(D.head).multiply(about(V(.80 * s, -1.05, .95), turnZ(s * menace * .16), null, V(0, -.035 * menace, .01 * menace))));
-      put(`jaw${s}`, m1.copy(D.head).multiply(about(V(.31 * s, -1.52, .95), turnZ(s * gape * .95), null, V(s * gape * .10, 0, 0))));
-    }
-    eyes.forEach((e, i) => {
-      const shut = w.mode === 'sleep' ? .97 : max(temper.lid(i < 4 ? i * 2 : (i - 4) * 2 + 1), temper.dim * .55);
-      put(`lid${i}`, m1.copy(D.head).multiply(about(e, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), PI * shut))));
+    const gape = gapeOf(sim, temper, t), X = V(1, 0, 0);
+    [-1, 1].forEach((s, i) => {
+      put(`brow${s}`, m1.copy(D.head).multiply(about(V(.80 * s, -1.05, .95), turnZ(s * C.browTilt[i]), null, V(-.045 * s * C.browIn, C.browY[i], .03 * max(0, C.browY[i]) * 6))));
+      const open = gape * .95 + C.jaw[i]; put(`jaw${s}`, m1.copy(D.head).multiply(about(V(.31 * s, -1.52, .95), turnZ(s * open), null, V(s * open * .10, 0, 0))));
     });
-    mats.eye.color.copy(eyeCalm).lerp(eyeAngry, menace); mats.eye.emissive.setRGB(.16 * menace, .004 * menace, .002 * menace);
+    put('whiskers', m1.copy(D.head).multiply(about(V(0, -1.57, 1.02), new THREE.Quaternion().setFromAxisAngle(X, -.45 * C.whisk), V(1 + .12 * abs(C.whisk), 1 + .1 * C.whisk, 1))));
+    eyes.forEach((e, i) => {
+      const side = i < 4 ? 0 : 1, small = i % 4 > 0, [lx, ly] = small ? C.lookSmall : C.look, lean = turnZ((side ? 1 : -1) * C.lidTilt[side]);
+      put(`eye${i}`, m1.copy(D.head).multiply(about(e, new THREE.Quaternion().setFromEuler(new THREE.Euler(-clamp(ly, -.8, .8), clamp(lx, -.9, .9), 0, 'YXZ')))));
+      const shut = clamp(max(C.lid[side] + (small ? C.small : 0) + C.each[i], C.blink ? temper.lid(side ? (i - 4) * 2 + 1 : i * 2) : 0)), up = clamp(min(C.low[side] + (small ? C.small * .4 : 0), 1 - shut));
+      put(`lid${i}`, m1.copy(D.head).multiply(about(e, lean.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, PI * shut)))));
+      put(`low${i}`, m1.copy(D.head).multiply(about(e, new THREE.Quaternion().setFromAxisAngle(X, -PI * up))));
+      eye.tint.value[i].fromArray(C.tint[i]); eye.pupil.value[i] = C.pupil * (small ? 1.15 : 1); eye.glow.value[i] = C.glow;
+    });
     // the two little arms by her mouth, from where the game holds the thread
     const a = -(posture.roll + posture.head.at), [mx, my] = posture.onHead(0, WEAVER.MOUTH / 1.16);
     [-1, 1].forEach((s, i) => {
       const h = palps.hands[i], x = h.x - mx, y = h.y - my, dx = x * cos(a) - y * sin(a), dy = x * sin(a) + y * cos(a) + .3;
-      const from = V(.70 * s, -1.68, 1), rest = V(-.14 * s, -2.12, .945), to = rest.clone().add(V(dx * .75, dy * .75, .12 * abs(dx)));
+      const from = V(.70 * s, -1.68, 1), rest = V(-.14 * s, -2.12, .945), to = rest.clone().add(V(dx * .75, dy * .75, .12 * abs(dx))); to.lerp(V(...C.palps[i].at), C.palps[i].w);
       const q = new THREE.Quaternion().setFromUnitVectors(rest.clone().sub(from).normalize(), to.clone().sub(from).normalize());
       put(`palp${s}`, m1.copy(D.head).multiply(about(from, q, null, to.clone().sub(from).setLength(to.distanceTo(from) - rest.distanceTo(from)).multiplyScalar(.25))));
     });
     // spool: it hangs from the line, turns as it winds, and is squeezed
-    const waist = WAIST.clone().applyMatrix4(D.body), breath = 1 + sin(t * (w.mode === 'sleep' ? 1.3 : 2.6)) * .015, long = 1 - spool.squash * .4, wide = (1 + spool.squash * .18) * breath;
+    const waist = WAIST.clone().applyMatrix4(D.body), breath = 1 + sin(t * (w.mode === 'sleep' ? 1.3 : 2.6)) * .015, squash = spool.squash + C.squash, long = 1 - squash * .4, wide = (1 + squash * .18) * breath;
     const lean = turnZ(spool.angle), axis = V(0, 1).applyQuaternion(lean);
-    D.spool.compose(waist, lean, V(wide, long, wide)).multiply(m2.makeRotationY(spool.spin)).multiply(m2.makeTranslation(-WAIST.x, -WAIST.y, 0)); put('spool', D.spool);
+    D.spool.compose(waist, lean, V(wide, long, wide)).multiply(m2.makeRotationY(spool.spin + C.spin)).multiply(m2.makeTranslation(-WAIST.x, -WAIST.y, 0)); put('spool', D.spool);
     const tip = waist.clone().addScaledVector(axis, (TIP.y - WAIST.y) * long);
     D.tip.compose(tip, lean, V(1, 1, 1)).multiply(m2.makeTranslation(-TIP.x, -TIP.y, 0)); put('tip', D.tip);
     for (let i = 0; i < 5; i++) {                          // fingers, kneading the line in
@@ -181,7 +164,7 @@ export function animate(root, mats) {
       put(`finger${i}`, m1.copy(D.tip).multiply(about(V(0, 3.9), new THREE.Quaternion().setFromEuler(new THREE.Euler(.05 * cos(b), 0, .05 * sin(b))), null, V(0, .05 * sin(b), 0))));
     }
     put('rope', D.tip);
-    drawRope(rope, h => (line.at(h / G).x - line.at(0).x) * G, tip, sim.scroll * G * HOLD);
+    rope.visible = state.line; if (rope.visible) drawRope(rope, h => (line.at(h / G).x - line.at(0).x) * G, tip, sim.scroll * G * HOLD);
 
     const [bx, by] = posture.onBody(0, -.9), game = { waist: [bx, by], tip: spool.tip(posture), roll: posture.roll, line };
     heart.set(0, 0, 0).applyMatrix4(D.body); hood.set(0, -1.35, .55).applyMatrix4(D.head);
@@ -194,7 +177,7 @@ export function animate(root, mats) {
 
     // the thread she holds you by, a bead of spit, web, a sheet
     const mouth = LIPS.clone().applyMatrix4(D.head), held = MOUTH.clone().applyMatrix4(D.head), L = sim.larva;
-    thread.visible = !state.bite && w.mode !== 'sleep' && w.mode !== 'wake' && L.y < w.y - 5;
+    thread.visible = C.thread && !state.bite && w.mode !== 'sleep' && w.mode !== 'wake' && L.y < w.y - 5;
     if (thread.visible) between(thread, mouth, V(held.x + G * (L.x - mx), held.y + G * (L.y - my), held.z));
     const wind = w.mode === 'spitWindup' ? w.modeTime / w.modeLength : 0;
     beads.forEach((b, i) => {
@@ -222,14 +205,16 @@ export function animate(root, mats) {
       hip.copy(l.cut.from).add(V(G * (a.x - l.cut.at[0]), G * (a.y - l.cut.at[1]), 0));
     }
     const [hx, hy] = g.hip;
-    if (l.cut || pair === 1 || pair === 2) foot.set(hip.x + G * (g.x - hx), hip.y + G * (g.y - hy), 0);
+    const planted = l.hip.clone().applyMatrix4(D.stage);   // the feet stay put when she only leans
+    if (l.cut) foot.set(hip.x + G * (g.x - hx), hip.y + G * (g.y - hy), 0);
+    else if (pair === 1 || pair === 2) foot.set(planted.x + G * (g.x - hx), planted.y + G * (g.y - hy), 0);
     else {
       // Her spool and head are longer than the drawing's. Between hip and tip (or mouth) heights are stretched to suit.
       const up = pair === 3, a2 = up ? Math.atan2(game.tip[1] - game.waist[1], game.tip[0] - game.waist[0]) : game.roll - PI / 2;
-      const ux = cos(a2), uy = sin(a2), o2 = up ? game.tip : rig.posture.onHead(0, WEAVER.MOUTH / 1.16), o3 = up ? tip3 : MOUTH.clone().applyMatrix4(D.head), u3 = up ? axis3 : V(ux, uy);
+      const ux = cos(a2), uy = sin(a2), o2 = up ? game.tip : rig.posture.onHead(0, WEAVER.MOUTH / 1.16), o3 = up ? tip3 : MOUTH.clone().applyMatrix4(D.hang), u3 = up ? axis3 : V(ux, uy);
       const along = (x, y, o) => (x - o[0]) * ux + (y - o[1]) * uy, across = (x, y, o) => (x - o[0]) * uy - (y - o[1]) * ux;
       const far2 = -along(hx, hy, o2), v = far2 + along(g.x, g.y, o2), q2 = across(g.x, g.y, o2), qh2 = across(hx, hy, o2);
-      const dx = hip.x - o3.x, dy = hip.y - o3.y, far3 = -(dx * u3.x + dy * u3.y), qh3 = dx * u3.y - dy * u3.x;
+      const dx = planted.x - o3.x, dy = planted.y - o3.y, far3 = -(dx * u3.x + dy * u3.y), qh3 = dx * u3.y - dy * u3.x;
       const top = ease(v / far2), v3 = v < 0 ? v * G : v < far2 ? v * far3 / far2 : far3 + G * (up ? HOLD : 1) * (v - far2) + (up ? .22 * min(1, v - far2) : 0);
       const q3 = G * q2 + (qh3 - G * qh2) * (1 - top);
       foot.set(o3.x + u3.x * (v3 - far3) + u3.y * q3, o3.y + u3.y * (v3 - far3) - u3.x * q3, 0);
@@ -241,9 +226,14 @@ export function animate(root, mats) {
     foot.z = l.fz + (1.45 - l.fz) * l.near + (g.state === 'swing' ? sin(PI * g.step) * .35 : 0);
     if (pair === 3) foot.z += (.06 - foot.z) * (g.rope ? 1 : .5);
 
+    // or wherever the performance wants it
+    const h = C.hands[l.i], hw = l.cut ? 0 : h.w.x, by3 = h.on === 'head' ? D.head : h.on === 'body' ? D.body : D.stage;
+    if (hw) foot.lerp(V(h.at[0].x, h.at[1].x, h.at[2].x).applyMatrix4(by3), hw);
     // the last joint comes in at the angle the game gives it
     const tz = clamp((l.foot.z - l.ankle.z) / l.s, -.6, .2) * (1 - l.near), tx = g.x - g.ankle[0], ty = g.y - g.ankle[1], tl = hypot(tx, ty) || 1, flat = sqrt(1 - tz * tz);
-    const T = V(tx / tl * flat, ty / tl * flat, tz), ankle = foot.clone().addScaledVector(T, -l.s);
+    const T = V(tx / tl * flat, ty / tl * flat, tz);
+    if (hw) { const way = h.point ? V(...h.point).transformDirection(by3) : foot.clone().sub(hip).normalize().add(V(0, -.25, .15)).normalize(); T.lerp(way, hw).normalize(); }
+    const ankle = foot.clone().addScaledVector(T, -l.s);
     const A = ankle.clone().sub(hip);
     if (l.reach && !l.cut) {                               // no quicker than wood can be swung: so far round, and so far in or out
       const from = l.reach.length(), to = A.length(), u = l.reach.clone().divideScalar(from), v = A.clone().divideScalar(to), turn = u.angleTo(v), most = 13 * tick;
@@ -275,7 +265,7 @@ export function animate(root, mats) {
     }
     const knee = hip.clone().addScaledVector(e, l.f * cosA).addScaledVector(pole, off);
     foot.copy(ankle).addScaledVector(T, l.s);
-    l.at = hip; l.goal = [knee, ankle, foot]; l.grip = pair === 3 && g.rope;
+    l.at = hip; l.goal = [knee, ankle, foot]; l.grip = pair === 3 && g.rope && hw < .5;
   }
 
   /** And where it ends up. */
@@ -295,14 +285,16 @@ export function animate(root, mats) {
 
   function rest() {
     for (const b of Object.values(bones)) b.matrix.identity();
-    mats.eye.color.copy(eyeCalm); mats.eye.emissive.setRGB(0, 0, 0);
-    props.visible = false; still.visible = true; root.position.set(0, 0, 0); tour = null; name = null; state = null;
+    eye.pupil.value.fill(0); eye.glow.value.fill(0); for (const c of eye.tint.value) c.set('#b9bfc2');
+    stage.clear(); props.visible = false; still.visible = true; root.position.set(0, 0, 0); tour = null; name = null; state = null;
   }
 
   return {
     names: Object.keys(MOVES),
     get name() { return name; },
     get moving() { return name !== null; },
+    /** Where the performance wants the camera: { at (on the page), tall, wide, yaw, pitch, cut }. */
+    get shot() { const { shot } = C, m = shot.on === 'head' ? D.head : shot.on === 'body' ? D.body : null, at = V(...shot.at); if (m) at.applyMatrix4(m).add(root.position); return { ...shot, at, cut: C.cut }; },
     onchange: f => listeners.push(f),
     /** One move over and over, or 'All' for each in turn, or null for the pose she was modelled in. */
     play(n) {
@@ -315,7 +307,7 @@ export function animate(root, mats) {
     update(dt) {
       if (!name) return;
       for (let left = min(dt, .05); left > 1e-4; left -= 1 / 60) step(min(left, 1 / 60));
-      tick = dt; pose();
+      tick = min(dt, .05); pose();
       // the camera goes after her, a little late
       const k = 1 - exp(-5 * dt); follow.x += (G * rig.posture.x * .8 - follow.x) * k; follow.y += (G * (rig.posture.y - HOME) - follow.y) * k;
       root.position.set(-follow.x, -follow.y, 0);

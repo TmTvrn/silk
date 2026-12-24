@@ -30,6 +30,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { build } from './model.js';
 import { materials } from './materials.js';
 import { animate } from './moves/puppet.js';
+import { SHOTS } from './moves/acting.js';
 await new Promise(r => setTimeout(r, 30));
 
 const R = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -60,8 +61,8 @@ const ctl = new OrbitControls(cam, R.domElement);
 ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = 5; ctl.maxDistance = 70;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const whole = (k = her.moving ? 1.14 : 1) => k * Math.max(6.75 / Math.tan(cam.fov * Math.PI / 360), 3.0 / Math.tan(cam.fov * Math.PI / 360) / cam.aspect);
-const VIEWS = { Front: [0], 'Three-quarter': [-35], Back: [180], Face: [-14, true] };
-let go = null, spin = false, dirty = true;
+const VIEWS = { Director: [0], Front: [0], 'Three-quarter': [-35], Back: [180], Face: [-14, true] };
+let go = null, spin = false, directed = null, dirty = true;
 const nav = document.getElementById('views'), btn = {};
 for (const n of [...Object.keys(VIEWS), 'Spin']) { const b = btn[n] = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', 'false'); nav.append(b); b.onclick = () => n === 'Spin' ? setSpin(!spin) : view(n); }
 // Moves: all of them in turn, any one on repeat, or the still pose
@@ -70,24 +71,34 @@ for (const n of ['All', ...her.names, 'Still']) { const b = act[n] = document.cr
 her.onchange(n => { now.textContent = n; });
 function move(n) {
   her.play(n === 'Still' ? null : n); if (n === 'Still') now.textContent = '';
-  for (const k in btn) if (btn[k].ariaPressed === 'true' && VIEWS[k] && !VIEWS[k][1]) view(k);   // she needs more room when she moves
+  for (const k in btn) if (k !== 'Director' && btn[k].ariaPressed === 'true' && VIEWS[k] && !VIEWS[k][1]) view(k);   // she needs more room when she moves
   for (const k in act) act[k].setAttribute('aria-pressed', k === n);
   const b = act[n]; list.scrollTo({ left: b.offsetLeft - list.offsetLeft - (list.clientWidth - b.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' }); dirty = true;
 }
 function mark(n) { for (const k in VIEWS) btn[k].setAttribute('aria-pressed', k === n); }
-function setSpin(v) { spin = v; btn.Spin.setAttribute('aria-pressed', v); if (v) { mark(); go = null; } dirty = true; }
+function setSpin(v) { spin = v; btn.Spin.setAttribute('aria-pressed', v); if (v) { mark(); go = directed = null; } dirty = true; }
 function view(n, now) {
+  directed = null; if (n === 'Director') { setSpin(false); mark(n); go = null; directed = now ? {} : aim(); dirty = true; if (now) lead(9); return; }
   const [deg, face] = VIEWS[n], a = deg * Math.PI / 180, d = face ? 10.5 : whole(), y = face ? -1.0 : -.3;
   const to = { a, d, y, z: face ? .6 : 0, e: face ? -.04 : 0 };
   setSpin(false); mark(n);
   if (now || still) { place(to); go = null; } else { const o = cam.position.clone().sub(ctl.target), from = { a: Math.atan2(o.x, o.z), d: o.length(), y: ctl.target.y, z: ctl.target.z, e: Math.asin(o.y / o.length()) }; let k = to.a - from.a; to.a = from.a + Math.atan2(Math.sin(k), Math.cos(k)); go = { from, to, t: 0 }; }
 }
+// The Director goes where the acting is (see SHOTS in moves/acting.js); taking hold of her takes over from it
+const aim = () => { const o = cam.position.clone().sub(ctl.target), d = o.length(); return { x: ctl.target.x, y: ctl.target.y, z: ctl.target.z, d, a: Math.atan2(o.x, o.z), e: Math.asin(o.y / d) }; };
+function lead(dt) {
+  const s = her.moving ? her.shot : { ...SHOTS.whole, at: new THREE.Vector3(0, -.2, 0) }, f = Math.tan(cam.fov * Math.PI / 360), bar = 1 - Math.min(.3, 150 / innerHeight);
+  const to = { x: s.at.x, y: s.at.y, z: s.at.z, d: Math.max(s.tall / 2 / f / bar, s.wide / 2 / f / cam.aspect), a: s.yaw, e: s.pitch }; to.y -= (1 - bar) * f * to.d;
+  const k = s.cut || !('d' in directed) ? 1 : 1 - Math.exp(-3.2 * dt);
+  for (const q in to) directed[q] = k === 1 ? to[q] : directed[q] + (to[q] - directed[q]) * k;
+  const p = directed; ctl.target.set(p.x, p.y, p.z); cam.position.set(Math.sin(p.a) * Math.cos(p.e), Math.sin(p.e), Math.cos(p.a) * Math.cos(p.e)).multiplyScalar(p.d).add(ctl.target); ctl.update();
+}
 function place(p) { ctl.target.set(0, p.y, p.z); cam.position.set(Math.sin(p.a) * Math.cos(p.e), Math.sin(p.e), Math.cos(p.a) * Math.cos(p.e)).multiplyScalar(p.d).add(ctl.target); ctl.update(); dirty = true; }
-R.domElement.addEventListener('pointerdown', () => { go = null; if (spin) setSpin(false); mark(); });
-R.domElement.addEventListener('wheel', () => { go = null; dirty = true; }, { passive: true });
+R.domElement.addEventListener('pointerdown', () => { go = directed = null; if (spin) setSpin(false); mark(); });
+R.domElement.addEventListener('wheel', () => { go = directed = null; dirty = true; }, { passive: true });
 ctl.addEventListener('change', () => dirty = true);
 function size() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); dirty = true; }
-addEventListener('resize', size); size(); view('Three-quarter', true); 
+addEventListener('resize', size); size(); view('Three-quarter', true); if (!still) view('Director', true); 
 document.getElementById('wait').remove(); document.getElementById('bar').hidden = false; move(still ? 'Still' : 'All');
 
 document.fonts?.ready.then(() => dirty = true);
@@ -96,10 +107,10 @@ R.setAnimationLoop(t => {
   const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t;
   if (go) { go.t = Math.min(1, go.t + dt / .8); const k = go.t * go.t * (3 - 2 * go.t), p = {}; for (const q in go.to) p[q] = go.from[q] + (go.to[q] - go.from[q]) * k; place(p); if (go.t === 1) go = null; }
   if (spin) { const o = cam.position.clone().sub(ctl.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * .45); cam.position.copy(ctl.target).add(o); }
-  ctl.update(); her.update(dt);
+  her.update(dt); if (directed) lead(dt); ctl.update();
   if (!dirty && !spin && !her.moving) return; dirty = false;
   rig.rotation.y = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z);
   R.render(scene, cam);
 });
-globalThis.puppet = { scene, weaver, her, cam, view, move, R };
+globalThis.puppet = { scene, weaver, her, cam, view, move, R, lead };
 </script></body></html>

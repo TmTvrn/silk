@@ -22,7 +22,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.jpg': 'image/j
       if (!m.geometry?.attributes._wear) return;   // not the thread, sheet and beads she handles
       const g = m.geometry.clone(), { color, _wear, uv } = g.attributes, rgba = new Float32Array(color.count * 4);
       for (let i = 0; i < color.count; i++) { rgba.set([color.getX(i), color.getY(i), color.getZ(i), _wear.getX(i)], i * 4); uv.setY(i, 1 - uv.getY(i)); }
-      g.setAttribute('color', new THREE.BufferAttribute(rgba, 4)); for (const k of ['_wear', 'skinIndex', 'skinWeight']) g.deleteAttribute(k);
+      g.setAttribute('color', new THREE.BufferAttribute(rgba, 4)); for (const k of ['_wear', '_eye', 'skinIndex', 'skinWeight']) g.deleteAttribute(k);
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true }); mat.name = m.material.name;
       const mesh = new THREE.Mesh(g, mat); mesh.name = m.name; all.add(mesh);
     });
