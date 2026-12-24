@@ -45,6 +45,7 @@ const blank = () => ({
   // eyes
   look: [0, 0],                // where all eight point: across (+ right), up (+). About .7 is as far as they go. 0,0 is straight out of her face
   lookSmall: null,             // the six small ones, if they are looking somewhere else
+  strayX: [0, 0, 0, 0, 0, 0, 0, 0], strayY: [0, 0, 0, 0, 0, 0, 0, 0], // how far any one eye wanders off from where the rest look
   pupil: .44,                  // .2 pinned with fright, .44 easy, .75 wide with love or in the dark
   lid: [0, 0],                 // upper lids: 0 open, .5 half, 1 shut
   low: [0, 0],                 // lower lids: .15 a smile, .3 a squint
@@ -66,7 +67,8 @@ const blank = () => ({
   body: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 },   // turns about her waist; the feet stay where they are planted
   squash: 0, spin: 0,          // her silk: + squeezed, and turned round
   // legs by number: 0-3 on the left, 4-7 on the right; 0 and 4 are her hands. null leaves a leg to the game.
-  // { to: [x,y,z], on: 'stage' | 'body' | 'head', w: 0..1, point: [x,y,z] the way the last joint points, rate: 14 how brisk, damp: .75 }
+  // on 'thread' y is 0 at her mouth and runs down it: [.1, -2, 0] has hold of it two along
+  // { to: [x,y,z], on: 'stage' | 'body' | 'head' | 'thread', w: 0..1, point: [x,y,z] the way the last joint points, rate: 14 how brisk, damp: .75 }
   hand: [null, null, null, null, null, null, null, null],
   thread: true,                // the silk from her mouth
   brisk: 1,                    // everything above gets there this much faster (3 snaps)
@@ -75,7 +77,7 @@ const blank = () => ({
 });
 
 /** How soon each thing gets where it is going, per second. */
-const RATE = { look: 34, lookSmall: 22, pupil: 11, lid: 26, low: 18, lidTilt: 16, small: 18, each: 26, glow: 9, browY: 17, browTilt: 17, browIn: 14, jaw: 20, whisk: 14, squash: 12, spin: 10, tint: 9 };
+const RATE = { look: 34, lookSmall: 22, strayX: 26, strayY: 26, pupil: 11, lid: 26, low: 18, lidTilt: 16, small: 18, each: 26, glow: 9, browY: 17, browTilt: 17, browIn: 14, jaw: 20, whisk: 14, squash: 12, spin: 10, tint: 9 };
 /** Heavy things go past and settle: how quick, how soon still. */
 const HEAVY = { head: [15, .62], body: [10, .66] };
 const spring = (s, to, dt, w, z) => { const n = max(1, Math.ceil(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) { s.v += ((to - s.x) * w * w - 2 * z * w * s.v) * h; s.x += s.v * h; } return s.x; };
