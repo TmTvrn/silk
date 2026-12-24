@@ -37,3 +37,5 @@
 | foreground | NB3 | 3060x5440 | Pass. Two upright ropes, crossing rope and fine thread align. |
 | lobby-2-doorway | NB3 | 4992x3328 | Pass. Frame, dial, mail slots and counter match. |
 | linen-2-doorway | NB3 | 4992x3328 | Pass. Shelving, frame, dial and full-width ledge align. |
+| kitchens-2-doorway | NB3 | 4992x3328 | Pass. Pots, hearth and frame align. |
+| ballroom-2-doorway | NB3 | 4992x3328 | Pass. Frame, hanging cocoons and mirrors align. |
