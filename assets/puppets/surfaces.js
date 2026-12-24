@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 /** Sheets that are painted, cut and in textures/NAME/. */
-export const READY = [];
+export const READY = ['gentleman', 'grub', 'helpers', 'silkworm'];
 
 /** Squares in reading order. `as` is the Weaver square that stands in, `tint` its color meanwhile. */
 export const SHEETS = {
@@ -11,6 +11,8 @@ export const SHEETS = {
   silkworm: { felt: ['matted', '#dcc29c'], feltOld: ['matted', '#ad906a'], blush: ['matted', '#d8806a'], feltFirm: ['matted', '#dabd96'], thread: ['silk', '#d6ba92'], threadOld: ['silk', '#b2966f'], floss: ['matted', '#dfc7a3'], ring: ['silk', '#3d2b20'], inside: ['matted', '#1c1413'], amber: ['matted', '#93652a'], cord: ['silk', '#d6ba92'], polished: ['matted', '#c99f7c'] },
   grub: { paper: ['bone', '#b8722c'], patch: ['bone', '#cdb692'], scorched: ['bone', '#8f5a2a'], bamboo: ['peg', '#7d5a34'], cloth: ['matted', '#d0b290'], clothDyed: ['matted', '#8a6a48'], ruff: ['matted', '#4b423a'], mahogany: ['legs', '#4a2a17'], mahoganyWorn: ['peg', '#6a3c20'], tassel: ['silk', '#8f6c4a'], limbs: ['legs', '#1f1613'], wound: ['silk', '#2e2019'] },
   helpers: { felt: ['matted', '#0b0b0c'], feltWorn: ['matted', '#1a1715'], waxed: ['silk', '#131212'], waxedWorn: ['silk', '#2f1f15'], glove: ['thimble', '#1d1612'], gloveWorn: ['knees', '#4b3626'], stitch: ['silk', '#151416'], claw: ['horn', '#5a3a22'], lacquer: ['legs', '#0b0a0a'], cage: ['thimble', '#1b1c1c'], plate: ['thimble', '#6f716c'], copper: ['pins', '#67493a'] },
+  guests: { bandage: ['matted', '#cdb794'], bandageOld: ['matted', '#a48a64'], gauze: ['matted', '#d8c6a6'], crimson: ['matted', '#5c1620'], patent: ['legs', '#120d0d'], brassOld: ['pins', '#7a5a2c'], iron: ['thimble', '#1c1c1e'], ironWorn: ['thimble', '#4a4038'], horn: ['horn', '#2a1a12'], tweed: ['matted', '#4a4038'], leaf: ['bone', '#4f6a2c'], spoon: ['peg', '#6b4023'] },
+  minions: { armour: ['thimble', '#1a1a1c'], armourWorn: ['thimble', '#5a5048'], thorn: ['legs', '#0d0b0c'], ember: ['horn', '#e0401a'], egg: ['bone', '#d8c0a4'], web: ['silk', '#e0d2b8'], fuzz: ['matted', '#101012'], mothFur: ['matted', '#e2d3b8'], mothWing: ['bone', '#dccbae'], wingBrown: ['bone', '#8a6a48'], beetleWing: ['bone', '#cdb48a'], knit: ['silk', '#7f95ac'] },
 };
 /** Three strands twisted together: the light and dark of any thread thick enough to be a tube of its own. One round of the tube is one repeat. */
 let plied; function ply() {
@@ -19,7 +21,7 @@ let plied; function ply() {
   const h = (i, j) => H[((j + N) % N) * N + (i + N) % N];
   return plied = { n: make((i, j) => { const x = (h(i - 1, j) - h(i + 1, j)) * 2.6, y = (h(i, j - 1) - h(i, j + 1)) * 2.6, l = Math.hypot(x, y, 1); return [x / l / 2 + .5, y / l / 2 + .5, 1 / l / 2 + .5]; }), c: make((i, j) => { const v = Math.min(1, .66 + .34 * h(i, j)); return [v, v * (.94 + .06 * v), v * (.86 + .14 * v)]; }, true), m: make((i, j) => [Math.min(1, .45 + .55 * h(i, j)), .85, 0]) };
 }
-const METAL = { brass: 1, cage: .55, plate: .9, copper: 1 };
+const METAL = { brass: 1, cage: .55, plate: .9, copper: 1, brassOld: 1, iron: .7, ironWorn: .7, armour: .5, armourWorn: .7 };
 
 /** `where(set, square, kind)` says at what address a map is; set 'weaver' is hers. */
 export async function surfaces(sheets, where = (set, n, k) => set === 'weaver' ? new URL(`../weaver-puppet/textures/maps/${n}-${k}.jpg`, import.meta.url).href : new URL(`textures/${set}/${n}-${k}.jpg`, import.meta.url).href) {
