@@ -39,3 +39,5 @@
 | linen-2-doorway | NB3 | 4992x3328 | Pass. Shelving, frame, dial and full-width ledge align. |
 | kitchens-2-doorway | NB3 | 4992x3328 | Pass. Pots, hearth and frame align. |
 | ballroom-2-doorway | NB3 | 4992x3328 | Pass. Frame, hanging cocoons and mirrors align. |
+| garden-2-doorway | NB3 | 4992x3328 | Pass. Tree, roots, opening and dial align. |
+| nursery-2-doorway | NB3 | 4992x3328 | Pass. Cradle rows, frame and ledge match. |
