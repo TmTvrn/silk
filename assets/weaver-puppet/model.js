@@ -247,9 +247,10 @@ export function build(mats) {
     // two shutters, upper and lower, turned away inside her head until she needs them
     for (const [bone, out] of [['lid', 1.055], ['low', 1.045]]) {
       const lid = new THREE.SphereGeometry(r * out, 28, 14, 0, PI * 2, 0, PI / 2); lid.rotateX(-PI / 2); lid.translate(x * s, y, z);
-      lid.setAttribute('color', new THREE.Float32BufferAttribute(new Array(lid.attributes.position.count * 3).fill(.8), 3));
+      // rubbed paler than the face they close on, with a dark edge, so that a shut eye is a lid and not a hole
+      const edge = lid.attributes.position; lid.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: edge.count * 3 }, (_, i) => (abs(edge.getZ(i / 3 | 0) - z) < r * .1 ? .10 : .42)), 3));
       lid.setAttribute('_wear', new THREE.Float32BufferAttribute(new Array(lid.attributes.position.count).fill(0), 1));
-      on = `${bone}${which}`; add('shutters', 'face', lid); on = 'head';
+      on = `${bone}${which}`; add('shutters', 'peg', lid); on = 'head';
     }
     root.userData.eyes.push(V(x * s, y, z));
   }
