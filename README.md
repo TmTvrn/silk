@@ -20,9 +20,11 @@ Controls:
 
 ◀ ▶ - or A / D, or either half of the screen, or a gamepad (stick, d-pad or shoulders)
 
-  - Hold a direction to swing out and cling to that wall. The thread tightens as she climbs.
+  - Hold a direction to swing out and crawl down that wall. You pull the thread tight as she climbs.
   - Let go to be carried along it. The tighter the thread, the further you go and the harder you hit.
   - Press away from the wall to leap across.
+  - Hold ↑ or W, push up on the gamepad, or swipe up and hold to reel yourself in. This gives up your charge. To pull out more silk, find a wall or a lantern.
+  - Gold means you can hit hard. A fraying line hits harder still. Hold too long and it snaps. She comes down to catch you, takes one strand and ties you back on.
 
 If holding a button down is hard, turn on *tap to hold* in the options.
 

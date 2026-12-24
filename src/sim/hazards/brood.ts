@@ -26,7 +26,7 @@ export function stepBrood(sim: Sim, dt: number): void {
     }
     const touching = l.state !== "hauled" && l.state !== "bite" && l.invulnerable <= 0 && d < BROOD.RADIUS + LARVA.RADIUS * 0.8;
     if (touching && struckBy(sim, "brood")) return false;
-    return b.y > ARENA.FLOOR - 12;
+    return b.y > ARENA.CULL_Y;
   });
 }
 

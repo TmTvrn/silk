@@ -2,7 +2,7 @@
 import { clamp01, distance, ease, lerp, smooth } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { WEAVER } from "../../sim/tuning.ts";
+import { RESCUE, WEAVER } from "../../sim/tuning.ts";
 import type { Weaver } from "../../sim/types.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { NEEDLE, PEG } from "../engine/shaders/carapace.ts";
@@ -64,6 +64,11 @@ function link(s: ShapeBatch, kind: number, ax: number, ay: number, bx: number, b
 /** `o` is which hand, `rest` where it would be with nothing to do, `d` how far away you are. */
 function holdFor(w: Weaver, o: -1 | 1, rest: number, d: number, t: number): Hold {
   switch (w.mode) {
+    case "rescue": {
+      const u = (w.modeTime - RESCUE.FALL) / (RESCUE.TIED - RESCUE.FALL);
+      if (u < 0 || u > 1) return [rest, 0];
+      return [rest + 0.45 * Math.sin(u * Math.PI), o * 0.62 * Math.sin(u * Math.PI * 4)];
+    }
     case "yankWindup":
     case "yank":
       return [rest + o * Math.sin(t * 15) * 0.42, 0];

@@ -4,6 +4,7 @@ import { burstLantern } from "../hazards/lanterns.ts";
 import type { Sim } from "../sim.ts";
 import { ARENA, FLING, LANTERN, LARVA, LINE, SLIME, SOAR } from "../tuning.ts";
 import type { Dir, Lantern } from "../types.ts";
+import { snap } from "./rescue.ts";
 import { setLarvaState } from "./state.ts";
 
 export function stepCling(sim: Sim, dir: Dir, dt: number): void {
@@ -15,11 +16,11 @@ export function stepCling(sim: Sim, dir: Dir, dt: number): void {
       return;
     }
     sinkWith(sim, lantern, dt);
-  } else rideWall(sim, dt);
+  } else crawlWall(sim, dt);
 
   const glued = l.slime > 0;
   fillLine(sim, glued, dt);
-  if (strainGrip(sim, glued, dt)) return;
+  if (strainGrip(sim, glued, dt, dir)) return;
 
   // You cannot let go of what will not let go of you.
   if (dir === l.side || glued) {
@@ -51,16 +52,16 @@ function sinkWith(sim: Sim, lantern: Lantern, dt: number): void {
   l.vy = lantern.vy;
 }
 
-/** Catches the wall softly, then rides it down as she climbs. */
-function rideWall(sim: Sim, dt: number): void {
+/** Each step pulls out silk even when she stops climbing. */
+function crawlWall(sim: Sim, dt: number): void {
   const { larva: l } = sim;
-  const slide = -Math.max(sim.scrollV, sim.exposed ? 0.8 : sim.act === "sleep" ? 5.2 : 3);
-  l.vy += (slide - l.vy) * damp(14, dt);
-  l.y += l.vy * dt;
-  if (l.y < ARENA.FLOOR) {
-    l.sunk += ARENA.FLOOR - l.y;
-    l.y = ARENA.FLOOR;
+  l.vy = sim.act === "sleep" ? -5.2 : -sim.scrollV - LARVA.CRAWL;
+  // Only these grips can last forever. Let the silk resist once fully stretched.
+  if (l.slime > 0 || sim.act === "sleep") {
+    const beyond = l.gripLength + LINE.STRETCH * (1 + SLIME.MAX_OVERFILL) - (sim.mouth.y - l.y);
+    l.vy *= Math.exp(Math.min(0, beyond));
   }
+  l.y += l.vy * dt;
 }
 
 function fillLine(sim: Sim, glued: boolean, dt: number): void {
@@ -70,8 +71,7 @@ function fillLine(sim: Sim, glued: boolean, dt: number): void {
   if (!sim.exposed) l.forced = Math.max(0, l.forced - dt * 1.6);
   const pull = (length - l.gripLength) / LINE.STRETCH;
   l.tension += (clamp(Math.max(l.forced, pull), 0, 1) - l.tension) * damp(14, dt);
-  if (glued || l.instar >= 3) l.overfill = Math.max(l.overfill, clamp(pull - 1, 0, SLIME.MAX_OVERFILL));
-  else l.overfill = Math.max(0, l.overfill - dt * 0.35);
+  if (glued) l.overfill = Math.max(l.overfill, clamp(pull - 1, 0, SLIME.MAX_OVERFILL));
 
   const taut = l.tension >= LINE.TAUT;
   const full = l.tension >= LINE.FULL;
@@ -82,18 +82,24 @@ function fillLine(sim: Sim, glued: boolean, dt: number): void {
 }
 
 /** You can only hold a full line for so long. Returns true if it has just been too long. */
-function strainGrip(sim: Sim, glued: boolean, dt: number): boolean {
+function strainGrip(sim: Sim, glued: boolean, dt: number, dir: Dir): boolean {
   const { larva: l } = sim;
   // While she is hauling on the line you cannot lose your grip.
-  if (l.tension > 0.965 && sim.weaver.mode !== "yankWindup" && !glued) l.strainTime += dt;
+  const clear = l.instar >= 3;
+  const active = sim.act === "fight" && sim.phase !== "rest" && sim.weaver.mode !== "enter";
+  const wearing = active && l.tension > 0.965 && sim.weaver.mode !== "yankWindup" && !glued;
+  // Measure wear in ordinary grip seconds so the warning and the bots share one clock.
+  if (wearing) l.strainTime += dt * (clear ? LINE.GRIP_TIME / LINE.CLEAR_TIME : 1);
   else l.strainTime = Math.max(0, l.strainTime - dt * 1.5);
-  if (l.strainTime <= LINE.GRIP_TIME || sim.act !== "fight") return false;
-  sim.stats.slips++;
-  sim.emit({ type: "slip", x: l.x, y: l.y });
-  l.vx = -l.side * 13;
-  l.vy = 10;
-  l.power = 0;
-  setLarvaState(l, "tumble");
+  if (!glued) {
+    const bonus = (clear ? SLIME.MAX_OVERFILL : LINE.EXTRA_POWER) * Math.min(1, l.strainTime / LINE.GRIP_TIME);
+    // Keep the extra stretch earned by tearing free of slime through the release.
+    l.overfill = Math.max(bonus, l.overfill - dt * 0.35);
+  }
+  // A release already inside the leap grace period still counts.
+  if (!wearing || l.strainTime + 1e-9 < LINE.GRIP_TIME || dir !== l.side) return false;
+  leaveLantern(sim, false);
+  snap(sim);
   return true;
 }
 

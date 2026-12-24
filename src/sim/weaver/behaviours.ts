@@ -201,7 +201,8 @@ function leadTarget({ larva: l, weaver: w, mouth }: Sim): void {
   const eta = Math.hypot(l.x - mouth.x, l.y - mouth.y) / SPIT.SPEED + SPIT.LOCK_TIME;
   const lead = l.state === "cling" ? 1 : 0.3;
   w.aimX = clamp(l.x + l.vx * eta * lead, -ARENA.HALF_WIDTH, ARENA.HALF_WIDTH);
-  w.aimY = Math.max(ARENA.FLOOR, l.y + l.vy * eta * lead);
+  const predicted = l.y + l.vy * eta * lead;
+  w.aimY = l.state === "cling" && !l.lanternId ? predicted : Math.max(Math.min(ARENA.FLOOR, l.y), predicted);
 }
 
 export const LUNGES: Partial<Record<WeaverMode, Lunge>> = {

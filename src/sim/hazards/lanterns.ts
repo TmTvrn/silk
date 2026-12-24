@@ -4,7 +4,7 @@ import { clamp, damp } from "../../shared/math.ts";
 import { hurt, mendStrand, shieldedBySlime } from "../larva/harm.ts";
 import { knockAway, takeHold } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
-import { DROP, LANTERN, LARVA } from "../tuning.ts";
+import { ARENA, DROP, LANTERN, LARVA } from "../tuning.ts";
 import type { Lantern } from "../types.ts";
 
 export function stepLanterns(sim: Sim, dt: number): void {
@@ -37,7 +37,7 @@ function stepLantern(sim: Sim, b: Lantern, dt: number): void {
   }
   if (sim.larva.lanternId !== b.id) {
     hover(b, dt);
-    if (b.y < -27) {
+    if (b.y < ARENA.CULL_Y) {
       remove(sim.lanterns, b);
       return;
     }

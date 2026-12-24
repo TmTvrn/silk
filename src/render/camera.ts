@@ -4,7 +4,8 @@
  * its own: it is late to follow, it gives when it is knocked, and it feels her
  * step.
  */
-import { clamp } from "../shared/math.ts";
+import { clamp, ease } from "../shared/math.ts";
+import { RESCUE } from "../sim/tuning.ts";
 import { Spring } from "../shared/spring.ts";
 import type { Sim } from "../sim/sim.ts";
 
@@ -31,6 +32,8 @@ export class Camera {
   private height = 1;
   private trauma = 0;
   private readonly rise = new Spring(2.4);
+  private close = 0;
+  private readonly descent = new Spring(12);
   private readonly lean = new Spring(3.2);
   private readonly zoom = new Spring(2);
   private readonly punch = new Spring(15);
@@ -47,7 +50,8 @@ export class Camera {
   }
 
   get y(): number {
-    return this.rise.at;
+    // Split the extra space between a pan and a wider view so she stays in sight.
+    return this.rise.at - this.descent.at * 0.5 - this.close;
   }
 
   resize(width: number, height: number): void {
@@ -55,7 +59,8 @@ export class Camera {
     this.height = height;
   }
   reset(): void {
-    for (const spring of [this.rise, this.lean, this.punch, this.pushX, this.pushY, this.tread, this.calm]) spring.set(0);
+    for (const spring of [this.rise, this.descent, this.lean, this.punch, this.pushX, this.pushY, this.tread, this.calm]) spring.set(0);
+    this.close = 0;
     this.zoom.set(1);
     this.trauma = 0;
   }
@@ -100,6 +105,16 @@ export class Camera {
         : clamp((l.y + sim.weaver.y) * 0.05, -1, 1) * 0.7 + ahead;
     this.rise.rate = finale ? 2.2 : climb ? 3.6 : 4.4;
     this.rise.to(look + rest, dt);
+    // Leave room below the head for the tail and the time it takes to follow.
+    // Keep following through a leap or slip. Let the spring settle on the way up.
+    // Aim for 82% down the picture. Half the extra height comes from zoom.
+    const depth = (this.rise.at - l.y - half * 0.64) / 0.82;
+    const follow = (sim.act === "fight" || sim.act === "sleep") && l.state !== "dead";
+    this.descent.to(follow ? Math.max(0, depth) : 0, dt);
+    // As she reaches you, bring the knot closer without moving the lower edge.
+    const time = sim.weaver.modeTime;
+    const focus = sim.rescue && !this.reduced ? ease((time - 0.18) / RESCUE.FALL) * (1 - ease((time - RESCUE.TIED) / 0.5)) : 0;
+    this.close = focus * this.descent.at * 0.38;
     // A little toward where you are, and where you will be.
     this.lean.to(this.reduced || finale ? 0 : clamp(l.x * 0.022 + (flying ? l.vx * 0.008 : 0), -0.42, 0.42), dt);
     this.calm.to(sim.act === "sleep" || (sim.act === "fight" && sim.phase === "rest") ? 1 : 0, dt);
@@ -118,6 +133,7 @@ export class Camera {
     const breath = this.reduced ? 0 : this.calm.at;
     let hh = HALF_HEIGHT * this.zoom.at;
     if (hh * aspect < HALF_WIDTH) hh = HALF_WIDTH / aspect;
+    hh += this.descent.at * 0.5 - this.close;
     hh *= 1 - clamp(this.punch.at, 0, 1.1) * 0.05 - breath * 0.005 * (1 + Math.sin(t * 0.62));
     const tr = this.trauma * this.trauma;
     const sx = (Math.sin(t * 71) + Math.sin(t * 43 + 2)) * 0.25 * tr;

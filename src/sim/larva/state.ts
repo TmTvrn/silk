@@ -47,6 +47,7 @@ export function takeHold(sim: Sim, side: Dir, lanternId = 0): void {
 
 export function catchWall(sim: Sim, side: Dir): void {
   takeHold(sim, side);
+  sim.larva.vy = -sim.scrollV - LARVA.CRAWL;
   sim.emit({ type: "cling", x: sim.larva.x, y: sim.larva.y, side });
 }
 

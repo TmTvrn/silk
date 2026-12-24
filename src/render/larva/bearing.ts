@@ -111,8 +111,8 @@ function clingTo(s: Bead, i: number, { l, t, gap, fat, effort, strain, crouch }:
   const u = i / (SEGMENTS - 1);
   const slack = 1 - effort;
   const hump = slack * (0.13 + 0.03 * Math.sin(t * 1.9)) * Math.sin(clamp01((u - 0.14) / 0.86) * Math.PI);
-  // Where the wall runs past it, it has to keep walking.
-  const walking = l.y <= ARENA.FLOOR + 0.02 ? Math.max(0, Math.sin(t * 9 - i * 0.95)) * 0.07 : 0;
+  // Send a wave down the body from the first foothold.
+  const walking = Math.max(0, Math.sin(t * 9 - i * 0.95)) * 0.07;
   const stand = (RADII[i] as number) * fat * 0.96 + STAND + hump + walking + crouch * 0.12 * Math.sin(u * Math.PI);
   const from = WALL - l.side * head.x;
   const off = lerp(from, stand, smooth(clamp01(i / (2 + 2.2 * effort))));

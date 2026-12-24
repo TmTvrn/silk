@@ -1,4 +1,4 @@
-/** Two directions, however you hold them: keys, either half of the screen, or a pad. */
+/** Two sides to grip, and up to take in silk. */
 import type { Dir } from "../sim/types.ts";
 import type { Latch } from "./latch.ts";
 
@@ -36,6 +36,13 @@ export class Input {
   private held: { id: string; dir: -1 | 1 }[] = [];
   /** Holds on for you between taps, if you like it that way. */
   latch: Latch | null = null;
+  private readonly up = new Set<string>();
+  private readonly starts = new Map<string, number>();
+
+  get reel(): boolean {
+    return this.up.size > 0 || this.padWas.y === -1;
+  }
+
   private padDir: Dir = 0;
   /** Whether the way you are holding is an older hold, showing through since a newer one was lifted. By hand, and on a pad. */
   private older = false;
@@ -62,11 +69,21 @@ export class Input {
       if (this.menu || e.button > 0) return;
       this.pad = null;
       this.touch = e.pointerType !== "mouse";
-      this.press(`p${e.pointerId}`, e.clientX < innerWidth / 2 ? -1 : 1);
+      const id = `p${e.pointerId}`;
+      this.press(id, e.clientX < innerWidth / 2 ? -1 : 1);
+      this.starts.set(id, e.clientY);
       this.onPress();
     });
     surface.addEventListener("pointermove", (e) => {
-      const h = this.held.find((p) => p.id === `p${e.pointerId}`);
+      const id = "p" + e.pointerId;
+      const start = this.starts.get(id);
+      if (start !== undefined && start - e.clientY > 48) {
+        this.lift(id);
+        this.up.add(id);
+        this.latch?.clear();
+        return;
+      }
+      const h = this.held.find((p) => p.id === id);
       if (h && (e.clientX - innerWidth / 2) * -h.dir > MIDDLE) this.press(h.id, h.dir > 0 ? -1 : 1);
     });
     for (const n of ["pointerup", "pointercancel"] as const) addEventListener(n, (e) => this.lift(`p${e.pointerId}`));
@@ -74,6 +91,16 @@ export class Input {
   }
 
   private playKey(e: KeyboardEvent): void {
+    if (STEPS[e.code]?.[1] === -1) {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.touch = false;
+        this.up.add(e.code);
+        this.latch?.clear();
+        this.onPress();
+      }
+      return;
+    }
     const dir = KEYS[e.code];
     if (dir) {
       e.preventDefault();
@@ -112,18 +139,22 @@ export class Input {
       this.latch.press(dir);
       return;
     }
-    this.lift(id);
+    this.held = this.held.filter((h) => h.id !== id);
     this.held.push({ id, dir });
     this.tap = dir;
     this.older = false;
   }
   private lift(id: string): void {
+    this.up.delete(id);
+    this.starts.delete(id);
     const was = this.held.at(-1);
     this.held = this.held.filter((h) => h.id !== id);
     const now = this.held.at(-1);
     if (was && now && was.dir !== now.dir) this.older = true;
   }
   clear(): void {
+    this.up.clear();
+    this.starts.clear();
     this.held = [];
     this.tap = 0;
     this.latch?.clear();
@@ -194,6 +225,7 @@ export class Input {
     if (pushed) this.padOlder = was.l && was.r;
     if (pushed && this.latch && !this.padOlder) this.latch.press(now.x as -1 | 1);
     this.padDir = this.latch ? 0 : now.x;
+    if (now.y === -1 && was.y !== -1) this.latch?.clear();
     if (s) this.onPause();
     else if (a || b || pushed) this.onPress();
   }

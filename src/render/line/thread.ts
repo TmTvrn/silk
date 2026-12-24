@@ -6,7 +6,7 @@
 import { clamp01, damp, distance, ease, lerp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { LINE, SLIME } from "../../sim/tuning.ts";
+import { LINE, RESCUE, SLIME } from "../../sim/tuning.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -107,9 +107,9 @@ export class Thread {
     const apart = distance(hand.x - yours.x, hand.y - yours.y);
     this.slack += (slackOf(sim) - this.slack) * damp(9, simDt);
     // In the air there is always a little more of it than she can get in at once.
-    const length = Math.max(apart * (1 + this.slack), l.state === "air" ? lerp(apart, 7.8, 0.4) : 0);
+    const length = Math.max(apart * (1 + this.slack), l.state === "air" && !sim.reeling && !sim.rescue ? lerp(apart, 7.8, 0.4) : 0);
     // Whoever is taking it in takes in all of it, and leaves no heap of it by the way.
-    const taken = l.state === "fling" || l.state === "soar" || l.state === "hauled" || l.state === "zip" || sim.weaver.mode === "reel" || l.slime > 0;
+    const taken = sim.reeling || !!sim.rescue || l.state === "fling" || l.state === "soar" || l.state === "hauled" || l.state === "zip" || sim.weaver.mode === "reel" || l.slime > 0;
     this.rope.step(hand, yours, length, taken ? 0.94 : held ? 0.5 : 0.45, simDt);
     this.ripple.update(held ? 0.25 + l.tension * 0.75 : 0.3, simDt);
     this.findLead(yours);
@@ -146,12 +146,25 @@ export class Thread {
     // She has no more use for it, and you have another.
     if (sim.kept && sim.act === "won") return;
     const falling = sim.weaver.mode === "fall" || sim.act === "won";
-    if (falling || sim.act === "lost" || sim.larva.state === "dead") {
+    if ((sim.rescue && sim.weaver.modeTime < RESCUE.FALL) || falling || sim.act === "lost" || sim.larva.state === "dead") {
       const fade = sim.act === "won" ? Math.max(0, 1 - morning) : 1;
       const age = Math.min(this.parted, 9);
       drawParted(s, hand, falling ? 1 : -1, age, fade, t);
       drawParted(s, sim.larva, falling ? -1 : 1, age, fade, t + 2);
-    } else this.drawLive(s, sim, t);
+    } else {
+      this.drawLive(s, sim, t);
+      if (sim.rescue?.caught) {
+        const u = (sim.weaver.modeTime - RESCUE.FALL) / (RESCUE.TIED - RESCUE.FALL);
+        const { x, y } = sim.larva;
+        // Her needles lay three turns around the grub, then pull them tight.
+        for (let i = 0; i < 3; i++) {
+          const k = ease(u * 3 - i) * (1 - ease((u - 1) * 3));
+          if (!k) continue;
+          const h = y - 0.18 - i * 0.19;
+          s.cord(x - 0.48, h, x - 0.48 + 0.96 * k, h + 0.12, 0.045, 0.045, BONE, k, 0.2, 0, TWIST);
+        }
+      }
+    }
   }
 
   private drawLive(s: ShapeBatch, sim: Sim, t: number): void {
