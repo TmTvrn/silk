@@ -5,7 +5,7 @@ A turntable of the chosen puppet design. None of this ships in the game.
 - `index.html` the viewer. Serve this folder and open it: drag to spin, scroll or pinch to zoom.
 - `model.js` builds her from measurements taken off the NB3 puppet sheet. One unit is 100 px of that sheet.
 - `materials.js` her surfaces, from the painted sheets.
-- `moves/` her animation. `game.js` is the game's own motion code bundled from `src/` by way of `game.ts`, and `puppet.js` turns its flat joints into 3D ones. After changing how she moves in the game, rebuild from the project root: `npx rolldown assets/weaver-puppet/moves/game.ts --file assets/weaver-puppet/moves/game.js --format esm --minify`
+- `moves/` her animation. `game.js` is the game's own motion code bundled from `src/` by way of `game.ts`, and `puppet.js` turns its flat joints into 3D ones, and `solid.js` gives her legs thickness, so that they push off one another, her silk, her thimble and her hood. After changing how she moves in the game, rebuild from the project root: `npx rolldown assets/weaver-puppet/moves/game.ts --file assets/weaver-puppet/moves/game.js --format esm --minify`
 - `textures/sheets/` the three painted sheets: color, height and roughness. These are 2000 px copies of the 8K originals.
 - `textures/make-maps.py` cuts the sheets into repeating maps in `textures/maps/`. Rerun it with a size, such as 1024, after replacing the sheets.
 - `textures/ref-marked.png` which material goes in which square

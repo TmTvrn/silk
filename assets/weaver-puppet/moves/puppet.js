@@ -2,6 +2,7 @@
 // The game says where her body, joints and feet are, on a flat plane; this turns that into 3D on her own proportions.
 import * as THREE from 'three';
 import { FLOORS, MANNERS, SHAFT, Sim, WEAVER, WeaverRig, createLarva, gapeOf, setWeaverMode, startHaul, startReel, stepWeaver, washes, windUp } from './game.js';
+import { solidLegs } from './solid.js';
 
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 const { PI, sin, cos, abs, max, min, exp, hypot, sqrt } = Math;
@@ -12,6 +13,10 @@ const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 const G = .42;
 const HOME = WEAVER.HOME_Y;
 const NECK = V(0, -.55, .30), WAIST = V(0, .85, 0), TIP = V(0, 4.08, 0), MOUTH = V(0, -2.04, .95);
+/** Where silk leaves her: behind the whiskers, over the crossed needles that guide it. */
+const LIPS = V(0, -1.66, .985);
+/** Her round silk is in the way of a high reach: she holds her line this much lower, and it runs past her as much slower, so no hand slips. */
+const HOLD = .5;
 /** Her line repeats in this length: ten turns of the twist, seven of the texture. */
 const LAY = 5.6, TURNS = 10, TILES = 7;
 
@@ -72,8 +77,14 @@ export function animate(root, mats) {
   // each leg's own measurements, and the plane it bends in
   const legs = Array.from({ length: 8 }, (_, i) => {
     const { hip, knee, ankle, foot } = REST[`leg${i}`], pole = bend(hip, knee, ankle), d1 = knee.clone().sub(hip), d2 = ankle.clone().sub(knee), d3 = foot.clone().sub(ankle), n = ankle.clone().sub(hip).cross(pole).normalize();
-    return { i, side: i < 4 ? -1 : 1, pair: i % 4, hip, knee, ankle, foot, n, f: d1.length(), t: d2.length(), s: d3.length(), b1: basis(d1, n).invert(), b2: basis(d2, n).invert(), b3: basis(d3, n).invert(), fz: foot.z, cut: null };
+    return { i, side: i < 4 ? -1 : 1, pair: i % 4, hip, knee, ankle, foot, n, f: d1.length(), t: d2.length(), s: d3.length(), b1: basis(d1, n).invert(), b2: basis(d2, n).invert(), b3: basis(d3, n).invert(), fz: foot.z, bow: V(0, 0), bowed: V([.14, .12, .08, .10][i % 4] * (i < 4 ? -1 : 1), 0, .02), goal: null, cut: null };
   });
+
+  // what the legs must keep out of (see solid.js); `from` lets off the part of an upper leg that is joined on there
+  const solid = (part, middle, reach, from, touch) => ({ part, middle, reach, from, touch, into: null, out: null, m: new THREE.Matrix4(), w: new THREE.Matrix4() });
+  const solids = [solid('spool', V(0, 1.96), [1.29, 1.29, 1.29], .1), solid('body', V(0, 0), [.86, .68, .80], .45), solid('head', V(0, -1.12, .46), [.88, .72, .92], .3, true), solid('head', V(0, -1.72, .96), [.78, .36, .24], .3, true)];
+  const pins = [[V(.42, .20, .56), V(.86, .52, .92)], [V(.55, .06, .52), V(1.10, .20, .90)], [V(.52, -.10, .54), V(1.08, -.20, .92)]], rods = [...pins.map(() => ({ a: V(0, 0), b: V(0, 0), r: .05 })), { a: V(0, 0), b: V(0, 0), r: .11, held: true }];
+  const crowd = solidLegs(8);
 
   let sim, rig, state, name = null, tour = null, follow = V(0, 0), drop = 0, tick = 0;
   const listeners = [];
@@ -85,7 +96,7 @@ export function animate(root, mats) {
     Object.defineProperty(sim, 'plan', { get: () => calm });
     sim.weaver.y = HOME; setWeaverMode(sim, 'prowl', 1e9);
     rig = new WeaverRig(); rig.light({ low: [0, 0, 0], warm: [0, 0, 0], lamps: 0 }, false);
-    follow.set(0, 0, 0); drop = 0; for (const l of legs) l.cut = null;
+    follow.set(0, 0, 0); drop = 0; crowd.forget(); for (const l of legs) l.cut = null;
     fresh();
   }
   function fresh() {
@@ -160,7 +171,7 @@ export function animate(root, mats) {
       put(`palp${s}`, m1.copy(D.head).multiply(about(from, q, null, to.clone().sub(from).setLength(to.distanceTo(from) - rest.distanceTo(from)).multiplyScalar(.25))));
     });
     // spool: it hangs from the line, turns as it winds, and is squeezed
-    const waist = WAIST.clone().applyMatrix4(D.body), breath = 1 + sin(t * (w.mode === 'sleep' ? 1.3 : 2.6)) * .015, long = 1 - spool.squash * .4, wide = (1 + spool.squash * .35) * breath;
+    const waist = WAIST.clone().applyMatrix4(D.body), breath = 1 + sin(t * (w.mode === 'sleep' ? 1.3 : 2.6)) * .015, long = 1 - spool.squash * .4, wide = (1 + spool.squash * .18) * breath;
     const lean = turnZ(spool.angle), axis = V(0, 1).applyQuaternion(lean);
     D.spool.compose(waist, lean, V(wide, long, wide)).multiply(m2.makeRotationY(spool.spin)).multiply(m2.makeTranslation(-WAIST.x, -WAIST.y, 0)); put('spool', D.spool);
     const tip = waist.clone().addScaledVector(axis, (TIP.y - WAIST.y) * long);
@@ -170,16 +181,21 @@ export function animate(root, mats) {
       put(`finger${i}`, m1.copy(D.tip).multiply(about(V(0, 3.9), new THREE.Quaternion().setFromEuler(new THREE.Euler(.05 * cos(b), 0, .05 * sin(b))), null, V(0, .05 * sin(b), 0))));
     }
     put('rope', D.tip);
-    drawRope(rope, h => (line.at(h / G).x - line.at(0).x) * G, tip, sim.scroll * G);
+    drawRope(rope, h => (line.at(h / G).x - line.at(0).x) * G, tip, sim.scroll * G * HOLD);
 
     const [bx, by] = posture.onBody(0, -.9), game = { waist: [bx, by], tip: spool.tip(posture), roll: posture.roll, line };
     heart.set(0, 0, 0).applyMatrix4(D.body); hood.set(0, -1.35, .55).applyMatrix4(D.head);
-    for (const l of legs) poseLeg(l, game, tip, axis);
+    for (const l of legs) aim(l, game, tip, axis);
+    for (const o of solids) { o.m.copy(D[o.part]).multiply(m2.makeTranslation(o.middle.x, o.middle.y, o.middle.z)); o.out = o.m.elements; o.into = o.w.copy(o.m).invert().elements; }
+    pins.forEach(([p, q], i) => { rods[i].a.copy(p).applyMatrix4(D.body); rods[i].b.copy(q).applyMatrix4(D.body); });
+    rods[3].a.copy(tip); rods[3].b.set(tip.x + (line.at(4 / G).x - line.at(0).x) * G, tip.y + 4, tip.z);
+    crowd.solve(legs, D.body, solids, rods);
+    for (const l of legs) draw(l);
 
     // the thread she holds you by, a bead of spit, web, a sheet
-    const mouth = MOUTH.clone().applyMatrix4(D.head), L = sim.larva;
+    const mouth = LIPS.clone().applyMatrix4(D.head), held = MOUTH.clone().applyMatrix4(D.head), L = sim.larva;
     thread.visible = !state.bite && w.mode !== 'sleep' && w.mode !== 'wake' && L.y < w.y - 5;
-    if (thread.visible) between(thread, mouth, V(mouth.x + G * (L.x - mx), mouth.y + G * (L.y - my), mouth.z));
+    if (thread.visible) between(thread, mouth, V(held.x + G * (L.x - mx), held.y + G * (L.y - my), held.z));
     const wind = w.mode === 'spitWindup' ? w.modeTime / w.modeLength : 0;
     beads.forEach((b, i) => {
       const s = i ? sim.bolts[i - 1] : null; b.visible = i ? !!s : wind > 0;
@@ -192,10 +208,11 @@ export function animate(root, mats) {
     sheet.visible = cloth > .03; if (sheet.visible) hang(sheet, legs[0].now.foot, legs[4].now.foot, cloth, t);
   }
 
-  function poseLeg(l, game, tip3, axis3) {
+  /** Where the game would have this leg, on her own proportions. */
+  function aim(l, game, tip3, axis3) {
     let g = rig.legs[l.i];
     const key = `leg${l.i}`, { side: s, pair } = l;
-    const hip = l.hip.clone().applyMatrix4(D.body), foot = V(0, 0), ankleTo = V(0, 0), kneeTo = V(0, 0);
+    const hip = l.hip.clone().applyMatrix4(D.body), foot = V(0, 0);
     if (l.cut) {                                           // off her, and on its way down
       const it = rig.severed.items.find(x => x.index === l.i);
       l.cut.gone ||= !it;
@@ -213,7 +230,7 @@ export function animate(root, mats) {
       const along = (x, y, o) => (x - o[0]) * ux + (y - o[1]) * uy, across = (x, y, o) => (x - o[0]) * uy - (y - o[1]) * ux;
       const far2 = -along(hx, hy, o2), v = far2 + along(g.x, g.y, o2), q2 = across(g.x, g.y, o2), qh2 = across(hx, hy, o2);
       const dx = hip.x - o3.x, dy = hip.y - o3.y, far3 = -(dx * u3.x + dy * u3.y), qh3 = dx * u3.y - dy * u3.x;
-      const top = ease(v / far2), v3 = v < 0 ? v * G : v < far2 ? v * far3 / far2 : far3 + G * (v - far2) + (up ? .22 * min(1, v - far2) : 0);
+      const top = ease(v / far2), v3 = v < 0 ? v * G : v < far2 ? v * far3 / far2 : far3 + G * (up ? HOLD : 1) * (v - far2) + (up ? .22 * min(1, v - far2) : 0);
       const q3 = G * q2 + (qh3 - G * qh2) * (1 - top);
       foot.set(o3.x + u3.x * (v3 - far3) + u3.y * q3, o3.y + u3.y * (v3 - far3) - u3.x * q3, 0);
       if (up && g.rope) foot.x += s * .17 * top;
@@ -256,11 +273,20 @@ export function animate(root, mats) {
       pole.multiplyScalar(cos(best)).addScaledVector(side3, sin(best));
       (l.pole ??= V(0, 0)).copy(pole);
     }
-    const knee = hip.clone().addScaledVector(e, l.f * cosA).addScaledVector(pole, off), n = A.clone().cross(pole).normalize();
+    const knee = hip.clone().addScaledVector(e, l.f * cosA).addScaledVector(pole, off);
     foot.copy(ankle).addScaledVector(T, l.s);
+    l.at = hip; l.goal = [knee, ankle, foot]; l.grip = pair === 3 && g.rope;
+  }
+
+  /** And where it ends up. */
+  function draw(l) {
+    const { at: hip, goal: [knee, ankle, foot], side: s, i } = l, key = `leg${i}`;
+    if (l.cut?.gone) return;
+    const n = ankle.clone().sub(hip).cross(knee.clone().sub(hip)).normalize();
     l.now = { hip, knee, ankle, foot };
     const set = (part, at, from, to, inv) => put(`${key}.${part}`, m1.copy(basis(to.clone().sub(from), n)).setPosition(from).multiply(inv).multiply(m2.makeTranslation(-at.x, -at.y, -at.z)));
     set('thigh', l.hip, hip, knee, l.b1); set('shin', l.knee, knee, ankle, l.b2); set('needle', l.ankle, ankle, foot, l.b3);
+    l.bow.copy(l.bowed).transformDirection(bones[`${key}.needle`].matrix).multiplyScalar(l.bowed.length());
     if (l.cut) return;
     // the socket gives a little toward the thigh
     const q = new THREE.Quaternion().setFromRotationMatrix(bones[`${key}.thigh`].matrix), b = new THREE.Quaternion().setFromRotationMatrix(D.body).slerp(q, .3);
