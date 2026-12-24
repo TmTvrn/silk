@@ -228,7 +228,11 @@ export function animate(root, mats) {
     const tz = clamp((l.foot.z - l.ankle.z) / l.s, -.6, .2) * (1 - l.near), tx = g.x - g.ankle[0], ty = g.y - g.ankle[1], tl = hypot(tx, ty) || 1, flat = sqrt(1 - tz * tz);
     const T = V(tx / tl * flat, ty / tl * flat, tz), ankle = foot.clone().addScaledVector(T, -l.s);
     const A = ankle.clone().sub(hip);
-    if (l.reach && !l.cut) A.sub(l.reach).clampLength(0, 26 * tick).add(l.reach);    // no quicker than wood can be swung
+    if (l.reach && !l.cut) {                               // no quicker than wood can be swung: so far round, and so far in or out
+      const from = l.reach.length(), to = A.length(), u = l.reach.clone().divideScalar(from), v = A.clone().divideScalar(to), turn = u.angleTo(v), most = 13 * tick;
+      if (turn > most) { const pin = u.clone().cross(v); if (pin.lengthSq() < 1e-6) pin.set(0, 0, 1); v.copy(u).applyAxisAngle(pin.normalize(), most); }
+      A.copy(v).multiplyScalar(from + clamp(to - from, -26 * tick, 26 * tick));
+    }
     (l.reach ??= V(0, 0)).copy(A);
     const most = (l.f + l.t) * .995, d = clamp(A.length(), .55, most); A.setLength(d); ankle.copy(hip).add(A);
     // the knee is thrown the way the drawing throws it, and the rest of the bend comes toward you
@@ -248,7 +252,7 @@ export function animate(root, mats) {
       let best = 0, most3 = -9;
       for (let j = 0; j <= 16; j++) { const a = (j % 2 ? 1 : -1) * Math.ceil(j / 2) * .25, c = room(a) - (was ? abs(Math.atan2(sin(a - at), cos(a - at))) * .06 : 0); if (c > most3) { most3 = c; best = a; } }
       // a knee swings round, and is never seen to jump
-      if (was) { const go = Math.atan2(sin(best - at), cos(best - at)); best = at + clamp(go * (1 - exp(-16 * tick)), -11 * tick, 11 * tick); }
+      if (was) { const go = Math.atan2(sin(best - at), cos(best - at)); best = at + clamp(go * (1 - exp(-16 * tick)), -9 * tick, 9 * tick); }
       pole.multiplyScalar(cos(best)).addScaledVector(side3, sin(best));
       (l.pole ??= V(0, 0)).copy(pole);
     }
