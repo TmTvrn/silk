@@ -48,10 +48,13 @@
 | Lantern grub | `lantern-grub` | 3:2 | nothing |
 | Lantern grub in armour | `lantern-grub-armoured` | 3:2 | your finished `lantern-grub` |
 | Slime and spit | `slime` | 3:2 | nothing |
-| Barbed web | `barbed-web` | 21:9 | nothing |
-| Sliding barrier and its track | `sliding-barrier` | 21:9 | your finished `kitchens-5-barrier` |
-| The dumbwaiter that climbs after you | `dumbwaiter` | 3:2 | nothing |
-| The hotel lift that climbs after you | `lift-car` | 3:2 | your finished `lift-boy` |
+| Barbed web | `barbed-web` | 21:9 | your finished `thorn-crawler` |
+| Loom: sliding shuttle | `sliding-shuttle` | 21:9 | your finished `thorn-crawler` |
+| Sliding barrier and its track | `sliding-barrier` | 21:9 | nothing |
+| The dumbwaiter that climbs after you | `dumbwaiter` | 3:2 | your finished `thorn-crawler` |
+| The hotel lift that climbs after you | `lift-car` | 3:2 | your finished `dumbwaiter` |
+| Brakes and works of the hotel lift | `lift-parts` | 3:2 | your finished `lift-car` |
+| The Weaver wrapped in her own silk | `weaver-shroud` | 3:2 | your finished `wrapped-guests-1` |
 
 ## Setting: Lobby
 
@@ -60,8 +63,8 @@
 | Lobby: back wall | `lobby-1-back-wall` | 3:4 | nothing |
 | Lobby: doorway and ledge | `lobby-2-doorway` | 3:2 | your finished `lobby-1-back-wall` |
 | Lobby: near wall and side rooms | `lobby-3-side-rooms` | 9:16 | your finished `lobby-1-back-wall` |
-| Lobby: rails and hanging things | `lobby-4-hanging` | 2:3 | your finished `lobby-1-back-wall` |
-| Lobby: thorn barrier (hazard) | `lobby-5-barrier` | 21:9 | nothing |
+| Lobby: rails and hanging things | `lobby-4-hanging` | 3:2 | your finished `lobby-1-back-wall` |
+| Lobby: thorn barrier (hazard) | `lobby-5-barrier` | 21:9 | your finished `thorn-crawler` |
 
 ## Setting: Linen
 
@@ -70,8 +73,8 @@
 | Linen: back wall | `linen-1-back-wall` | 3:4 | nothing |
 | Linen: doorway and ledge | `linen-2-doorway` | 3:2 | your finished `linen-1-back-wall` |
 | Linen: near wall and side rooms | `linen-3-side-rooms` | 9:16 | your finished `linen-1-back-wall` |
-| Linen: rails and hanging things | `linen-4-hanging` | 2:3 | your finished `linen-1-back-wall` |
-| Linen: thorn barrier (hazard) | `linen-5-barrier` | 21:9 | nothing |
+| Linen: rails and hanging things | `linen-4-hanging` | 3:2 | your finished `linen-1-back-wall` |
+| Linen: thorn barrier (hazard) | `linen-5-barrier` | 21:9 | your finished `thorn-crawler` |
 
 ## Setting: Kitchens
 
@@ -80,8 +83,8 @@
 | Kitchens: back wall | `kitchens-1-back-wall` | 3:4 | nothing |
 | Kitchens: doorway and ledge | `kitchens-2-doorway` | 3:2 | your finished `kitchens-1-back-wall` |
 | Kitchens: near wall and side rooms | `kitchens-3-side-rooms` | 9:16 | your finished `kitchens-1-back-wall` |
-| Kitchens: rails and hanging things | `kitchens-4-hanging` | 2:3 | your finished `kitchens-1-back-wall` |
-| Kitchens: thorn barrier (hazard) | `kitchens-5-barrier` | 21:9 | nothing |
+| Kitchens: rails and hanging things | `kitchens-4-hanging` | 3:2 | your finished `kitchens-1-back-wall` |
+| Kitchens: thorn barrier (hazard) | `kitchens-5-barrier` | 21:9 | your finished `thorn-crawler` |
 
 ## Setting: Ballroom
 
@@ -90,8 +93,8 @@
 | Ballroom: back wall | `ballroom-1-back-wall` | 3:4 | nothing |
 | Ballroom: doorway and ledge | `ballroom-2-doorway` | 3:2 | your finished `ballroom-1-back-wall` |
 | Ballroom: near wall and side rooms | `ballroom-3-side-rooms` | 9:16 | your finished `ballroom-1-back-wall` |
-| Ballroom: rails and hanging things | `ballroom-4-hanging` | 2:3 | your finished `ballroom-1-back-wall` |
-| Ballroom: thorn barrier (hazard) | `ballroom-5-barrier` | 21:9 | nothing |
+| Ballroom: rails and hanging things | `ballroom-4-hanging` | 3:2 | your finished `ballroom-1-back-wall` |
+| Ballroom: thorn barrier (hazard) | `ballroom-5-barrier` | 21:9 | your finished `thorn-crawler` |
 
 ## Setting: Winter Garden
 
@@ -100,8 +103,8 @@
 | Winter Garden: back wall | `garden-1-back-wall` | 3:4 | nothing |
 | Winter Garden: doorway and ledge | `garden-2-doorway` | 3:2 | your finished `garden-1-back-wall` |
 | Winter Garden: near wall and side rooms | `garden-3-side-rooms` | 9:16 | your finished `garden-1-back-wall` |
-| Winter Garden: rails and hanging things | `garden-4-hanging` | 2:3 | your finished `garden-1-back-wall` |
-| Winter Garden: thorn barrier (hazard) | `garden-5-barrier` | 21:9 | nothing |
+| Winter Garden: rails and hanging things | `garden-4-hanging` | 3:2 | your finished `garden-1-back-wall` |
+| Winter Garden: thorn barrier (hazard) | `garden-5-barrier` | 21:9 | your finished `thorn-crawler` |
 
 ## Setting: Nursery
 
@@ -110,8 +113,8 @@
 | Nursery: back wall | `nursery-1-back-wall` | 3:4 | nothing |
 | Nursery: doorway and ledge | `nursery-2-doorway` | 3:2 | your finished `nursery-1-back-wall` |
 | Nursery: near wall and side rooms | `nursery-3-side-rooms` | 9:16 | your finished `nursery-1-back-wall` |
-| Nursery: rails and hanging things | `nursery-4-hanging` | 2:3 | your finished `nursery-1-back-wall` |
-| Nursery: thorn barrier (hazard) | `nursery-5-barrier` | 21:9 | nothing |
+| Nursery: rails and hanging things | `nursery-4-hanging` | 3:2 | your finished `nursery-1-back-wall` |
+| Nursery: thorn barrier (hazard) | `nursery-5-barrier` | 21:9 | your finished `thorn-crawler` |
 
 ## Setting: Loom
 
@@ -120,8 +123,8 @@
 | Loom: back wall | `loom-1-back-wall` | 3:4 | nothing |
 | Loom: doorway and ledge | `loom-2-doorway` | 3:2 | your finished `loom-1-back-wall` |
 | Loom: near wall and side rooms | `loom-3-side-rooms` | 9:16 | your finished `loom-1-back-wall` |
-| Loom: rails and hanging things | `loom-4-hanging` | 2:3 | your finished `loom-1-back-wall` |
-| Loom: thorn barrier (hazard) | `loom-5-barrier` | 21:9 | nothing |
+| Loom: rails and hanging things | `loom-4-hanging` | 3:2 | your finished `loom-1-back-wall` |
+| Loom: thorn barrier (hazard) | `loom-5-barrier` | 21:9 | your finished `thorn-crawler` |
 
 ## Setting: Roof
 
@@ -130,16 +133,23 @@
 | Roof: back wall | `roof-1-back-wall` | 3:4 | nothing |
 | Roof: doorway and ledge | `roof-2-doorway` | 3:2 | your finished `roof-1-back-wall` |
 | Roof: near wall and side rooms | `roof-3-side-rooms` | 9:16 | your finished `roof-1-back-wall` |
-| Roof: rails and hanging things | `roof-4-hanging` | 2:3 | your finished `roof-1-back-wall` |
-| Roof: thorn barrier (hazard) | `roof-5-barrier` | 21:9 | nothing |
+| Roof: rails and hanging things | `roof-4-hanging` | 3:2 | your finished `roof-1-back-wall` |
+| Roof: thorn barrier (hazard) | `roof-5-barrier` | 21:9 | your finished `thorn-crawler` |
 
 ## Shared setting pieces
 
 | Picture | Name | Shape | Also attach |
 |---|---|---|---|
-| Lift doors | `lift-doors` | 2:3 | your finished `lobby-2-doorway` |
+| Lift doors | `lift-doors` | 3:4 | your finished `lobby-2-doorway` |
 | Moving parts | `moving-parts` | 3:2 | your finished `kitchens-1-back-wall` |
 | Foreground cables | `foreground` | 9:16 | nothing |
+| Broken skylight | `skylight` | 21:9 | your finished `roof-1-back-wall` |
+| Things in the rooms 1 | `props-rooms-1` | 3:2 | nothing |
+| Things in the rooms 2 | `props-rooms-2` | 3:2 | nothing |
+
+## Depth maps
+
+Every back wall, doorway and side room, the lift doors and the skylight also get a depth map: `NAME-height`, in the same shape as its picture. Attach only your finished picture, in a new chat.
 
 ## Menu and interface
 
