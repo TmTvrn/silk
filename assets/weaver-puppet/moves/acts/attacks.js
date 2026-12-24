@@ -255,7 +255,7 @@ const reelIn = play(11.6, [[.5, s => startReel(s.sim)], [6.7, rest]], [
   tick(s) {
     const t = s.time, { larva: l } = s.sim; if (t < .5) return;
     s.reel = t < 8.85 ? min(28.8, s.reel + s.dt * 4.9 * (1 + .8 * sin(t * 7.8))) : max(0, s.reel - s.dt * lerp(10, 90, over(t, 8.85, 9.2)));   // in by pulls, and out like a shot
-    s.you.visible = true; const k = over(t, 8.1, 8.55) * (t < 8.85 ? 1 : 0);
+    s.you.visible = true; const k = over(t, 8.1, 8.55) * (1 - over(t, 8.78, 8.95));   // it slips out from under the bite
     s.you.position.set(lerp(G * l.x - .27 * over(t, 7.05, 7.5), s.rig.posture.x * G, k), lerp(G * (l.y - HOME) - .98, -2.3 + G * (s.rig.posture.y - HOME), k), lerp(.97, 1.15, k)); s.you.rotation.set(0, .5 * sin(t * 2.1), .12 * sin(t * 3.1));
   },
   end(s) { s.sim.plan.reelTime = 2.4; },
@@ -269,7 +269,7 @@ const bitten = play(9.6, [[.1, mode('bitten', 1.9)], [2.9, s => { s.bite = false
   [0, { climb: 0, shot: bust, look: [.05, -.1], face: {} }],
   // nothing at all, for a moment
   [.12, { now: true, brisk: 2.6, speed: .02, face: { startled: 1.35 }, pupil: .14, mood: 'fear', glow: .5, look: [-.2, .03], head: { pitch: .12, y: .12 }, body: { y: .1 }, jaw: 0, squash: .3 }],
-  [.72, { look: [.42, .25], lookSmall: [.42, .25] }],
+  [.72, { look: [.42, .25], lookSmall: [.42, .25], browY: [0, .16], head: { pitch: .12, y: .12, yaw: .12 } }],
   [1.0, { now: true, brisk: 2, speed: 1, shot: SHOTS.body, face: { sorry: .9 }, lid: .95, low: .45, jaw: .4, whisk: 1.2, mood: 'anger', glow: .5, look: [0, 0], lookSmall: null, body: u => ({ yaw: .3 * sin(u * 15), y: .1 * sin(u * 19) }), head: u => ({ pitch: .3, roll: .22 * sin(u * 17) }), squash: u => .3 * sin(u * 13), hand: { 0: flap(-1, 13), 4: flap(1, 11.5) } }],
   [1.8, { lid: [0, .95], pupil: .16, low: .1, mood: 'fear' }], [2.25, { lid: [.95, 0], mood: 'anger' }],
   [2.95, { shot: bust, face: { startled: .4 }, look: [.1, -.4], mood: ['calm', 'sorrow', .3], glow: 0, squash: 0, body: u => ({ y: .07 * sin(u * 10) * (1 - u / 2) }), head: u => ({ y: .05 * sin(u * 10 - .8) }), jaw: u => .1 + .06 * sin(u * 10), hand: { 0: null, 4: body(1.6, -1.1, 1.5, { point: [-.5, .7, 0] }) } }],
