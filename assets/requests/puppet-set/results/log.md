@@ -51,3 +51,5 @@
 | linen-3-side-rooms | NB3 | 3060x5440 | Pass. Bedroom, shelves and laundry match. |
 | kitchens-3-side-rooms | NB3 | 3060x5440 | Pass. Stoves, pots and wrapped bundles align. |
 | ballroom-3-side-rooms | NB3 | 3060x5440 | Pass. Window groups, piano and armchair match. |
+| garden-3-side-rooms | NB3 | 3060x5440 | Pass. Greenhouse, bedroom and pots align. |
+| nursery-3-side-rooms | NB3 | 3060x5440 | Pass. Three rows of five cradles and middle shelving align. |
