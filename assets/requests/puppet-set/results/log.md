@@ -56,3 +56,4 @@
 | loom-3-side-rooms | NB3 | 3060x5440 | Pass. Cocoon shelving, cradles and shaft edge align. |
 | roof-3-side-rooms | NB3 | 3060x5440 | Pass. Attic glazing, storage and iron edge align. |
 | lift-doors | NB3 | 3504x4672 | Pass. Mirrored leaves with separate central edges. |
+| skylight | NB3 | 6122x2624 | Pass. Radial bars, base rail and hatch follow guide. |
