@@ -1,0 +1,306 @@
+// The Weaver as a puppet, built to match the NB3 puppet sheet.
+// One unit is 100 px of that sheet (2000 px wide). Origin is the middle of the thimble, +z is her front.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const { PI, sin, cos, abs, max, min, exp, hypot, floor } = Math;
+const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
+const step = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+let seed = 7;
+const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
+
+// Smooth 3D noise, about -1 to 1
+const hash = (x, y, z) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - floor(s); };
+function noise(x, y, z) {
+  const a = floor(x), b = floor(y), c = floor(z), f = t => t * t * (3 - 2 * t);
+  const u = f(x - a), v = f(y - b), w = f(z - c), L = (p, q, t) => p + (q - p) * t;
+  const e = k => L(L(hash(a, b, c + k), hash(a + 1, b, c + k), u), L(hash(a, b + 1, c + k), hash(a + 1, b + 1, c + k), u), v);
+  return L(e(0), e(1), w) * 2 - 1;
+}
+
+// Every geometry carries: color (dirt and shade, multiplies the texture) and _wear (0 base tile, 1 worn tile)
+function geo(pos, uv, idx, col, wear) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col.flatMap(c => [c, c, c]), 3));
+  g.setAttribute('_wear', new THREE.Float32BufferAttribute(wear, 1));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+// A tube along points. radius, wear and shade are functions of t (0 to 1) and angle.
+function tube(pts, radius, o = {}) {
+  const { seg = 24, sides = 14, wear = () => 0, shade = () => 1, tile = 1.2, straight = false, around = 1, cap = true } = o;
+  const curve = straight ? new THREE.LineCurve3(pts[0], pts[pts.length - 1]) : new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const len = curve.getLength(), fr = curve.computeFrenetFrames(seg, false);
+  const pos = [], uv = [], col = [], we = [], idx = [], off = rnd();
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, p = curve.getPointAt(t), N = fr.normals[i], B = fr.binormals[i];
+    for (let j = 0; j <= sides; j++) {
+      const a = j / sides * PI * 2, r = (cap && (i === 0 || i === seg)) ? 1e-4 : radius(t, a);
+      const x = p.x + (N.x * cos(a) + B.x * sin(a)) * r, y = p.y + (N.y * cos(a) + B.y * sin(a)) * r, z = p.z + (N.z * cos(a) + B.z * sin(a)) * r;
+      pos.push(x, y, z); uv.push(off + j / sides * around, off + t * len / tile);
+      col.push(shade(t, a)); we.push(clamp(wear(t, a, x, y, z)));
+      if (i < seg && j < sides) { const k = i * (sides + 1) + j, m = k + sides + 1; idx.push(k, k + 1, m, k + 1, m + 1, m); }
+    }
+  }
+  const g = geo(pos, uv, idx, col, we);
+  // close the shading seam where the tube meets itself
+  const n = g.attributes.normal;
+  for (let i = 0; i <= seg; i++) {
+    const a = i * (sides + 1), b = a + sides, q = V(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
+    n.setXYZ(a, q.x, q.y, q.z); n.setXYZ(b, q.x, q.y, q.z);
+  }
+  return g;
+}
+
+// Radius from a list of [t, r] stops
+const turn = stops => t => {
+  let i = 1; while (i < stops.length - 1 && t > stops[i][0]) i++;
+  const [a, p] = stops[i - 1], [b, q] = stops[i];
+  return p + (q - p) * step(a, b, t);
+};
+
+function ball(c, r, o = {}) {
+  const [rx, ry, rz] = Array.isArray(r) ? r : [r, r, r];
+  const g = new THREE.SphereGeometry(1, o.seg || 28, o.rows || 18);
+  if (o.tilt) g.rotateX(PI / 2);
+  g.scale(rx, ry, rz); g.translate(c.x, c.y, c.z);
+  const n = g.attributes.position.count;
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n * 3).fill(o.shade ?? 1), 3));
+  g.setAttribute('_wear', new THREE.Float32BufferAttribute(new Array(n).fill(o.wear ?? 0), 1));
+  g.computeVertexNormals();
+  return g;
+}
+
+// A solid cut from flat planes with softened edges: [azimuth, elevation, distance]. Edges come out worn.
+function carve(planes, o = {}) {
+  const { soft = 60, nu = 220, nv = 130, tile = 1.6, bend = () => 0, wearEdge = 0.9, rough = 0.006, edge = 0.045 } = o;
+  const P = planes.map(([az, el, d]) => { az *= PI / 180; el *= PI / 180; return [sin(az) * cos(el), sin(el), cos(az) * cos(el), d]; });
+  const pos = [], uv = [], col = [], we = [], idx = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const th = i / nu * PI * 2 - PI, ph = (j / nv - 0.5) * PI * 0.998;
+    const x = sin(th) * cos(ph), y = sin(ph), z = cos(th) * cos(ph);
+    let a = 0, b = 0, s = 0;
+    for (const [nx, ny, nz, d] of P) {
+      const k = (nx * x + ny * y + nz * z) / d;
+      if (k > a) { b = a; a = k; } else if (k > b) b = k;
+      if (k > 0) s += k ** soft;
+    }
+    let r = 1 / s ** (1 / soft);
+    const e = exp(-(((a - b) / a / edge) ** 2));           // 1 on an edge
+    const px = x * r, py = y * r, pz = z * r;
+    const n1 = noise(px * 5, py * 5, pz * 5), n2 = noise(px * 16 + 9, py * 16, pz * 16);
+    const q = bend(px, py, pz, th);                          // { d: push in, w: extra wear, s: shade }
+    r += n1 * rough * 1.6 + n2 * rough - (q.d || 0);
+    pos.push(x * r, y * r, z * r);
+    if (o.flat) uv.push((px + pz * .5) / tile, (py + pz * .8) / tile); else uv.push(th / (PI * 2) * 3, py / tile);
+    we.push(clamp(e * wearEdge * step(-0.35, 0.5, n1 + n2 * 0.6) + (q.w || 0)));
+    col.push(q.s ?? 1);
+    if (i < nu && j < nv) { const k = j * (nu + 1) + i, m = k + nu + 1; idx.push(k, k + 1, m, k + 1, m + 1, m); }
+  }
+  return geo(pos, uv, idx, col, we);
+}
+
+export function build(mats) {
+  const parts = {}, root = new THREE.Group(); root.name = 'Weaver';
+  const add = (name, mat, ...g) => { ((parts[name] ??= { mat, g: [] }).g).push(...g); };
+
+  /* ---------- legs ---------- */
+  // x is out to the side, z from the turn between the front and three-quarter views
+  const LEGS = [
+    { hip: [.62, .50, .05], knee: [1.74, 2.18, .78], ankle: [1.11, 4.13, .45], foot: [.25, 5.02, .10], claw: [-.35, 1, .1], bow: .10 },
+    { hip: [.86, .13, -.05], knee: [2.32, .53, .42], ankle: [2.42, 1.64, -.37], foot: [1.93, 2.34, -.78], claw: [-.12, 1, 0], bow: .08 },
+    { hip: [.96, -.32, -.05], knee: [2.50, -1.07, .30], ankle: [2.43, -2.72, -.40], foot: [1.79, -3.62, -.92], claw: [-.18, -1, 0], bow: .12 },
+    { hip: [.76, -.68, .12], knee: [1.92, -2.32, .97], ankle: [1.06, -4.27, .52], foot: [.17, -5.20, -.12], claw: [-.12, -1, .1], bow: .14 },
+  ];
+  const femur = turn([[0, .06], [.02, .10], [.045, .10], [.06, .075], [.09, .078], [.30, .125], [.60, .088], [.88, .115], [.965, .142], [.99, .13], [1, .10]]);
+  const tibia = turn([[0, .08], [.012, .105], [.035, .105], [.05, .088], [.22, .122], [.60, .092], [.90, .095], [.965, .110], [.99, .10], [1, .06]]);
+  const tarsus = turn([[0, .045], [.03, .065], [.5, .050], [.90, .046], [.94, .082], [.985, .078], [1, .05]]);
+  const rub = (ends, belly) => (t, a, x, y, z) => {
+    const n = noise(x * 6, y * 6, z * 6) * .5 + noise(x * 22, y * 22, z * 22) * .35;
+    return max(...ends.map(([c, w]) => exp(-(((t - c) / w) ** 2)))) * (.85 + n) + (belly ? exp(-(((t - belly) / .07) ** 2)) * max(0, .35 + n * 1.3) : 0);
+  };
+  function bristles(a, b, n, len, r, m) {
+    const path = m && new THREE.CatmullRomCurve3([a, m, b], false, 'centripetal');
+    const d = b.clone().sub(a).normalize();
+    for (let i = 0; i < n; i++) {
+      const k = rnd(.12, .92), p = path ? path.getPointAt(k) : a.clone().lerp(b, k), s = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).cross(d).normalize();
+      const q = p.clone().addScaledVector(s, r + len * rnd(.6, 1.1)).addScaledVector(d, len * rnd(.2, .7));
+      add('bristles', 'thread', tube([p.clone().addScaledVector(s, r * .6), q], t => .0055 * (1 - t) + .001, { seg: 3, sides: 4, straight: true, cap: false }));
+    }
+  }
+  for (const side of [-1, 1]) for (const L of LEGS) {
+    const at = p => V(p[0] * side, p[1], p[2]);
+    const hip = at(L.hip), knee = at(L.knee), ankle = at(L.ankle), foot = at(L.foot);
+    const d1 = knee.clone().sub(hip).normalize(), d2 = ankle.clone().sub(knee).normalize();
+    // socket, ball, thigh
+    const inner = hip.clone().addScaledVector(d1, -.26);
+    add('sockets', 'metal', tube([inner, hip.clone().addScaledVector(d1, -.04)], turn([[0, .13], [.7, .125], [.85, .14], [1, .135]]), { straight: true, sides: 22, wear: t => t > .8 ? .8 : .12 }));
+    add('legs', 'wood', ball(hip, .118, { wear: .15 }));
+    const f0 = hip.clone().addScaledVector(d1, .06), f1 = knee.clone().addScaledVector(d1, -.07);
+    add('legs', 'wood', tube([f0, f1], femur, { straight: true, seg: 90, sides: 22, wear: rub([[.965, .045]], .30) }));
+    // knee: ball with a brass pin through it
+    add('legs', 'wood', ball(knee, .108, { wear: .5 }));
+    const pin = d1.clone().cross(d2).normalize(); if (pin.z < 0) pin.negate();
+    for (const s of [-1, 1]) add('brass', 'brass', ball(knee.clone().addScaledVector(pin, .1 * s), .027, { seg: 12, rows: 8 }));
+    // shin
+    const s0 = knee.clone().addScaledVector(d2, .07);
+    add('legs', 'wood', tube([s0, ankle], tibia, { straight: true, seg: 90, sides: 22, wear: rub([[.02, .035], [.965, .035]], .24) }));
+    // last joint, slightly bowed
+    const mid = ankle.clone().lerp(foot, .52).add(V(L.bow * side, 0, .02));
+    add('legs', 'wood', tube([ankle.clone().addScaledVector(d2, -.03), mid, foot], tarsus, { seg: 46, sides: 16, wear: rub([[.93, .02]], 0) }));
+    // two bone hooks
+    const c = V(L.claw[0] * side, L.claw[1], L.claw[2]).normalize(), out = V(side * abs(c.y), -c.x * side * c.y, 0).normalize();
+    for (const s of [-1, 1]) {
+      const p0 = foot.clone().addScaledVector(out, .03 * s), p1 = p0.clone().addScaledVector(c, .13).addScaledVector(out, .040 * s).add(V(0, 0, .03 * s)), p2 = p0.clone().addScaledVector(c, .27).addScaledVector(out, .0 * s);
+      add('hooks', 'bone', tube([p0, p1, p2], t => .038 * (1 - t) ** .7 + .003, { seg: 16, sides: 10, tile: .5 }));
+    }
+    bristles(hip, knee, 7, .10, .10); bristles(knee, ankle, 10, .12, .10); bristles(ankle, foot, 7, .08, .05, mid);
+  }
+
+  /* ---------- thimble ---------- */
+  const T = [[0, 90, .60], [0, -90, .64]];
+  for (const [a, d] of [[-78, .84], [-30, .74], [12, .73], [52, .78], [88, .84]]) T.push([a, 0, d]);
+  for (const [a, e, d] of [[-62, 30, .80], [-14, 34, .74], [34, 28, .75], [80, 30, .80], [-50, -30, .77], [2, -34, .74], [56, -30, .76], [88, -28, .78], [-88, -28, .79]]) T.push([a, e, d]);
+  for (let a = 106; a <= 254; a += 14) { T.push([a, 0, .74 + .08 * abs(cos((a - 90) / 180 * PI))]); T.push([a, 32, .72 + .06 * abs(cos((a - 90) / 180 * PI))], [a, -30, .71 + .06 * abs(cos((a - 90) / 180 * PI))]); }
+  const G = .112;
+  const thimble = carve(T, {
+    nu: 640, nv: 300, tile: 1.4, soft: 130, rough: .003, edge: .016, wearEdge: .7,
+    bend(x, y, z, th) {
+      const u = th * .80, v = y, row = Math.round((v + .02) / (G * .866)), cx = (Math.round(u / G - (row & 1) / 2) + (row & 1) / 2) * G, cy = row * G * .866 - .02;
+      const on = step(1.75, 1.6, abs(th)) * step(-.50, -.46, cy) * step(.18 - .24 * step(.35, .75, abs(th + .1)), .14 - .24 * step(.35, .75, abs(th + .1)), cy), d = hypot(u - cx, v - cy);
+      const cup = on * step(.045, .010, d), rim = on * exp(-(((d - .047) / .007) ** 2));
+      const seam = exp(-(((abs(th) - PI) / .018) ** 2));
+      const dent = noise(x * 2.2 + 4, y * 2.2, z * 2.2);
+      return { d: cup * .034 + seam * .022 + max(0, dent - .25) * .06, w: rim * .6 * step(-.5, .4, noise(x * 4, y * 4, z * 4)), s: 1 - cup * .55 - seam * .6 };
+    },
+  });
+  add('thimble', 'metal', thimble);
+  const ring = (y, rx, rz, r, wear) => { const p = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * PI * 2; p.push(V(sin(a) * rx, y, cos(a) * rz)); } return tube(p, () => r, { seg: 96, sides: 12, cap: false, wear: (t, a, x, yy, z) => wear + noise(x * 9, yy * 9, z * 9) * .4 }); };
+  add('thimble', 'metal', ring(.585, .56, .50, .052, .45), ring(-.625, .57, .52, .055, .5));
+  for (let i = 0; i < 13; i++) for (const s of [-1, 1]) { const y = .45 - i * .075, R = .735 - max(0, abs(y) - .2) * .55; add('stitches', 'thread', tube([V(s * .045, y - .02, -R - .004), V(s * .045, y + .02, -R - .004)], () => .011, { seg: 4, sides: 6, straight: true })); }
+  add('neck', 'wood', tube([V(0, .55), V(0, .98)], turn([[0, .3], [.3, .3], [.4, .33], [.6, .33], [.7, .3], [1, .34]]), { straight: true, sides: 28 }));
+
+  /* ---------- three dressmaker's pins, stuck in her left side ---------- */
+  for (const [p, q] of [[[.42, .20, .56], [.86, .52, .92]], [[.55, .06, .52], [1.10, .20, .90]], [[.52, -.10, .54], [1.08, -.20, .92]]]) {
+    const a = V(...p), b = V(...q), d = b.clone().sub(a).normalize();
+    add('pins', 'pin', tube([a.clone().addScaledVector(d, -.15), b], () => .017, { straight: true, sides: 10, wear: t => t * .5 }), ball(b, .062, { wear: .55 }));
+  }
+
+  /* ---------- hood and brows ---------- */
+  const move = (g, m) => g.applyMatrix4(m);
+  const M = (p, e = [0, 0, 0]) => new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...e)), V(1, 1, 1));
+  const hood = carve([
+    [0, 90, .46], [0, -66, .53],
+    [-30, 22, .60], [26, 20, .59], [-74, 20, .54], [72, 22, .54], [-115, 18, .54], [118, 20, .54], [-160, 16, .52], [158, 18, .52],
+    [-4, 50, .55], [-58, 52, .50], [54, 50, .50], [180, 48, .52], [-120, 50, .5], [118, 48, .5],
+    [0, -14, .70], [-50, -12, .70], [50, -12, .70],
+  ], { nu: 420, nv: 240, tile: 1.3, soft: 140, rough: .005, wearEdge: .9, edge: .022, bend: (x, y, z, th) => { const s = exp(-(((abs(th) - PI) / .035) ** 2)); return { d: s * .05, s: 1 - s * .7 }; } });
+  add('hood', 'hood', move(hood, M([0, -.86, .50], [.06, 0, 0])));
+  for (const s of [-1, 1]) {
+    const brow = carve([[0, 6, .17], [180, 0, .20], [90, 0, .44], [-90, 0, .44], [0, 90, .15], [0, -90, .15], [22, 38, .19], [-30, 42, .185], [60, 10, .40], [-62, -8, .41], [10, -40, .19], [80, 40, .40], [-80, 36, .40]],
+      { nu: 260, nv: 150, flat: true, tile: 1, soft: 120, rough: .005, wearEdge: 1, edge: .035 });
+    add('brows', 'hood', move(brow, M([.42 * s, -1.145 + (s > 0 ? .012 : 0), 1.055], [.10, .42 * s, -.23 * s])));
+  }
+  const lace = (a, b, r = .012) => add('stitches', 'thread', tube([V(...a), V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + (a[2] > 0 ? .02 : -.02)), V(...b)], () => r, { seg: 8, sides: 7 }));
+  for (let i = 0; i < 3; i++) { const y = -.88 - i * .19, z = q => .5 - (.545 - .31 * (q + .86)) / .95 - .02; lace([-.11, y, z(y)], [.11, y - .13, z(y - .13)]); lace([.11, y, z(y)], [-.11, y - .13, z(y - .13)]); }
+  for (const [y1, y2] of [[-1.0, -1.09], [-1.08, -1.0], [-1.05, -1.05]]) lace([-.12, y1, 1.235], [.12, y2, 1.235], .010);
+
+  /* ---------- face ---------- */
+  const F = V(0, -1.40, .72), FR = [.66, .27, .40];
+  add('face', 'face', ball(F, FR, { seg: 48, rows: 32 }));
+  const onFace = (x, y) => { const u = x / FR[0], v = (y - F.y) / FR[1]; return F.z + FR[2] * Math.sqrt(max(.02, 1 - u * u - v * v)); };
+  // eight eyes: two great, three small on each side
+  for (const s of [-1, 1]) for (const [x, y, r] of [[.185, -1.42, s < 0 ? .152 : .145], [.405, -1.47, .064], [.430, -1.325, .048], [.525, -1.405, .052]]) {
+    const z = onFace(x, y) - (r > .1 ? .015 : 0);
+    add('eyes', 'eye', ball(V(x * s, y, z), r, { seg: 40, rows: 28, tilt: true }));
+    const c = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * PI * 2; c.push(V(x * s + cos(a) * r * 1.03, y + sin(a) * r * 1.03, z + r * .18)); }
+    add('lids', 'wood', tube(c, () => r * .13 + .006, { seg: 40, sides: 8, cap: false, wear: () => .35 }));
+  }
+  for (const s of [-1, 1]) {
+    // jaw: ringed root, then the horn
+    add('jaws', 'wood', tube([V(.31 * s, -1.50, .92), V(.345 * s, -1.62, 1.02), V(.35 * s, -1.75, 1.05)], t => .098 - t * .022 + .013 * abs(sin(t * PI * 5)), { seg: 60, sides: 20, wear: t => .25 + .5 * abs(sin(t * PI * 5)) ** 4 }));
+    add('fangs', 'horn', tube([V(.35 * s, -1.70, 1.045), V(.345 * s, -1.90, 1.09), V(.30 * s, -2.05, 1.08), V(.235 * s, -2.17, 1.02)], t => .068 * (1 - t) ** .62 + .004, { seg: 40, sides: 18, tile: .8 }));
+    // mouth arm: two turned joints, a knuckle, a wooden needle
+    add('jaws', 'wood', tube([V(.50 * s, -1.53, .80), V(.62 * s, -1.60, .92), V(.70 * s, -1.66, 1.0)], turn([[0, .05], [.3, .06], [.45, .045], [.6, .062], [.75, .048], [1, .055]]), { seg: 36, sides: 14, wear: () => .2 }));
+    add('jaws', 'wood', tube([V(.735 * s, -1.60, 1.0), V(.665 * s, -1.755, 1.02)], t => .076 + .004 * cos(t * PI * 6), { straight: true, seg: 40, sides: 16, wear: t => .4 + .3 * cos(t * PI * 6) }));
+    add('needles', 'peg', tube([V(.70 * s, -1.70, 1.03 + .04 * s), V(-.14 * s, -2.12, 1.10 + .04 * s)], t => .034 - t * .020, { straight: true, seg: 20, sides: 12, tile: .9 }));
+  }
+  for (let i = 0; i < 13; i++) { const u = (i - 6) / 6; add('beard', 'wood', tube([V(u * .13, -1.57, 1.02), V(u * .20, -1.66, 1.07), V(u * .24 , -1.76 + .07 * abs(u) , 1.06 + rnd(-.03, .03))], t => .017 * (1 - t) + .003, { seg: 8, sides: 6, wear: () => .7 })); }
+
+  /* ---------- the spool ---------- */
+  const C = V(0, 1.96), S = V(1.13, 1.16, 1.12);
+  add('spool core', 'mat', (() => {
+    const g = ball(C, [S.x * .975, S.y * .975, S.z * .975], { seg: 90, rows: 60 }), p = g.attributes.position, c = g.attributes.color, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) { const n = noise(p.getX(i) * 3, p.getY(i) * 3, p.getZ(i) * 3), k = .5 + n * .2; c.setXYZ(i, k, k, k); uv.setXY(i, uv.getX(i) * 4, uv.getY(i) * 2); }
+    return g;
+  })());
+  // a band is several strands wound side by side; n is the axis they are wound around
+  function band(n, offset, count, lift, o = {}) {
+    n = V(...n).normalize();
+    const u = V(0, 1, .13).cross(n).normalize(), v = n.clone().cross(u), w = o.w ?? .046, seg = o.seg ?? 110;
+    const dirt = o.dirt ?? rnd(.62, 1);
+    for (let k = 0; k < count; k++) {
+      const s0 = offset + (k - (count - 1) / 2) * w, r = (o.r ?? .025) * rnd(.86, 1.12), ph = rnd(0, 99), l = lift + rnd(0, .008);
+      const pts = [];
+      for (let i = 0; i <= seg; i++) {
+        const a = i / seg * PI * 2, wob = noise(cos(a) * 1.6 + ph, sin(a) * 1.6, k * .15 + ph) * .022, s = s0 + wob;
+        const R = Math.sqrt(max(.01, 1 - s * s)) * (1 + l + noise(cos(a) * 3, sin(a) * 3, ph) * .006);
+        pts.push(V((u.x * cos(a) + v.x * sin(a)) * R + n.x * s, (u.y * cos(a) + v.y * sin(a)) * R + n.y * s, (u.z * cos(a) + v.z * sin(a)) * R + n.z * s).multiply(S).add(C));
+      }
+      const g = tube(pts, () => r, { seg, sides: 6, cap: false, tile: .8, shade: () => 1 });
+      const edge = count > 2 ? 1 - .26 * abs((k - (count - 1) / 2) / ((count - 1) / 2)) ** 3 : 1;
+      const c = g.attributes.color, p = g.attributes.position;
+      for (let i = 0; i < c.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = clamp(edge * dirt * (.88 + .42 * noise(x * 2.3, y * 2.3, z * 2.3) + .16 * noise(x * 8, y * 8, z * 8)) - step(1.25, .82, y) * .28, .22, 1); c.setXYZ(i, q, q, q); }
+      add('silk', 'silk', g);
+    }
+  }
+  for (let i = 0; i < 26; i++) { const a = i * 2.399 + .4, tilt = rnd(.15, 1.05); band([sin(a) * sin(tilt), cos(tilt), cos(a) * sin(tilt)], rnd(-.62, .62), 4 + floor(rnd(0, 4)), i * .0030, { dirt: rnd(.40, 1) }); }
+  for (let i = 0; i < 6; i++) band([rnd(-.2, .2), 1, rnd(-.2, .2)], -.80 + i * .06, 3, .075, { dirt: .5 });
+  // the bands that read in the front view
+  band([.58, .80, .10], .16, 8, .100, { dirt: 1.1 });
+  band([.62, .78, .05], -.42, 7, .104, { dirt: 1.05 });
+  band([.40, .86, -.30], .62, 5, .100, { dirt: 1 });
+  band([-.55, .82, .12], -.26, 4, .092, { dirt: .84 });
+  band([-.30, .90, .30], .50, 3, .096, { dirt: .9 });
+  band([-.60, .78, -.06], .00, 1, .150, { dirt: 1, r: .034 });
+  const strand = (pts, r = .028, o = {}) => add('silk', 'silk', tube(pts.map(p => V(...p)), t => r * (o.fray ? 1 + step(.86, 1, t) * .7 : 1), { seg: 50, sides: 8, tile: .8, shade: () => o.dirt ?? .92 }));
+  const knot = (x, y, z, r = .06) => { for (let k = 0; k < 3; k++) { const p = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * PI * 2; p.push(V(x + cos(a) * r * (k === 1 ? .5 : 1), y + sin(a) * r * (k === 2 ? .5 : .9), z + sin(a + k) * r * .5)); } add('silk', 'silk', tube(p, () => r * .5, { seg: 30, sides: 8, cap: false, tile: .8, shade: () => .9 })); } };
+  knot(-.30, 2.52, 1.09); knot(.62, 2.02, 1.03, .055); knot(-.20, 1.30, 1.02, .045);
+  strand([[-.92, 2.62, .52], [-1.24, 2.42, .42], [-1.26, 2.24, .40], [-1.10, 2.16, .42]]);
+  strand([[.86, 2.72, .5], [1.20, 2.52, .42], [1.26, 2.28, .36], [1.08, 2.18, .40]]);
+  strand([[1.10, 1.70, .3], [1.24, 1.60, .28], [1.20, 1.46, .3], [1.04, 1.44, .34]]);
+  strand([[-.98, 1.42, .42], [-1.16, 1.20, .46], [-1.22, .92, .46], [-1.10, .72, .48], [-1.20, .50, .50]], .030, { fray: true });
+  // flyaway fibres
+  for (let i = 0; i < 520; i++) {
+    const d = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), t = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).cross(d).normalize(), l = rnd(.06, .24);
+    const p = d.clone().multiplyScalar(1.05).multiply(S).add(C);
+    add('fuzz', 'fuzz', tube([p, p.clone().addScaledVector(d, l * .35).addScaledVector(t, l * .6), p.clone().addScaledVector(d, l * rnd(.1, .7)).addScaledVector(t, l * 1.3)], () => .0020, { seg: 5, sides: 3, cap: false }));
+  }
+
+  /* ---------- five fingers, the knot and the line ---------- */
+  for (const [x, z, bend] of [[-.26, .10, .09], [-.13, -.18, .05], [0, .24, 0], [.17, .12, -.05], [.28, -.10, -.09]]) {
+    const b = V(x, 3.02, z), k = V(x * 1.12, 3.50, z * 1.1), t = V(x * .62 + bend * .2, 3.74, z * .7);
+    add('fingers', 'wood', tube([b, k], turn([[0, .06], [.8, .062], [1, .06]]), { straight: true, sides: 16, wear: () => .08 }), ball(k, .082, { wear: .2 }), tube([k, t], turn([[0, .06], [.25, .078], [1, .036]]), { straight: true, sides: 16, wear: () => .12 }));
+    strand([[t.x, t.y - .03, t.z], [t.x * .55, 3.88, t.z * .5], [x * .1, 4.04, z * .1]], .018);
+  }
+  for (let k = 0; k < 5; k++) { const p = [], a0 = k * 1.26; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI * 2; const q = V(cos(a) * .125, sin(a) * .085, sin(a) * .06 + .02).applyEuler(new THREE.Euler(k * .7, a0, k * .5)); p.push(q.add(V(0, 4.08, 0))); } add('line', 'silk', tube(p, () => .046, { seg: 40, sides: 10, cap: false, tile: .8, shade: () => .92 })); }
+  strand([[.08, 4.10, .1], [.24, 4.02, .12], [.29, 3.88, .10], [.36, 3.76, .08]], .036, { fray: true });
+  for (let k = 0; k < 2; k++) {
+    const p = [], top = 7.6; for (let i = 0; i <= 200; i++) { const t = i / 200, a = t * 2 * PI * 6.2 + k * PI; p.push(V(cos(a) * .046, 4.1 + t * (top - 4.1), sin(a) * .046)); }
+    add('line', 'silk', tube(p, () => .056, { seg: 520, sides: 10, tile: .8, shade: t => .9 + .08 * noise(t * 30, k, 0) }));
+  }
+
+  let tris = 0;
+  for (const [name, { mat, g }] of Object.entries(parts)) {
+    const m = new THREE.Mesh(mergeGeometries(g.map(x => { x.deleteAttribute('uv1'); return x; })), mats[mat]);
+    m.name = name; m.castShadow = mat !== 'fuzz' && mat !== 'eye'; m.receiveShadow = mat !== 'eye';
+    tris += m.geometry.index.count / 3; root.add(m);
+  }
+  root.userData.triangles = tris;
+  return root;
+}
