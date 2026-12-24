@@ -8,7 +8,7 @@ import { COCOONS_PER_FLOOR, floorOfLeg } from "../sim/floors.ts";
 import type { Sim } from "../sim/sim.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory } from "../story/story.ts";
-import { FLOOR_STORY, FREED, HANGING, KEPT, TAKEN, WAKE } from "../story/story.ts";
+import { FLOOR_STORY, FREED, HANGING, KEPT, TAKEN, WAKE, WAKE_AGAIN } from "../story/story.ts";
 import { Murmurs } from "../ui/subtitles/murmurs.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
 import { Subtitles } from "../ui/subtitles/subtitles.ts";
@@ -19,11 +19,14 @@ export class Narrator {
   private readonly theirs: Murmurs;
   private readonly sound: SoundEngine;
   private readonly camera: Camera;
+  /** Whether the two of you have been to the top before. */
+  private readonly met: () => boolean;
   /** What she has already said this climb. */
   private readonly said = new Set<string>();
   private readonly nextTaken = shuffled(TAKEN);
 
-  constructor(box: HTMLElement, sound: SoundEngine, scene: Scene) {
+  constructor(box: HTMLElement, sound: SoundEngine, scene: Scene, met: () => boolean) {
+    this.met = met;
     this.hers = new Subtitles(box);
     this.theirs = new Murmurs(box);
     this.sound = sound;
@@ -69,7 +72,7 @@ export class Narrator {
   }
 
   private static readonly HANDLERS: EventHandlers<[me: Narrator, sim: Sim]> = {
-    wake: (_e, me) => me.once("wake", WAKE, 0.5, 0.3),
+    wake: (_e, me) => me.once("wake", me.met() ? WAKE_AGAIN : WAKE, 0.5, 0.3),
     climb: (_e, me) => me.hers.trail(),
     duel(e, me) {
       me.hers.hush();

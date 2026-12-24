@@ -7,6 +7,7 @@ import { Desk } from "./desk.ts";
 import type { Levels } from "./levels.ts";
 import { LOUD } from "./levels.ts";
 import { Music } from "./music/music.ts";
+import { lastStrand } from "./music/parts.ts";
 import { Ambience } from "./sounds/ambience.ts";
 import { Walls } from "./sounds/walls.ts";
 import { loadClips } from "./sounds/clips.ts";
@@ -23,6 +24,8 @@ import { VoiceSynth } from "./voiceSynth.ts";
 /** What a setting comes to at the desk. */
 const loudness = (n: number): number => Math.pow(n / LOUD, 1.6);
 const OPEN = 20000;
+/** On your last strand the band is a long way off, and your heart is not. */
+const FAINT = 1300;
 
 export class Orchestra implements Band {
   readonly ctx: AudioContext;
@@ -85,7 +88,7 @@ export class Orchestra implements Band {
     const now = this.ctx.currentTime;
     const { speaking } = this.voice;
     this.ambience.hush(menu, now);
-    this.door.frequency.setTargetAtTime(menu ? 520 : OPEN, now, menu ? 0.08 : 0.25);
+    this.door.frequency.setTargetAtTime(menu ? 520 : lastStrand(sim) ? FAINT : OPEN, now, menu ? 0.08 : 0.25);
     const warning = sim.windingUp !== null && !menu;
     this.duck.gain.setTargetAtTime(speaking ? 0.55 : warning ? 0.63 : 1, now, speaking || warning ? 0.08 : 0.35);
 

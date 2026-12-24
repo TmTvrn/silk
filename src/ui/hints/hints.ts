@@ -8,8 +8,8 @@ import { instarAt } from "../../sim/floors.ts";
 import { slideSpan } from "../../sim/hazards/barriers.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Hand } from "../../sim/larva/flight.ts";
-import { wouldGetThrough } from "../../sim/larva/flight.ts";
-import { ARENA, DROP, LARVA, LINE, SLIME } from "../../sim/tuning.ts";
+import { wouldGetAcross, wouldGetThrough } from "../../sim/larva/flight.ts";
+import { ARENA, DROP, LINE, SLIME } from "../../sim/tuning.ts";
 import type { Attack } from "../../sim/types.ts";
 import { MOULT } from "../../story/story.ts";
 import type { Moult } from "../hud/sign.ts";
@@ -131,7 +131,7 @@ export class Hints {
     if (l.lanternId) return lessons.needs("lantern") ? (full ? "let go" : "it sinks: hold on") : "";
     if (lift && lessons.needs("lift") && lift.y > l.y - 14 && l.tension >= LINE.TAUT && clearAbove(sim)) return "let go";
     const thorn = sim.thorns.some((n) => n.side === l.side && n.y > l.y - 1 && n.y < l.y + 7);
-    if (thorn && lessons.needs("thorn")) return leap(l.side);
+    if (thorn && lessons.needs("thorn")) return across(sim) || (l.tension >= LINE.TAUT && clearAbove(sim) ? "let go" : "");
     if (sim.phase === "climb") return this.climbing(sim, full);
     if (lessons.needs("weave") && webOver(sim)) return l.tension >= LINE.TAUT ? "let go" : "find the gap";
     return sim.phase === "duel" && sim.weaver.mode !== "enter" ? this.duelling(sim, full) : "";
@@ -193,14 +193,5 @@ function clearAbove(sim: Sim): boolean {
   }), READER);
 }
 
-/** Leap, unless a beam is coming down across the way over. */
-function across(sim: Sim): string {
-  const { barriers, larva: l, plan } = sim;
-  const sink = plan.haulSpeed / LARVA.LEAP_VX;
-  const swept = barriers.some((n) => {
-    const [near, far] = l.side > 0 ? [l.x - n.x1, l.x - n.x0] : [n.x0 - l.x, n.x1 - l.x];
-    const up = n.y - l.y;
-    return n.kind !== "web" && far >= 0 && up > -1.3 && up - sink * far < 2.6 && up - sink * Math.max(0, near) > -1.5;
-  });
-  return swept ? "" : leap(l.side);
-}
+/** Leap, if there is nothing in the way over, now or as soon as you have read as much. */
+const across = (sim: Sim): string => (wouldGetAcross(sim, 0) && wouldGetAcross(sim, HEED) ? leap(sim.larva.side) : "");

@@ -10,12 +10,7 @@ const BODY_RADIUS = 2.3;
 
 export function stepAir(sim: Sim, dir: Dir, dt: number): void {
   const { larva: l, weaver } = sim;
-  const slimed = l.slime > 0;
-  steer(l, dir, slimed, dt);
-  l.slack = slackAfter(sim, dir, slimed, dt);
-  pullOfTheLine(sim, dt);
-  l.x += l.vx * dt;
-  l.y += l.vy * dt;
+  swing(sim, l, dir, dt);
 
   const bx = l.x - weaver.x;
   const by = l.y - weaver.y;
@@ -38,6 +33,16 @@ export function stepAir(sim: Sim, dir: Dir, dt: number): void {
   else l.vx = -l.vx * 0.35;
 }
 
+/** One step at the end of the line, for you or for a picture of you. */
+export function swing(sim: Sim, l: Larva, dir: Dir, dt: number): void {
+  const slimed = l.slime > 0;
+  steer(l, dir, slimed, dt);
+  l.slack = slackAfter(sim, l, dir, slimed, dt);
+  pullOfTheLine(sim, l, dt);
+  l.x += l.vx * dt;
+  l.y += l.vy * dt;
+}
+
 function steer(l: Larva, dir: Dir, slimed: boolean, dt: number): void {
   l.vy += LARVA.GRAVITY * (dir === 0 || slimed ? 1 : LARVA.STEER_GRAVITY) * dt;
   l.vx += dir * LARVA.STEER * (slimed ? SLIME.STEER : 1) * dt;
@@ -48,8 +53,7 @@ function steer(l: Larva, dir: Dir, slimed: boolean, dt: number): void {
 }
 
 /** She pays line out while you pull for a wall, and takes it back when you do not. */
-function slackAfter(sim: Sim, dir: Dir, slimed: boolean, dt: number): number {
-  const { slack } = sim.larva;
+function slackAfter(sim: Sim, { slack }: Larva, dir: Dir, slimed: boolean, dt: number): number {
   if (slimed && sim.weaver.mode === "reel") {
     const rate = LINE.HANG / (sim.plan.reelTime * sim.patience);
     return approach(slack, YANK.BITE_RADIUS * 0.6 - LINE.HANG, rate * dt);
@@ -58,12 +62,11 @@ function slackAfter(sim: Sim, dir: Dir, slimed: boolean, dt: number): number {
   return approach(slack, LINE.PAYOUT, LINE.PAYOUT_RATE * dt);
 }
 
-function pullOfTheLine(sim: Sim, dt: number): void {
-  const { larva: l, mouth } = sim;
+function pullOfTheLine({ mouth, shaft }: Sim, l: Larva, dt: number): void {
   const dx = mouth.x - l.x;
   const dy = mouth.y - l.y;
   const d = Math.hypot(dx, dy) || 1;
-  const length = LINE.HANG + sim.shaft.lead + l.slack;
+  const length = LINE.HANG + shaft.lead + l.slack;
   if (d <= length) return;
   const nx = dx / d;
   const ny = dy / d;

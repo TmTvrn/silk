@@ -22,6 +22,11 @@ export interface Performance {
   pass: number;
 }
 
+const heart = (band: Instruments, { t, tick }: Pick<Moment, "t" | "tick">): void => {
+  if (tick === 0) band.thump(t, 0.36, 82);
+  if (tick === 2) band.thump(t, 0.22, 74);
+};
+
 type Play = (band: Instruments, now: Moment, by: Performance) => void;
 
 /** A few drops of water, which are the tune with nearly everything left out. */
@@ -37,19 +42,22 @@ const run: Play = (band, { t }, { count }) => {
   if (count % 4 === 0) band.thump(t, 0.5);
 };
 
+/** One strand left of several. On a single strand from the start there is nothing to notice. */
+export const lastStrand = ({ act, larva }: Sim): boolean => act === "fight" && larva.hp === 1 && larva.maxHp > 1;
+
 const floor: Play = (band, now, { sim, count }) => {
   styleOf(sim.floor).play(band, now);
   // The lift does not get tired, and neither does this.
   const near = liftNearness(sim);
   if (near > 0.15 && (near > 0.6 || count % 2 === 0)) band.pluck(count % 8 < 6 ? -12 : -11, 0.12 + near * 0.18, now.t, 500 + near * 1300, 0.15);
+  if (lastStrand(sim)) heart(band, now);
 };
 
 /** The first line of it, asked over and over, by almost nobody. */
 const hang: Play = (band, { t, six, tick, bar, tune }) => {
   if (tune !== null && bar < 4) band.glass(tune + 12, t, six * 9, 0.17);
   if (tick === 0 && bar % 2 === 0) band.bass(-12, t, 0.2, six * 10);
-  if (tick === 0) band.thump(t, 0.36, 82);
-  if (tick === 2) band.thump(t, 0.22, 74);
+  heart(band, { t, tick });
 };
 
 /** All the way to the end, in the major, with whoever you brought with you. */

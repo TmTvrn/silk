@@ -69,7 +69,7 @@ export class Game {
     this.seed = seed;
     this.progress = new Progress(save, floor);
     this.hints = new Hints(new Lessons(save));
-    this.narrator = new Narrator(el("voices"), this.sound, scene);
+    this.narrator = new Narrator(el("voices"), this.sound, scene, () => save.finished);
     this.sim = this.newSim();
     this.between = new Interpolation(this.sim);
     this.hud = new Hud(() => this.toggleMuted(), () => {

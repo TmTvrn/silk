@@ -45,6 +45,8 @@ export interface FloorStory {
 }
 
 export const WAKE = ["Oh.", "You're awake."] as const;
+/** Once it has ended, one way or the other, and here you are at the bottom again. */
+export const WAKE_AGAIN = ["Oh.", "You came back."] as const;
 
 export const FLOOR_STORY: readonly FloorStory[] = [
   {

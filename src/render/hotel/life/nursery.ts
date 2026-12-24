@@ -3,6 +3,7 @@ import { clamp01 } from "../../../shared/math.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { MOON, STAR } from "../../engine/shapeBatch.ts";
+import { CRADLES } from "../doorways/nursery.ts";
 import type { Life } from "./life.ts";
 import { flame, habit } from "./life.ts";
 import { beat, blink, during, little } from "./little.ts";
@@ -11,6 +12,10 @@ const TINSEL: Rgb = [0.5, 0.5, 0.58];
 const BLUSH: Rgb = [0.54, 0.42, 0.44];
 const THREAD: Rgb = [0.5, 0.52, 0.62];
 const WOOD: Rgb = [0.085, 0.06, 0.066];
+
+const BUNDLE: Rgb = [0.5, 0.47, 0.46];
+const WAX: Rgb = [0.5, 0.45, 0.4];
+const HOLLOW: Rgb = [0.02, 0.018, 0.028];
 
 /** Three of them to a tile of rails: across, down, and how big. */
 const MOBILES = [[-5.4, 4, 1], [5, 9.6, 0.9], [-4.6, 15.6, 0.7]] as const;
@@ -76,6 +81,19 @@ export const nursery: Life = {
   room(m, foot, open, seen) {
     const { s, t, calm } = m;
     const OUT = 3.7;
+    // Somebody asleep in each, breathing; or nobody, and the blanket thrown over the side.
+    CRADLES.forEach(([cx, down, k], i) => {
+      const cy = foot - down;
+      if (m.freed.includes(i)) {
+        s.limb(cx - 0.4 * k, cy - 0.03, cx + 0.4 * k, cy - 0.03, 0.13 * k, 0.13 * k, HOLLOW, 0, 0);
+        s.limb(cx + 0.3 * k, cy + 0.04, cx + 0.44 * k, cy - (i < 18 ? 0.62 : 0.3) * k, 0.13 * k, 0.2 * k, BLUSH, 0.6, 0.05);
+        return;
+      }
+      const breath = 0.02 * Math.sin(t * 1.1 + i * 1.7) * calm;
+      s.limb(cx - 0.2 * k, cy + 0.06 * k, cx + 0.26 * k, cy + 0.04 * k, (0.2 + breath) * k, 0.15 * k, BUNDLE, 0.7, 0.05);
+    });
+    // The candle stands in front of the nearest of them.
+    s.limb(-4.1, foot + 2.1, -4.1, foot + 2.92, 0.12, 0.11, WAX, 0.6, 0.1);
     const rock = 0.17 * Math.exp(-Math.max(0, seen - 0.9) * 0.5) * Math.sin(Math.min(seen, 0.9) * 2 + Math.max(0, seen - 0.9) * 2.9) * (0.5 + 0.5 * calm);
     rocker(s, -1.7, foot + 0.42, rock);
     const lit = 1 - beat(seen, OUT, OUT + 0.16);

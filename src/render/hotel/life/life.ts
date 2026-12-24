@@ -19,6 +19,8 @@ export interface Moment {
   calm: number;
   /** The light there is now, and how strong the lamps are. */
   mood: Mood;
+  /** Who has been let out so far. */
+  freed: readonly number[];
 }
 
 export interface Life {

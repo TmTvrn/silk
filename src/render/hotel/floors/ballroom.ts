@@ -22,7 +22,26 @@ function velvet(p: Pad, path: Path2D, folds: number, step: number, w: number, a:
   });
 }
 
-/** A dropped swag, its rope, and strings of glass. */
+/** The big light, let halfway down to be dusted and never sent up again. She has been over it. */
+function chandelier(p: Pad, x: number, y: number): void {
+  p.line([[x, 4.8], [x, y - 2.6]], 0.09, { h: 0.7, a: 0.34, t: GILT });
+  for (const o of [-1, -0.5, 0.5, 1]) p.line([[x, y - 2.6], [x + o * 1.5, y - 1], [x + o * 2.9, y]], 0.05, { h: 0.7, a: 0.28, t: GILT });
+  for (const [dy, r] of [[0, 3], [1.3, 1.8]] as const) {
+    p.hoop(x, y + dy, r, r * 0.2, 0.2, { h: 0.7, a: 0.3, t: GILT });
+    p.hoop(x, y + dy - 0.05, r, r * 0.2, 0.06, { h: 1, a: 0.44, t: GILT });
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * Math.PI;
+      const [u, v] = [x + Math.cos(a) * r, y + dy + Math.sin(a) * r * 0.2];
+      p.line([[u, v], [u, v + 0.5]], 0.025, { h: 0.9, a: 0.36, t: SILK });
+      p.poly([[u, v + 0.4], [u + 0.1, v + 0.62], [u, v + 0.95], [u - 0.1, v + 0.62]], { h: 1, a: 0.38, t: GLASS });
+      if (dy === 0 && i % 2 === 0) p.rect(u - 0.08, v - 0.7, 0.16, 0.6, { h: 0.85, a: 0.36, t: LINEN });
+    }
+  }
+  p.line([[x - 2.9, y], [x - 1.2, y + 0.9], [x + 0.4, y - 1.4]], 0.04, { h: 0.9, a: 0.4, t: SILK });
+  p.line([[x + 2.9, y], [x + 1.6, y + 1.1], [x, y - 2.4]], 0.04, { h: 0.9, a: 0.4, t: SILK });
+}
+
+/** A dropped swag, its rope, strings of glass, and the light. */
 function hang(p: Pad, cx: number): void {
   const drape = new Path2D();
   drape.moveTo(cx - 8.8, 2);
@@ -33,6 +52,7 @@ function hang(p: Pad, cx: number): void {
   // The rope's own tassel, which used to be somebody's favourite.
   p.oval(cx + 1, 3.6, 0.22, 0.26, { h: 1, a: 0.56, t: GILT });
   for (let i = -2; i <= 2; i++) p.line([[cx + 1 + i * 0.06, 3.8], [cx + 1 + i * 0.12, 4.9 - Math.abs(i) * 0.08]], 0.07, { h: 0.8, a: 0.44, t: GILT });
+  chandelier(p, cx + 1, 14.6);
   STRINGS.forEach((l, i) => {
     const x = cx + 3.2 + i * 1.15;
     p.line([[x, -1], [x, l]], 0.03, { h: 0.9, a: 0.5, t: SILK });

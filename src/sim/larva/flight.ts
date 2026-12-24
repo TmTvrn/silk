@@ -1,11 +1,14 @@
 /** Flying: picturing it before letting go, and steering on the way. */
-import { clamp } from "../../shared/math.ts";
+import { clamp, distance } from "../../shared/math.ts";
 import { slideSpan } from "../hazards/barriers.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, BARRIER, LARVA, SOAR } from "../tuning.ts";
+import { ARENA, BARRIER, BROOD, LARVA, LINE, SOAR, THORN } from "../tuning.ts";
 import type { Barrier, Dir } from "../types.ts";
+import { swing } from "./air.ts";
 
 const FAR = 99;
+/** Seconds on the other wall before a leap can be said to have worked. */
+const LAND = 0.4;
 
 /** Whoever is flying. */
 export interface Hand {
@@ -55,6 +58,36 @@ export function wouldGetThrough({ larva: l, weaver: w, plan }: Sim, beams: reado
     const up = (vy + plan.haulSpeed) * dt;
     y += up;
     if (then.some((n) => Math.abs(n.y - y) < BARRIER.HALF_HEIGHT + 0.3 + up && x > n.x0 - berth && x < n.x1 + berth)) return false;
+  }
+  return true;
+}
+
+/** The same for a leap to the other wall, `wait` seconds from now: is there anything in the way, or waiting where you land? */
+export function wouldGetAcross(sim: Sim, wait: number): boolean {
+  const { barriers, brood, plan, scrollV, thorns } = sim;
+  const l = { ...sim.larva };
+  const way = l.side > 0 ? -1 : 1;
+  const edge = ARENA.HALF_WIDTH - LARVA.RADIUS;
+  l.y = Math.max(ARENA.FLOOR, l.y - scrollV * wait);
+  l.vx = way * LARVA.LEAP_VX;
+  l.vy = LARVA.LEAP_VY;
+  l.slack = LINE.PAYOUT;
+  const dt = 1 / 60;
+  let landed = 0;
+  for (let t = wait; landed < LAND && t < wait + 2; t += dt) {
+    if (landed || l.x * way >= edge) {
+      landed += dt;
+      l.x = way * edge;
+      l.y = Math.max(ARENA.FLOOR, l.y - scrollV * dt);
+    } else swing(sim, l, way, dt);
+    const { x, y } = l;
+    const beam = barriers.some((n) => {
+      const [x0, x1] = n.kind === "slide" ? slideSpan(n, t) : [n.x0, n.x1];
+      return Math.abs(n.y - scrollV * t - y) < BARRIER.HALF_HEIGHT + LARVA.RADIUS && x > x0 - LARVA.RADIUS && x < x1 + LARVA.RADIUS;
+    });
+    const thorn = thorns.some((n) => Math.abs(n.y - (scrollV + plan.thornCrawl) * t - y) < THORN.HALF_HEIGHT + LARVA.RADIUS
+      && ARENA.HALF_WIDTH - n.side * x < THORN.DEPTH + LARVA.RADIUS && (n.side === way || t > wait + 0.1));
+    if (beam || thorn || brood.some((n) => distance(n.x - x, n.y - scrollV * t - y) < BROOD.RADIUS + LARVA.RADIUS + 0.2)) return false;
   }
   return true;
 }

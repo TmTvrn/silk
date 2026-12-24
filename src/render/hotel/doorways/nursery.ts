@@ -4,24 +4,26 @@ import { BLUING, LINEN, SHELL, SILK, SLATE, WALNUT } from "../paint/pigments.ts"
 import type { Picture } from "../paint/stage.ts";
 import { lamp, room, under } from "../paint/stage.ts";
 
+/** The other twenty-four: across, down, and how big. Four rows of six, nearest last. */
+export const CRADLES = Array.from({ length: 24 }, (_, i) => {
+  const r = Math.floor(i / 6);
+  const k = 0.62 + r * 0.13;
+  return [((i % 6) - 2.5) * 1.62 * k, -8 + r * 1.62 + r * r * 0.06, k] as const;
+});
+
 /** Nursery: twenty-five cradles. One has been climbed out of. */
 export const cradles: Picture = (p) => {
   room(p, { h: 0.3, a: 0.26, t: BLUING }, { h: 0.4, a: 0.28, t: WALNUT });
   for (let i = 0; i < 10; i++) p.rect(-3.7 + i * 0.76, -11, 0.36, 9.1, { a: 0.29 }, 0.6, false);
   for (let i = 0; i < 22; i++) star(p, p.rng.range(-3.5, 3.5), p.rng.range(-10.8, -7.4), p.rng.range(0.09, 0.2), { h: 0.6, a: 0.46, t: i % 3 ? LINEN : SHELL });
-  // Four rows of six, nearest last.
-  for (let r = 0; r < 4; r++) {
-    const k = 0.62 + r * 0.13;
-    const y = -8 + r * 1.62 + r * r * 0.06;
-    for (let c = 0; c < 6; c++) {
-      const x = (c - 2.5) * 1.62 * k;
-      p.wash("C", x, y + 0.7 * k, 0.8 * k, 0.6 * k, 0, 0.4);
-      for (const o of [-1, 1]) p.line([[x + o * 0.66 * k, y], [x + o * 0.1, y - 1.5 * k]], 0.03, { h: 1, a: 0.6, t: SILK }, 0.8);
-      p.line([[x, y - 1.5 * k], [x, -12]], 0.025, { h: 1, a: 0.5, t: SILK }, 0.45);
-      cradle(p, x, y, 0.68 * k, 0.46 + r * 0.09);
-      p.oval(x, y + 0.04, 0.42 * k, 0.12 * k, { h: 0.9, a: 0.6, t: (r + c) % 3 ? SHELL : BLUING });
-    }
-  }
+  CRADLES.forEach(([x, y, k], i) => {
+    const r = Math.floor(i / 6);
+    p.wash("C", x, y + 0.7 * k, 0.8 * k, 0.6 * k, 0, 0.4);
+    for (const o of [-1, 1]) p.line([[x + o * 0.66 * k, y], [x + o * 0.1, y - 1.5 * k]], 0.03, { h: 1, a: 0.6, t: SILK }, 0.8);
+    p.line([[x, y - 1.5 * k], [x, -12]], 0.025, { h: 1, a: 0.5, t: SILK }, 0.45);
+    cradle(p, x, y, 0.68 * k, 0.46 + r * 0.09);
+    p.oval(x, y + 0.04, 0.42 * k, 0.12 * k, { h: 0.9, a: 0.6, t: (r + (i % 6)) % 3 ? SHELL : BLUING });
+  });
   lamp(p, -4.1, -3, 3.4, 0.3);
   p.rect(-4.22, -3, 0.24, 1, { h: 0.9, a: 0.7, t: LINEN });
   p.rect(-4.7, -2, 1.2, 1.7, { h: 0.7, a: 0.32, t: SHELL });

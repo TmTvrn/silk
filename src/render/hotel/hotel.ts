@@ -190,7 +190,7 @@ export class Hotel {
     const foot = y + LANDING.SILL;
     const { room, behind = 0 } = decorOf(at.floor).life;
     if (room && open > 0.02) {
-      room(this.moment(), foot, open, at.seen);
+      room(this.moment(sim), foot, open, at.seen);
       c.alive(this.life, AIR.landing, [-LANDING.HALF, LANDING.HALF, foot + behind, foot + LANDING.TALL - LANDING.HEAD]);
     }
     for (const side of [-1, 1]) {
@@ -201,14 +201,14 @@ export class Hotel {
     }
   }
 
-  private moment(): Moment {
+  private moment({ freed }: Sim): Moment {
     const { time, mood, still } = this.compositor.now;
-    return { s: this.life, t: time, calm: still ? 0.25 : 1, mood };
+    return { s: this.life, t: time, calm: still ? 0.25 : 1, mood, freed };
   }
 
   /** What moves by itself on the back wall. */
   private drawWallLife(sim: Sim, view: Float32Array): void {
-    const m = this.moment();
+    const m = this.moment(sim);
     this.eachFloor(sim, view, DEPTH.back, (layers, scroll, y0, y1) => {
       const { wall } = decorOf(layers.floor).life;
       if (!wall) return;
@@ -218,7 +218,7 @@ export class Hotel {
   }
   /** What hangs from the rails, in the shaft with you but well behind. */
   private drawHungLife(sim: Sim, view: Float32Array): void {
-    const m = this.moment();
+    const m = this.moment(sim);
     this.eachFloor(sim, view, DEPTH.rails, (layers, scroll, y0, y1) => {
       const { hung } = decorOf(layers.floor).life;
       if (!hung) return;
@@ -229,7 +229,7 @@ export class Hotel {
 
   /** Whoever is in the rooms on either side. */
   private drawCompany(sim: Sim, view: Float32Array): void {
-    const m = this.moment();
+    const m = this.moment(sim);
     this.eachFloor(sim, view, DEPTH.near, (layers, scroll, y0, y1) => {
       const { rooms } = decorOf(layers.floor);
       for (const side of [-1, 1]) {
