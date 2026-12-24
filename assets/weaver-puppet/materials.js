@@ -42,6 +42,7 @@ export async function materials(base = 'textures/maps/') {
   const M = {
     wood: patch(std('legs', { clearcoat: .08, clearcoatRoughness: .5 }), 'knees'),
     hood: patch(std('hood'), 'knees'),
+    brow: std('knees', { color: new THREE.Color(1.12, 1.0, .88) }),   // rubbed down to the brown, so that they are seen to move
     face: std('hood', { color: '#6d6664' }),
     metal: patch(std('thimble'), 'metal'),
     silk: patch(std('silk', { sheen: .5, sheenRoughness: .5, sheenColor: new THREE.Color('#d8cba9') }), null, .10),
