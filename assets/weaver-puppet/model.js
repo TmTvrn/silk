@@ -316,7 +316,10 @@ export function build(mats) {
   strand([[-.92, 2.62, .52], [-1.24, 2.42, .42], [-1.26, 2.24, .40], [-1.10, 2.16, .42]]);
   strand([[.86, 2.72, .5], [1.20, 2.52, .42], [1.26, 2.28, .36], [1.08, 2.18, .40]]);
   strand([[1.10, 1.70, .3], [1.24, 1.60, .28], [1.20, 1.46, .3], [1.04, 1.44, .34]]);
-  strand([[-1.02, 1.46, .10], [-1.20, 1.24, .02], [-1.27, .96, -.04], [-1.15, .74, -.02], [-1.25, .50, .02]], .030, { fray: true });
+  // the loose end: a cord on a row of bones, which moves/stray.js swings
+  const loose = [[-1.02, 1.46, .10], [-1.20, 1.24, .02], [-1.27, .96, -.04], [-1.15, .74, -.02], [-1.25, .50, .02]], LINKS = 14;
+  strand(loose, .030, { fray: true }); parts.silk.g.at(-1).userData.cord = 51;
+  root.userData.stray = new THREE.CatmullRomCurve3(loose.map(p => V(...p)), false, 'centripetal').getSpacedPoints(LINKS - 1);
   // flyaway fibres
   for (let i = 0; i < 520; i++) {
     const d = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), t = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).cross(d).normalize(), l = rnd(.06, .24);
@@ -364,19 +367,22 @@ export function build(mats) {
   }
 
   // One mesh to a part, all of it still where it was modelled. A part that moves in one piece takes its bone's matrix;
-  // one that bends (the legs, mostly) is skinned, each vertex to a single bone. Every matrix is a move away from the pose above.
+  // one that bends (the legs, mostly) is skinned, each vertex to a single bone, or to two along the loose end of silk. Every matrix is a move away from the pose above.
   let tris = 0;
   const { bones } = root.userData, order = [], none = new THREE.Matrix4();
   const boneOf = n => { if (!bones[n]) { const b = bones[n] = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; order.push(b); root.add(b); } return bones[n]; };
   const skinned = [];
   for (const [name, { mat, g }] of Object.entries(parts)) {
-    const used = [...new Set(g.map(x => x.userData.bone))];
+    const used = [...new Set(g.flatMap(x => x.userData.cord ? root.userData.stray.map((_, i) => `stray${i}`) : x.userData.bone))];
     used.forEach(boneOf);
     for (const x of g) {
       x.deleteAttribute('uv1');
       if (used.length === 1) continue;
       const n = x.attributes.position.count, at = order.indexOf(bones[x.userData.bone]), I = new Uint16Array(n * 4), W = new Uint8Array(n * 4);
-      for (let i = 0; i < n; i++) { I[i * 4] = at; W[i * 4] = 255; }
+      if (x.userData.cord) {                                // shared between the two bones it is nearest
+        const rows = x.userData.cord, links = root.userData.stray.length, first = order.indexOf(bones.stray0);
+        for (let i = 0; i < n; i++) { const u = floor(i / (n / rows)) / (rows - 1) * (links - 1), a = min(links - 2, floor(u)), w = Math.round((u - a) * 255); I.set([first + a, first + a + 1], i * 4); W.set([255 - w, w], i * 4); }
+      } else for (let i = 0; i < n; i++) { I[i * 4] = at; W[i * 4] = 255; }
       x.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); x.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4, true));
     }
     const whole = mergeGeometries(g), m = used.length === 1 ? new THREE.Mesh(whole, mats[mat]) : new THREE.SkinnedMesh(whole, mats[mat]);

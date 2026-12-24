@@ -7,6 +7,7 @@ import { MOVES as ATTACKS } from './acts/attacks.js';
 import { MOVES as MANNERS } from './acts/manners.js';
 import { MOVES as FINALE } from './acts/finale.js';
 import { solidLegs } from './solid.js';
+import { strayEnd } from './stray.js';
 
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
 const { PI, sin, cos, abs, max, min, exp, hypot, sqrt } = Math;
@@ -50,6 +51,9 @@ export function animate(root, mats) {
   const solids = [solid('spool', V(0, 1.96), [1.29, 1.29, 1.29], .1), solid('body', V(0, 0), [.86, .68, .80], .45), solid('head', V(0, -1.12, .46), [.88, .72, .92], .3, true), solid('head', V(0, -1.72, .96), [.78, .36, .24], .3, true)];
   const pins = [[V(.42, .20, .56), V(.86, .52, .92)], [V(.55, .06, .52), V(1.10, .20, .90)], [V(.52, -.10, .54), V(1.08, -.20, .92)]], rods = [...pins.map(() => ({ a: V(0, 0), b: V(0, 0), r: .05 })), { a: V(0, 0), b: V(0, 0), r: .11, held: true }];
   const crowd = solidLegs(8);
+  // and what the loose end of her silk brushes over: the wood itself, with no room to spare
+  const loose = strayEnd(root.userData.stray, root.userData.stray.map((_, i) => bones[`stray${i}`])), limbs = legs.map(() => [.12, .105, .055, .065].map(r => ({ a: V(0, 0), b: V(0, 0), r })));
+  const collar = { a: V(0, 0), b: V(0, 0), r: .33 }, sticks = [...limbs.flat(), ...rods.slice(0, 3), collar], balls = [{ ...solids[0], reach: [1.25, 1.28, 1.24] }, { ...solids[1], reach: [.82, .66, .78] }, solids[2]];
 
   let sim, rig, state, name = null, tour = null, follow = V(0, 0), drop = 0, tick = 0, cut = 0;
   const listeners = [];
@@ -61,7 +65,7 @@ export function animate(root, mats) {
     Object.defineProperty(sim, 'plan', { get: () => calm });
     sim.weaver.y = HOME; setWeaverMode(sim, 'prowl', 1e9);
     rig = new WeaverRig(); rig.light({ low: [0, 0, 0], warm: [0, 0, 0], lamps: 0 }, false);
-    follow.set(0, 0, 0); drop = 0; crowd.forget(); for (const l of legs) l.cut = null;
+    follow.set(0, 0, 0); drop = 0; crowd.forget(); loose.forget(); for (const l of legs) l.cut = null;
     fresh();
   }
   function fresh() {
@@ -194,6 +198,17 @@ export function animate(root, mats) {
     rods[3].a.copy(tip); rods[3].b.set(tip.x + (line.at(4 / G).x - line.at(0).x) * G, tip.y + 4, tip.z);
     crowd.solve(legs, D.body, solids, rods);
     for (const l of legs) if (!l.cut?.gone && !l.cut?.go) draw(l);
+
+    // the loose end of her silk goes last, round wherever everything else has come to
+    legs.forEach((l, i) => {
+      const [up, low, wrist, claw] = limbs[i], n = l.now;
+      if (l.cut) { for (const s of limbs[i]) { s.a.set(0, 99, 0); s.b.set(0, 98, 0); } return; }
+      const mid = n.ankle.clone().lerp(n.foot, .52).add(l.bow);
+      up.a.copy(n.hip); up.b.copy(n.knee); low.a.copy(n.knee); low.b.copy(n.ankle); wrist.a.copy(n.ankle); wrist.b.copy(mid); claw.a.copy(mid); claw.b.copy(n.foot).lerp(mid, -.14);
+    });
+    collar.a.set(0, .55, 0).applyMatrix4(D.body); collar.b.set(0, .98, 0).applyMatrix4(D.body);
+    balls.forEach((b, i) => { b.into = solids[i].into; b.out = solids[i].out; });
+    if (C.cut) loose.forget(); loose.update(tick, D.spool, sticks, balls);
 
     // that thread, a bead of spit, web, a sheet
     thread.visible = C.thread && !state.bite && w.mode !== 'sleep' && w.mode !== 'wake' && L.y < w.y - 5;
