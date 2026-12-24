@@ -12,3 +12,5 @@
 | ui-marks (revised) | NB3 | 4992x3328 | Pass. All ten marks, six suns and eight beads with fourth lit. No visible cast shadows. |
 | lobby-1-back-wall | NB3 | 3504x4672 | Pass with caveat. Doorways and holes align. Minor offset in central crack at repeat. |
 | nursery-1-back-wall | NB3 | 3504x4672 | Pass. Nine cradles and side curtains match. Continuous horizontal floor trim. |
+| kitchens-1-back-wall | NB3 | 3504x4672 | Pass. Three round ducts and right pipe align across storeys. Check pipe collar at join. |
+| garden-1-back-wall | NB3 | 3504x4672 | Pass with caveat. Three main holes align. Small additional dark blemish on middle left pane. |
