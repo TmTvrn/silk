@@ -57,3 +57,5 @@
 | roof-3-side-rooms | NB3 | 3060x5440 | Pass. Attic glazing, storage and iron edge align. |
 | lift-doors | NB3 | 3504x4672 | Pass. Mirrored leaves with separate central edges. |
 | skylight | NB3 | 6122x2624 | Pass. Radial bars, base rail and hatch follow guide. |
+| moving-parts | NB3 | 4992x3328 | Pass. Five fan blades, eight ventilator spokes and separate mechanisms. |
+| lift-doors-height | NB3 | — | Blocked. AI Studio rate limit returned no image. One submission, no retry. |
