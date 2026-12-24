@@ -89,8 +89,12 @@ const aim = () => { const o = cam.position.clone().sub(ctl.target), d = o.length
 function lead(dt) {
   const s = her.moving ? her.shot : { ...SHOTS.whole, at: new THREE.Vector3(0, -.2, 0) }, f = Math.tan(cam.fov * Math.PI / 360), bar = 1 - Math.min(.3, 150 / innerHeight);
   const to = { x: s.at.x, y: s.at.y, z: s.at.z, d: Math.max(s.tall / 2 / f / bar, s.wide / 2 / f / cam.aspect), a: s.yaw, e: s.pitch }; to.y -= (1 - bar) * f * to.d;
-  const k = s.cut || !('d' in directed) ? 1 : 1 - Math.exp(-3.2 * dt);
-  for (const q in to) directed[q] = k === 1 ? to[q] : directed[q] + (to[q] - directed[q]) * k;
+  // a weighted head on the tripod: it takes a moment to get going as well as to stop
+  const at = s.cut || dt > 1 || !('d' in directed), w = 5.4, fade = Math.exp(-w * dt), v = directed.v ??= {};
+  for (const q in to) {
+    if (at) { directed[q] = to[q]; v[q] = 0; continue; }
+    const off = directed[q] - to[q], push = (v[q] + w * off) * dt; v[q] = (v[q] - w * push) * fade; directed[q] = to[q] + (off + push) * fade;
+  }
   const p = directed; ctl.target.set(p.x, p.y, p.z); cam.position.set(Math.sin(p.a) * Math.cos(p.e), Math.sin(p.e), Math.cos(p.a) * Math.cos(p.e)).multiplyScalar(p.d).add(ctl.target); ctl.update();
 }
 function place(p) { ctl.target.set(0, p.y, p.z); cam.position.set(Math.sin(p.a) * Math.cos(p.e), Math.sin(p.e), Math.cos(p.a) * Math.cos(p.e)).multiplyScalar(p.d).add(ctl.target); ctl.update(); dirty = true; }
