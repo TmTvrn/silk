@@ -1,3 +1,4 @@
+import { paint, print } from "../art.ts";
 import { drawing, engraved } from "./svg.ts";
 
 /** What each floor is known by, cut into its button: on a grid of 24, from the bottom up. */
@@ -20,4 +21,8 @@ const EMBLEMS: readonly string[] = [
   "M20.2 12a8.2 8.2 0 1 0-16.4 0 8.2 8.2 0 0 0 16.4 0zM17.9 12a5.9 5.9 0 1 0-11.8 0 5.9 5.9 0 0 0 11.8 0zM13.9 12a1.9 1.9 0 1 0-3.8 0 1.9 1.9 0 0 0 3.8 0zM12 10.1V3.8M12 13.9v6.3M10.350 11.050 4.9 7.9M13.650 12.950l5.450 3.150M10.350 12.950 4.9 16.1M13.650 11.050l5.450-3.150"
 ];
 
-export const emblem = (floor: number): SVGSVGElement => drawing("emblem", 24, 24, ...engraved(EMBLEMS[floor] ?? ""));
+export function emblem(floor: number): SVGSVGElement {
+  const n = drawing("emblem", 24, 24, ...engraved(EMBLEMS[floor] ?? ""));
+  if (EMBLEMS[floor]) paint(n, [`emblem-${floor}`], () => n.append(print(`emblem-${floor}`, 0.5, 0.5, 23, 23)));
+  return n;
+}

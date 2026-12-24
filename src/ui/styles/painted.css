@@ -1,0 +1,79 @@
+/* ── Where the painted pictures are in ──────────────────────────────── */
+/* Everything here begins from a drawing that says it has been painted over (art.ts). Without the picture none of it applies. */
+.painted.late .paint { animation: paint-in 0.5s ease-out backwards; }
+@keyframes paint-in { from { opacity: 0; } }
+
+/* A picture that comes on along its length, as the line under it was drawn. */
+.painted .laid-across { animation: lay-across 1.6s 0.2s cubic-bezier(0.4, 0, 0.3, 1) backwards; }
+/* (The box a clip is measured by is the whole drawing's, and the pictures may run a little past it.) */
+@keyframes lay-across { from { clip-path: inset(-50% 100% -50% -50%); } to { clip-path: inset(-50%); } }
+
+/* ── The dial: the web, the letters and the lamps' brass are painted; the light and the hand are live ── */
+#menu .painted .dial :is(.web, .sill, .arch, .ring) { display: none; }
+#menu .painted .dial .glass { r: 4.1px; fill: transparent; }
+#menu .painted .dial .known .glass { fill: #c98a453d; }
+#menu .painted .dial .halo { fill: url(#lamp-glow); r: 15px; }
+#menu .painted .dial .lit .glass { fill: url(#lamp-lit); }
+#menu .painted .dial .needle path { fill: url(#old-brass); }
+#menu .painted .dial .needle .ring { display: inline; fill: none; stroke: #b39a66; }
+#menu .painted .dial .hub { r: 4.8px; fill: url(#old-brass); }
+#menu[data-page="credits"] .painted .dial .lamp .glass { fill: transparent; }
+
+/* ── Floor emblems ── */
+.emblem.painted path { display: none; }
+/* A little larger than the cut ones, which were bolder; by scale, so that nothing on the page moves for it. */
+.emblem.painted { overflow: visible; scale: 1.2; }
+#menu .mark .emblem.painted { scale: 1.3; }
+/* On a lit lamp it is seen against the light, as the cut one was. */
+#menu .floor:focus .emblem.painted { filter: brightness(0.22); }
+#menu .floor:disabled .emblem.painted { opacity: 0.55; filter: saturate(0.3); }
+#sign.done .emblem.painted { animation: struck 0.9s var(--out) backwards; filter: brightness(1.2) drop-shadow(0 0 5px #ffbf73); }
+
+/* ── The sleepers ── */
+.cocoon.painted path, .cocoon.painted .light { display: none; }
+/* The painted halves already stand apart: they start shut and part. */
+.cocoon.painted.free .left, .cocoon.painted.free .right { transform: none; }
+.cocoon.painted.free :is(.left, .right) { transform-origin: 7px 19px; }
+#menu .painted.free .left, #kin .painted .now .left, #kin .painted.now .left, #sign.gold .painted .left { animation-name: unfold-left; }
+#menu .painted.free .right, #kin .painted .now .right, #kin .painted.now .right, #sign.gold .painted .right { animation-name: unfold-right; }
+@keyframes unfold-left { from { transform: rotate(17deg); } }
+@keyframes unfold-right { from { transform: rotate(-17deg); } }
+.cocoon.painted .glow { filter: drop-shadow(0 0 2px #ffbf73); }
+#sign.gold .cocoon.painted .glow, #kin .painted.now .glow { animation: kindle-orb 0.9s 0.35s backwards; }
+@keyframes kindle-orb { from { opacity: 0; } 40% { opacity: 1; filter: brightness(1.6) drop-shadow(0 0 4px #fff6e6); } }
+
+/* ── Moths, endings and what goes over the last words ── */
+.moth.painted path { display: none; }
+.moth.painted { scale: 1.35; }
+.ending.painted :is(path, circle) { display: none; }
+.ending.painted:not(.seen) { opacity: 0.65; }
+.days.painted :is(.sun, .rays, .laid, .halo), .wound.painted .laid { display: none; }
+.word.painted .stroke { display: none; }
+.word.painted .laid-across { animation: lay-across 1.9s 0.25s cubic-bezier(0.5, 0.1, 0.4, 1) backwards; }
+.word.painted .gleam { opacity: 0.55; }
+.word.painted .dot { opacity: 0.45; }
+
+/* ── The eight on a thread ── */
+.strung.painted .glass { display: none; }
+.strung.painted .paint { opacity: 0; }
+.strung.painted :not(.past, .here) > .off { opacity: 1; }
+.strung.painted .past > .was { opacity: 1; }
+.strung.painted .here > :is(.off, .lit) { opacity: 1; }
+.strung.painted .here > .lit { animation: paint-in 0.45s 0.62s backwards; }
+/* The one you have just left: lit, and going out. */
+.strung.painted .last > .lit { animation: lamp-leave 0.5s 0.42s backwards; }
+@keyframes lamp-leave { from { opacity: 1; } }
+
+/* ── What is left of you ── */
+.strand.painted path, .strand.painted ellipse { display: none; }
+.strand.painted .paint { filter: brightness(0.96) drop-shadow(0 0 1.5px #000) drop-shadow(0 1px 2px #000a); }
+.strand.painted .frayed { opacity: 0; }
+.strand.painted.cut .frayed { opacity: 1; }
+.strand.painted.cut > image.ply { filter: brightness(0.78) drop-shadow(0 0 1.5px #000); animation-name: recoil-painted; }
+@keyframes recoil-painted { 0% { filter: brightness(1.7); } 12% { transform: translateY(-7px); } 40% { transform: translateY(2.5px); } 65% { transform: translateY(-1px); } }
+#strands.last .strand.painted:first-child .drop .paint { filter: brightness(1.12) drop-shadow(0 0 2px #000) drop-shadow(0 1px 2px #000a); }
+
+/* ── The bell-pull ── */
+#handle svg.painted path, #handle svg.painted .knot { display: none; }
+#handle svg.painted .paint { filter: drop-shadow(1px 1px 1.5px #000d); }
+#handle:focus-visible svg.painted .paint { filter: sepia(0.7) saturate(2.6) drop-shadow(0 0 2px var(--gold)) drop-shadow(1px 1px 1.5px #000); }

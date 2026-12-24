@@ -1,3 +1,4 @@
+import { paint, print } from "../art.ts";
 import { drawing, path, svg } from "./svg.ts";
 
 /** The title, in the same hand as the thread writes it (render/line/wordmark.ts). */
@@ -11,7 +12,12 @@ const SILK =
   + "165.3 76.8 170.5 72.3 176 69.6 181.5 66.9 191 62.9 194 61.6";
 
 /** Written as you look at it, and then the light over the i. */
-export const word = (): SVGSVGElement => drawing(
-  "word", 196, 84,
-  path(SILK, { pathLength: 1, class: "stroke" }), path(SILK, { pathLength: 1, class: "gleam" }), svg("circle", { cx: 69.6, cy: 34, r: 2.8, class: "dot" })
-);
+export function word(): SVGSVGElement {
+  const n = drawing(
+    "word", 196, 84,
+    path(SILK, { pathLength: 1, class: "stroke" }), path(SILK, { pathLength: 1, class: "gleam" }), svg("circle", { cx: 69.6, cy: 34, r: 2.8, class: "dot" })
+  );
+  // The painting was made over this drawing, so it lies on it: 236 by 84 of its units, from 18 to the left.
+  paint(n, ["wordmark"], () => n.prepend(print("wordmark", -18, 0, 236, 84, "laid-across")));
+  return n;
+}

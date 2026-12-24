@@ -3,9 +3,11 @@
  * written on it: the dial is in its arch, and whatever page it is on is below.
  */
 import { clamp } from "../../shared/math.ts";
+import { picture, whenHere } from "../art.ts";
 import { node } from "../dom.ts";
 import { spiderling } from "../marks/creatures.ts";
 import { Dial } from "./dial.ts";
+import { paintPainted, suits } from "./painted.ts";
 import { paintPlate } from "./paintPlate.ts";
 import type { PlateShape } from "./shape.ts";
 import { outline, shapeFor } from "./shape.ts";
@@ -42,6 +44,12 @@ export class Plate {
       if (item) this.follow(item);
     });
     this.el.addEventListener("click", () => this.silk.pluck(110));
+    // A painting that comes late is put on when it does.
+    for (const way of ["upright", "lying"]) {
+      whenHere([`plate-${way}`, `dial-${way}`], (late) => {
+        if (late && this.shape) this.repaint(this.shape, true);
+      });
+    }
   }
 
   /** Cut to the window it is seen in. */
@@ -63,9 +71,31 @@ export class Plate {
     style.setProperty("--k", shape.k.toFixed(4));
     this.el.classList.toggle("lying", shape.lying);
     this.sheen.style.clipPath = `path(evenodd, "${outline(shape, 0)}${outline(shape, shape.rim)}")`;
-    paintPlate(this.metal, shape, Math.min(devicePixelRatio * shape.k, 2.5));
+    this.repaint(shape);
     this.dial.fit(shape);
     this.silk.hang(shape.hole, shape.w, shape.h);
+  }
+
+  /** The painting, where it has come and can be this shape; until then, and otherwise, the plate drawn by code. */
+  private repaint(shape: PlateShape, gently = false): void {
+    const way = shape.lying ? "lying" : "upright";
+    const [base, dial] = [picture(`plate-${way}`), picture(`dial-${way}`)];
+    const painted = base.naturalWidth > 0 && dial.naturalWidth > 0 && suits(shape);
+    if (painted && gently) this.fadeFrom();
+    const scale = Math.min(devicePixelRatio * shape.k, 2.5);
+    if (painted) paintPainted(this.metal, shape, scale, base, dial);
+    else paintPlate(this.metal, shape, scale);
+    this.el.classList.toggle("painted", painted);
+  }
+  /** Leaves a copy of what is there now on top, to fade away. */
+  private fadeFrom(): void {
+    const was = document.createElement("canvas");
+    was.className = "metal";
+    was.width = this.metal.width;
+    was.height = this.metal.height;
+    was.getContext("2d")?.drawImage(this.metal, 0, 0);
+    this.metal.after(was);
+    was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }).onfinish = () => was.remove();
   }
 
   /** Lets the thread out from the start again. */

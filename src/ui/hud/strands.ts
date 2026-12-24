@@ -1,4 +1,5 @@
 import { clamp } from "../../shared/math.ts";
+import { paint, print } from "../art.ts";
 import { el } from "../dom.ts";
 import { drawing, path, svg } from "../marks/svg.ts";
 import { plies } from "../marks/threads.ts";
@@ -60,13 +61,18 @@ export class Strands {
 }
 
 function strand(i: number): SVGSVGElement {
-  const n = drawing("strand", 16, 52,
-    svg("g", { class: "whole" },
-      path(plies(8, PARTS, LONG), { class: "ply" }),
-      svg("g", { class: "drop" }, svg("ellipse", { cx: 8, cy: LONG + 3.4, rx: 3.3, ry: 4.3 }), svg("ellipse", { cx: 7, cy: LONG + 1.9, rx: 0.9, ry: 1.3, class: "wet" }))),
-    path(plies(8, -60, PARTS), { class: "ply" }),
-    path(`M8 ${PARTS}q-.6 3.2-3.4 4.6M8 ${PARTS}q.2 3.4-.6 6.2M8 ${PARTS}q.8 2.8 3.2 3.8`, { class: "frayed" })
-  );
+  const drop = svg("g", { class: "drop" }, svg("ellipse", { cx: 8, cy: LONG + 3.4, rx: 3.3, ry: 4.3 }), svg("ellipse", { cx: 7, cy: LONG + 1.9, rx: 0.9, ry: 1.3, class: "wet" }));
+  const whole = svg("g", { class: "whole" }, path(plies(8, PARTS, LONG), { class: "ply" }), drop);
+  const stub = path(plies(8, -60, PARTS), { class: "ply" });
+  const frayed = path(`M8 ${PARTS}q-.6 3.2-3.4 4.6M8 ${PARTS}q.2 3.4-.6 6.2M8 ${PARTS}q.8 2.8 3.2 3.8`, { class: "frayed" });
+  const n = drawing("strand", 16, 52, whole, stub, frayed);
   n.style.setProperty("--n", String(i));
+  paint(n, ["strand-cord", "strand-bead", "strand-stub", "strand-fray"], () => {
+    // Each picture goes where the line it replaces was, so that it falls, springs and is knitted as that did.
+    drop.before(print("strand-cord", 0, PARTS - 0.5, 16, LONG - PARTS + 0.5));
+    drop.append(print("strand-bead", 0, 35.2, 16, 10.2));
+    stub.after(print("strand-stub", 0, -30, 16, 42.5, "ply"));
+    frayed.after(print("strand-fray", 0, PARTS - 2, 16, 9.5, "frayed"));
+  });
   return n;
 }

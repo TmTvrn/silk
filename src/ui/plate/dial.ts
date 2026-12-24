@@ -1,11 +1,15 @@
 /** The half-moon dial over every door of the hotel, and in its arch over the menu. Its rays are a web. */
 import { FLOORS } from "../../sim/floors.ts";
+import type { Attrs } from "../marks/svg.ts";
 import { path, svg } from "../marks/svg.ts";
 import type { PlateShape } from "./shape.ts";
 
 const TOP = FLOORS.length - 1;
 /** Degrees clockwise from straight up: ground on the left, sky on the right, as they are painted over the doors. */
 const angleOf = (floor: number): number => ((floor + 0.6) / 8.2) * 180 - 90;
+
+const shade = (tag: "linearGradient" | "radialGradient", id: string, attrs: Attrs, ...stops: readonly (readonly [string, string])[]): SVGElement =>
+  svg(tag, { id, ...attrs }, ...stops.map(([offset, colour]) => svg("stop", { offset, "stop-color": colour })));
 
 export class Dial {
   readonly el = svg("svg", { class: "dial", "aria-hidden": "true", focusable: "false" });
@@ -42,7 +46,11 @@ export class Dial {
     const words = svg("text", { class: "arch" }, svg("textPath", { href: "#arch", startOffset: "50%" }));
     (words.firstChild as Element).textContent = "Hotel Mori";
     this.el.replaceChildren(
-      svg("defs", {}, path(`M${out(-90, letters)}A${letters} ${letters} 0 0 1 ${out(90, letters)}`, { id: "arch" })),
+      svg("defs", {}, path(`M${out(-90, letters)}A${letters} ${letters} 0 0 1 ${out(90, letters)}`, { id: "arch" }),
+        // For the painted dial: a lamp with its filament in, and old brass for the hand.
+        shade("radialGradient", "lamp-lit", { cx: "0.45", cy: "0.4", r: "0.6" }, ["0", "#fffbe8"], ["0.55", "#ffd48c"], ["1", "#c87f34"]),
+        shade("radialGradient", "lamp-glow", {}, ["0", "#ffbf7380"], ["0.45", "#ffbf7338"], ["1", "#ffbf7300"]),
+        shade("linearGradient", "old-brass", { x1: "0", y1: "0", x2: "1", y2: "1" }, ["0", "#e6d3a4"], ["0.5", "#b39a66"], ["1", "#6f5c38"])),
       path(web, { class: "web" }), path(`M${cx - edge - 4} ${cy + 0.5}H${cx + edge + 4}`, { class: "sill" }),
       ...this.lamps, words, needle, svg("circle", { cx, cy, r: 4, class: "hub" })
     );

@@ -1,5 +1,6 @@
 import { FLOORS } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
+import { paint, print } from "../art.ts";
 import { el } from "../dom.ts";
 import { floorName } from "../text.ts";
 import { glass, rem } from "../window.ts";
@@ -35,6 +36,8 @@ export class Hud {
     });
     el("open").addEventListener("click", onMenu);
     this.handle.addEventListener("click", onMenu);
+    const pull = this.handle.querySelector("svg");
+    if (pull) paint(pull, ["bell-pull"], () => pull.append(print("bell-pull", 18, -90, 16, 134.5)));
   }
 
   setMuted(m: boolean): void {
