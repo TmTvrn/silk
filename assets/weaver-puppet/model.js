@@ -42,7 +42,7 @@ function tube(pts, radius, o = {}) {
     for (let j = 0; j <= sides; j++) {
       const a = j / sides * PI * 2, r = (cap && (i === 0 || i === seg)) ? 1e-4 : radius(t, a);
       const x = p.x + (N.x * cos(a) + B.x * sin(a)) * r, y = p.y + (N.y * cos(a) + B.y * sin(a)) * r, z = p.z + (N.z * cos(a) + B.z * sin(a)) * r;
-      pos.push(x, y, z); uv.push(off + j / sides * around, off + t * len / tile);
+      pos.push(x, y, z); if (o.silk) uv.push(off + t * len / tile, (floor(off * 57) + j / sides * 2) / 57); else uv.push(off + j / sides * around, off + t * len / tile);
       col.push(shade(t, a)); we.push(clamp(wear(t, a, x, y, z)));
       if (i < seg && j < sides) { const k = i * (sides + 1) + j, m = k + sides + 1; idx.push(k, k + 1, m, k + 1, m + 1, m); }
     }
@@ -176,7 +176,7 @@ export function build(mats) {
       const cup = on * step(.045, .010, d), rim = on * exp(-(((d - .047) / .007) ** 2));
       const seam = exp(-(((abs(th) - PI) / .018) ** 2));
       const dent = noise(x * 2.2 + 4, y * 2.2, z * 2.2);
-      return { d: cup * .034 + seam * .022 + max(0, dent - .25) * .06, w: rim * .6 * step(-.5, .4, noise(x * 4, y * 4, z * 4)), s: 1 - cup * .55 - seam * .6 };
+      return { d: cup * .034 + seam * .022 + max(0, dent - .25) * .06, w: rim * .8 * step(-.5, .4, noise(x * 4, y * 4, z * 4)), s: 1 - cup * .55 - seam * .6 };
     },
   });
   add('thimble', 'metal', thimble);
@@ -227,7 +227,7 @@ export function build(mats) {
     add('fangs', 'horn', tube([V(.35 * s, -1.70, 1.045), V(.345 * s, -1.90, 1.09), V(.30 * s, -2.05, 1.08), V(.235 * s, -2.17, 1.02)], t => .068 * (1 - t) ** .62 + .004, { seg: 40, sides: 18, tile: .8 }));
     // mouth arm: two turned joints, a knuckle, a wooden needle
     add('jaws', 'wood', tube([V(.50 * s, -1.53, .80), V(.62 * s, -1.60, .92), V(.70 * s, -1.66, 1.0)], turn([[0, .05], [.3, .06], [.45, .045], [.6, .062], [.75, .048], [1, .055]]), { seg: 36, sides: 14, wear: () => .2 }));
-    add('jaws', 'wood', tube([V(.735 * s, -1.60, 1.0), V(.665 * s, -1.755, 1.02)], t => .076 + .004 * cos(t * PI * 6), { straight: true, seg: 40, sides: 16, wear: t => .4 + .3 * cos(t * PI * 6) }));
+    add('jaws', 'wood', tube([V(.735 * s, -1.60, 1.0), V(.665 * s, -1.755, 1.02)], turn([[0, .062], [.14, .084], [.40, .078], [.60, .078], [.86, .084], [1, .062]]), { straight: true, seg: 40, sides: 16, wear: t => .25 + .5 * abs(t - .5) }));
     add('needles', 'peg', tube([V(.70 * s, -1.70, 1.03 + .04 * s), V(-.14 * s, -2.12, 1.10 + .04 * s)], t => .034 - t * .020, { straight: true, seg: 20, sides: 12, tile: .9 }));
   }
   for (let i = 0; i < 13; i++) { const u = (i - 6) / 6; add('beard', 'wood', tube([V(u * .13, -1.57, 1.02), V(u * .20, -1.66, 1.07), V(u * .24 , -1.76 + .07 * abs(u) , 1.06 + rnd(-.03, .03))], t => .017 * (1 - t) + .003, { seg: 8, sides: 6, wear: () => .7 })); }
@@ -252,7 +252,7 @@ export function build(mats) {
         const R = Math.sqrt(max(.01, 1 - s * s)) * (1 + l + noise(cos(a) * 3, sin(a) * 3, ph) * .006);
         pts.push(V((u.x * cos(a) + v.x * sin(a)) * R + n.x * s, (u.y * cos(a) + v.y * sin(a)) * R + n.y * s, (u.z * cos(a) + v.z * sin(a)) * R + n.z * s).multiply(S).add(C));
       }
-      const g = tube(pts, () => r, { seg, sides: 6, cap: false, tile: .8, shade: () => 1 });
+      const g = tube(pts, () => r, { seg, sides: 6, cap: false, silk: true, tile: .8, shade: () => 1 });
       const edge = count > 2 ? 1 - .26 * abs((k - (count - 1) / 2) / ((count - 1) / 2)) ** 3 : 1;
       const c = g.attributes.color, p = g.attributes.position;
       for (let i = 0; i < c.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = clamp(edge * dirt * (.88 + .42 * noise(x * 2.3, y * 2.3, z * 2.3) + .16 * noise(x * 8, y * 8, z * 8)) - step(1.25, .82, y) * .28, .22, 1); c.setXYZ(i, q, q, q); }
@@ -268,8 +268,8 @@ export function build(mats) {
   band([-.55, .82, .12], -.26, 4, .092, { dirt: .84 });
   band([-.30, .90, .30], .50, 3, .096, { dirt: .9 });
   band([-.60, .78, -.06], .00, 1, .150, { dirt: 1, r: .034 });
-  const strand = (pts, r = .028, o = {}) => add('silk', 'silk', tube(pts.map(p => V(...p)), t => r * (o.fray ? 1 + step(.86, 1, t) * .7 : 1), { seg: 50, sides: 8, tile: .8, shade: () => o.dirt ?? .92 }));
-  const knot = (x, y, z, r = .06) => { for (let k = 0; k < 3; k++) { const p = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * PI * 2; p.push(V(x + cos(a) * r * (k === 1 ? .5 : 1), y + sin(a) * r * (k === 2 ? .5 : .9), z + sin(a + k) * r * .5)); } add('silk', 'silk', tube(p, () => r * .5, { seg: 30, sides: 8, cap: false, tile: .8, shade: () => .9 })); } };
+  const strand = (pts, r = .028, o = {}) => add('silk', 'silk', tube(pts.map(p => V(...p)), t => r * (o.fray ? 1 + step(.86, 1, t) * .7 : 1), { seg: 50, sides: 8, silk: true, tile: .8, shade: () => o.dirt ?? .92 }));
+  const knot = (x, y, z, r = .06) => { for (let k = 0; k < 3; k++) { const p = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * PI * 2; p.push(V(x + cos(a) * r * (k === 1 ? .5 : 1), y + sin(a) * r * (k === 2 ? .5 : .9), z + sin(a + k) * r * .5)); } add('silk', 'silk', tube(p, () => r * .5, { seg: 30, sides: 8, cap: false, silk: true, tile: .8, shade: () => .9 })); } };
   knot(-.30, 2.52, 1.09); knot(.62, 2.02, 1.03, .055); knot(-.20, 1.30, 1.02, .045);
   strand([[-.92, 2.62, .52], [-1.24, 2.42, .42], [-1.26, 2.24, .40], [-1.10, 2.16, .42]]);
   strand([[.86, 2.72, .5], [1.20, 2.52, .42], [1.26, 2.28, .36], [1.08, 2.18, .40]]);
@@ -288,11 +288,33 @@ export function build(mats) {
     add('fingers', 'wood', tube([b, k], turn([[0, .06], [.8, .062], [1, .06]]), { straight: true, sides: 16, wear: () => .08 }), ball(k, .082, { wear: .2 }), tube([k, t], turn([[0, .06], [.25, .078], [1, .036]]), { straight: true, sides: 16, wear: () => .12 }));
     strand([[t.x, t.y - .03, t.z], [t.x * .55, 3.88, t.z * .5], [x * .1, 4.04, z * .1]], .018);
   }
-  for (let k = 0; k < 5; k++) { const p = [], a0 = k * 1.26; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI * 2; const q = V(cos(a) * .125, sin(a) * .085, sin(a) * .06 + .02).applyEuler(new THREE.Euler(k * .7, a0, k * .5)); p.push(q.add(V(0, 4.08, 0))); } add('line', 'silk', tube(p, () => .046, { seg: 40, sides: 10, cap: false, tile: .8, shade: () => .92 })); }
+  for (let k = 0; k < 5; k++) { const p = [], a0 = k * 1.26; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI * 2; const q = V(cos(a) * .125, sin(a) * .085, sin(a) * .06 + .02).applyEuler(new THREE.Euler(k * .7, a0, k * .5)); p.push(q.add(V(0, 4.08, 0))); } add('line', 'silk', tube(p, () => .046, { seg: 40, sides: 10, cap: false, silk: true, tile: .8, shade: () => .92 })); }
   strand([[.08, 4.10, .1], [.24, 4.02, .12], [.29, 3.88, .10], [.36, 3.76, .08]], .036, { fray: true });
   for (let k = 0; k < 2; k++) {
     const p = [], top = 7.6; for (let i = 0; i <= 200; i++) { const t = i / 200, a = t * 2 * PI * 6.2 + k * PI; p.push(V(cos(a) * .046, 4.1 + t * (top - 4.1), sin(a) * .046)); }
-    add('line', 'silk', tube(p, () => .056, { seg: 520, sides: 10, tile: .8, shade: t => .9 + .08 * noise(t * 30, k, 0) }));
+    add('line', 'silk', tube(p, () => .056, { seg: 520, sides: 10, silk: true, tile: .8, shade: t => .9 + .08 * noise(t * 30, k, 0) }));
+  }
+
+  // soot and tea stain: how deep each bit of silk sits under its neighbours decides how dirty it is
+  {
+    const W = 512, H = 256, top = new Float32Array(W * H), all = [...parts.silk.g, ...parts['spool core'].g], q = V();
+    const polar = (g, i) => { const p = g.attributes.position; q.set(p.getX(i), p.getY(i), p.getZ(i)).sub(C).divide(S); const d = q.length(); return [floor((Math.atan2(q.x, q.z) / PI / 2 + .5) * W) % W, min(H - 1, floor(Math.acos(q.y / d) / PI * H)), d]; };
+    for (const g of all) for (let i = 0; i < g.attributes.position.count; i++) { const [x, y, d] = polar(g, i); if (d < 1.22) top[y * W + x] = max(top[y * W + x], d); }
+    // spread the surface height over a neighbourhood
+    const wide = (a, n) => { const b = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let t = 0, c = 0; for (let v = -n; v <= n; v++) for (let u = -n; u <= n; u++) { const k = a[min(H - 1, max(0, y + v)) * W + (x + u + W) % W]; if (k) { t += k; c++; } } b[y * W + x] = c ? t / c : 1; } return b; };
+    const near = wide(top, 4);
+    for (const g of all) {
+      const c = g.attributes.color, p = g.attributes.position;
+      for (let i = 0; i < c.count; i++) {
+        const [x, y, d] = polar(g, i), X = p.getX(i), Y = p.getY(i), Z = p.getZ(i);
+        const ao = d > 1.22 ? 1 : step(-.085, .012, d - near[y * W + x]);
+        const stain = step(.05, .62, noise(X * 1.5 + 3, Y * 1.5, Z * 1.5) * .7 + noise(X * 4, Y * 4 + 7, Z * 4) * .45), soot = step(.15, .7, noise(X * 2.1 + 20, Y * 2.1, Z * 2.1) * .7 + noise(X * 9, Y * 9, Z * 9) * .4);
+        const low = step(1.35, .80, Y), k = c.getX(i), dirt = clamp((1 - ao) * .75 + soot * .42 + low * .45);
+        const L = (.35 + .65 * k) * (.30 + .70 * ao);
+        c.setXYZ(i, L * (1 - dirt * .52) * (1 - stain * .16), L * (1 - dirt * .60) * (1 - stain * .32), L * (1 - dirt * .68) * (1 - stain * .52));
+      }
+    }
+    for (const g of parts.line.g) { const c = g.attributes.color, p = g.attributes.position; for (let i = 0; i < c.count; i++) { const Y = p.getY(i), t = step(-.1, .6, noise(p.getX(i) * 9, Y * 2.2, p.getZ(i) * 9)) * .5 + step(4.6, 3.9, Y) * .25, k = c.getX(i) * .92; c.setXYZ(i, k * (1 - t * .35), k * (1 - t * .45), k * (1 - t * .58)); } }
   }
 
   let tris = 0;

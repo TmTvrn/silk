@@ -4,7 +4,9 @@ A turntable of the chosen puppet design. None of this ships in the game.
 
 - `index.html` the viewer. Serve this folder and open it: drag to spin, scroll or pinch to zoom.
 - `model.js` builds her from measurements taken off the NB3 puppet sheet. One unit is 100 px of that sheet.
-- `materials.js` stand-in surfaces until the painted sheet arrives.
+- `materials.js` her surfaces, from the painted sheets.
+- `textures/sheets/` the three painted sheets: color, height and roughness. These are 2000 px copies of the 8K originals.
+- `textures/make-maps.py` cuts the sheets into repeating maps in `textures/maps/`. Rerun it with a size, such as 1024, after replacing the sheets.
 - `textures/ref-marked.png` which material goes in which square
 - `textures/prompt-1-color-v2-seamless.txt` makes the color sheet (`prompt-1-color.txt` was the first try). `prompt-2-height.txt` and `prompt-3-roughness.txt` both take the finished color sheet as Image 1
 

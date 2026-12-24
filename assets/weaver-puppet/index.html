@@ -50,7 +50,7 @@ Object.assign(key.shadow.camera, { left: -7, right: 7, top: 8, bottom: -7, near:
 const rimL = new THREE.DirectionalLight('#dbe6ff', 2.4), rimR = new THREE.DirectionalLight('#dbe6ff', 2.4); rimL.position.set(-9, 3, -8); rimR.position.set(9, 4, -8);
 rig.add(key, rimL, rimR);
 
-const weaver = build(materials()); scene.add(weaver);
+const weaver = build(await materials()); scene.add(weaver);
 
 const ctl = new OrbitControls(cam, R.domElement);
 ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = 5; ctl.maxDistance = 70;
@@ -76,6 +76,7 @@ function size() { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerW
 addEventListener('resize', size); size(); view('Three-quarter', true); if (!still) setSpin(true);
 document.getElementById('wait').remove(); nav.hidden = false;
 
+document.fonts?.ready.then(() => dirty = true);
 let last = performance.now();
 R.setAnimationLoop(t => {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
