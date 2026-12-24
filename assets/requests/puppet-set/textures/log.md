@@ -20,3 +20,6 @@ Original dimensions are listed below. Repository copies are 4096 pixels wide, sR
 | 2-silkworm-and-sibling-again | height | NB3 | 9344x7008 | Pass. Fibers and cords align visually. |
 | 2-silkworm-and-sibling-again | roughness | NB3 | 9344x7008 | Pass. Slight warm tint in felt. |
 | 7-wings | color | NB3 | 9344x7008 | Pass. Six complete separate wings with roots left on flat gray. |
+| 5-guests-and-lift-boy | color | NB3 | 9344x7008 | Review before tiling. Flatten folds in 2, remove shell highlight and seam in 9 and avoid the large leaf rib in 11. |
+| 5-guests-and-lift-boy | height | NB3 | 9344x7008 | Review. Reduce broad relief in 2 and 9 and remove the central rib in 11 alongside the color edits. |
+| 5-guests-and-lift-boy | roughness | NB3 | 9344x7008 | Review. The same features persist in 2, 9 and 11. Keep corrections aligned across maps. |
