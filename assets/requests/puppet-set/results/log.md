@@ -25,3 +25,5 @@
 | roof-1-back-wall (reference) | NB3 | 3504x4672 | Review. Use as reference for doorway and depth. Mask wheel interiors and darken sky before integration. |
 | dumbwaiter | NB3 | 4992x3328 | Pass. Shutter, knives, thorns and frame match layout. |
 | lobby-5-barrier | NB3 | 6122x2624 | Review. Main and broken beams match guide. Check downward thorn at the rope attachment. |
+| linen-5-barrier | NB3 | 6122x2624 | Review. Eight upper points. Two lower thorns overlap the laundry and are hard to see. Check collision visibility. |
+| kitchens-5-barrier | NB3 | 6122x2624 | Pass. Eight up and eight down. Hooks and pots align. |
