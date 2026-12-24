@@ -1,12 +1,15 @@
 // One of the house staff: a small felt spider in leather gloves. Front view round x 451, three-quarter view round x 1190.
-import { V, PI, sin, cos, abs, max, min, exp, sqrt, step, mix, noise, rnd, reseed, solid, grid, cut, tube, turned, ball, hairs, spots, puppet, setDetail } from './workshop.js';
+import { Group, Matrix4, Quaternion } from 'three';
+import { buildLoad, states as loads, stateNames as loadNames, surfacesFor as loadSurfaces } from './loads.js';
+import { V, PI, UNIT, sin, cos, abs, max, min, exp, sqrt, step, mix, noise, rnd, reseed, solid, grid, cut, tube, turned, ball, hairs, spots, puppet, setDetail } from './workshop.js';
 
-export const sheet = { file: 'house-staff', cx: 451, cy: 830, three: 1190, turn: 28, back: 1916, strips: [850, 1550], sets: ['helpers'] };
-const wool = { bump: .8, sheen: .12, sheenRoughness: .5, sheenColor: '#8a857c', vary: .7 };
+export const sheet = { file: 'house-staff', cx: 451, cy: 830, three: 1190, turn: 28, back: 1916, strips: [850, 1550], sets: ['helpers', 'guests'] };
+const wool = { bump: 1.5, sheen: .1, sheenRoughness: .5, sheenColor: '#8a7f70', specularIntensity: .6 };
 export const surfacesFor = ({ make, eyes }) => ({
-  ...eyes, felt: make('helpers.felt', { worn: 'helpers.feltWorn', ...wool }), fuzz: make('helpers.felt', { bump: 0, vary: 0, color: '#ffffff' }), lint: make('helpers.feltWorn', { bump: 0, vary: 0, color: '#ffffff', glow: .3 }),
-  waxed: make('helpers.waxed', { worn: 'helpers.waxedWorn', roughness: .75, bump: 1.2, vary: .8 }), glove: make('helpers.glove', { worn: 'helpers.gloveWorn', roughness: 1.1, bump: .4, clearcoat: .1, clearcoatRoughness: .5 }),
-  seam: make('helpers.stitch', { roughness: .8 }), claw: make('helpers.claw', { roughness: .8, clearcoat: .4, clearcoatRoughness: .2 }),
+  load: loadSurfaces({ make, eyes }),
+  ...eyes, felt: make('helpers.felt', { worn: 'helpers.feltWorn', color: '#d9c8ac', ...wool }), fuzz: make('helpers.felt', { bump: 0, color: '#c8b69c' }), lint: make('helpers.feltWorn', { bump: 0, color: '#ffffff', glow: .5 }),
+  waxed: make('helpers.waxed', { worn: 'helpers.waxedWorn', color: '#d6c6b0', roughness: 1.25, bump: .7, specularIntensity: .45 }), glove: make('helpers.glove', { worn: 'helpers.gloveWorn', color: '#e8d2b8', roughness: 1.05, bump: 1.1, specularIntensity: .8 }),
+  seam: make('helpers.stitch', { color: '#b5a898', roughness: 1.1 }), claw: make('helpers.claw', { color: '#ffe6c4', roughness: 1.5, clearcoat: .1, clearcoatRoughness: .3 }),
 });
 
 export function build(mats, detail = 1) {
@@ -14,7 +17,7 @@ export function build(mats, detail = 1) {
   const { at, bone, add, finish } = puppet('staff', sheet.cx, sheet.cy, mats), C = sheet.cx;
   const lump = p => 2 * noise(p.x * .025, p.y * .025, p.z * .025) + noise(p.x * .07, p.y * .07, p.z * .07);
   const bead = (c, [x, y, z], n, o = {}) => {
-    const g = ball(c, [x, y, z], { nu: 96, nv: 64, tile: 150, bend: p => { o.dent?.(p); const a = Math.atan2(p.x, p.z), l = p.length(); p.multiplyScalar(1 + (lump(p) - 4.5 * exp(-(((PI - abs(a)) / .035) ** 2)) * step(1, .9, abs(p.y) / y)) / l); }, ...o });
+    const g = ball(c, [x, y, z], { nu: 140, nv: 96, tile: 150, bend: p => { o.dent?.(p); const a = Math.atan2(p.x, p.z), l = p.length(); p.multiplyScalar(1 + (lump(p) - 4.5 * exp(-(((PI - abs(a)) / .035) ** 2)) * step(1, .9, abs(p.y) / y)) / l); }, ...o });
     add('felt', g); add('fuzz', hairs(n, spots(g), 20, { r: .5 })); add('lint', hairs(round(n / 14), spots(g), 26, { r: .6, up: .15 }));
     for (let i = -3; i <= 3; i++) { const v = i / 3.6, h = sqrt(1 - v * v); add('seam', tube([c.clone().add(V(-9, v * y + 2, -h * z)), c.clone().add(V(0, v * y, -h * z - 4)), c.clone().add(V(9, v * y - 2, -h * z))], 2.4, { seg: 8, sides: 7, shade: () => 1.6 })); }
     return g;
@@ -37,8 +40,8 @@ export function build(mats, detail = 1) {
     add('pupil', grid(cut(34, 12), cut(10, 4), (u, v) => { const a = -u * 2 * PI, r = max(.002, v) * .44; return V(sin(a) * sin(r) * 42, cos(a) * sin(r) * 45, cos(r) * 45).multiplyScalar(1.012).add(e); }, { loop: true }));
     bone('head'); add('glass', ball(onHead(s * 86, 446, 2), 10.5, { nu: 22, nv: 16 }));
     // little fangs, bound with thread
-    const a = onHead(s * 33, 586, 2), b = onHead(s * 19, 603, 16), c = onHead(s * 9, 614, 22); bone(s < 0 ? 'fangL' : 'fangR', 'head', a);
-    add('waxed', wound([a, b], turned([[0, 9], [.3, 12.5], [.8, 11.5], [1, 9]]), { seg: 30, tile: 70, wear: () => .6 })); add('claw', tube([b.clone().lerp(a, .15), c], t => mix(8.5, 1.2, t), { seg: 14, sides: 14 }));
+const a = onHead(s * 38, 577, 1), b = onHead(s * 23, 592, 15), c = onHead(s * 11, 608, 24); bone(s < 0 ? 'fangL' : 'fangR', 'head', a);
+    add('waxed', wound([a, b], turned([[0, 10], [.3, 14], [.75, 13.5], [1, 10]]), { seg: 30, tile: 90, wear: () => 1, shade: () => 1.5 })); add('claw', tube([b.clone().lerp(a, .15), c], t => mix(8.5, 1.2, t), { seg: 14, sides: 14 }));
   }
 
   /* ---------- arms, bound in waxed thread, and gloves ---------- */
@@ -64,6 +67,43 @@ export function build(mats, detail = 1) {
       const side = V(q.z, 0, -q.x); for (const j of [-1, 1]) { const o = e.clone().addScaledVector(q, 16).addScaledVector(side, j * 7); add('claw', tube([o, o.clone().addScaledVector(q, 11).add(V(0, -2, 0)), o.clone().addScaledVector(q, 16).add(V(0, -13, 0))], t => mix(4.4, .8, t), { seg: 14, sides: 10, tile: 60 })); }
     }
   }
-  return finish();
+  bone('load', 'chest', at(C, 785, -18)); const root = finish(); Object.assign(root.userData, { load: 'none', hold: null, loads: {}, loadMats: mats.load, loadDetail: detail * .6 }); return root;
 }
-export const flex = [['head', 'y', .4, .9], ['head', 'z', .12, 1.5], ['chest', 'z', .06, 1.2], ['armL', 'z', .5, 1.6], ['armR', 'z', -.5, 1.6], ['foreL', 'z', .5, 2.2, -.3], ['foreR', 'z', -.5, 2.2, .3], ['handL', 'z', .3, 3], ['handR', 'z', -.3, 3], ['fangL', 'z', .25, 5], ['fangR', 'z', -.25, 5], ...['A', 'B', 'C'].flatMap((n, i) => [[`thigh${n}L`, 'x', .18, 4 + i * .01], [`thigh${n}R`, 'x', -.18, 4 + i * .01], [`shin${n}L`, 'x', .18, 4, .08], [`shin${n}R`, 'x', -.18, 4, .08]])];
+
+/* ---------- carrying things ---------- */
+/** How each thing is held, in the sheet's pixels: how big, where its middle is, how it is turned; then for each hand the spot its palm lies on, which way the fingers point, which way the palm faces, and how far the fingers close. */
+const under = (x, y, z, o = .12) => ({ L: [[-x, y, z], [.35, 0, .94], [0, 1, 0], o], R: [[x, y, z], [-.35, 0, .94], [0, 1, 0], o] }), beside = (x, y, z, n, o) => ({ L: [[-x, y, z], [0, .1, 1], [n, .4, 0], o], R: [[x, y, z], [0, .1, 1], [-n, .4, 0], o] });
+const HOLD = {
+  linen: { size: .62, at: [0, 744, 186], hands: under(58, 824, 176) },
+  egg: { size: .62, at: [0, 768, 208], hands: beside(78, 822, 212, .9, .3) },
+  bobbin: { size: .62, at: [0, 782, 200], hands: beside(132, 784, 200, 1, .5) },
+  blanket: { size: .62, at: [0, 766, 200], turn: -PI / 2, hands: under(92, 824, 190, .35) },
+  wing: { size: .95, at: [215 + 130, 748 - 201, 112], hands: { R: [[211, 752, 108], [.8, -.5, .1], [0, .1, 1], 1.35] } },
+  leaf: { size: .72, at: [-285, 626, 112], turn: 1.42, hands: { L: [[-207, 790, 100], [-.95, -.4, 0], [0, 0, 1], 1.3] } },
+  spoon: { size: 1, at: [266, 676, 112], turn: 1.3, hands: { R: [[238, 797, 102], [.97, -.2, 0], [0, 0, 1], 1.35] } },
+};
+export const states = ['none', ...loads], stateNames = { none: 'Empty hands', ...loadNames };
+const px = ([x, y, z]) => V(x, 785 - y, z + 18).divideScalar(UNIT), frame = (d, p) => { d = d.clone().normalize(); p = p.clone().addScaledVector(d, -p.dot(d)).normalize(); return new Matrix4().makeBasis(d, p, d.clone().cross(p)); }, toward = (a, b) => new Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
+const ARM = s => ({ upper: V(s * 108, -116, -22).divideScalar(UNIT), lower: V(s * 82, -92, 2).divideScalar(UNIT) });
+
+/** Puts a load in its hands: 'linen', 'wing', 'leaf', 'spoon', 'blanket', 'bobbin', 'egg', or 'none' to empty them. Each is made the first time it is asked for. */
+export function setLoad(root, id = 'none') {
+  const u = root.userData, B = u.bones; for (const g of Object.values(u.loads)) g.visible = false; u.load = id; u.hold = null;
+  for (const [n, b] of Object.entries(B)) if (/^(arm|fore|hand|finger\d|thumb)[LR]$/.test(n)) b.quaternion.identity(); B.load.rotation.set(0, 0, 0); if (id === 'none') return;
+  const h = HOLD[id]; if (!u.loads[id]) { const g = u.loads[id] = new Group(); g.add(buildLoad(id, u.loadMats, u.loadDetail)); g.scale.setScalar(h.size); g.rotation.z = h.turn ?? 0; g.position.copy(px(h.at)); B.load.add(g); } u.loads[id].visible = true;
+  u.hold = Object.entries(h.hands).map(([k, [spot, way, palm, close]]) => ({ k, s: k === 'L' ? -1 : 1, spot: px(spot), way: V(...way).normalize(), palm: V(...palm).normalize(), close })); live(root);
+}
+export const setState = setLoad;
+/** Keeps its hands on what it carries. The bone 'load' can lean and lag behind; the arms follow. Call it after anything has moved them. */
+export function live(root) {
+  const { hold, bones: B } = root.userData; if (!hold) return; B.load.updateMatrix(); const turn = B.load.quaternion;
+  for (const { k, s, spot, way, palm, close } of hold) {
+    const { upper, lower } = ARM(s), d = way.clone().applyQuaternion(turn), p = palm.clone().applyQuaternion(turn), arm = B[`arm${k}`], out = lower.clone().normalize();
+    const to = spot.clone().applyMatrix4(B.load.matrix).addScaledVector(d, -50 / UNIT).addScaledVector(p, -17 / UNIT).sub(arm.position), a = upper.length(), b = lower.length(), l = min(to.length(), (a + b) * .999), dir = to.normalize(), x = (a * a - b * b + l * l) / (2 * l), side = V(s, -.35, -.35); side.addScaledVector(dir, -side.dot(dir)).normalize();
+    const e = dir.clone().multiplyScalar(x).addScaledVector(side, sqrt(max(0, a * a - x * x))), fore = B[`fore${k}`], hand = B[`hand${k}`], up = arm.quaternion.copy(toward(upper, e)), low = toward(lower, dir.clone().multiplyScalar(l).sub(e)); fore.quaternion.copy(up).invert().multiply(low);
+    hand.quaternion.copy(low).invert().multiply(new Quaternion().setFromRotationMatrix(frame(d, p).multiply(frame(out, V(0, 0, 1)).transpose())));
+    for (let i = 0; i < 4; i++) B[`finger${i}${k}`].quaternion.setFromAxisAngle(out.clone().cross(V(0, 0, 1)).normalize(), close); B[`thumb${k}`].quaternion.setFromAxisAngle(V(s * 74, -41, 20).normalize().cross(V(0, 0, 1)).normalize(), close * .7);
+  }
+}
+// the arms swing out and up from where they hang: inward there are legs
+export const flex = [['head', 'y', .4, .9], ['head', 'z', .12, 1.5], ['chest', 'z', .06, 1.2], ['armL', 'z', .36, 1.6, -.36], ['armR', 'z', -.36, 1.6, .36], ['foreL', 'z', .32, 2.2, -.34], ['foreR', 'z', -.32, 2.2, .34], ['handL', 'z', .2, 3, -.15], ['handR', 'z', -.2, 3, .15], ['load', 'z', .05, 2.4], ['load', 'x', .04, 1.9], ['fangL', 'z', .25, 5], ['fangR', 'z', -.25, 5], ...['A', 'B', 'C'].flatMap((n, i) => [[`thigh${n}L`, 'x', .18, 4 + i * .01], [`thigh${n}R`, 'x', -.18, 4 + i * .01], [`shin${n}L`, 'x', .18, 4, .08], [`shin${n}R`, 'x', -.18, 4, .08]])];
