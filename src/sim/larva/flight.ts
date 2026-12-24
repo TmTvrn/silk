@@ -1,11 +1,19 @@
 /** Flying: picturing it before letting go, and steering on the way. */
-import { clamp } from "../shared/math.ts";
-import { slideSpan } from "../sim/hazards/barriers.ts";
-import type { Sim } from "../sim/sim.ts";
-import { ARENA, BARRIER, LARVA, SOAR } from "../sim/tuning.ts";
-import type { Barrier, Dir } from "../sim/types.ts";
-import { FAR } from "./mind.ts";
-import type { BotSkill } from "./skills.ts";
+import { clamp } from "../../shared/math.ts";
+import { slideSpan } from "../hazards/barriers.ts";
+import type { Sim } from "../sim.ts";
+import { ARENA, BARRIER, LARVA, SOAR } from "../tuning.ts";
+import type { Barrier, Dir } from "../types.ts";
+
+const FAR = 99;
+
+/** Whoever is flying. */
+export interface Hand {
+  /** Seconds before they start to steer. */
+  delay: number;
+  /** How wide of a beam they mean to keep. */
+  berth: number;
+}
 
 /** Which way to lean on the way up: for the gap in the beam you are coming to. */
 export function steer(x: number, vx: number, y: number, beams: readonly Barrier[]): Dir {
@@ -28,7 +36,7 @@ export function steer(x: number, vx: number, y: number, beams: readonly Barrier[
 }
 
 /** Pictures the flight before letting go: would it get there without touching anything? */
-export function wouldGetThrough({ larva: l, weaver: w, plan }: Sim, beams: readonly Barrier[], skill: BotSkill): boolean {
+export function wouldGetThrough({ larva: l, weaver: w, plan }: Sim, beams: readonly Barrier[], hand: Hand): boolean {
   const d = Math.hypot(w.x - l.x, w.y - l.y) || 1;
   const v = SOAR.SPEED + SOAR.SPEED_PER_TENSION * (l.tension + l.overfill);
   const dt = 1 / 60;
@@ -36,11 +44,11 @@ export function wouldGetThrough({ larva: l, weaver: w, plan }: Sim, beams: reado
   let vx = ((w.x - l.x) / d) * v;
   let vy = ((w.y - l.y) / d) * v;
   const edge = ARENA.HALF_WIDTH - LARVA.RADIUS;
-  const berth = LARVA.RADIUS * 0.55 + skill.berth * 0.6;
+  const berth = LARVA.RADIUS * 0.55 + hand.berth * 0.6;
   const then = beams.map((n) => ({ ...n }));
   for (let t = 0; vy > 4 && t < 3; t += dt) {
     for (const n of then) if (n.kind === "slide") [n.x0, n.x1] = slideSpan(n, t);
-    if (t > skill.delay) vx += steer(x, vx, y, then) * SOAR.STEER * dt;
+    if (t > hand.delay) vx += steer(x, vx, y, then) * SOAR.STEER * dt;
     vx *= Math.exp(-1.6 * dt);
     vy = (vy - SOAR.GRAVITY * dt) * Math.exp(-SOAR.DRAG * dt);
     x = clamp(x + vx * dt, -edge, edge);

@@ -9,8 +9,8 @@ export const roofAt = (open: number): number => 13.4 + (1 - open) * 16;
 /** The middle of the beam you catch hold of, the same way. */
 export const beamAt = (open: number): number => roofAt(smooth(open)) - 2.5;
 
-/** The sky before the sun is in it, with it, and once she has had it covered. */
-const HELD: Rgb = [0.4, 0.47, 0.58];
+/** The sky before the sun is in it, with it, and once she has had it covered. Before, it is dim enough that you and your line stand out against it. */
+const HELD: Rgb = [0.13, 0.17, 0.25];
 const MORNING: Rgb = [0.2, 0.47, 0.88];
 const SHUT: Rgb = [0.05, 0.056, 0.088];
 const SUN: Rgb = [2, 1.62, 1.1];
@@ -27,16 +27,16 @@ export function drawSkylight(s: ShapeBatch, open: number, lit: number, won: bool
   const sky = mix3(SHUT, mix3(HELD, MORNING, day), lit);
   for (const x of [-7, 0, 7]) s.shade(x, y + 5, 7.6, 0.9 * e, sky);
   // It comes in under the eaves too, all along.
-  s.shade(0, y - 1.4, 13, 0.34 * e, mix3(sky, light, (0.4 - 0.25 * day) * lit));
+  s.shade(0, y - 1.4, 13, 0.34 * e, mix3(sky, light, 0.15 * lit));
 
   // Straight down through the hole, and off to the sides where the ribs let it.
   for (const [i, lean] of [-0.42, -0.17, 0.05, 0.3].entries()) {
     const w = i % 2 ? 1.5 : 0.9;
     const reach = 19 + (i % 3) * 5;
-    s.ribbon(lean * 2.4, y + 1.2, lean * 2.4 + lean * reach, y + 1.2 - reach, w * 0.6, w * 2.6, light, (0.16 - 0.055 * day) * e * lit, 0);
+    s.ribbon(lean * 2.4, y + 1.2, lean * 2.4 + lean * reach, y + 1.2 - reach, w * 0.6, w * 2.6, light, (0.05 + 0.055 * day) * e * lit, 0);
   }
-  s.glow(0, y, 16, light, (0.16 - 0.07 * day) * e * lit);
-  s.glow(0, y + 1, 6, light, (0.36 - 0.24 * day) * e * lit);
+  s.glow(0, y, 16, light, (0.045 + 0.045 * day) * e * lit);
+  s.glow(0, y + 1, 6, light, (0.05 + 0.07 * day) * e * lit);
   if (day > 0) {
     s.glow(0.2, y + 0.9, 3, SUN, 0.34 * day * lit);
     s.ball(0.2, y + 0.9, 0.86, SUN, 0, 0, 1.6, day * lit);

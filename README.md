@@ -24,6 +24,8 @@ Controls:
   - Let go to be carried along it. The tighter the thread, the further you go and the harder you hit.
   - Press away from the wall to leap across.
 
+If holding a button down is hard, turn on *tap to hold* in the options.
+
 The rest you grow into, one skin at a time. The game tells you when.
 
 Esc - Menu, M - Sound
@@ -78,7 +80,8 @@ My Stack:
 
 Custom Tooling:
 
-  - `npm test` checks the rules, and proves that every climb can be done without a scratch (Node 22.18 or newer).
+  - `npm test` proves that every climb can be done without a scratch, that both endings can be reached, and that no record is
+    lost (Node 22.18 or newer).
 
   - `npm run balance` has bots of five skill levels play every floor and reports how it went.
 

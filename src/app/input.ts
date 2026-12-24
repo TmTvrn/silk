@@ -1,5 +1,6 @@
 /** Two directions, however you hold them: keys, either half of the screen, or a pad. */
 import type { Dir } from "../sim/types.ts";
+import type { Latch } from "./latch.ts";
 
 const KEYS: Record<string, -1 | 1> = {
   ArrowLeft: -1, KeyA: -1, KeyQ: -1, ArrowRight: 1, KeyD: 1
@@ -33,7 +34,12 @@ export class Input {
   /** The menu has the controls. */
   menu = false;
   private held: { id: string; dir: -1 | 1 }[] = [];
+  /** Holds on for you between taps, if you like it that way. */
+  latch: Latch | null = null;
   private padDir: Dir = 0;
+  /** Whether the way you are holding is an older hold, showing through since a newer one was lifted. By hand, and on a pad. */
+  private older = false;
+  private padOlder = false;
   private padWas = { a: false, b: false, s: false, l: false, r: false, x: 0 as Step, y: 0 as Step };
   /** When a direction held in the menu moves again. */
   private padT = 0;
@@ -102,24 +108,40 @@ export class Input {
   }
 
   private press(id: string, dir: -1 | 1): void {
+    if (this.latch) {
+      this.latch.press(dir);
+      return;
+    }
     this.lift(id);
     this.held.push({ id, dir });
     this.tap = dir;
+    this.older = false;
   }
   private lift(id: string): void {
+    const was = this.held.at(-1);
     this.held = this.held.filter((h) => h.id !== id);
+    const now = this.held.at(-1);
+    if (was && now && was.dir !== now.dir) this.older = true;
   }
   clear(): void {
     this.held = [];
     this.tap = 0;
+    this.latch?.clear();
   }
 
   /** The most recent press wins, so you can roll from one side to the other. */
   get dir(): Dir {
+    if (this.latch) return this.latch.side;
     return this.held[this.held.length - 1]?.dir ?? this.padDir;
+  }
+  /** Whether that is an older press again, not a new one. */
+  get again(): boolean {
+    if (this.latch) return false;
+    return this.held.length ? this.older : this.padOlder;
   }
   /** The direction for the next step of the game. */
   take(): Dir {
+    if (this.latch) return this.latch.take();
     const t = this.tap;
     this.tap = 0;
     return this.dir || t;
@@ -169,7 +191,9 @@ export class Input {
       return;
     }
     const pushed = now.x !== 0 && was.x !== now.x;
-    this.padDir = now.x;
+    if (pushed) this.padOlder = was.l && was.r;
+    if (pushed && this.latch && !this.padOlder) this.latch.press(now.x as -1 | 1);
+    this.padDir = this.latch ? 0 : now.x;
     if (s) this.onPause();
     else if (a || b || pushed) this.onPress();
   }

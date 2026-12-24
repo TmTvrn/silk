@@ -7,7 +7,9 @@ import type { Taught } from "../../save/save.ts";
 import { instarAt } from "../../sim/floors.ts";
 import { slideSpan } from "../../sim/hazards/barriers.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { ARENA, DROP, LINE, SLIME } from "../../sim/tuning.ts";
+import type { Hand } from "../../sim/larva/flight.ts";
+import { wouldGetThrough } from "../../sim/larva/flight.ts";
+import { ARENA, DROP, LARVA, LINE, SLIME } from "../../sim/tuning.ts";
 import type { Attack } from "../../sim/types.ts";
 import { MOULT } from "../../story/story.ts";
 import type { Moult } from "../hud/sign.ts";
@@ -25,10 +27,17 @@ const BEAM_NEAR = 8;
 /** What each skin can do that the one before could not. */
 const SKILLS: readonly (Taught | null)[] = [null, "bite", "zip", "clear"];
 
-export const holdEither = (touch: boolean): string => (touch ? "hold either side" : "hold  ←  or  →");
+/** Somebody who has only just read the words. */
+const READER: Hand = { delay: 0.3, berth: 0.8 };
+/** Seconds it takes them to do as they are told. */
+const HEED = 0.3;
+
+export const holdEither = (touch: boolean, taps: boolean): string => `${taps ? "tap" : "hold"} ${touch ? "either side" : " ←  or  →"}`;
 
 export class Hints {
   on = true;
+  /** A tap is enough to hold on. */
+  taps = false;
   readonly lessons: Lessons;
   private pulled = false;
   /** Seconds you have been doing nothing in particular. */
@@ -68,7 +77,9 @@ export class Hints {
 
     const attack = sim.windingUp;
     if (attack && this.lessons.needs(attack) && l.state !== "fling" && (sim.phase === "duel" || l.state === "cling")) {
-      return attack === "drop" ? this.getClear(sim) : ANSWER[attack][l.state === "cling" ? 0 : 1];
+      if (attack === "drop") return this.getClear(sim);
+      const answer = ANSWER[attack][l.state === "cling" ? 0 : 1];
+      if (sim.phase !== "climb" || answer !== "let go" || clearAbove(sim)) return answer;
     }
     if (l.state === "air") return this.inTheAir(sim, touch);
     // Not a moment to be told to let go.
@@ -82,7 +93,7 @@ export class Hints {
 
   /** You can only let go of what you have hold of. If that has not come to you by itself, it is said. */
   private atTheEnd({ finale, weaver }: Sim, touch: boolean): string {
-    return finale.holding || (!finale.fumbled && weaver.modeTime < 7) ? "let go" : holdEither(touch);
+    return finale.holding || (!finale.fumbled && weaver.modeTime < 7) ? "let go" : holdEither(touch, this.taps);
   }
 
   /** The first pull, before she has woken. */
@@ -93,13 +104,13 @@ export class Hints {
     }
     if (l.state === "fling" || l.state === "tumble") return "";
     if (l.side === 0 && Math.abs(l.vx) > 5) return "";
-    return this.pulled ? "hold until it sings" : holdEither(touch);
+    return this.pulled ? "hold until it sings" : holdEither(touch, this.taps);
   }
 
   private inTheAir(sim: Sim, touch: boolean): string {
     const { larva: l, weaver: w } = sim;
     const patience = sim.floor === 0 ? (sim.phase === "duel" ? 1.6 : 1.1) : 2.5;
-    if (this.idle > patience && w.mode !== "shift" && w.mode !== "wake") return holdEither(touch);
+    if (this.idle > patience && w.mode !== "shift" && w.mode !== "wake") return holdEither(touch, this.taps);
     if (l.instar >= 2 && !this.lessons.knows("zip") && sim.phase === "climb" && this.idle > 0.35) return l.x > 0 ? "tap twice  →" : "←  tap twice";
     return "";
   }
@@ -109,7 +120,7 @@ export class Hints {
     const { lessons } = this;
     const full = l.tension >= LINE.FULL;
     if (l.lanternId) return lessons.needs("lantern") ? (full ? "let go" : "it sinks: hold on") : "";
-    if (lift && lessons.needs("lift") && lift.y > l.y - 14 && l.tension >= LINE.TAUT && !lineBlocked(sim)) return "let go";
+    if (lift && lessons.needs("lift") && lift.y > l.y - 14 && l.tension >= LINE.TAUT && clearAbove(sim)) return "let go";
     const thorn = sim.thorns.some((n) => n.side === l.side && n.y > l.y - 1 && n.y < l.y + 7);
     if (thorn && lessons.needs("thorn")) return leap(l.side);
     if (sim.phase === "climb") return this.climbing(sim, full);
@@ -120,13 +131,13 @@ export class Hints {
   private climbing(sim: Sim, full: boolean): string {
     const { larva: l } = sim;
     if (!this.lessons.needs("beam")) return "";
-    const blocked = lineBlocked(sim);
+    const blocked = !clearAbove(sim);
     if (beamOver(sim, l.x)) {
       if (!blocked && l.tension >= LINE.TAUT) return "let go";
-      return beamOver(sim, -l.x) ? "find the gap" : leap(l.side);
+      return beamOver(sim, -l.x) ? "find the gap" : across(sim);
     }
     if (!blocked) return full ? "let go" : "keep holding";
-    if (l.strainTime > LINE.GRIP_TIME * 0.45) return leap(l.side);
+    if (l.strainTime > LINE.GRIP_TIME * 0.45) return across(sim);
     return l.tension > LINE.TAUT * 0.7 ? "hold on" : "keep holding";
   }
 
@@ -163,14 +174,24 @@ const beamOver = ({ barriers, larva: l }: Sim, x: number): boolean =>
     return n.kind !== "web" && up > -1 && up < BEAM_NEAR && x > x0 - 0.3 && x < x1 + 0.3;
   });
 
-/** Whether letting go now would carry you into a beam. */
-function lineBlocked({ barriers, larva: l, weaver: w }: Sim): boolean {
-  const rise = 12 + Math.max(0, l.tension + l.overfill - LINE.TAUT) * 42;
-  return barriers.some((n) => {
+/** Whether letting go now, or as soon as you have read as much, would carry you past the beams. */
+function clearAbove(sim: Sim): boolean {
+  if (!wouldGetThrough(sim, sim.barriers, READER)) return false;
+  return wouldGetThrough(sim, sim.barriers.map((n) => {
+    const later = { ...n, y: n.y - sim.plan.haulSpeed * HEED, age: n.age + HEED };
+    if (n.kind === "slide") [later.x0, later.x1] = slideSpan(n, HEED);
+    return later;
+  }), READER);
+}
+
+/** Leap, unless a beam is coming down across the way over. */
+function across(sim: Sim): string {
+  const { barriers, larva: l, plan } = sim;
+  const sink = plan.haulSpeed / LARVA.LEAP_VX;
+  const swept = barriers.some((n) => {
+    const [near, far] = l.side > 0 ? [l.x - n.x1, l.x - n.x0] : [n.x0 - l.x, n.x1 - l.x];
     const up = n.y - l.y;
-    if (up < 0.6 || up > rise) return false;
-    const x = l.x + (w.x - l.x) * (up / Math.max(1, w.y - l.y));
-    const [x0, x1] = n.kind === "slide" ? slideSpan(n, up / 50) : [n.x0, n.x1];
-    return x > x0 - 0.7 && x < x1 + 0.7;
+    return n.kind !== "web" && far >= 0 && up > -1.3 && up - sink * far < 2.6 && up - sink * Math.max(0, near) > -1.5;
   });
+  return swept ? "" : leap(l.side);
 }

@@ -17,12 +17,14 @@ export class FinaleView {
   private kept = 0;
   /** Seconds of morning. */
   morning = 0;
+  /** How far the light has come up since you let go, 0 to 1. */
+  private day = 0;
   private readonly guest = new LastGuest();
   /** How much anything may sway. */
   private calm = 1;
 
   reset(): void {
-    this.open = this.kept = this.morning = 0;
+    this.open = this.kept = this.morning = this.day = 0;
     this.guest.reset();
   }
 
@@ -31,6 +33,7 @@ export class FinaleView {
     if (sim.kept) this.kept += dt;
     this.open += ((there ? 1 : 0) - this.open) * damp(1.9, dt);
     if (sim.act === "won" && !sim.kept) this.morning += dt;
+    this.day += ((bright(sim) && !sim.kept ? 1 : 0) - this.day) * damp(1.2, dt);
     this.calm = reduced ? 0.3 : 1;
     if (this.open > 0.6) this.guest.update(this.kept, this.morning, this.calm, dt);
   }
@@ -44,9 +47,9 @@ export class FinaleView {
     return this.morning >= 1.1 && !sim.kept;
   }
 
-  light(sim: Sim, moon: Rgb): Light | null {
+  light(moon: Rgb): Light | null {
     if (this.open <= 0.02) return null;
-    const k = sim.kept ? 0.75 - 0.5 * clamp01(this.kept / 5) : bright(sim) ? 0.55 : 0.75;
+    const k = 0.22 + 0.33 * this.day;
     return { x: 0, y: 14, radius: 13, strength: this.open * k, colour: moon };
   }
 

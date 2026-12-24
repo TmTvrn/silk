@@ -19,6 +19,7 @@ import { Afterwards } from "./afterwards.ts";
 import { rumbleFor } from "./haptics.ts";
 import type { Input } from "./input.ts";
 import { Interpolation } from "./interpolation.ts";
+import { Latch } from "./latch.ts";
 import { Narrator } from "./narrator.ts";
 import { Pause } from "./pause.ts";
 import { Progress } from "./progress.ts";
@@ -157,6 +158,7 @@ export class Game {
     this.sound.on(e, sim);
     this.hints.lessons.on(e, sim);
     this.feel(e);
+    this.input.latch?.on(e);
     this.progress.on(e, sim);
     this.narrator.on(e, sim);
     if (e.type === "floor") this.arrive(1.2);
@@ -214,7 +216,7 @@ export class Game {
     const { touch } = this.input;
     const { awaited } = this.pause;
     if (awaited !== 0) return touch ? "hold on" : awaited < 0 ? "hold  ←" : "hold  →";
-    if (this.title && this.sim.act !== "sleep") return holdEither(touch);
+    if (this.title && this.sim.act !== "sleep") return holdEither(touch, this.hints.taps);
     return this.hints.update(this.sim, dt, touch, this.narrator.hers.speaking);
   }
 
@@ -325,6 +327,11 @@ export class Game {
     camera.reduced = !options.shake;
     lighting.glare = options.flashes ? 1 : 0.2;
     this.hints.on = options.hints;
+    this.hints.taps = options.latch;
+    if (options.latch !== (this.input.latch !== null)) {
+      this.input.clear();
+      this.input.latch = options.latch ? new Latch(() => this.sim) : null;
+    }
     this.sound.setLevels(options);
   }
   private toggleMuted(): void {

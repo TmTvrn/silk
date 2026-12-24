@@ -16,6 +16,8 @@ export const DEPTH: Readonly<Record<Page, number>> = { main: 0, floors: 1, optio
 
 const GENTLE = "Two more strands, and she takes longer to strike.";
 
+const LATCH = "Tap a side to take hold. Tap it again to let go, or the other to leap.";
+
 export type Write = (to: HTMLElement, menu: Menu) => void;
 
 const main: Write = (to, menu) => {
@@ -44,13 +46,13 @@ const options: Write = (to, menu) => {
       o[k] = v;
       host.changed(k);
     });
-  const either = (k: "shake" | "flashes" | "hints", label: string): HTMLElement =>
+  const either = (k: "shake" | "flashes" | "hints" | "latch", label: string, note = ""): HTMLElement =>
     toggle(menu, k, label, () => o[k], (v) => {
       o[k] = v;
       host.changed(k);
-    });
+    }, note);
   const picture = group("picture", either("shake", "screen shake"), either("flashes", "flashes"));
-  const help = group("help", either("hints", "hints"));
+  const help = group("help", either("hints", "hints"), either("latch", "tap to hold", LATCH));
   if (host.ease() !== "bare") help.append(toggle(menu, "gentle", "gentle mode", () => host.ease() === "gentle", (v) => host.gentle(v), GENTLE));
   if (document.fullscreenEnabled) {
     picture.append(toggle(menu, "full", "fullscreen", () => document.fullscreenElement !== null, (v) => {

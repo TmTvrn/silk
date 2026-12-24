@@ -49,7 +49,9 @@ export class Loop {
     }
     this.owed += dt;
     while (this.owed >= DT) {
-      game.step(this.pilot ? this.pilot(game.sim) : game.input.menu ? 0 : game.input.take());
+      const mine = !this.pilot && !game.input.menu;
+      game.sim.control.again = mine && game.input.again;
+      game.step(this.pilot ? this.pilot(game.sim) : mine ? game.input.take() : 0);
       this.owed -= DT;
     }
     game.present(dt, this.owed / DT);

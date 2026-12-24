@@ -18,6 +18,8 @@ import { stepZip, tryZip } from "./zip.ts";
 export interface LarvaControl {
   /** Last step's input: a wriggle is any fresh press. */
   lastDir: Dir;
+  /** This way is an older press showing through as a newer one is lifted, not a press of its own. */
+  again: boolean;
   tapDir: Dir;
   tapTime: number;
   /** Seconds since you stopped holding the wall. */
@@ -36,7 +38,7 @@ export interface LarvaControl {
 }
 
 export const createControl = (): LarvaControl => ({
-  lastDir: 0, tapDir: 0, tapTime: -9, releaseTime: 0, leapGrace: 0, zipsLeft: 1,
+  lastDir: 0, again: false, tapDir: 0, tapTime: -9, releaseTime: 0, leapGrace: 0, zipsLeft: 1,
   biteX: 0, biteY: 0, chewTime: 0, biteDir: 0, wasTaut: false, wasFull: false
 });
 
@@ -81,7 +83,7 @@ export function stepLarva(sim: Sim, dir: Dir, dt: number): void {
     l.slimeTime += dt;
     if (pressed) wriggle(sim);
   }
-  if (pressed) {
+  if (pressed && !control.again) {
     if (control.tapDir === dir && sim.time - control.tapTime < ZIP.DOUBLE_TAP) tryZip(sim, dir);
     control.tapDir = dir;
     control.tapTime = sim.time;

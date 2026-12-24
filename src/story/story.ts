@@ -68,21 +68,21 @@ export const FLOOR_STORY: readonly FloorStory[] = [
     door: "A kitchen laid for one. Mulberry leaves, long dry, under a silver dish cover."
   },
   {
-    arrive: ["There used to be music on this floor.", "They danced until their wings came off. I swept up."],
+    arrive: ["There was music here once, and dancing.", "They danced until their wings came off. I swept up."],
     duel: "I never learned. Too many feet.",
     half: "One, two, three. One, two, three.",
     leg: "Better. I could dance on four.",
     door: "A ballroom chandelier hung with wrapped shapes instead of glass. Discarded wings swept into a neat pile, and a broom."
   },
   {
-    arrive: ["You've grown again. Slow down.", "The mulberry died the year they locked the doors. You hatched on it. I don't suppose you remember."],
+    arrive: ["You hatched on that mulberry. I don't suppose you remember.", "It died the year they locked the doors. You've grown since. Slow down."],
     duel: "I do.",
     half: "You were such a quiet egg.",
     leg: "I carried you all in on that one.",
     door: "A glasshouse with one dead mulberry tree, every twig tied up with silk to keep it standing."
   },
   {
-    arrive: ["Quiet, now. They're sleeping.", "I count them every night."],
+    arrive: ["Quiet, now. I count them every night.", "They're sleeping."],
     duel: "Tonight I'm short.",
     half: "You'll wake them.",
     leg: "Two. People manage on two.",
@@ -96,7 +96,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
     door: "A loom the height of the room, and on it, half finished, a picture of a moth."
   },
   {
-    arrive: ["Six days.", "That's how long wings last. I've counted that, too."],
+    arrive: ["Six days. That's how long wings last.", "I've counted that, too."],
     duel: "I could keep you for ever.",
     half: "It's cold out there, little one.",
     lift: "That's only the lift. It misses them.",

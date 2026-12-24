@@ -128,11 +128,12 @@ Where to look first:
 
   app/game.ts             where they all meet
   app/loop.ts             real time in, steps out
+  app/latch.ts            holds on for you between taps, if you ask it to
   app/progress.ts         the climb you are on, and what of it is saved
   app/narrator.ts         who says what, and when
   app/qa.ts               loaded only with ?qa
 
-Outside src: test/ holds the rules, scripts/ the tools, public/ what ships as it
+Outside src: test/ holds a few checks, scripts/ the tools, public/ what ships as it
 is, assets/ the source material that does not ship, docs/archive/ old logs.
 
 
@@ -227,8 +228,9 @@ FAIRNESS IN THE SHAFT
     drop you are given longer, because there a fling is never what was meant.
   - Whatever hurts you is explained again, in its own words, even if you once
     showed that you knew it (ui/hints/lessons.ts, ui/hud/card.ts).
-  - The gold words never say "hold on" under a beam that is about to reach you,
-    and never send you off a landing while she is still talking.
+  - The gold words picture the flight before they say "let go" on a climb. They
+    never say "hold on" under a beam that is about to reach you, and never
+    send you off a landing while she is still talking.
   - A fall costs the climb or the duel, never both, and never anyone you freed.
 
 
@@ -251,7 +253,7 @@ the page in its own rhythm. The freed have the same throat, a tenth the size.
 --------------------
 Redraw a map or change a pace in sim/floors.ts, or a number in tuning.ts, then:
 
-  npm test                      the rules hold and every climb can be done
+  npm test                      every climb can be done, both endings reached
   npm run balance               how each floor goes for five levels of skill
   node scripts/routes.ts 4      the best way up floor 4, if there is one
   node scripts/qa/strip.js      a film strip of any moment, for judging motion.

@@ -8,7 +8,7 @@ import type { Sim } from "../sim/sim.ts";
 import { ARENA, DROP, DT, LANTERN, LINE, SLIME, THORN } from "../sim/tuning.ts";
 import type { Dir, Larva, WeaverMode } from "../sim/types.ts";
 import { climb } from "./climbing.ts";
-import { toward } from "./flight.ts";
+import { toward } from "../sim/larva/flight.ts";
 import { BotMind, FAR } from "./mind.ts";
 import type { BotSkill } from "./skills.ts";
 

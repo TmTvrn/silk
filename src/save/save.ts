@@ -39,6 +39,8 @@ export interface Options extends Levels {
   shake: boolean;
   flashes: boolean;
   hints: boolean;
+  /** A tap takes hold, and another lets go. */
+  latch: boolean;
 }
 
 export interface Memory {
@@ -103,7 +105,7 @@ function mend(found: unknown, calm: boolean): Memory {
     learned: { bite: bool(k.bite, false), zip: bool(k.zip, false), clear: bool(k.clear, false) },
     options: {
       music: int(o.music, 0, LOUD, LOUD), sound: int(o.sound, 0, LOUD, LOUD), voice: int(o.voice, 0, LOUD, LOUD),
-      muted: bool(o.muted, false), shake: bool(o.shake, !calm), flashes: bool(o.flashes, !calm), hints: bool(o.hints, true)
+      muted: bool(o.muted, false), shake: bool(o.shake, !calm), flashes: bool(o.flashes, !calm), hints: bool(o.hints, true), latch: bool(o.latch, false)
     }
   };
 }

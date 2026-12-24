@@ -3,7 +3,7 @@ import { gapNear } from "../sim/hazards/barriers.ts";
 import type { Sim } from "../sim/sim.ts";
 import { ARENA, BARRIER, LARVA, LINE } from "../sim/tuning.ts";
 import type { Barrier, Dir } from "../sim/types.ts";
-import { steer, toward, wouldGetThrough } from "./flight.ts";
+import { steer, toward, wouldGetThrough } from "../sim/larva/flight.ts";
 import type { BotMind } from "./mind.ts";
 import { FAR } from "./mind.ts";
 

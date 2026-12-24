@@ -12,6 +12,8 @@ import { rem, wide } from "../window.ts";
 
 interface Waiting {
   text: string;
+  /** The one of its kind that must be heard: what she says later leans on it. */
+  first: boolean;
   /** Seconds after the one before has gone. */
   wait: number;
 }
@@ -75,7 +77,7 @@ export class Subtitles {
 
   /** Lines to come, each `wait` seconds after the one before has gone. */
   say(lines: readonly string[], first = 0, wait = 0.35): void {
-    this.queue.push(...lines.map((text, i) => ({ text, wait: i ? wait : first })));
+    this.queue.push(...lines.map((text, i) => ({ text, first: i === 0, wait: i ? wait : first })));
     if (!this.now) this.gap = this.queue[0]?.wait ?? 0;
   }
 
@@ -92,9 +94,11 @@ export class Subtitles {
     this.drop();
   }
 
-  /** You have set off. She finishes what she is saying, or says the first of it, and leaves it there. */
+  /** You have set off. She finishes what she is saying and leaves it there; but if she had not begun on this landing, she drops the last one and says the first of it. */
   trail(): void {
-    this.queue.length = this.now ? 0 : Math.min(1, this.queue.length);
+    const next = this.queue.filter((l) => l.first);
+    if (next.length) this.hush();
+    this.queue = next;
     this.gap = Math.min(this.gap, 0.35);
   }
 

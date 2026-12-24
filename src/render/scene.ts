@@ -119,7 +119,7 @@ export class Scene implements Cast {
     camera.frame(time);
     const { view } = camera;
     const mood = lighting.now(time);
-    const lights = lighting.lights(sim, this.thread.gold, finale.light(sim, mood.moon), hotel.light(sim, mood));
+    const lights = lighting.lights(sim, this.thread.gold, finale.light(mood.moon), hotel.light(sim, mood));
 
     compositor.begin({ view, mood, lights, danger: lighting.shadow(sim), time, still: camera.reduced });
     hotel.drawFar(sim, view);
