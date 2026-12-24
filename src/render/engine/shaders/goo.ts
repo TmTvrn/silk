@@ -1,4 +1,4 @@
-/** The outline of a splat of slime. The drawn one (shapes.ts) is the same shape: change them together. */
+/** The outline of a splat of slime. The drawn one (shapes.ts) and the modelled one share it. */
 export const GOO = `
 float gooHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float gooMin(float a, float b, float k){ float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }

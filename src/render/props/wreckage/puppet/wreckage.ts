@@ -90,8 +90,10 @@ export class Wreckage implements Company {
     this.residents.lift.manned = this.residents.lift.modelled;
   }
 
-  update({ sim }: Now): void {
+  update({ camera, sim }: Now): void {
     const { boy, fitter, residents, stock } = this;
+    // What shows is what will show this time, even if everything has just been moved.
+    residents.look(camera);
     residents.barriers.pose(sim.barriers, residents.view, fitter);
     if (boy) boy.root.visible = false;
     if (sim.lift) {

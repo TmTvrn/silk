@@ -33,6 +33,8 @@ for floor in "${!names[@]}"; do
 done
 # What is the same on every floor, and what moves by itself.
 if [[ " $layers " == *" house "* ]]; then
-  python3 assets/hotel/make-layer.py --floor 8 --layer door --color "$results/lift-doors.jpg" --own "$own" --most 170 ${sheets:+--sheet "$sheets/house-door.jpg"}
+  doors=()
+  [ -f "$results/lift-doors-height.jpg" ] && doors=(--height "$results/lift-doors-height.jpg")
+  python3 assets/hotel/make-layer.py --floor 8 --layer door --color "$results/lift-doors.jpg" --own "$own" --most 170 ${doors[@]+"${doors[@]}"} ${sheets:+--sheet "$sheets/house-door.jpg"}
   python3 assets/hotel/make-piece.py --results "$results" ${sheets:+--sheet "$sheets/pieces.jpg"}
 fi

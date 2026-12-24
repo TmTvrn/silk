@@ -42,8 +42,10 @@ export class SlimePuppet implements Company {
     };
   }
 
-  update({ sim, simDt }: Now): void {
+  update({ camera, sim, simDt }: Now): void {
     const { air, residents, walls } = this;
+    // What shows is what will show this time, even if everything has just been moved.
+    residents.look(camera);
     this.time += simDt;
     residents.slime.pose(sim.patches, residents.view, walls);
     walls.settle();
