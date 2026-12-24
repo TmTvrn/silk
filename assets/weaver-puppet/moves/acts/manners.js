@@ -1,7 +1,7 @@
 // How she plays the rest: asleep, talking, and the small business she has with herself.
 // Each move: start(s), tick(s), over(s) and end(s) work the game; act(a, s) is the performance (see moves/acting.js).
 import * as THREE from 'three';
-import { FACE, clamp, color, during, ease, keys, lerp, over, shiver, SHOTS } from '../acting.js';
+import { FACE, clamp, during, ease, keys, lerp, over, shiver, SHOTS } from '../acting.js';
 import { setWeaverMode } from '../game.js';
 
 const { sin, cos, exp, PI, abs, sign, floor, min, max } = Math;
@@ -12,14 +12,17 @@ const V = (x, y, z = 0) => new THREE.Vector3(x, y, z), X = V(0, 0);
 // As a list of beats: [when, { what changes }]. Whatever a beat does not mention stays as it was, so a thought, a brow and a hand can each
 // come in on a time of their own. The puppet eases from one to the next, so a beat is a pose and not a movement.
 //   face    a face from FACE, or several by strength: { doubt: .6, weary: .3 }. A new face wipes off whatever was drawn on the last one:
-//   brow, knit, tilt, lid, low, lidIn, small, each, jaw, pupil, whisk, eyes (one mood for each)    on top of it, one number or [left, right]
+//   brow, knit, tilt, lid, low, in, small, each, jaw, pupil, whisk, eyes (one mood for each)    on top of it, one number or [left, right]
 //   look    where her eyes go; 'you' is the little one below, 'us' the audience, wherever her head is turned
 //   head, body    the whole pose of each; what is left out is 0
 //   l, r    her hands, left and right as you see them: at(x, y, z), or null to let the game have them. leg: { 1: at(..) } is any other
-const DRAWN = ['brow', 'knit', 'tilt', 'lid', 'low', 'lidIn', 'small', 'each', 'jaw', 'pupil', 'whisk', 'eyes'];
+const DRAWN = ['brow', 'knit', 'tilt', 'lid', 'low', 'in', 'small', 'each', 'jaw', 'pupil', 'whisk', 'eyes'];
 const both = x => (Array.isArray(x) ? x : [x, x]);
 const add = (to, x) => { const [l, r] = both(x); to[0] += l; to[1] += r; };
 const at = (x, y, z, more) => ({ to: [x, y, z], on: 'body', ...more });
+
+/** Her eyes are glass and a long way off, so her head and her brows always go a little of the way with them. */
+function lean(a) { const [x, y] = a.look; a.head.yaw += x * .3; a.head.pitch += y * .16; a.look = [x * .8, y * .85]; add(a.browY, y * .05); }
 
 function play(a, s, beats) {
   a.browTilt = [0, 0]; a.browY = [0, 0]; a.browIn = 0; a.lid = [0, 0]; a.glow = 0; a.mood = 'calm'; a.blink = false;   // the face is all ours
@@ -27,12 +30,13 @@ function play(a, s, beats) {
   for (const [when, b] of beats) { if (when > s.time) break; if ('face' in b) for (const k of DRAWN) delete n[k]; Object.assign(n, b); }
   const faces = typeof n.face === 'string' ? { [n.face]: 1 } : n.face ?? {}; for (const f in faces) FACE[f](a, faces[f]);
   if (n.brow) add(a.browY, n.brow); if (n.knit) add(a.browTilt, n.knit); if (n.tilt) add(a.lidTilt, n.tilt); if (n.lid) add(a.lid, n.lid); if (n.low) add(a.low, n.low); if (n.jaw) add(a.jaw, n.jaw);
-  a.browIn += n.lidIn ?? 0; a.small += n.small ?? 0; a.whisk += n.whisk ?? 0; if (n.pupil) a.pupil = n.pupil; if (n.each) a.each = [...n.each]; if (n.eyes) a.tints = n.eyes;
+  a.browIn += n.in ?? 0; a.small += n.small ?? 0; a.whisk += n.whisk ?? 0; a.pupil = n.pupil ?? min(a.pupil, .5); if (n.each) a.each = [...n.each]; if (n.eyes) a.tints = n.eyes;
   if (n.mood) a.mood = n.mood; if (n.glow !== undefined) a.glow = n.glow; if (n.blink !== undefined) a.blink = n.blink;
   Object.assign(a.head, n.head); Object.assign(a.body, n.body); a.squash = n.squash ?? 0;
   if (n.shot) a.shot = n.shot; if (n.brisk) a.brisk = n.brisk; if (n.palp) a.palp = n.palp;
   const { yaw } = typeof a.shot === 'string' ? SHOTS[a.shot] : a.shot, eye = l => (l === 'us' ? [clamp(yaw - a.head.yaw - a.body.yaw, -.7, .7), .06 - a.head.pitch - a.body.pitch] : l === 'you' ? [-a.head.yaw * .7, -.62 - a.head.pitch * .6] : l);
   if (n.look) a.look = [...eye(n.look)]; if (n.lookSmall) a.lookSmall = [...eye(n.lookSmall)];
+  lean(a);
   for (const [i, h] of [[0, n.l], [4, n.r], ...Object.entries(n.leg ?? {})]) a.hand[i] = h ? { ...h, to: [...h.to] } : null;
   return n;
 }
@@ -44,7 +48,7 @@ const once = (t, a, long) => { const u = (t - a) / long; return u > 0 && u < 1 ?
 const chatter = (a, t, k) => { const j = max(0, sin(t * 21) * .6 + sin(t * 13.3 + 1) * .6) * k; a.jaw[0] += j * .2; a.jaw[1] += j * .16; a.whisk += j * .5; a.head.y += j * .025; };
 
 // one eye alone: great, then three small, on the left and on the right
-const BIG = [0, 4], ONE = i => Array.from({ length: 8 }, (_, j) => (j === i ? 0 : 1));
+const ONE = i => Array.from({ length: 8 }, (_, j) => (j === i ? 0 : 1));
 
 const NEAR = { ...SHOTS.bust, at: [0, -1.2, .6], tall: 4.4, wide: 3.9 };
 const CLOSE = { ...SHOTS.face, at: [0, -1.2, .8], tall: 2.9, wide: 2.6 };
@@ -58,7 +62,7 @@ const mime = (length, act, more = {}) => ({
 // ---------------------------------------------------------------- asleep
 
 // Seven eyes sleep and one small one keeps watch. Her own snore wakes her.
-const WATCH = 5, SNORT = 5.5;
+const WATCH = 3, SNORT = 5.5;
 const SLEEP = [
   [0, { shot: 'body', face: 'weary', blink: false, mood: 'hope', brisk: .7, each: ONE(WATCH), look: [0, 0], head: { pitch: -.12, roll: .1 } }],
   [.7, { look: [-.6, .1], brisk: 1 }], [1.4, { look: [.65, .15] }], [1.9, { shot: CLOSE }], [2.1, { look: [0, .2] }],
@@ -66,8 +70,8 @@ const SLEEP = [
   [3.6, { each: ONE(9), brow: [.1, .13], knit: -.2, mood: 'joy', head: { roll: -.22, yaw: .2, pitch: -.1 }, whisk: .5, jaw: [.05, .1] }],      // a dream
   [SNORT - .7, { head: { roll: .05, pitch: .18 }, brow: .12, whisk: .9, jaw: .3 }],                                                         // the snore that does it
   [SNORT, { face: 'startled', each: ONE(9), brow: .02, brisk: 3, head: { pitch: .1, y: .12 }, mood: 'fear', pupil: .2, look: [0, .1] }],
-  [SNORT + .28, { each: ONE(WATCH) }], [SNORT + .5, { each: [0, 1, 1, 1, 1, 1, 0, 1], brow: [.17, .02] }],
-  [SNORT + .74, { each: [0, 0, 1, 1, 1, 1, 0, 1] }], [SNORT + .81, { each: [0, 0, 0, 1, 1, 0, 0, 1] }], [SNORT + .88, { each: [0, 0, 0, 0, 1, 0, 0, 0] }], [SNORT + 1, { each: ONE(9).fill(0), brow: .1 }],
+  [SNORT + .28, { each: ONE(WATCH) }], [SNORT + .5, { each: [1, 1, 1, 0, 0, 1, 1, 1], brow: [.02, .17] }],
+  [SNORT + .74, { each: [1, 1, 0, 0, 0, 0, 1, 1] }], [SNORT + .81, { each: [1, 0, 0, 0, 0, 0, 0, 1] }], [SNORT + .88, { each: [1, 0, 0, 0, 0, 0, 0, 0] }], [SNORT + 1, { each: ONE(9).fill(0), brow: .1 }],
   [SNORT + 1.12, { shot: NEAR, jaw: .3, head: { pitch: .15, y: .15, z: -.1 }, body: { y: .22, pitch: -.1 }, look: [-.65, 0], l: at(-1.5, -1, 1.7, { point: [-.3, 1, .2], rate: 24 }), r: at(1.5, -1.1, 1.7, { point: [.3, 1, .2], rate: 24 }) }],
   [SNORT + 1.42, { look: [.65, 0], head: { yaw: .2, pitch: .1, y: .15, z: -.1 } }], [SNORT + 1.68, { look: [-.5, -.1], head: { yaw: -.2, pitch: .1, y: .15, z: -.1 } }],
   [SNORT + 2.0, { look: 'us', head: { pitch: .05, y: .1, z: -.08 }, brisk: 2 }],                                                              // you have been there the whole time
@@ -83,7 +87,7 @@ const TALK = [
   [0, { shot: NEAR, look: 'you', head: { pitch: -.1 } }],
   [.35, { look: 'us', brow: [.14, .03], low: .12 }], [.75, { head: { yaw: -.42, pitch: -.03 }, look: [-.5, .1], brisk: 1.6 }], [1.3, { head: { yaw: .45, pitch: -.03 }, look: [.5, .1] }],    // nobody about
   [1.85, { face: { pleased: .5 }, mood: 'spite', brisk: 1, look: 'us', brow: [.05, .13], lid: .16, head: { roll: .2, pitch: -.12, yaw: -.12, z: .2 }, body: { pitch: .2, yaw: -.1 }, r: at(.62, -2.35, 1.75, { point: [-.45, 1, 0] }) }],
-  [2.6, { l: at(-.75, -2.75, 1.4, { point: [.25, -1, -.05] }), look: 'you' }], [2.95, { look: 'us', knit: [-.1, .15] }], [3.3, { l: at(-.9, -2.35, 1.7, { point: [-.3, .7, .4] }) }],
+  [2.6, { l: at(-.55, -2.95, 1.5, { point: [.75, -.7, 0] }), look: 'you' }], [2.95, { look: 'us', knit: [-.1, .15] }], [3.3, { l: at(-.9, -2.35, 1.7, { point: [-.3, .7, .4] }) }],
   [3.85, { face: 'startled', mood: 'fear', brisk: 2.4, l: at(-.12, -1.98, 1.62, { point: [.7, .55, -.3], rate: 26 }), r: at(1.3, -1.6, 1.7, { point: [.4, 1, .2] }), look: 'us', body: { pitch: -.05 }, head: { pitch: .06, y: .06 } }],   // did I say that
   [4.45, { look: [-.55, 0], brisk: 1.4 }], [4.75, { look: [.55, 0] }], [5.05, { look: 'us', brow: .06, low: .32, mood: 'joy' }],
   [5.4, { face: 'pleased', low: .1, lid: .12, mood: 'joy', brisk: 1, body: { pitch: .24, yaw: -.12 }, head: { roll: -.2, pitch: -.12, yaw: -.1, z: .25 }, l: at(-.72, -2.3, 1.75, { point: [.45, 1, 0] }), r: at(1.15, -2.2, 1.9, { point: [.2, 1, .3] }) }],
@@ -94,25 +98,27 @@ const TALK = [
 
 // ---------------------------------------------------------------- the wall
 
-const W = 2.95, flat = (y, z, more) => ({ to: [W, y, z], on: 'stage', point: [.06, 1, 0], rate: 20, damp: .85, ...more }), off = (d, y, z, more) => ({ ...flat(y, z, more), to: [W + d, y, z] });
-const KNOCK = [4.6, 4.86, 5.12], STAND = { ...SHOTS.body, at: [.7, -.9, .3], tall: 7, wide: 5.9, on: 'stage' }, BY = { 5: flat(-2.6, .2, { point: [.2, -1, 0] }) };
+// It stands between her and the audience. A claw laid flat on it points straight up, and stops dead at W.
+const W = 2.45, flat = (x, y, more) => ({ to: [x - .42, y, W], on: 'stage', point: [x * .06, 1, .04], rate: 21, damp: .9, ...more }), off = (x, y, d = .4, more) => ({ ...flat(x, y, more), to: [x - .42, y, W - d] });
+const KNOCK = [4.95, 5.2, 5.45], GLASS = { ...NEAR, on: 'stage', tall: 4.8, wide: 4.7, yaw: -.36 };
 const WALL = [
-  [0, { shot: STAND, look: [-.3, -.3], face: {}, head: { yaw: -.15 } }],
-  [.35, { r: off(-.8, -1.3, 1.2) }], [.62, { r: flat(-1.2, 1.2) }],
-  [.8, { brisk: 2.4, face: 'startled', head: { yaw: .3, x: -.1 }, body: { x: -.12 }, look: [.6, .1] }],
-  [1.35, { r: off(-.5, -1.2, 1.2), face: 'doubt', brisk: 1.3, body: {} }], [1.5, { r: flat(-1.2, 1.2) }], [1.7, { r: off(-.4, -1.2, 1.2) }], [1.84, { r: flat(-1.2, 1.2) }],
-  [2.1, { l: off(-.8, -2.9, 1.6), leg: { 5: off(-.6, -2.4, .4) }, body: { x: .25, yaw: .2 }, head: { yaw: .3, pitch: -.1 }, look: [.45, -.35] }], [2.4, { l: flat(-2.1, 1.6), leg: BY }],
-  [2.7, { r: off(-.4, -.7, 1.2) }], [2.86, { r: flat(-.1, 1.2), look: [.5, .5], head: { yaw: .35, pitch: .22 }, body: { x: .3, yaw: .2, y: .12 } }],
-  [3.2, { l: off(-.4, -1.8, 1.6) }], [3.36, { l: flat(-1.1, 1.6) }], [3.65, { r: off(-.4, .4, 1.1) }], [3.8, { r: flat(1.0, 1.1), look: [.35, .65], mood: 'hope' }],
-  [4.2, { r: off(-.55, -1, 1.4, { point: [1, .15, 0], rate: 30 }), l: null, face: { doubt: .7 }, look: [.6, 0], head: { yaw: .35 }, body: { yaw: .15, x: .1 } }],
-  [5.4, { r: flat(-.3, 1.3), brisk: 1, head: { yaw: -.25, roll: -.38, x: .38 }, body: { x: .75, roll: -.12, yaw: -.05 }, look: [-.2, .5], lid: [.05, .35], brow: [.12, -.02], small: .5 }],       // is anyone in
-  [6.05, { look: [.55, .3] }],
-  [6.55, { face: 'pleased', mood: 'fond', low: .1, brow: [.12, 0], look: 'us', body: { x: .95, roll: -.3 }, head: { roll: .3, yaw: -.1 }, r: flat(.1, .9), l: { to: [-1.0, -2.7, 1.2], on: 'body', point: [.8, .2, 0] } }],   // rather pleased with it
-  [7.75, { r: off(.14, .05, .9), look: [.6, .2], lookSmall: [.6, .2], brow: [0, .1] }], [8.05, { look: 'us', lookSmall: null, low: .2 }],
-  [8.4, { face: 'startled', jaw: .2, mood: 'fear', brisk: 2.2, body: { x: 1.7, roll: -.72, y: -.25 }, head: { roll: -.35, pitch: .1 }, look: [.6, -.2], r: off(1.4, -.6, 1.0, { point: [1, .6, 0] }), leg: { 5: off(1, -2.0, .8, { point: [1, -.3, .2] }) }, l: { to: [-2.3, -.3, 1.5], on: 'body', point: [-.6, 1, 0] } }],
-  [9.05, { brisk: 1.3, face: 'doubt', mood: 'calm', body: { x: .25, roll: -.1 }, head: { yaw: .3 }, look: [.6, 0], l: null, leg: {}, r: off(-.7, -1.2, 1.2) }],
-  [9.55, { r: off(0, -1.2, 1.2) }], [9.75, { r: off(.7, -1.2, 1.2), brow: .06 }], [10.0, { r: off(.35, -1.2, 1.2) }], [10.15, { r: off(.8, -1.2, 1.2) }],
-  [10.55, { face: 'weary', look: 'us', lookSmall: 'us', head: { yaw: -.12, roll: 0 }, body: {}, brisk: .8, shot: NEAR }], [11.6, { r: null }],
+  [0, { shot: GLASS, look: [.3, .1], brow: .03 }], [.35, { look: 'us', head: { z: -.08 } }],
+  [.6, { head: { z: .5, y: -.02, pitch: -.05 }, body: { pitch: .16 }, brisk: 1.3 }],                                                                 // comes over to say something
+  [.86, { brisk: 3, face: 'startled', lid: .5, whisk: .4, head: { z: .1, pitch: .16, y: .08 }, body: { pitch: -.06 } }],                                // with her nose
+  [1.05, { lid: 0, look: [0, .1] }], [1.35, { brisk: 1.2, face: 'doubt', head: { roll: .16, z: -.05 }, body: {}, r: off(.95, -1.6, .7), look: [.35, -.05] }],
+  [1.75, { r: flat(.95, -1.6) }], [1.95, { r: off(.95, -1.6, .3) }], [2.08, { r: flat(.95, -1.6), brow: .05 }],
+  [2.3, { l: off(-.95, -1.8, .7), look: [-.35, -.1], head: { roll: -.12 } }], [2.55, { l: flat(-.95, -1.8) }],
+  [2.85, { r: off(1.4, -1.2) }], [2.98, { r: flat(2.0, -1.05), look: [.6, .15], head: { yaw: .15, roll: .08 }, body: { x: .15 } }], [3.25, { l: off(-.3, -2.1) }], [3.38, { l: flat(.45, -2.35) }],
+  [3.65, { l: off(-1.2, -1.5) }], [3.8, { l: flat(-1.95, -1.0), look: [-.6, .2], head: { yaw: -.15, roll: -.08 }, body: { x: -.15 }, mood: 'hope' }], [4.05, { r: off(.2, -2.1) }], [4.2, { r: flat(-.35, -2.4) }],            // all the way along
+  [4.5, { brisk: 1.4, l: null, face: { doubt: .6 }, look: 'us', head: { roll: .06 }, body: {}, r: off(.75, -2.05, .6, { point: [-.1, .35, 1], rate: 30 }) }],
+  [5.75, { brisk: 1, r: flat(1.35, -1.2), head: { yaw: .55, roll: .3, z: .42, x: -.1 }, body: { pitch: .1 }, look: [-.3, .5], lid: [.3, .1], brow: [.02, .12], small: .5 }],       // is anyone in
+  [6.7, { face: { startled: .4 }, pupil: .66, low: .2, mood: 'joy', look: 'us', head: { z: .55, pitch: -.02 }, body: { pitch: .14 }, r: flat(.95, -1.35), l: flat(-.95, -1.35) }],              // you are
+  [7.6, { face: 'pleased', mood: 'fond', low: .1, brow: [.12, 0], lid: [.2, .3], body: { pitch: .2, roll: .1, x: -.1 }, head: { roll: -.3, z: .25, pitch: -.1 }, r: flat(1.35, -1.3), l: { to: [-1.0, -2.75, 1.5], on: 'body', point: [.85, .2, 0] } }],   // she always wanted a wall
+  [8.75, { r: { ...flat(1.35, -1.42), to: [1.35, -1.42, W + .12] }, look: [.55, 0], brow: [0, .1], lid: 0 }], [9.05, { look: 'us', low: .25, brow: [.12, .12] }],
+  [9.35, { face: 'startled', jaw: .25, mood: 'fear', brisk: 2.2, body: { pitch: .62, z: .5, y: -.25, roll: .12 }, head: { pitch: -.2, z: .3 }, look: 'us', r: { ...flat(1.7, -.9), to: [1.7, -.9, 3.9], point: [.3, .6, .8] }, l: { to: [-1.9, -.7, 2.6], on: 'body', point: [-.3, 1, .4] } }],
+  [10.0, { brisk: 1.4, face: 'doubt', mood: 'calm', body: { pitch: -.06 }, head: { z: -.1, roll: .1 }, look: [.3, 0], l: null, r: off(.85, -1.7, .7, { point: [-.1, .35, 1] }) }],
+  [10.45, { r: off(.85, -1.7, -.6, { point: [-.1, .35, 1], rate: 12 }), brow: .06 }], [10.75, { r: off(.85, -1.7, .4, { point: [-.1, .35, 1] }) }], [10.95, { r: off(.85, -1.7, -.6, { point: [-.1, .35, 1] }) }],
+  [11.35, { face: 'weary', look: 'us', lookSmall: 'us', head: { pitch: -.04 }, body: {}, brisk: .8, r: off(.85, -1.7, -.3, { point: [-.1, .35, 1] }) }], [12.3, { r: null }],
 ];
 
 // ---------------------------------------------------------------- the sheet
@@ -166,7 +172,7 @@ const BIGGER = [
   [2.0, { look: [0, -.4], brow: [-.02, .1] }],
   [2.45, { ...gap(.3) }], [2.62, { ...gap(1.05), look: 'us', face: 'pleased', head: { roll: -.12, pitch: .02 }, body: { y: .05 }, mood: 'joy' }],      // no: so big
   [3.75, { brow: .1 }], [3.9, { ...gap(.8, -2.7), body: { y: -.12 } }],
-  [4.12, { shot: { ...SHOTS.body, at: [0, -1.1, .3], tall: 7, wide: 8.4 }, brisk: 1.6, l: at(-3.9, -1.9, 1.6, { point: [-.9, .35, .1], rate: 20, damp: .5 }), r: at(3.9, -1.9, 1.6, { point: [.9, .35, .1], rate: 20, damp: .5 }), face: 'startled', jaw: .16, low: .2, pupil: .62, mood: 'hope', body: { y: .25, pitch: -.1 }, head: { pitch: .24 }, look: 'us' }],                                      // it was enormous
+  [4.12, { shot: { ...SHOTS.body, at: [0, -1.9, .3], tall: 7, wide: 9 }, brisk: 1.6, l: at(-4.0, -3.7, 1.5, { point: [-.8, -.45, .1], rate: 20, damp: .5 }), r: at(4.0, -3.7, 1.5, { point: [.8, -.45, .1], rate: 20, damp: .5 }), face: 'startled', jaw: .16, low: .2, pupil: .62, mood: 'hope', body: { y: .25, pitch: -.1 }, head: { pitch: .24 }, look: 'us' }],                                      // it was enormous, and will not go in the picture
   [5.55, { brisk: 1, look: 'you', head: { pitch: .1 }, jaw: 0 }], [6.0, { shot: NEAR, face: 'doubt', mood: 'calm', head: { pitch: -.15, yaw: -.1 }, look: [-.65, .1], body: {} }], [6.35, { look: [.65, .1], head: { pitch: -.1, yaw: .15 } }], [6.7, { look: 'you', head: { pitch: -.2 } }],
   [6.95, { ...gap(1.5, -2.2) }], [7.35, { ...gap(1.0) }], [7.7, { ...gap(.6) }], [8.05, { ...gap(.26, -2.65), head: { pitch: -.3, z: .12 }, lid: [0, .5], low: [0, .3] }],                       // ah
   [9.0, { face: { sorry: .45, pleased: .6 }, brisk: .7, mood: 'fond', look: 'you', head: { pitch: -.24, roll: .2 }, l: at(-.42, -2.75, 1.5, { point: [.8, .4, .3], rate: 8 }), r: at(.42, -2.75, 1.5, { point: [-.8, .4, .3], rate: 8 }) }],
@@ -187,7 +193,7 @@ const WALTZ = [
   [3.75, { brisk: 1.3, face: 'cross', look: [.4, -.7], head: { yaw: .15, pitch: -.15 }, leg: { 1: toe(-1.5, -3.1, .4), 5: toe(1.35, -3.5, .2) }, body: {} }],                                       // that one did it
   [4.45, { brisk: .7, face: 'weary', mood: 'calm', look: [0, -.4], head: {}, leg: { 1: toe(...L1), 5: toe(...L5) } }],
   [SHUT, { face: { sorry: .3 }, lid: 1, mood: 'fond', brow: .08, head: { roll: .1, pitch: .1 } }],
-  [SHUT + .25, { l: at(-2.5, -.45, 1.8, { point: [-.5, 1, .2], rate: 8 }), r: at(.62, -2.15, 1.75, { point: [-1, .15, .1], rate: 8 }), shot: { ...FLOOR, at: [0, -1.3, .4], tall: 6.4, wide: 5.2 } }],
+  [SHUT + .25, { l: at(-2.5, -.45, 1.8, { point: [-.5, 1, .2], rate: 8 }), r: at(.62, -2.15, 1.75, { point: [-1, .15, .1], rate: 8 }), shot: { ...FLOOR, at: [0, -1.3, .4], tall: 5.8, wide: 4.8 } }],
   [EMPTY, { blink: false, face: { sorry: .2 }, brow: .12, each: [0, 1, 1, 1, 1, 1, 1, 1], brisk: 1.4, look: [.4, -.4], shot: NEAR, head: { roll: .06 }, body: {} }],
   [EMPTY + .5, { each: [0, 0, 0, 0, 0, 0, 0, 0], brisk: 1, look: [.4, -.5], pupil: .3 }], [EMPTY + 1.05, { look: [-.6, .3], head: { yaw: -.15 } }], [EMPTY + 1.6, { look: [.35, -.5], head: { yaw: .1, pitch: -.1 } }],
   [EMPTY + 2.1, { brisk: .6, face: 'sorry', mood: 'sorrow', look: [0, -.55], head: { pitch: -.22 }, l: at(-.2, -2.6, 1.6, { point: [.85, .25, 0], rate: 4 }), r: at(.3, -2.5, 1.6, { point: [-.85, .15, 0], rate: 4 }) }],
@@ -231,15 +237,15 @@ const COUNT = [
 const note = [[1.25, -.45], [5.05, .16], [6.75, 0], [8.35, 0], [9.6, 0]];   // when she lets go of it, and how far out of tune
 const grip = (x, y = -2.75, more) => at(x, y, 1.25, { point: [-1, .15, -.1], rate: 24, ...more }), STOP = at(-.16, -3.35, 1.2, { point: [1, .1, -.05] });
 const TUNE = [
-  [0, { shot: { ...NEAR, tall: 5.2, at: [0, -2.05, .6] }, look: [.1, -.6], face: { pleased: .3 }, l: STOP, head: { pitch: -.1 } }], [.3, { r: at(1.3, -1.7, 1.7, { point: [-.2, 1, .2] }), brow: .08, lid: .2, head: { pitch: .12 } }],
+  [0, { shot: { ...NEAR, tall: 4.8, at: [0, -1.55, .6] }, look: [.1, -.6], face: { pleased: .3 }, l: STOP, head: { pitch: -.1 } }], [.3, { r: at(1.3, -1.7, 1.7, { point: [-.2, 1, .2] }), brow: .08, lid: .2, head: { pitch: .12 } }],
   [.75, { r: grip(.12), look: [.1, -.6], head: { pitch: -.08 } }], [1.0, { r: grip(.62) }], [1.25, { r: at(1.25, -2.5, 1.4, { point: [-.6, .8, 0], rate: 30 }) }],
   [1.4, { look: [.45, .5], head: { roll: .38, yaw: .1 }, brow: [.1, .04], small: .7 }],                                                                              // and listens
-  [2.1, { brisk: 1.8, face: 'cross', lid: [.95, .3], low: [0, .2], jaw: [.2, .05], mood: 'spite', head: { roll: -.12, x: -.1 } }],                             // oh dear
+  [2.1, { brisk: 1.8, face: 'cross', lid: [.95, 0], jaw: [.2, .05], mood: 'spite', head: { roll: -.12, x: -.1 } }],                             // oh dear
   [3.0, { brisk: 1.2, face: 'doubt', mood: 'calm', look: [.65, -.2], head: { roll: -.1, yaw: -.1 }, r: { to: [1.0, -1.75, 1.5], on: 'body', point: [-.6, .5, -.5], rate: 20 } }],
   [4.6, { look: [.1, -.6], r: grip(.12), head: { pitch: -.05 }, face: { doubt: .4 } }], [4.85, { r: grip(.6) }], [5.05, { r: at(1.25, -2.5, 1.4, { point: [-.6, .8, 0], rate: 30 }), look: [.45, .5], head: { roll: .3 } }],
   [5.6, { lid: [.1, .55], brow: [.13, -.02], look: [.65, .1] }], [5.95, { r: { to: [1.0, -1.75, 1.5], on: 'body', point: [-.6, .5, -.5], rate: 20 } }],                                                   // the least bit more
   [6.35, { r: grip(.12), look: [.1, -.6], head: {}, face: {} }], [6.55, { r: grip(.66) }], [6.75, { r: at(1.4, -1.9, 1.6, { point: [-.2, 1, .1], rate: 16 }), brow: .13, look: [0, .2] }],
-  [7.1, { face: { sorry: .3 }, lid: .3, brow: .1, low: .26, pupil: .7, look: [0, .25], mood: 'joy', brisk: .7, l: at(-1.5, -1.7, 1.7, { point: [-.1, 1, .2], rate: 8 }) }],                                                       // there
+  [7.1, { face: { sorry: .3 }, lid: .12, brow: .1, low: .2, pupil: .42, look: [0, .25], mood: 'joy', brisk: .7, l: at(-1.5, -1.7, 1.7, { point: [-.1, 1, .2], rate: 8 }) }],                                                       // there
   [7.75, { r: grip(.12, -2.75, { rate: 15 }) }], [8.2, { r: grip(.6) }], [8.35, { r: at(1.4, -1.9, 1.6, { point: [-.2, 1, .1], rate: 10 }) }], [8.95, { r: grip(.12, -2.75, { rate: 15 }) }], [9.45, { r: grip(.6) }], [9.6, { r: at(1.6, -1.2, 1.6, { point: [.1, 1, .1], rate: 10 }) }],
   [10.7, { lid: 1 }], [11.0, { brisk: 1.3, r: grip(.02), head: { pitch: -.1 }, l: at(-1.5, -1.9, 1.7, { point: [-.2, 1, .2] }) }],                                                                             // enough
   [11.5, { blink: false, each: [0, 1, 1, 1, 1, 1, 1, 1], lid: 0, look: 'us' }], [12.0, { brisk: 1, face: 'pleased', each: [0, 0, 0, 0, 0, 0, 0, 0], look: 'us', head: { pitch: -.3 }, body: { pitch: .1 } }], [12.7, { l: null, r: null, head: {}, body: {}, mood: 'calm' }],
@@ -267,7 +273,7 @@ const DAYS = [
   [0, { shot: NEAR, brisk: .7, look: [-.45, -.4], head: { pitch: -.1 }, face: { weary: .25 } }],
   [.5, { l: at(-1.3, -2.1, 1.75, { point: [-.05, 1, .1], rate: 8 }), head: { pitch: -.12, roll: -.08, yaw: -.1 } }], [1.1, { r: tally(0, 1) }],
   ...DAY.flatMap((t, i) => [[t - .14, { r: tally(-i) }], [t + .3, { r: tally(-i, .5 - i * .06) }], [t + .12, { lid: i * .055, brow: -.012 * i, knit: -.07 * i, tilt: -.06 * i }]]).sort((a, b) => a[0] - b[0]),
-  [2.0, { shot: { ...CLOSE, tall: 3.6, wide: 3.5, at: [-.15, -1.55, .8] } }],
+  [2.0, { shot: { ...CLOSE, tall: 3.3, wide: 3.5, at: [-.15, -1.6, .8] } }],
   [7.0, { r: tally(-5, .28), look: [-.4, -.35] }],                                                                                                            // the last
   [7.9, { shot: { ...CLOSE, wide: 2.9 }, face: 'sorry', look: [.45, -.05], lookSmall: [.45, .05] }], [8.6, { look: [-.3, -.45], lookSmall: null }],
   [9.3, { brisk: .5, r: at(.12, -2.3, 1.75, { point: [-.9, .3, 0], rate: 4 }), l: at(-.22, -2.4, 1.6, { point: [.6, .5, -.1], rate: 4 }), lid: .25, head: { pitch: -.25, roll: .08 } }],         // folds the hand shut
@@ -316,10 +322,10 @@ export const MOVES = {
     a.squash += .1 * shiver(t, 4.95, 6, .9); a.head.y += .035 * shiver(t, 4.95, 6, .9);                                                            // a giggle
     blinks(a, t, [.2, 2.4, 5.2, 7.35, 7.55, 9.5]);
   }),
-  'Pat the wall': mime(12.1, (a, s) => {
+  'Pat the wall': mime(12.9, (a, s) => {
     const t = s.time; play(a, s, WALL);
-    if (t > 4.3 && t < 5.4) { const k = KNOCK.reduce((m, at) => max(m, once(t, at - .1, .2)), 0); a.hand[4].to[0] = W - .5 + .42 * k; a.head.y += .03 * k; }
-    blinks(a, t, [1.2, 5.95, 7.1, 8.0, 10.35, 11.2]);
+    if (t > 4.7 && t < 5.7) { const k = KNOCK.reduce((m, at) => max(m, once(t, at - .1, .2)), 0); a.hand[4].to[2] = W - .6 + .58 * k; a.head.y += .03 * k; }
+    blinks(a, t, [.9, 1.2, 6.3, 8.2, 9.95, 11.9], .2);
   }),
   'Fold a sheet': mime(12.9, (a, s) => {
     const t = s.time; play(a, s, FOLD);
@@ -359,14 +365,14 @@ export const MOVES = {
     const row = (from, each) => {
       const n = (t - from) / each, i = min(BEDS, floor(n)), u = clamp((n - i) * 1.5), x = BED(max(0, i - 1)) + (BED(i) - BED(max(0, i - 1))) * ease(u), gone = i === BEDS;
       const y = ROW + sin(u * PI) * .42 * (i ? 1 : .3) - (gone ? .75 * ease((n - BEDS - .45 / each * .5) * each * 5) : 0);
-      a.hand[4] = at(x, y, 1.5, { point: reach(x), rate: 28, damp: .8 }); a.look = [clamp(x * .5 + .08, -.62, .62), -.5]; a.head = { ...a.head, yaw: x * .2, pitch: -.1 - .07 * (u >= 1 && !gone ? once(n, i + .66, .34) : 0), roll: x * .06 };
+      a.hand[4] = at(x, y, 1.5, { point: reach(x), rate: 28, damp: .8 }); a.look = [clamp(x * .5 + .08, -.62, .62), -.5]; a.head = { ...a.head, yaw: x * .2, pitch: -.1 - .07 * (u >= 1 && !gone ? once(n, i + .66, .34) : 0), roll: x * .06 }; lean(a);
       return { i, u, n };
     };
     if (t > FIRST - .4 && t < 5.25) { const { i, n } = row(FIRST, EACH); if (i < BEDS && n > 0) add(a.lid, .3 * once(n, i + .6, .5)); }
     else if (t > 5.25 && t < 6.15) { const w = t - 5.25; a.hand[4] = at(BED(6) + (w < .3 ? -.3 : w < .6 ? .25 : 0), ROW - .35 - .2 * abs(sin(w * 10)), 1.5, { point: reach(1.6), rate: 24 }); }     // it must be here somewhere
     else if (t > 6.15 && t < AGAIN) a.hand[4] = at(BED(0) - .1, ROW + .4, 1.6, { point: reach(-1.4), rate: 15 });
     else if (t >= AGAIN && t < THIRD) { row(AGAIN, QUICK); a.jaw = [.06 * abs(sin(t * 16)), .06 * abs(sin(t * 16))]; if (t > AGAIN + (BEDS + 1) * QUICK) a.hand[4].to[0] += .035 * sin(t * 50); }
-    else if (t >= THIRD && t < THIRD + 1.35) { const n = (t - THIRD) / .15; a.look = [lerp(-.6, .6, (floor(n) % 7) / 6), -.45]; a.brisk = 2; for (const i of [0, 4]) a.hand[i].to[1] += .025 * sin(t * 48 + i); }       // with only her eyes
+    else if (t >= THIRD && t < THIRD + 1.35) { const n = (t - THIRD) / .15; a.look = [lerp(-.6, .6, (floor(n) % 7) / 6), -.45]; lean(a); a.brisk = 2; for (const i of [0, 4]) a.hand[i].to[1] += .025 * sin(t * 48 + i); }       // with only her eyes
     blinks(a, t, [.2, 1.5, 6.0, THIRD + 1.6, THIRD + 3.0], t > THIRD ? .3 : .16);
   }),
   'Pluck her line': mime(13.2, (a, s) => {
