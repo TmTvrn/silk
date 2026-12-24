@@ -1,4 +1,4 @@
-# Menu and interface review
+# Silk asset review
 
 | Asset | Model | Original and copy size | Result |
 |---|---|---|---|
@@ -8,3 +8,5 @@
 | ui-floor-emblems | NB3 | 4992x3328 | Pass. Eight separate emblems in the requested order and positions. |
 | ui-strands-bell-pull | NB3 | 4992x3328 | Pass. Four pearl strands, one frayed strand and one bell pull in position. |
 | ui-marks | NB3 | 4992x3328 | Failed. Cast shadows under the marks, especially both cocoons. Remove shadows. Keep all ten marks, six suns and eight beads with the fourth lit. |
+| ui-wordmark (revised) | NB3 | 4992x3328 | Pass. Shadow-free silk lettering and pearl. Tails slightly longer than guide. |
+| ui-marks (revised) | NB3 | 4992x3328 | Pass. All ten marks, six suns and eight beads with fourth lit. No visible cast shadows. |
