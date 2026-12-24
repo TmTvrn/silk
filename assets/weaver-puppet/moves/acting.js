@@ -64,6 +64,7 @@ const blank = () => ({
   // carriage, on top of the game's
   head: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 },   // yaw + to the right, pitch + up, roll + tips her crown to the right. .5 is a lot
   body: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 },   // turns about her waist; the feet stay where they are planted
+  hang: null,                  // { at: [x,y,z] the middle of her head on the stage, roll, yaw, under, loll }: she is hung there and not on her line. `under` swings her body round her head, PI is right below it; `loll` is her silk on its waist. Not eased
   squash: 0, spin: 0,          // her silk: + squeezed, and turned round
   // legs by number: 0-3 on the left, 4-7 on the right; 0 and 4 are her hands. null leaves a leg to the game.
   // { to: [x,y,z], on: 'stage' | 'body' | 'head', w: 0..1, point: [x,y,z] the way the last joint points, rate: 14 how brisk, damp: .75 }

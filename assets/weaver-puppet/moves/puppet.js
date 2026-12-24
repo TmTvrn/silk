@@ -23,6 +23,8 @@ const NECK = V(0, -.55, .30), WAIST = V(0, .85, 0), TIP = V(0, 4.08, 0), MOUTH =
 const LIPS = V(0, -1.66, .985);
 /** Her round silk is in the way of a high reach: she holds her line this much lower, and it runs past her as much slower, so no hand slips. */
 const HOLD = .5;
+/** The middle of her head, how far it is from the middle of her thimble, and how much farther when her body is under it: her jaws need the room. */
+const HEAD = V(0, -1.2, .3), SHORT = 1.2, LONG = 1.27;
 /** Her line repeats in this length: ten turns of the twist, seven of the texture. */
 const LAY = 5.6, TURNS = 10, TILES = 7;
 
@@ -49,7 +51,7 @@ export function animate(root, mats) {
   const pins = [[V(.42, .20, .56), V(.86, .52, .92)], [V(.55, .06, .52), V(1.10, .20, .90)], [V(.52, -.10, .54), V(1.08, -.20, .92)]], rods = [...pins.map(() => ({ a: V(0, 0), b: V(0, 0), r: .05 })), { a: V(0, 0), b: V(0, 0), r: .11, held: true }];
   const crowd = solidLegs(8);
 
-  let sim, rig, state, name = null, tour = null, follow = V(0, 0), drop = 0, tick = 0;
+  let sim, rig, state, name = null, tour = null, follow = V(0, 0), drop = 0, tick = 0, cut = 0;
   const listeners = [];
 
   function reset() {
@@ -68,6 +70,9 @@ export function animate(root, mats) {
       line: true,                                          // the silk she hangs from
        larva: 'cling', reel: 0, bite: false,
       cut(i) { sim.weaver.legHp[i] = 0; const l = legs[i]; rig.sever(i, l.side); l.cut = { from: l.now.hip.clone(), at: [...rig.legs[i].hip], gone: false }; },
+      lose(i) { sim.weaver.legHp[i] = 0; legs[i].cut = { gone: true }; },     // it went before we came in: only the socket is left
+      at: (bone, place) => V(...place).applyMatrix4(bones[bone].matrix),        // where a place on one of her parts is on the stage, and back again
+      into: (bone, place) => V(...place).applyMatrix4(m1.copy(bones[bone].matrix).invert()),
       grow(i) { sim.weaver.legHp[i] = FLOORS[1].legHp; legs[i].cut = null; },
     };
     Object.assign(sim.larva, createLarva(0, 'true'), { invulnerable: 1e9 });
@@ -75,10 +80,12 @@ export function animate(root, mats) {
   }
   function begin(n) {
     if (state) MOVES[name]?.end?.(state);
+    cut = MOVES[name]?.straight || MOVES[n].straight ? 3 : 0;
     stage.clear(); name = n; fresh();
     const w = sim.weaver;
     if (w.mode !== 'prowl') setWeaverMode(sim, 'prowl', 1e9);
     drop = .55;                                            // a breath before each one
+    if (MOVES[n].straight) { drop = 0; state.time = -.55; MOVES[n].start(state); }   // or straight in, as a cut, and the breath is hers to act
     for (const f of listeners) f(name);
   }
 
@@ -124,12 +131,14 @@ export function animate(root, mats) {
     want.browTilt = [menace * .24, menace * .24]; want.browY = [.02 * menace, .02 * menace]; want.browIn = menace * .5;
     const heavy = w.mode === 'sleep' ? .97 : temper.dim * .55; want.lid = [heavy, heavy];
     if (drop <= 0) MOVES[name]?.act?.(want, state);
-    cast.follow(want, tick);
+    want.cut ||= cut > 0; cast.follow(want, cut > 0 ? 1 : tick); cut--;   // nothing is carried over a cut
+    const hung = want.hang;
     // body: the game's, and turned about the waist by the performance
     const turns = c => new THREE.Quaternion().setFromEuler(new THREE.Euler(-c.pitch, c.yaw, -c.roll, 'ZYX'));
     D.stage.compose(V(G * posture.x, G * (posture.y - HOME)), turnZ(posture.roll), V(1, 1, 1)); D.hang.copy(D.stage).multiply(about(NECK, turnZ(posture.head.at), null, V(0, 0)));
     D.body.copy(D.stage).multiply(about(WAIST, turns(C.body), null, V(C.body.x, C.body.y, C.body.z))); put('body', D.body);
     D.head.copy(D.body).multiply(about(NECK, turnZ(posture.head.at).multiply(turns(C.head)), null, V(posture.nodX.at * .5, posture.nodY.at * .5, 0).applyQuaternion(turnZ(-posture.roll)).add(V(C.head.x, C.head.y, C.head.z)))); put('head', D.head);
+    if (hung) place(hung, turns);
     // face
     const gape = gapeOf(sim, temper, t), X = V(1, 0, 0);
     [-1, 1].forEach((s, i) => {
@@ -152,10 +161,14 @@ export function animate(root, mats) {
       const from = V(.70 * s, -1.68, 1), rest = V(-.14 * s, -2.12, .945), to = rest.clone().add(V(dx * .75, dy * .75, .12 * abs(dx))); to.lerp(V(...C.palps[i].at), C.palps[i].w);
       const q = new THREE.Quaternion().setFromUnitVectors(rest.clone().sub(from).normalize(), to.clone().sub(from).normalize());
       put(`palp${s}`, m1.copy(D.head).multiply(about(from, q, null, to.clone().sub(from).setLength(to.distanceTo(from) - rest.distanceTo(from)).multiplyScalar(.25))));
+      if (hung) {                                          // she hangs from these: the points are where they are put, and the needles as long as that takes
+        const along = basis(rest.clone().sub(from), X), k = clamp(to.distanceTo(from) / rest.distanceTo(from), .7, 1.7);
+        bones[`palp${s}`].matrix.copy(D.head).multiply(m1.makeTranslation(from.x, from.y, from.z)).multiply(m1.makeRotationFromQuaternion(q)).multiply(along).multiply(m1.makeScale(1, k, 1)).multiply(along.clone().invert()).multiply(m1.makeTranslation(-from.x, -from.y, -from.z));
+      }
     });
     // spool: it hangs from the line, turns as it winds, and is squeezed
     const waist = WAIST.clone().applyMatrix4(D.body), breath = 1 + sin(t * (w.mode === 'sleep' ? 1.3 : 2.6)) * .015, squash = spool.squash + C.squash, long = 1 - squash * .4, wide = (1 + squash * .18) * breath;
-    const lean = turnZ(spool.angle), axis = V(0, 1).applyQuaternion(lean);
+    const lean = hung ? new THREE.Quaternion().setFromRotationMatrix(D.body).multiply(turnZ(hung.loll ?? 0)) : turnZ(spool.angle), axis = V(0, 1).applyQuaternion(lean);
     D.spool.compose(waist, lean, V(wide, long, wide)).multiply(m2.makeRotationY(spool.spin + C.spin)).multiply(m2.makeTranslation(-WAIST.x, -WAIST.y, 0)); put('spool', D.spool);
     const tip = waist.clone().addScaledVector(axis, (TIP.y - WAIST.y) * long);
     D.tip.compose(tip, lean, V(1, 1, 1)).multiply(m2.makeTranslation(-TIP.x, -TIP.y, 0)); put('tip', D.tip);
@@ -173,7 +186,7 @@ export function animate(root, mats) {
     pins.forEach(([p, q], i) => { rods[i].a.copy(p).applyMatrix4(D.body); rods[i].b.copy(q).applyMatrix4(D.body); });
     rods[3].a.copy(tip); rods[3].b.set(tip.x + (line.at(4 / G).x - line.at(0).x) * G, tip.y + 4, tip.z);
     crowd.solve(legs, D.body, solids, rods);
-    for (const l of legs) draw(l);
+    for (const l of legs) if (!l.cut?.gone) draw(l);
 
     // the thread she holds you by, a bead of spit, web, a sheet
     const mouth = LIPS.clone().applyMatrix4(D.head), held = MOUTH.clone().applyMatrix4(D.head), L = sim.larva;
@@ -189,6 +202,16 @@ export function animate(root, mats) {
     if (spun.visible) between(spun, tip, legs[sim.mind.weaveFrom > 0 ? 7 : 3].now.foot);
     const cloth = temper.manner?.cloth?.(temper.mannerTime) ?? 0;
     sheet.visible = cloth > .03; if (sheet.visible) hang(sheet, legs[0].now.foot, legs[4].now.foot, cloth, t);
+    if (drop <= 0) MOVES[name]?.dress?.(state);
+  }
+
+  /** Where a performance has hung her: her head there, and her body swung round it (see `hang` in acting.js). */
+  function place({ at, roll = 0, yaw = 0, under = 0 }, turns) {
+    const way = V(-sin(under), cos(under)), low = ease(abs(under) / PI), neck = HEAD.clone().addScaledVector(way, .65), whole = new THREE.Matrix4().compose(V(...at), turns({ yaw, pitch: 0, roll: -roll }), V(1, 1, 1));
+    const { head: h, body: b } = C; D.stage.identity(); D.hang.identity();
+    D.head.copy(whole).multiply(m2.makeTranslation(-HEAD.x, -HEAD.y, -HEAD.z)).multiply(about(neck, turns(h), null, V(h.x, h.y, h.z))); put('head', D.head);
+    D.body.copy(whole).multiply(m2.makeTranslation(-HEAD.x, -HEAD.y, -HEAD.z)).multiply(about(neck, turns(b), null, V(b.x, b.y, b.z)))
+      .multiply(m2.makeTranslation(way.x * (SHORT + (LONG - SHORT) * low), HEAD.y + way.y * (SHORT + (LONG - SHORT) * low), 0)).multiply(m2.makeRotationZ(under)); put('body', D.body);
   }
 
   /** Where the game would have this leg, on her own proportions. */
@@ -271,7 +294,6 @@ export function animate(root, mats) {
   /** And where it ends up. */
   function draw(l) {
     const { at: hip, goal: [knee, ankle, foot], side: s, i } = l, key = `leg${i}`;
-    if (l.cut?.gone) return;
     const n = ankle.clone().sub(hip).cross(knee.clone().sub(hip)).normalize();
     l.now = { hip, knee, ankle, foot };
     const set = (part, at, from, to, inv) => put(`${key}.${part}`, m1.copy(basis(to.clone().sub(from), n)).setPosition(from).multiply(inv).multiply(m2.makeTranslation(-at.x, -at.y, -at.z)));
@@ -309,7 +331,7 @@ export function animate(root, mats) {
       for (let left = min(dt, .05); left > 1e-4; left -= 1 / 60) step(min(left, 1 / 60));
       tick = min(dt, .05); pose();
       // the camera goes after her, a little late
-      const k = 1 - exp(-5 * dt); follow.x += (G * rig.posture.x * .8 - follow.x) * k; follow.y += (G * (rig.posture.y - HOME) - follow.y) * k;
+      const k = 1 - exp(-5 * dt); follow.x += (G * rig.posture.x * .8 - follow.x) * k; follow.y += (G * (rig.posture.y - HOME) - follow.y) * k; if (want.hang) follow.set(0, 0, 0);
       root.position.set(-follow.x, -follow.y, 0);
     },
   };
