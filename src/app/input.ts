@@ -89,7 +89,7 @@ export class Input {
       if (e.target instanceof HTMLElement && e.target.closest("a,button")) return;
       e.preventDefault();
       this.onPress();
-    }
+    } else if (e.key.length === 1 || e.key.startsWith("Arrow")) this.onPress();
   }
 
   private menuKey(e: KeyboardEvent): void {

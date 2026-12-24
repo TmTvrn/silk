@@ -25,12 +25,13 @@ const main: Write = (to, menu) => {
   const playing = host.playing();
   const { floor, time } = host.climb();
   menu.plate.head(floorName(floor), playing ? clock(time) : floor > 0 ? "where you left off" : "", floor, host.save.data.reached, emblem(floor));
-  const rooms = [
+  const rooms: HTMLElement[] = [
     item(menu, "floors", "floors", () => menu.go("floors")),
     item(menu, "options", "options", () => menu.go("options")),
     item(menu, "ways", "begin a new climb", () => menu.go("ways")),
     item(menu, "credits", "credits", () => menu.go("credits"))
   ];
+  if (host.save.refused) rooms.push(node("p", "note ask", "Your browser will not keep your place."));
   // In a climb the first thing is to get back to it, and nothing is where the way back was: a second tap there must not end it.
   if (playing) to.append(list(item(menu, "resume", "go on", () => menu.back()), ...rooms, item(menu, "title", "leave it here", () => host.title())));
   else to.append(list(...rooms), leave(menu));

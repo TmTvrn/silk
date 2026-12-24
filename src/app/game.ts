@@ -9,7 +9,7 @@ import type { Dir, Hurt } from "../sim/types.ts";
 import { utter } from "../story/speech.ts";
 import { ENDINGS, LOST } from "../story/story.ts";
 import { el } from "../ui/dom.ts";
-import { Hints, holdEither } from "../ui/hints/hints.ts";
+import { Hints, holdAgain, holdEither } from "../ui/hints/hints.ts";
 import { Lessons } from "../ui/hints/lessons.ts";
 import { Hud } from "../ui/hud/hud.ts";
 import type { MenuHost } from "../ui/menu/menu.ts";
@@ -57,6 +57,8 @@ export class Game {
   private title = true;
   private lastDir: Dir = 0;
   private killer: Hurt = "drop";
+  /** What only the card explains, until it has. The gold words see to the rest. */
+  private readonly untold = new Set<Hurt>(["brood", "spines", "reel"]);
   /** Seconds you have been holding on, at the end. */
   private holding = 0;
 
@@ -215,7 +217,7 @@ export class Game {
   private wanted(dt: number): string {
     const { touch } = this.input;
     const { awaited } = this.pause;
-    if (awaited !== 0) return touch ? "hold on" : awaited < 0 ? "hold  ←" : "hold  →";
+    if (awaited !== 0) return holdAgain(awaited, touch, this.hints.taps);
     if (this.title && this.sim.act !== "sleep") return holdEither(touch, this.hints.taps);
     return this.hints.update(this.sim, dt, touch, this.narrator.hers.speaking);
   }
@@ -230,7 +232,9 @@ export class Game {
         const line = this.nextLost();
         card.lost(line, this.killer, input.touch);
         this.sound.speak(utter(line));
+        this.untold.delete(this.killer);
       },
+      untold: () => this.untold.has(this.killer),
       again: () => this.restart(false, { duel: progress.climb.duel, awake: true }),
       won: () => hud.quiet(),
       finish: () => {

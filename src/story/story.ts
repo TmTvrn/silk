@@ -38,6 +38,8 @@ export interface FloorStory {
   lift?: string;
   /** As the leg goes. */
   leg: string;
+  /** The same, from somebody you never got your teeth into. */
+  unbitten?: string;
   /** What to paint in the doorway behind the landing. */
   door: string;
 }
@@ -65,6 +67,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
     half: "Finish what's on your plate.",
     lift: "Mind the dumbwaiter.",
     leg: "You bit me.",
+    unbitten: "You hurt me.",
     door: "A kitchen laid for one. Mulberry leaves, long dry, under a silver dish cover."
   },
   {

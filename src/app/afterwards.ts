@@ -4,6 +4,8 @@ import type { Sim } from "../sim/sim.ts";
 export interface AfterwardsHost {
   /** Puts up the card for a fall. */
   lost: () => void;
+  /** Whether that card has something on it you have not been told. */
+  untold: () => boolean;
   again: () => void;
   /** It is won, and there is nothing left to press. */
   won: () => void;
@@ -45,7 +47,7 @@ export class Afterwards {
     const now = (this.t = Math.max(0, was) + dt);
     const reached = (at: number): boolean => was < at && now >= at;
     if (sim.act === "lost" && reached(FALL)) {
-      if (this.eager) {
+      if (this.eager && !this.host.untold()) {
         this.host.again();
         return false;
       }

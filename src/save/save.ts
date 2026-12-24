@@ -41,6 +41,8 @@ export interface Options extends Levels {
   hints: boolean;
   /** A tap takes hold, and another lets go. */
   latch: boolean;
+  /** Whether the machine was asking for less motion when these were settled. If that changes, shake and flashes go with it. */
+  calm: boolean;
 }
 
 export interface Memory {
@@ -82,6 +84,8 @@ function mend(found: unknown, calm: boolean): Memory {
   const k = loose(r.learned);
   const b = loose(r.best);
   const top = FLOORS.length - 1;
+  const settled = bool(o.calm, false) === calm;
+  const moves = (v: unknown): boolean => (settled ? bool(v, !calm) : !calm);
   const best: Memory["best"] = {};
   for (const way of ["gentle", "true", "bare"] as const) {
     const t = num(b[way], 0, LONG, 0);
@@ -105,13 +109,15 @@ function mend(found: unknown, calm: boolean): Memory {
     learned: { bite: bool(k.bite, false), zip: bool(k.zip, false), clear: bool(k.clear, false) },
     options: {
       music: int(o.music, 0, LOUD, LOUD), sound: int(o.sound, 0, LOUD, LOUD), voice: int(o.voice, 0, LOUD, LOUD),
-      muted: bool(o.muted, false), shake: bool(o.shake, !calm), flashes: bool(o.flashes, !calm), hints: bool(o.hints, true), latch: bool(o.latch, false)
+      muted: bool(o.muted, false), shake: moves(o.shake), flashes: moves(o.flashes), hints: bool(o.hints, true), latch: bool(o.latch, false), calm
     }
   };
 }
 
 export class Save {
   data: Memory;
+  /** The browser will not keep anything: when the window goes, so does all this. */
+  refused = false;
   private calm: boolean;
   /** Scripts and jumps by URL play on a copy that is never written. */
   private store: Storage | null = null;
@@ -133,6 +139,17 @@ export class Save {
       }
     }
     this.data = mend(found, calm);
+    if (!scratch) this.refused = !this.takes();
+  }
+
+  /** Whether the browser lets anything be put down, found out by putting back what was there. */
+  private takes(): boolean {
+    try {
+      localStorage.setItem(KEY, localStorage.getItem(KEY) ?? "");
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -174,7 +191,8 @@ export class Save {
     try {
       this.store?.setItem(KEY, JSON.stringify({ v: VERSION, d }));
     } catch {
-      // Full or forbidden: nothing to be done, and nothing worth stopping for.
+      // Full or forbidden: nothing worth stopping for, but the menu says so.
+      this.refused = true;
     }
   }
 

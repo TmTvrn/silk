@@ -33,6 +33,9 @@ const READER: Hand = { delay: 0.3, berth: 0.8 };
 const HEED = 0.3;
 
 export const holdEither = (touch: boolean, taps: boolean): string => `${taps ? "tap" : "hold"} ${touch ? "either side" : " ←  or  →"}`;
+/** The way you were holding when it all stopped. */
+export const holdAgain = (side: number, touch: boolean, taps: boolean): string =>
+  `${taps ? "tap" : "hold"} ${touch ? `the ${side < 0 ? "left" : "right"} side` : side < 0 ? " ←" : " →"}`;
 
 export class Hints {
   on = true;
@@ -44,6 +47,8 @@ export class Hints {
   private idle = 0;
   /** The way out of this drop, once it has been said. */
   private out = "";
+  /** The wall you have been told to tap twice toward, so that you are not told the other one next. */
+  private toward = 0;
 
   constructor(lessons: Lessons) {
     this.lessons = lessons;
@@ -67,6 +72,7 @@ export class Hints {
     // On a landing you are not told to go while she is still talking: to set off is to cut her short.
     const listening = speaking && sim.phase === "rest";
     this.idle = l.state === "air" && !listening ? this.idle + dt : 0;
+    if (!this.idle) this.toward = 0;
     if (sim.act === "sleep") return this.asleep(sim, touch);
     // The two voices disagree here, and that is the story: no option turns it off.
     if (sim.act === "finale" && sim.weaver.mode === "hang" && sim.weaver.modeTime > 2.2) return this.atTheEnd(sim, touch);
@@ -104,14 +110,17 @@ export class Hints {
     }
     if (l.state === "fling" || l.state === "tumble") return "";
     if (l.side === 0 && Math.abs(l.vx) > 5) return "";
-    return this.pulled ? "hold until it sings" : holdEither(touch, this.taps);
+    return this.pulled ? "hold until it's tight" : holdEither(touch, this.taps);
   }
 
   private inTheAir(sim: Sim, touch: boolean): string {
     const { larva: l, weaver: w } = sim;
     const patience = sim.floor === 0 ? (sim.phase === "duel" ? 1.6 : 1.1) : 2.5;
     if (this.idle > patience && w.mode !== "shift" && w.mode !== "wake") return holdEither(touch, this.taps);
-    if (l.instar >= 2 && !this.lessons.knows("zip") && sim.phase === "climb" && this.idle > 0.35) return l.x > 0 ? "tap twice  →" : "←  tap twice";
+    if (l.instar >= 2 && !this.lessons.knows("zip") && sim.phase === "climb" && this.idle > 0.35) {
+      this.toward ||= l.x > 0 ? 1 : -1;
+      return this.toward > 0 ? "tap twice  →" : "←  tap twice";
+    }
     return "";
   }
 
@@ -143,7 +152,7 @@ export class Hints {
 
   private duelling({ larva: l }: Sim, full: boolean): string {
     const { lessons } = this;
-    if (l.instar >= 3 && !lessons.knows("clear") && full) return l.tension + l.overfill >= SLIME.OVERFULL ? "let go" : "it goes on filling";
+    if (l.instar >= 3 && !lessons.knows("clear") && l.tension >= LINE.TAUT) return l.tension + l.overfill >= SLIME.OVERFULL ? "let go" : "keep holding";
     if (lessons.needs("hit")) return full ? "let go" : "keep holding";
     return l.instar >= 1 && !lessons.knows("bite") && full ? "let go, then hold" : "";
   }

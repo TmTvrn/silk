@@ -2,7 +2,7 @@
 import { clamp01, distance, ease, lerp, smooth } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { ARENA, LANTERN } from "../../sim/tuning.ts";
+import { ARENA, LANTERN, LINE } from "../../sim/tuning.ts";
 import type { Larva, LarvaState } from "../../sim/types.ts";
 import type { Bead } from "../engine/verlet.ts";
 import { RADII, SEGMENTS, shedding } from "./anatomy.ts";
@@ -116,10 +116,13 @@ function clingTo(s: Bead, i: number, { l, t, gap, fat, effort, strain, crouch }:
   const stand = (RADII[i] as number) * fat * 0.96 + STAND + hump + walking + crouch * 0.12 * Math.sin(u * Math.PI);
   const from = WALL - l.side * head.x;
   const off = lerp(from, stand, smooth(clamp01(i / (2 + 2.2 * effort))));
-  s.x += (l.side * (WALL - off) - s.x) * (l.slime > 0 ? 0.1 : 0.2);
+  // Its grip goes from the tail up, and it swings out from the wall before it falls.
+  const going = l.strainTime / LINE.GRIP_TIME;
+  const loose = 0.9 * Math.pow(going, 1.5) * u * u;
+  s.x += (l.side * (WALL - off - loose) - s.x) * (l.slime > 0 ? 0.1 : 0.2);
   s.y += (head.y - i * gap - s.y) * 0.1;
   // The strain of it shows first at the end that is being pulled.
-  const shake = Math.max(0, effort - 0.86) * 0.05 + strain * 0.022;
+  const shake = Math.max(0, effort - 0.86) * 0.05 + strain * 0.022 + going * going * 0.07;
   if (shake > 0) s.x += Math.sin(t * 84 + i * 1.7) * shake * (1 - u * 0.6);
 }
 

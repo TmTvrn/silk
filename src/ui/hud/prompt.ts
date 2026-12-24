@@ -13,11 +13,16 @@ export interface PromptPlace {
   lean: Dir;
 }
 
+/** Seconds. */
+const READ = 0.3;
+
 export class Prompt {
   private readonly box = el("say");
   private word = "";
   /** Seconds since it last changed. */
   private age = 0;
+  /** It is telling you to go, and must stop the moment that is wrong. */
+  private pressing = false;
   /** Half its width, measured only when something may have changed it: asking the page every frame is dear. */
   private half = 0;
   private stale = true;
@@ -35,10 +40,12 @@ export class Prompt {
   /** `fade` dims the word the longer you go against it. Returns how far down it is, if there is one. */
   update(dt: number, want: string, urgent: boolean, at: PromptPlace, fade: number): number | null {
     this.age += dt;
-    if (want !== this.word && (this.age > 0.25 || want !== "")) {
+    const hot = want === "let go" || (urgent && want !== "");
+    // Anything else is left up for long enough to be read.
+    if (want !== this.word && (this.age > READ || !this.word || hot || (this.pressing && want !== ""))) {
       this.word = want;
       this.age = 0;
-      const hot = want === "let go" || (urgent && want !== "");
+      this.pressing = hot || want.includes("leap");
       if (want) {
         this.set(want, hot);
         this.stale = true;

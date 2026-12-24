@@ -80,10 +80,11 @@ export class Narrator {
       const { lift } = storyOf(floor);
       if (e.on && lift) me.once(`lift${floor}`, [lift], 0.8);
     },
-    leg(e, me) {
+    leg(e, me, { stats }) {
       const floor = floorOfLeg(e.left);
+      const { leg, unbitten } = storyOf(floor);
       me.hers.hush(false);
-      me.once(`leg${floor}`, [storyOf(floor).leg], 0.45);
+      me.once(`leg${floor}`, [stats.chews ? leg : unbitten ?? leg], 0.45);
     },
     freed(e, me) {
       const line = FREED[e.id] ?? "";

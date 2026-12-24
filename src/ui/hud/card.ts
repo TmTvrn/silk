@@ -47,7 +47,8 @@ export class Card {
     spell(this.part("big"), end.big);
     this.part("mark").replaceChildren(low ? wound() : sixDays());
     const falls = climb.falls === 0 ? "without a fall" : climb.falls === 1 ? "one fall" : `${climb.falls} falls`;
-    const facts = [clock(climb.time), falls, `${climb.freed.length} of ${SIBLINGS} checked out`];
+    const way = { gentle: ["gently"], true: [], bare: ["on one strand"] }[climb.ease];
+    const facts = [clock(climb.time), ...way, falls, `${climb.freed.length} of ${SIBLINGS} checked out`];
     this.part("small").replaceChildren(...facts.map((text) => node("span", "", text)));
   }
   /** The last card asks for nothing until there has been time to read it. */
