@@ -17,13 +17,18 @@ export function* paintBackWall(floor: number, px: number): Job<Relief> {
   const { back, homes, quiet, silk } = decorOf(floor);
   back.ground(p);
   yield;
-  for (let f = 0; f < 3; f++) {
-    // The first and last run off the tile, and must come back in at its other end exactly as they left.
-    for (const dy of f === 2 ? [-TILE, 0] : f === 0 ? [0, TILE] : [0]) {
-      p.rng = new Rng(floor * 31 + f + 1);
-      p.at(0, dy, () => back.storey(p, f * STOREY, (f + 1) * STOREY, f));
-      yield;
-    }
+  // Top to bottom, so every storey covers the one above it. The first and last run off the tile, and must come
+  // back in at its other end exactly as they left.
+  for (const [f, dy] of [
+    [2, -TILE],
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [0, TILE]
+  ] as const) {
+    p.rng = new Rng(floor * 31 + f + 1);
+    p.at(0, dy, () => back.storey(p, f * STOREY, (f + 1) * STOREY, f));
+    yield;
   }
   yield* age(p, back.weather, floor * 53 + 7);
   yield* paintHomes(p, homes, floor * 41 + 3);
