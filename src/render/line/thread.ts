@@ -72,6 +72,7 @@ export class Thread {
   /** It has just reached this step. */
   step(charge: Charge): void {
     this.steps.reach(charge);
+    if (charge === 1) this.ripple.settle();
   }
 
   /** The first pull on it. */

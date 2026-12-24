@@ -129,11 +129,12 @@ export class Arms {
       let dx = head.x + hand.x * skin.head - ax;
       let dy = head.y + hand.y * skin.head - ay;
       const d = distance(dx, dy) || 1;
-      const k = Math.min(1, most / d);
+      // They are only so long, except for your line: they never let go of that.
+      const k = this.onLine[arm > 0 ? 1 : 0] ? 1 : Math.min(1, most / d);
       dx *= k;
       dy *= k;
       // Bowed outward, the more so the less they are stretched.
-      const bow = 0.34 * (1 - (d * k) / most) + 0.07;
+      const bow = 0.34 * Math.max(0, 1 - (d * k) / most) + 0.07;
       const out = (-dy * crown.y - dx * crown.x) * arm >= 0 ? 1 : -1;
       const ex = ax + dx * 0.52 - dy * bow * out;
       const ey = ay + dy * 0.52 + dx * bow * out;

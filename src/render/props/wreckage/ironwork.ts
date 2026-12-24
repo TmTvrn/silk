@@ -41,7 +41,7 @@ export function drawEmber(s: ShapeBatch, x: number, y: number, a: number, len: n
   const my = y + Math.sin(a) * len * 0.45;
   const tx = mx + Math.cos(a + hook) * len * 0.55;
   const ty = my + Math.sin(a + hook) * len * 0.55;
-  s.line(mx * 0.6 + tx * 0.4, my * 0.6 + ty * 0.4, tx, ty, 0.04, 0.016, RED, 0.35 + 0.4 * hot, 0.7);
+  s.line(mx * 0.8 + tx * 0.2, my * 0.8 + ty * 0.2, tx, ty, 0.085, 0.022, RED, 0.55 + 0.3 * hot, 0.35);
   s.ball(tx, ty, 0.036, POINT, 0, 0, 0.9 + 0.5 * hot);
   s.glow(tx, ty, 0.24 + 0.08 * hot, RED, 0.3 + 0.32 * hot);
 }

@@ -89,7 +89,7 @@ export class WeaverRig {
 
   /** Struck, and none the worse: she rocks, and that is all. */
   bump(dx: number, dy: number): void {
-    this.posture.jolt(dy * 4.5, dx * 6);
+    this.posture.jolt(dy * 7, (dx || 0.3) * 11);
   }
 
   crack(i: number): void {

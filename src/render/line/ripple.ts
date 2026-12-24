@@ -18,6 +18,14 @@ export class Ripple {
     this.speed.fill(0);
   }
 
+  /** Drawn tight: hardly any of what was going through it is left. */
+  settle(): void {
+    for (let i = 0; i < ROPE; i++) {
+      this.off[i] = (this.off[i] as number) * 0.15;
+      this.speed[i] = (this.speed[i] as number) * 0.15;
+    }
+  }
+
   /** Struck at `u` of the way from her to you. */
   pluck(u: number, k: number, wide = 2.4): void {
     const at = clamp01(u) * (ROPE - 1);

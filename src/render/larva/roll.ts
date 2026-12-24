@@ -16,7 +16,7 @@ const TOP = 1.85;
 /** How far out the silk lies from the ring its back makes, in radii of its waist. */
 const SILK = 0.72;
 /** Turns after which the world goes on turning, and for how long. */
-const GIDDY = 1.6;
+const GIDDY = 1.2;
 const SWIMS = 1;
 
 export class Roll {

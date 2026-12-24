@@ -198,8 +198,8 @@ function reachForWall(s: Bead, i: number, l: Larva, head: Point): void {
   const way = Math.sign(l.vx);
   const near = clamp01((way * head.x - 5.2) / 3.6) * clamp01((Math.abs(l.vx) - 5) / 8);
   if (near <= 0 || i < 2) return;
-  s.x += way * near * 0.03 * (i - 1);
-  s.y -= near * 0.004 * (i - 1);
+  s.x += way * near * 0.022 * (i - 1);
+  s.y -= near * 0.026 * (i - 1);
 }
 
 /** Out of a skin: hunched and itching, then three long pushes, and then nothing to push against. */

@@ -1,14 +1,13 @@
 /**
  * What each floor breaks across the shaft, and what hangs from it. There are
- * three beams so far; the other floors have the nearest of them, with what is
+ * six beams so far; the other two floors have the nearest of them, with what is
  * theirs hung from it as it is drawn. When one of those has its own picture:
  * cut it with assets/puppets/make-wreckage.py, give it its bars in wreckage.js,
  * and name it here.
  */
-import { crystals } from "../downstairs.ts";
 import { quirk } from "../ironwork.ts";
 import type { Span } from "../span.ts";
-import { chains, mobiles, tendrils, warp } from "../upstairs.ts";
+import { chains, warp } from "../upstairs.ts";
 import type { Stock } from "./stock.ts";
 
 export interface Look {
@@ -23,9 +22,9 @@ const LOOKS: readonly Look[] = [
   { beam: "lobby", hang: ropes },
   { beam: "linen", hang: wash },
   { beam: "kitchens", hang: pans },
-  { beam: "lobby", drawn: crystals },
-  { beam: "linen", drawn: tendrils },
-  { beam: "lobby", drawn: mobiles },
+  { beam: "ballroom", hang: lustres },
+  { beam: "garden", hang: twigs },
+  { beam: "nursery", hang: charms },
   { beam: "linen", drawn: warp },
   { beam: "lobby", drawn: chains }
 ];
@@ -75,5 +74,36 @@ function pans(stock: Stock, w: Span, z: number): void {
   w.along(1.45, (u, i) => {
     const what = HUNG[Math.floor(quirk(w.id, i + 3) * 4)];
     if (what) stock.put(what, at.X(u, -0.02), at.Y(u, -0.02), z - 0.05, at.angle + w.hang(i));
+  });
+}
+
+/** The candles they never lit again, and what is left of the glass, swinging. */
+function lustres(stock: Stock, w: Span, z: number): void {
+  const { at } = w;
+  w.along(0.62, (u, i) => {
+    if (quirk(w.id, i + 12) < 0.22) return;
+    const lean = w.hang(i, true) * 1.3;
+    stock.put(quirk(w.id, i + 40) < 0.5 ? "ballroom.drop0" : "ballroom.drop1", at.X(u, -0.19), at.Y(u, -0.19), z + (i % 2 ? 0.28 : -0.1), at.angle + lean);
+  });
+  w.along(2, (u) => {
+    stock.put("ballroom.cup", at.X(u, 0), at.Y(u, 0), z + 0.34, at.angle);
+  });
+}
+
+/** What still grows on the bough. */
+function twigs(stock: Stock, w: Span, z: number): void {
+  const { at } = w;
+  w.along(1.25, (u, i) => {
+    if (quirk(w.id, i + 21) < 0.3) return;
+    const flutter = Math.sin(w.clock * 3.1 + i) * 0.05 * w.sway;
+    stock.put(quirk(w.id, i + 41) < 0.5 ? "garden.twig0" : "garden.twig1", at.X(u, -0.2), at.Y(u, -0.2), z + (i % 2 ? 0.24 : -0.2), at.angle + w.hang(i, true) + flutter, { sx: 1.25, sy: 1.25, turned: quirk(w.id, i + 71) < 0.4 });
+  });
+}
+
+/** Stars and moons that somebody tied to the cot. */
+function charms(stock: Stock, w: Span, z: number): void {
+  const { at } = w;
+  w.along(1.5, (u, i) => {
+    stock.put(i % 2 ? "nursery.moon" : "nursery.star", at.X(u, -0.33), at.Y(u, -0.33), z + 0.3, at.angle + w.hang(i, true) * 1.2);
   });
 }

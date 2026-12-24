@@ -115,8 +115,6 @@ interface Foot {
   readonly row: Arm;
   readonly spot: Spot;
   readonly way: THREE.Vector3;
-  /** How surely it has hold of something, 0 to 1. */
-  held: number;
 }
 
 export class Feet3 {
@@ -134,19 +132,17 @@ export class Feet3 {
       const [a, b] = [measure.seams[ring] as Seam, measure.seams[ring + 1] as Seam];
       const at = a.at.clone().lerp(b.at, on - ring).addScaledVector(way, lerp(a.r, b.r, on - ring) * 0.9);
       loosen(root, bone);
-      return { bone, pair, row: name.endsWith("L") ? -1 : 1, spot: chain.spot(at, ring), way: way.clone(), held: 0 };
+      return { bone, pair, row: name.endsWith("L") ? -1 : 1, spot: chain.spot(at, ring), way: way.clone() };
     });
   }
 
-  pose(rig: LarvaRig, sim: Sim, chain: Chain, t: number, dt: number): void {
+  pose(rig: LarvaRig, sim: Sim, chain: Chain, t: number): void {
     const l = sim.larva;
     const curled = ease(rig.rolling.tight);
     const tucked = isBound(l) ? 0.7 : lerp(1, 0.75, curled);
-    const beam = l.state === "anchor";
     for (const foot of this.feet) {
       const { bone, pair, row, spot, way: made } = foot;
       const sole = rig.feet.sole(pair - 1, row);
-      foot.held += ((beam ? 0.6 : 0) - foot.held) * damp(14, dt);
       const size = chain.carry(spot, from, turn);
       const own = this.long * size;
       way.copy(made).applyQuaternion(turn);
@@ -157,11 +153,8 @@ export class Feet3 {
       const hold = sole.hold * (1 - curled);
       let wide = Math.min(1.1, Math.sqrt((own * 1.4) / long));
       if (hold > 0.01) {
-        // The near row stands a little toward you, or you would never know it had feet.
-        const near = Math.max(0.12, from.z + 0.06);
-        to.set(sole.x, sole.y, near);
-        from.lerp(hip.set(lerp(from.x, sole.x, -0.25), from.y, near * 0.9), 0.6 * hold);
-        to.sub(from);
+        // Straight across to the wall from where it grows, the near row on your side of the body and the far one behind it.
+        to.set(sole.x, sole.y, from.z + 0.04).sub(from);
         const far = Math.max(0.05, to.length());
         way.lerp(to.divideScalar(far), hold).normalize();
         long = lerp(long, Math.min(far * 1.08, own * 4), hold);
@@ -205,6 +198,6 @@ const UP = new THREE.Vector3(0, 1, 0);
 const now = new THREE.Matrix4();
 const then = new THREE.Matrix4();
 const turn = new THREE.Quaternion();
-const [x, y, z, sizes, to, from, hip, cheek, way, out, elbow, wrist, dir, along] = Array.from({ length: 14 }, () => new THREE.Vector3()) as [
-  THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3
+const [x, y, z, sizes, to, from, cheek, way, out, elbow, wrist, dir, along] = Array.from({ length: 13 }, () => new THREE.Vector3()) as [
+  THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3
 ];

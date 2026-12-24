@@ -15,6 +15,9 @@ const BARS = {
   lobby: [[[43, 4], [38, 12], [24, 12], [20, 19], [11, 26], [1, 29], [-10, 26], [-20, 19], [-24, 12], [-38, 12], [-43, 4]]],
   linen: [bar(0, 28)],
   kitchens: [bar(17, 18), bar(-23, 11)],
+  ballroom: [bar(0, 21)],
+  garden: [bar(-2, 30)],
+  nursery: [bar(36, 13), bar(-35, 13)],
 };
 
 /* ---------- shapes ---------- */
@@ -72,6 +75,7 @@ const pieces = () => ({
   ])),
   'lobby.velvet': [[rod('lobby.velvet', straight(.075), 8)], 'lobby', 48], 'lobby.ball': [[card('lobby.ball', BEAM)], 'lobby', 16],
   'linen.towel0': [[card('linen.towel0', BEAM)], 'linen', 16], 'linen.towel1': [[card('linen.towel1', BEAM)], 'linen', 16], 'linen.ring': [[hoop('linen.ring', .27, .045)], 'linen', 48],
+  ...Object.fromEntries(['ballroom.cup', 'ballroom.drop0', 'ballroom.drop1', 'garden.twig0', 'garden.twig1', 'nursery.star', 'nursery.moon'].map(n => [n, [[card(n, BEAM)], n.split('.')[0], 24]])),
   ...Object.fromEntries(['hook', 'pan', 'ladle'].map(n => [`kitchens.${n}`, [[card(`kitchens.${n}`, BEAM)], 'kitchens', 16]])),
 
   thorn: [[rod('thorn', [[0, .125], [.25, .106], [.45, .084], [.75, .042], [1, .006]], 7, t => BEND * Math.max(0, t - .45) / .55)], 'thorn', 160],

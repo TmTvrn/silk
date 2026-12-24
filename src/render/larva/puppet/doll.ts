@@ -83,7 +83,7 @@ export class Doll {
     this.chain.lay(rig.segments, (i) => radiusAt(rig, i) * (STOUT[i] as number) * (1 + Math.sin(this.breath - i * 0.75) * 0.028) * swell, R * 0.62, this.rolls);
     const size = this.head.pose(rig, sim, R * lerp(1, swell, 0.4), time, dt);
     this.arms.pose(rig, sim, this.chain, size, R, dt);
-    this.feet.pose(rig, sim, this.chain, time, dt);
+    this.feet.pose(rig, sim, this.chain, time);
     this.wag(rig);
     this.wet += ((sim.larva.slime > 0 ? 1 : 0) - this.wet) * damp(9, dt);
     this.colour(rig, c, time);

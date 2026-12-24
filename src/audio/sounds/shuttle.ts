@@ -3,7 +3,7 @@
  * the other with it, and the knock as it is caught on the far side.
  */
 import type { Sim } from "../../sim/sim.ts";
-import { ARENA } from "../../sim/tuning.ts";
+import { ARENA, SHUTTLE } from "../../sim/tuning.ts";
 import type { Dir } from "../../sim/types.ts";
 import type { Desk } from "../desk.ts";
 import type { Sounds } from "./sounds.ts";
@@ -51,10 +51,11 @@ export class ShuttleRush {
     // Another climb: what was in the air never lands.
     if (sim !== this.sim) this.flying = null;
     this.sim = sim;
-    const off = heard ? sim.shuttles.find((n) => n.wait <= 0) : undefined;
+    // It knocks as its nose meets the brick, and goes on into it without a sound.
+    const off = heard ? sim.shuttles.find((n) => n.wait <= 0 && n.x * n.dir + SHUTTLE.HALF_LENGTH < ARENA.HALF_WIDTH) : undefined;
     this.gain.gain.setTargetAtTime(off ? 1.6 : 0, now, off ? 0.04 : 0.03);
     if (!heard) return;
-    if (this.flying && !sim.shuttles.some((n) => n.id === this.flying?.id)) {
+    if (this.flying && this.flying.id !== off?.id) {
       clack(this.s, this.flying.dir * 0.8);
       this.flying = null;
     }

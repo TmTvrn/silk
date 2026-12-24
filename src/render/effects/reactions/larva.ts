@@ -8,7 +8,7 @@ import type { Reactions } from "./reactions.ts";
 /** Broken mortar. */
 const GRIT: Rgb = [0.12, 0.12, 0.14];
 /** Grey wool, off her. */
-const FELT: Rgb = [0.3, 0.28, 0.3];
+const FELT: Rgb = [0.52, 0.47, 0.46];
 
 /** What the shaft does about you: every grip, leap, bite and bruise, as light, matter and a knock to the camera. */
 export const LARVA_REACTIONS: Reactions = {
@@ -54,7 +54,7 @@ export const LARVA_REACTIONS: Reactions = {
     if (e.damage === 0) {
       // A soft, dull bump: felt knocked off, and she rocks. Nothing shines, and nothing is torn.
       weaver.bump(e.dx, e.dy);
-      particles.spray("tuft", 9, e.x, e.y, -e.dx, -e.dy, { spread: 1.5, speed: [2, 9], life: 0.9, size: 0.2, colour: FELT, gravity: -9, drag: 3 });
+      particles.spray("tuft", 13, e.x, e.y - 0.6, -e.dx, -e.dy, { spread: 1.5, speed: [3, 13], life: 0.9, size: 0.38, colour: FELT, gravity: -9, drag: 3 });
       particles.spray("dust", 3, e.x, e.y, -e.dx, -e.dy, { spread: 0.9, speed: [2, 6], life: 0.4, size: 0.6, colour: MIST, gravity: 0, drag: 5 });
       camera.nudge(e.dx * 0.07, e.dy * 0.07);
       return;

@@ -147,6 +147,14 @@ def piece(name, src, box, origin, scale=1.0, round_=5, bump=1.0, **how):
     return (name, cut(src, box, scale, **how), box, origin, round_, bump)
 
 
+def glass(name, src, x, span, beads, drop):
+    """A string of cut glass. The paper shows through it, so its outline is given, not found: the wire, each bead's (height, size), and the drop's (height, half width, half length)."""
+    ring = lambda y, r: [(x + r * math.cos(i / 10 * math.tau), y + r * math.sin(i / 10 * math.tau)) for i in range(10)]
+    y, w, h = drop
+    keep = [rect(x - 1.6, span[0], x + 1.6, y - h * .6), *(ring(*b) for b in beads), [(x, y - h * .75), (x + w, y), (x, y + h), (x - w, y)]]
+    return piece(name, src, (x - 12, span[0], x + 12, span[1]), (x, 189), 1.6, 5, keep=keep, opaque=True)
+
+
 def rolled(name, src, a, b, wide, size, bump=.6, pale=False):
     return (name, unroll(src, a, b, wide, size, pale), (0, 0, 1, 1), (0, 0), 0, bump)
 
@@ -169,6 +177,24 @@ BEAMS = {
                              piece('kitchens.pan', src, (346, 166, 428, 294), (387, 166), 1.6, 5, holes=900, wipe=[rect(340, 160, 379, 212), rect(396, 160, 430, 212)]),
                              piece('kitchens.ladle', src, (534, 164, 596, 284), (565, 164), 1.6, 6, holes=900, wipe=[rect(530, 160, 558, 234), rect(573, 160, 600, 234)])],
     },
+    # The chandelier's arm. Its bosses are not of the pole: they are put on it again, each with its candle.
+    'ballroom': {
+        'top': 135, 'bottom': 184, 'mend': [(211, 270), (466, 525), (721, 780), (976, 1035), (1232, 1291)],
+        'hang': lambda src: [piece('ballroom.cup', src + ':whole', (464, 96, 527, 194), (495, 159), 1.3, 6, keep=[[(479, 98), (512, 98), (514, 130), (525, 148), (525, 172), (510, 189), (495, 193), (480, 189), (466, 172), (466, 148), (477, 130)]]),
+                             glass('ballroom.drop0', src, 408, (187, 289), [(203, 6.5), (224, 6.5)], (262, 9, 24)),
+                             glass('ballroom.drop1', src, 581, (187, 253), [(203, 6.5)], (232, 8, 18))],
+    },
+    'garden': {
+        'top': 108, 'bottom': 208, 'mend': [],
+        'hang': lambda src: [piece('garden.twig0', src, (202, 205, 292, 298), (249, 207), 1.3, 3, 1.4),
+                             piece('garden.twig1', src, (716, 207, 798, 282), (758, 209), 1.3, 3, 1.4, wipe=[rect(764, 195, 800, 248)])],
+    },
+    # A cot side: two rails, and the spindles between.
+    'nursery': {
+        'top': 106, 'bottom': 208, 'mend': [],
+        'hang': lambda src: [piece('nursery.star', src, (353, 207, 401, 320), (374, 209), 1.5, 4, 1.4, holes=5),
+                             piece('nursery.moon', src, (480, 207, 518, 298), (503, 209), 1.5, 4, 1.4, holes=5, wipe=[rect(478, 200, 495, 262)])],
+    },
 }
 # The middle of the first thorn on top, and how far on the next is, underneath: there the wire is round again too.
 START, HALF_TURN, TURNS = 233.7, 79.4, 14
@@ -177,6 +203,8 @@ AXIS = 159
 for floor, b in BEAMS.items():
     src = floor + '-5-barrier'
     a, f = picture(src)
+    # As it was painted, for what is taken off it and put back.
+    pictures[src + ':whole'] = (a.copy(), f)
     for x0, x1 in b['mend']:
         # The rings slide, so they are not of the pole: what is on either side of them is.
         l, r = round((x0 - 3) * f), round((x1 + 3) * f); n = r - l; y0, y1 = round(100 * f), round(196 * f)
