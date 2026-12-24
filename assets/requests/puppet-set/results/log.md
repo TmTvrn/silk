@@ -20,3 +20,5 @@
 | garden-1-back-wall-height | NB3 | 3504x4672 | Pass. Main arches and branches register with the wall. |
 | linen-1-back-wall | NB3 | 3504x4672 | Pass. Lines, hanging laundry, holes and monograms match. |
 | ballroom-1-back-wall | NB3 | 3504x4672 | Pass. Mirrors and breaks align. Moulding continues at repeat. |
+| loom-1-back-wall | NB3 | 3504x4672 | Pass. Tapestries, silk openings and beams align. |
+| roof-1-back-wall | NB3 | 3504x4672 | Failed. HOTEL is correctly reversed, but the sky exceeds middle gray and both wheels have solid faces. Leave only rims and hubs for moving spokes. |
