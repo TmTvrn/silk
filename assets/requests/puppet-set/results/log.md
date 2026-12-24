@@ -60,3 +60,5 @@
 | moving-parts | NB3 | 4992x3328 | Pass. Five fan blades, eight ventilator spokes and separate mechanisms. |
 | lift-doors-height | NB3 | — | Blocked. AI Studio rate limit returned no image. One submission, no retry. |
 | lift-doors-height (retry) | NB3 | 3504x4672 | Pass. Mirrored rays, wires, bands and raised center edges visually align with the doors. Prior rate limit resolved. |
+| ballroom-5-barrier | NB3 | — | Blocked. AI Studio rate limit. No image or reset time returned. |
+| garden-5-barrier | NB3 | 6122x2624 | Pass. Eight thorns up and eight down, red tips, five leafy twigs and separate angled view. |
