@@ -113,7 +113,8 @@ Where to look first:
                           with a folder for each kind and its temperament
   render/tenants/         who lives in the walls: household.ts says who is on
                           which floor; staff/, guests/ and the traveller/
-  render/weaver/          posture, temper, spool, palps, line; legs/ is the climb
+  render/weaver/          posture, temper, spool, palps, line; legs/ is the climb;
+                          puppet/ is what you see of her
   render/larva/           body, face, husk, slime
   render/line/            the thread between you: rope, bow, title
   render/effects/         sparks and dust; reactions/ says what makes them
@@ -141,7 +142,9 @@ Where to look first:
   app/qa.ts               loaded only with ?qa
 
 Outside src: test/ holds a few checks, scripts/ the tools, public/ what ships as it
-is, assets/ the source material that does not ship, docs/archive/ old logs.
+is, docs/archive/ old logs. assets/ is source material and does not ship, except
+for the Weaver: assets/weaver-puppet/ holds her model, her surfaces and the code
+that poses her, and both the game and her own viewer use it.
 
 
 3. LOOP, AND HOW THINGS HEAR ABOUT EACH OTHER
@@ -183,7 +186,8 @@ with compositor.alive(), in the same light and behind the same air.
 
 Creatures are batches of capsules drawn in painter's order in one instanced
 call. The fragment shader finds the surface normal from the signed distance and
-lights it with the same lights as the walls. Nothing uses a mesh or an image.
+lights it with the same lights as the walls. Only the Weaver uses a mesh or an
+image (section 5), and only she uses three.js.
 
 The people in the walls are the same capsules, drawn a storey at a time between
 the painted wall and the landings, and seen through the same air as the wall.
@@ -213,6 +217,20 @@ What it costs her: each leg you take is a hold she no longer has. The spool
 does more of the work, she swings more heavily, and less and less silk is left
 on the core. With none left there is nothing to climb with, and she hangs from
 you instead.
+
+How she is shown: as a puppet, in the round. render/weaver/puppet/puppet.ts takes
+the rig's posture and joints every frame, has assets/weaver-puppet/moves/body.js
+fit them to her own proportions, lights her with the mood of the floor, and takes
+her picture with three.js on the game's own context. Compositor.figure() lays the
+picture in, with her shadow on the wall behind, before the bloom and the grade.
+face.ts is what shows on her face in each mode. What shines on her (cracks, claws,
+the bead, torn sockets) is still drawn over her as capsules: weaverRig.drawOver().
+Three.js leaves the context as it likes, so whatever calls it must hand it back:
+handBack().
+
+She is loaded after everything else and put together in a quiet moment. Until
+then, if she cannot be had, or if a machine cannot keep up 24 frames a second with
+her (app/resolution.ts), she is drawn instead.
 
 How she is drawn: with a pen, and nobody else is. render/engine/shaders/pen.ts
 has the nib, the strokes and the stain; carapace.ts, shell.ts and spool.ts next

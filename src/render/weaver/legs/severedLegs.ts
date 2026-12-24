@@ -49,7 +49,13 @@ export class SeveredLegs {
     retain(this.items, (l) => l.age < 4 && l.joints.some((p) => p.y > -24));
   }
 
-  draw(s: ShapeBatch, low: Rgb): void {
+  /** Whether this one is on its way down. */
+  has(i: number): boolean {
+    return this.items.some((l) => l.index === i);
+  }
+
+  /** `bare` when the puppet has drawn the legs, and only what is in them is left to do. */
+  draw(s: ShapeBatch, low: Rgb, bare: boolean): void {
     for (const { joints, leg, side, index, age } of this.items) {
       const [a, b, c, d] = joints as [Bead, Bead, Bead, Bead];
       const glow = Math.max(0, 1 - age * 0.7);
@@ -58,7 +64,7 @@ export class SeveredLegs {
       leg.ankle = [c.x, c.y];
       leg.x = d.x;
       leg.y = d.y;
-      drawLeg(s, leg, { claw: 0, side, size: 1, low, index });
+      if (!bare) drawLeg(s, leg, { claw: 0, side, size: 1, low, index });
       if (glow <= 0) continue;
       // Torn off, not sawn: splinters, with the light still in them.
       const long = distance(a.x - b.x, a.y - b.y) || 1;

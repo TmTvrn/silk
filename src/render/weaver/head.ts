@@ -1,4 +1,5 @@
 /** The front of her: her back, her hood and her jaws, and what they give away. Her eyes are in eyes.ts. */
+import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Rgb } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -112,10 +113,9 @@ export function drawHoods(s: ShapeBatch, sim: Sim, posture: Posture, { menace }:
 }
 
 /** A bead of silk swells in her jaws: hit it before it leaves. */
-export function drawBead(s: ShapeBatch, sim: Sim, posture: Posture, t: number): void {
+export function drawBead(s: ShapeBatch, sim: Sim, { x, y }: Point, t: number): void {
   if (sim.windingUp !== "spit") return;
   const k = sim.weaver.modeTime / sim.weaver.modeLength;
-  const [x, y] = posture.onHead(0, 2.42);
   s.glow(x, y, 0.8 + 1.9 * k, GOLD, 0.5 * k);
   s.ball(x, y, 0.12 + 0.36 * k + Math.sin(t * 40) * 0.02 * k, PALE, 0.3, 0.2, 0.7 + k);
 }

@@ -19,6 +19,10 @@ function noise(x, y, z) {
   return L(e(0), e(1), w) * 2 - 1;
 }
 
+/** How finely everything is turned: 1 for a close look, less for the game, where she is a hand high on the screen. */
+let fine = 1;
+const cut = (n, least) => max(min(n, least), Math.round(n * fine));
+
 // Every geometry carries: color (dirt and shade, multiplies the texture) and _wear (0 base tile, 1 worn tile)
 function geo(pos, uv, idx, col, wear) {
   const g = new THREE.BufferGeometry();
@@ -33,7 +37,7 @@ function geo(pos, uv, idx, col, wear) {
 
 // A tube along points. radius, wear and shade are functions of t (0 to 1) and angle.
 function tube(pts, radius, o = {}) {
-  const { seg = 24, sides = 14, wear = () => 0, shade = () => 1, tile = 1.2, straight = false, around = 1, cap = true } = o;
+  const { wear = () => 0, shade = () => 1, tile = 1.2, straight = false, around = 1, cap = true } = o, seg = cut(o.seg ?? 24, o.least ?? 6), sides = cut(o.sides ?? 14, 5);
   const loop = !straight && pts.length > 5 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-3;
   const curve = loop ? new THREE.CatmullRomCurve3(pts.slice(0, -1), true, 'centripetal') : straight ? new THREE.LineCurve3(pts[0], pts[pts.length - 1]) : new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   let len = curve.getLength(); const fr = curve.computeFrenetFrames(seg, loop);
@@ -72,7 +76,7 @@ const turn = stops => t => {
 
 function ball(c, r, o = {}) {
   const [rx, ry, rz] = Array.isArray(r) ? r : [r, r, r];
-  const g = new THREE.SphereGeometry(1, o.seg || 28, o.rows || 18);
+  const g = new THREE.SphereGeometry(1, cut(o.seg || 28, 10), cut(o.rows || 18, 7));
   if (o.tilt) g.rotateX(PI / 2);
   g.scale(rx, ry, rz); g.translate(c.x, c.y, c.z);
   const n = g.attributes.position.count;
@@ -84,7 +88,7 @@ function ball(c, r, o = {}) {
 
 // A solid cut from flat planes with softened edges: [azimuth, elevation, distance]. Edges come out worn.
 function carve(planes, o = {}) {
-  const { soft = 60, nu = 220, nv = 130, tile = 1.6, bend = () => 0, wearEdge = 0.9, rough = 0.006, edge = 0.045 } = o;
+  const { soft = 60, tile = 1.6, bend = () => 0, wearEdge = 0.9, rough = 0.006, edge = 0.045 } = o, nu = cut(o.nu ?? 220, 24), nv = cut(o.nv ?? 130, 16);
   const P = planes.map(([az, el, d]) => { az *= PI / 180; el *= PI / 180; return [sin(az) * cos(el), sin(el), cos(az) * cos(el), d]; });
   const pos = [], uv = [], col = [], we = [], idx = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -111,7 +115,8 @@ function carve(planes, o = {}) {
   return geo(pos, uv, idx, col, we);
 }
 
-export function build(mats) {
+export function build(mats, detail = 1) {
+  fine = detail;
   const parts = {}, root = new THREE.Group(); root.name = 'Weaver';
   root.userData = { legs: {}, eyes: [], bones: {} };
   // `on` is the bone that whatever is added next moves with (see moves/puppet.js)
@@ -246,7 +251,7 @@ export function build(mats) {
     add('lids', 'wood', tube(c, () => r * .13 + .006, { seg: 40, sides: 8, cap: false, wear: () => .35 }));
     // two shutters, upper and lower, turned away inside her head until she needs them
     for (const [bone, out] of [['lid', 1.055], ['low', 1.045]]) {
-      const lid = new THREE.SphereGeometry(r * out, 28, 14, 0, PI * 2, 0, PI / 2); lid.rotateX(-PI / 2); lid.translate(x * s, y, z);
+      const lid = new THREE.SphereGeometry(r * out, cut(28, 12), cut(14, 6), 0, PI * 2, 0, PI / 2); lid.rotateX(-PI / 2); lid.translate(x * s, y, z);
       // the hood's own walnut, a touch lighter than the socket, so that a shut eye is never taken for a dark one
       const n = lid.attributes.position.count; lid.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n * 3).fill(1.8), 3)); lid.setAttribute('_wear', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
       on = `${bone}${which}`; add('shutters', 'hood', lid);
@@ -318,7 +323,7 @@ export function build(mats) {
   strand([[1.10, 1.70, .3], [1.24, 1.60, .28], [1.20, 1.46, .3], [1.04, 1.44, .34]]);
   // the loose end: a cord on a row of bones, which moves/stray.js swings
   const loose = [[-1.02, 1.46, .10], [-1.20, 1.24, .02], [-1.27, .96, -.04], [-1.15, .74, -.02], [-1.25, .50, .02]], LINKS = 14;
-  strand(loose, .030, { fray: true }); parts.silk.g.at(-1).userData.cord = 51;
+  strand(loose, .030, { fray: true }); parts.silk.g.at(-1).userData.cord = cut(50, 6) + 1;
   root.userData.stray = new THREE.CatmullRomCurve3(loose.map(p => V(...p)), false, 'centripetal').getSpacedPoints(LINKS - 1);
   // flyaway fibres
   for (let i = 0; i < 520; i++) {

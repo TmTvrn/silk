@@ -200,12 +200,17 @@ picture readable:
 - **One invitation at a time.** One resident doing something on each side, at most.
   If the gentleman is about, everybody else keeps still for him.
 - **A doorway matters while you hang in front of it**, and goes dim as you leave it.
-- **She is drawn by another hand.** The hotel is modelled in soft light; the Weaver
-  is pen, ink and dirty water (after the pen drawings in Amanita Design's *Creaks*:
-  the technique, not the creatures). So she never belongs to the wall behind her.
-  Her outline wavers, her shadows are strokes that close up into black, and her
-  wash takes half of the floor's colour at most. No shine: the only bright things
-  on her are her eyes, her silk, and the red and gold that tell you something.
+- **She is made by another hand.** The hotel is painted relief; the Weaver is a
+  puppet of turned wood, brass and dirty silk, and throws a shadow on it. So she
+  never belongs to the wall behind her. She takes her light from the floor she is
+  on, and the wood stays near black on all of them: the only bright things on her
+  are her eyes, her silk, her horn, and the red and gold that tell you something.
+- **Her eyes keep the colour rule.** Red only when she means to hurt you, gold only
+  when she is open. Anything else she feels is in her lids, her brows and how she
+  holds her head. At the end, when there is nothing left to win, they may be blue.
+- **The pen stays.** While she loads, and on machines that cannot carry the puppet,
+  she is pen, ink and dirty water (after the pen drawings in Amanita Design's
+  *Creaks*: the technique, not the creatures).
 - **The squint test.** Make it grey and blur it. What is left should be you, her
   and what is about to happen. If a lamp or a window is still there, it is too
   loud.

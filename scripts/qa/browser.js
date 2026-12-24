@@ -20,5 +20,13 @@ export async function openGame(browser, url, seed, options) {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${url}?qa=1&seed=${seed}`);
   await page.waitForFunction(() => window.silk, null, { timeout: 60000 });
+  await page.evaluate(async () => {
+    let waiting = true;
+    window.silk.dressed.then(() => (waiting = false));
+    while (waiting) {
+      window.silk.wait(0.02);
+      await new Promise((r) => setTimeout(r, 30));
+    }
+  });
   return { page, errors };
 }

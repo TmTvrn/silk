@@ -24,9 +24,11 @@
     "@fontsource/im-fell-english": "^5.3.1",
     "@fontsource/josefin-sans": "^5.3.1",
     "@types/node": "^24.12.4",
+    "@types/three": "0.186.0",
     "eslint": "^10.3.0",
     "globals": "^17.6.0",
     "prettier": "^3.8.3",
+    "three": "0.186.1",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
     "vite": "^8.0.12"

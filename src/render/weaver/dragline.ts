@@ -126,9 +126,10 @@ export class Dragline {
     return { x: this.x + (this.top - this.x) * (up / 48) + bow + hum + ring + loose + held, y: this.y + h };
   }
 
-  draw(s: ShapeBatch, scroll: number): void {
+  /** `end` is where what is left of it leaves her, if that is not where it left the drawing. */
+  draw(s: ShapeBatch, scroll: number, end: Point | null = null): void {
     if (this.parted >= 0) {
-      this.drawParted(s);
+      this.drawParted(s, end ? end.x - this.x : 0, end ? end.y - this.y : 0);
       return;
     }
     const h1 = TOP - this.y;
@@ -190,7 +191,7 @@ export class Dragline {
     }
   }
 
-  private drawParted(s: ShapeBatch): void {
+  private drawParted(s: ShapeBatch, dx: number, dy: number): void {
     // The rest of it goes back up the shaft like something let go of.
     const t = this.parted;
     const y0 = this.from.y + t * 9 + t * t * 34;
@@ -209,8 +210,7 @@ export class Dragline {
     }
     for (const ink of [true, false]) {
       for (let i = 1; i < this.tail.length; i++) {
-        const p = this.tail[i - 1] as Bead;
-        const q = this.tail[i] as Bead;
+        const [p, q] = [this.tail[i - 1], this.tail[i]].map((b) => ({ x: (b as Bead).x + dx, y: (b as Bead).y + dy })) as [Point, Point];
         const r = R * (1 - (i / TAIL) * 0.55);
         if (ink) s.line(p.x, p.y, q.x, q.y, r + 0.05, r + 0.045, NIB, 0.95);
         else {

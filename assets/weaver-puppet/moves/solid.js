@@ -32,7 +32,7 @@ export function solidLegs(count) {
   function push(i, j, t, x, y, z) {
     const [p, q] = ENDS[j], o = i * 9; let sum = 0;
     const s = [0, 1, 2].map(c => p[c] + (q[c] - p[c]) * t); for (const c of s) sum += c * c;
-    if (sum < .02) return;
+    if (sum < .02) return; pushed++;
     for (let c = 0; c < 3; c++) { const k = s[c] / max(sum, .04); at[o + c * 3] += x * k; at[o + c * 3 + 1] += y * k; at[o + c * 3 + 2] += z * k; }
   }
   /** Bone lengths, from the hip out. A foot that has hold of something draws the rest of its leg after it first. */
@@ -59,7 +59,7 @@ export function solidLegs(count) {
   }
 
   // nearest places on two sticks: s along the first, t along the second
-  let s = 0, t = 0, nx = 0, ny = 0, nz = 0, gap = 0;
+  let pushed = 0, s = 0, t = 0, nx = 0, ny = 0, nz = 0, gap = 0;
   function nearest(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) {
     const ux = bx - ax, uy = by - ay, uz = bz - az, vx = dx - cx, vy = dy - cy, vz = dz - cz, wx = ax - cx, wy = ay - cy, wz = az - cz;
     const A = ux * ux + uy * uy + uz * uz, B = ux * vx + uy * vy + uz * vz, C = vx * vx + vy * vy + vz * vz, D = ux * wx + uy * wy + uz * wz, E = vx * wx + vy * wy + vz * wz, den = A * C - B * B;
@@ -148,7 +148,9 @@ export function solidLegs(count) {
         });
         for (let k = 0; k < 3; k++) sort(legs, solids, rods, .8);
       }
-      for (let k = 0; k < 10; k++) sort(legs, solids, rods, 1, k > 6);
+      // as many times as it takes, and three more for the lengths of the bones
+      for (let k = 0; k < 7; k++) { pushed = 0; sort(legs, solids, rods, 1, false); if (!pushed) break; }
+      for (let k = 0; k < 3; k++) sort(legs, solids, rods, 1, true);
       const [x0, y0, z0] = [e[12], e[13], e[14]];
       legs.forEach((l, i) => {
         if (l.cut) return; known[i] = true;

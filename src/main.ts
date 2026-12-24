@@ -35,7 +35,9 @@ async function start(): Promise<void> {
     floor: clamp(Number(query.get("floor")) || 0, 0, FLOORS.length - 1),
     seed: Number(query.get("seed")) || (Date.now() & 0xffff)
   });
-  const loop = new Loop(game, new Resolution(canvas, (w, h) => scene.resize(w, h)));
+  const resolution = new Resolution(canvas, (w, h) => scene.resize(w, h));
+  resolution.onStruggle = () => scene.drawHer();
+  const loop = new Loop(game, resolution);
 
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();

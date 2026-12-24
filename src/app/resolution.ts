@@ -8,8 +8,12 @@ const MOST = 3.4e6;
 const STEP = 0.78;
 /** Seconds a frame may take, on average, before it counts as slow. */
 const SLOW = 0.0215;
+/** And before it is too slow to play, whatever the size of the picture: under 24 frames a second. */
+const STRUGGLING = 1 / 24;
 
 export class Resolution {
+  /** Called once, if fewer pixels were not enough. */
+  onStruggle: (() => void) | null = null;
   private readonly canvas: HTMLCanvasElement;
   private readonly onResize: (w: number, h: number) => void;
   private scale = Math.min(2, devicePixelRatio);
@@ -46,12 +50,17 @@ export class Resolution {
 
   /** Takes note of how long a frame took, in seconds. */
   measure(frame: number): void {
-    if (this.settled || frame > 0.25) return;
+    if (frame > 0.25) return;
     if (this.count++ < 0) return;
     this.spent += frame;
     if (this.count < 60) return;
     const mean = this.spent / this.count;
     this.count = this.spent = 0;
+    if (mean > STRUGGLING && (this.settled || this.drawn <= 0.6)) {
+      this.onStruggle?.();
+      this.onStruggle = null;
+    }
+    if (this.settled) return;
     if (this.before && mean > this.before * 0.88) {
       // It did not help. Put it back, and leave it.
       this.scale = this.was;

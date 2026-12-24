@@ -45,7 +45,7 @@ export function drawEyes(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temp
 }
 
 /** How far she has let them shut for good. */
-function dozing({ weaver: { mode, modeTime: t } }: Sim): number {
+export function dozing({ weaver: { mode, modeTime: t } }: Sim): number {
   // One more look at you, on the way down.
   if (mode === "fall") return ease((t - 0.5) / 0.55);
   // And one before the silk gets that far.

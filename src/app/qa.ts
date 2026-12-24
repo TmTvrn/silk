@@ -20,6 +20,8 @@ export function attach(game: Game): Bot["decide"] {
     bot = newBot();
   };
   const api = {
+    /** The Weaver has been put together, which she waits for the clock to move to do. */
+    dressed: game.scene.dressed,
     get sim(): Sim {
       return game.sim;
     },

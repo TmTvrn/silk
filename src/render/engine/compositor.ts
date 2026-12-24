@@ -8,6 +8,7 @@ import { sendLights } from "./lights.ts";
 import type { Mood } from "./mood.ts";
 import type { Relief } from "./relief.ts";
 import type { ShapeBatch } from "./shapeBatch.ts";
+import { FIGURE_FRAGMENT } from "./shaders/figure.ts";
 import { BLOOM_DOWN_FRAGMENT, BLOOM_UP_FRAGMENT, GRADE_FRAGMENT, SCREEN_VERTEX } from "./shaders/post.ts";
 import { WALL_FRAGMENT } from "./shaders/wall.ts";
 
@@ -64,6 +65,9 @@ const WALL = [
 const STIR = 0.2;
 const DOWN = ["uTexel", "uThr"] as const;
 const UP = ["uTexel", "uK"] as const;
+const FIGURE = ["uOff", "uCast"] as const;
+/** How far a modelled figure's shadow falls on the wall behind it, in world units, how blurred it is there and how dark. */
+const CAST = { x: 0.55, y: -0.9, blur: 0.3, dark: 0.55 } as const;
 const GRADE = ["uBloom", "uPost", "uShade", "uTime", "uRes"] as const;
 
 export class Compositor {
@@ -72,6 +76,7 @@ export class Compositor {
   private readonly down: Program<(typeof DOWN)[number]>;
   private readonly up: Program<(typeof UP)[number]>;
   private readonly grade: Program<(typeof GRADE)[number]>;
+  private readonly picture: Program<(typeof FIGURE)[number]>;
   private readonly quad: WebGLVertexArrayObject;
   private scene: Target | null = null;
   private chain: Target[] = [];
@@ -87,6 +92,7 @@ export class Compositor {
     this.down = program(gl, SCREEN_VERTEX, BLOOM_DOWN_FRAGMENT, DOWN);
     this.up = program(gl, SCREEN_VERTEX, BLOOM_UP_FRAGMENT, UP);
     this.grade = program(gl, SCREEN_VERTEX, GRADE_FRAGMENT, GRADE);
+    this.picture = program(gl, SCREEN_VERTEX, FIGURE_FRAGMENT, FIGURE);
     // Every shader reads its picture from the first unit, which is the default; these are the only seconds.
     gl.useProgram(this.grade.handle);
     gl.uniform1i(this.grade.uniforms.uBloom, 1);
@@ -180,6 +186,24 @@ export class Compositor {
     gl.bindVertexArray(this.quad);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (o.clip) gl.disable(gl.SCISSOR_TEST);
+  }
+
+  /** Lays in a picture as tall as the scene, `width` columns of it from `left`. `there` is how much of it has arrived. */
+  figure({ texture, left, width, there }: { texture: WebGLTexture; left: number; width: number; there: number }): void {
+    const { gl } = this;
+    const { width: w, height } = this.scene as Target;
+    const unit = height / ((this.frame.view[3] as number) * 2);
+    const u = this.picture.uniforms;
+    gl.viewport(left, 0, width, height);
+    gl.useProgram(this.picture.handle);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.uniform2f(u.uOff, (CAST.x * unit) / width, (CAST.y * unit) / height);
+    gl.uniform3f(u.uCast, Math.log2(Math.max(1, CAST.blur * unit)), CAST.dark, there);
+    gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.viewport(0, 0, w, height);
   }
 
   /** What this frame has in common. */

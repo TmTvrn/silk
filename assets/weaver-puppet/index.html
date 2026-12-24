@@ -28,7 +28,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:1px}
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { build } from './model.js';
-import { materials } from './materials.js';
+import { materials, studio } from './materials.js';
 import { animate } from './moves/puppet.js';
 import { SHOTS } from './moves/acting.js';
 await new Promise(r => setTimeout(r, 30));
@@ -40,13 +40,7 @@ R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(R.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 1, 200);
 
-// A studio of softboxes for the reflections: big cool key upper left, tall strips behind for the rim
-{
-  const s = new THREE.Scene(); s.background = new THREE.Color(.16, .16, .17);
-  const box = (x, y, z, w, h, k, c = '#ffffff') => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  box(-7, 6, 7, 7, 7, 7, '#e9f0ff'); box(9, 1, 4, 3, 9, 2.2, '#fff1e0'); box(-8, 0, -6, 2.5, 12, 9, '#dfe9ff'); box(8, 2, -6, 2.5, 12, 10, '#dfe9ff'); box(0, 10, 0, 8, 8, 2.5); box(0, -9, 3, 9, 6, .7);
-  const p = new THREE.PMREMGenerator(R); scene.environment = p.fromScene(s, .02).texture; p.dispose();
-}
+scene.environment = studio(R);
 scene.environmentIntensity = .85;
 const rig = new THREE.Group(); scene.add(rig);           // lights stay with the camera, like a turntable
 const key = new THREE.DirectionalLight('#f1f4ff', 2.6); key.position.set(-6, 8, 11); key.castShadow = true;

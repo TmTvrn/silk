@@ -6,6 +6,7 @@ Reads sheets/color, height and roughness (any size, 4 by 3 squares, 4:3). Writes
   maps/<name>-c.jpg  base color
   maps/<name>-n.jpg  normal, +Y up
   maps/<name>-m.jpg  red: cavity shade, green: roughness, blue: metalness
+and all of them again at 256 px in small/, which is what the game loads
 """
 import glob, os, sys
 import numpy as np
@@ -78,11 +79,14 @@ def soft(t, r):
 
 
 def save(name, a):
-    Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('uint8')).save(f'maps/{name}.jpg', quality=92, subsampling=0)
+    im = Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('uint8'))
+    im.save(f'maps/{name}.jpg', quality=92, subsampling=0)
+    im.resize((256, 256), Image.LANCZOS).save(f'small/{name}.jpg', quality=88, subsampling=0)     # for the game
 
 
 C, H, R = sheet('color'), sheet('height'), sheet('roughness')
 os.makedirs('maps', exist_ok=True)
+os.makedirs('small', exist_ok=True)
 out = {}
 for i, (name, (even, relief, rm, rs, metal, gain)) in enumerate(SPEC.items()):
     r, c = divmod(i, 4)

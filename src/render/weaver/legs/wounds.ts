@@ -6,13 +6,19 @@ import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { GOLD } from "../../palette.ts";
 import type { Pair } from "../anatomy.ts";
 import { BOW } from "./drawLeg.ts";
-import type { Leg } from "./leg.ts";
 
+/** All that needs knowing of a leg to split it. */
+interface Split {
+  hip: Pair;
+  knee: Pair;
+  ankle: Pair;
+  bulge: number;
+}
 const GOUGE: Rgb = [0.002, 0.002, 0.004];
 const STEPS = 7;
 
 /** Split along the grain from the knee, and the light coming out: a gouge of ink, and gold in it. `flash` is how lately you hit it. */
-export function drawCracks(s: ShapeBatch, l: Leg, hurt: number, flash: number, side: number): void {
+export function drawCracks(s: ShapeBatch, l: Split, hurt: number, flash: number, side: number): void {
   if (hurt < 0.01 && flash < 0.01) return;
   const [kx, ky] = l.knee;
   const g = Math.min(1.8, hurt * 1.1 + flash * 1.8);
@@ -50,6 +56,16 @@ export function stumpSwing({ mode, modeTime, stride }: Weaver, i: number, t: num
   if (mode === "hang" || mode === "slip") return (mode === "hang" ? Math.exp(-modeTime * 0.4) : 1) * 0.42 * Math.sin(t * 5 + i * 0.9);
   if (mode === "fall" || mode === "kept") return -0.3;
   return 0.35 * Math.sin(stride * Math.PI * 2 + i);
+}
+
+/** What shines out of a puppet's socket when the leg has just gone. */
+export function drawTorn(s: ShapeBatch, [hx, hy]: Pair, side: number, glow: number, index: number): void {
+  if (glow <= 0) return;
+  for (let q = -1; q <= 1; q++) {
+    const y = hy + q * 0.16;
+    s.line(hx, y, hx + side * (0.34 + 0.2 * Math.sin(index * 3.1 + q * 2.3)), y + q * 0.06, 0.08, 0, GOLD, glow * 1.4, 0.6);
+  }
+  s.glow(hx + side * 0.2, hy, 0.9, GOLD, glow * 0.5);
 }
 
 /** The drawing of a binding, in shaders/shell.ts. */

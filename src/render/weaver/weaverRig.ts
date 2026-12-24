@@ -7,7 +7,7 @@ import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { Mood } from "../engine/mood.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
-import { BONE } from "../palette.ts";
+import { BONE, RED } from "../palette.ts";
 import type { Pair } from "./anatomy.ts";
 import { HIPS, LEG_COUNT, isArm, isHung, isPulling, pairOf, sideOf, tiredness } from "./anatomy.ts";
 import { Attention } from "./attention.ts";
@@ -25,9 +25,10 @@ import { clawOf, goalOf } from "./legs/goals.ts";
 import type { Leg } from "./legs/leg.ts";
 import { newLeg } from "./legs/leg.ts";
 import { SeveredLegs } from "./legs/severedLegs.ts";
-import { drawCracks, drawStump, stumpSwing } from "./legs/wounds.ts";
+import { drawCracks, drawStump, drawTorn, stumpSwing } from "./legs/wounds.ts";
 import { Palps } from "./palps.ts";
 import { Posture } from "./posture.ts";
+import type { Figure } from "./puppet/figure.ts";
 import { drawSpunThread } from "./spinning.ts";
 import { Spool } from "./spool.ts";
 import { Temper } from "./temper.ts";
@@ -74,6 +75,11 @@ export class WeaverRig {
   /** Where your line is held. */
   get mouthHand(): Point {
     return this.palps.grip;
+  }
+
+  /** Whether a leg has come off and is still on its way down. */
+  isFalling(i: number): boolean {
+    return this.severed.has(i);
   }
 
   crack(i: number): void {
@@ -176,7 +182,7 @@ export class WeaverRig {
     p.aside = side * 0.3 * (leg.rope || leg.load < 0.5 ? leg.load : 0);
   }
 
-  // ── Drawing ─────────────────────────────────────────────────────────────
+  // ── Drawing, with a pen ─────────────────────────────────────────────────────────────
 
   drawBehind(s: ShapeBatch, sim: Sim): void {
     const { legs, line, posture, spool, t } = this;
@@ -205,27 +211,64 @@ export class WeaverRig {
     this.palps.draw(s, posture, low);
     drawJaws(s, sim, posture, temper, t, low);
     // Under her eyes, or its gold would get into the red of them.
-    drawBead(s, sim, posture, t);
+    const [x, y] = posture.onHead(0, 2.42);
+    drawBead(s, sim, { x, y }, t);
     drawEyes(s, sim, posture, temper, this.attention);
     drawHoods(s, sim, posture, temper, low);
   }
 
-  drawSevered(s: ShapeBatch): void {
-    this.severed.draw(s, this.low);
+  /** `bare` when the puppet has drawn the legs themselves. */
+  drawSevered(s: ShapeBatch, bare: boolean): void {
+    this.severed.draw(s, this.low, bare);
+  }
+
+  // ── Drawing, round the puppet ───────────────────────────────────────────
+
+  /** What is under her feet, and what is left of her line. */
+  drawUnder(s: ShapeBatch, sim: Sim, her: Figure): void {
+    this.legs.forEach((leg, i) => {
+      if ((sim.weaver.legHp[i] as number) <= 0) return;
+      drawContact(s, leg);
+      drawPeel(s, leg, sim.scroll);
+    });
+    if (this.line.parted >= 0) this.line.draw(s, sim.scroll, her.tip);
+  }
+
+  /** What shines: where she is hurt, and what she means by it. */
+  drawOver(s: ShapeBatch, sim: Sim, her: Figure): void {
+    const { t, temper } = this;
+    her.limbs.forEach(({ hip, knee, ankle, foot }, i) => {
+      if ((sim.weaver.legHp[i] as number) <= 0) {
+        drawTorn(s, hip, sideOf(i), this.stumpGlow[i] as number, i);
+        return;
+      }
+      drawCracks(s, { hip, knee, ankle, bulge: 0 }, hurtOf(sim, i), this.crackFlash[i] as number, sideOf(i));
+      const claw = clawOf(sim, temper, i);
+      if (claw <= 0.02) return;
+      s.glowLine(ankle[0], ankle[1], foot[0], foot[1], 0.62, 0.3, RED, claw * 0.5);
+      s.line(ankle[0], ankle[1], foot[0], foot[1], 0.05, 0.09, RED, claw * 1.6, 0.5);
+    });
+    if (temper.menace > 0.02) s.glow(her.face.x, her.face.y, 1.7, RED, 0.15 * temper.menace);
+    drawBead(s, sim, her.mouth, t);
+    if (sim.weaver.mode === "weaveWindup") {
+      const feet = her.limbs.map(({ foot: [x, y] }) => ({ x, y }));
+      drawSpunThread(s, sim.weaver, sim.mind.weaveFrom, this.spinner(sim, feet, her.tip), her.tip, t);
+    }
   }
 
   private drawSpinning(s: ShapeBatch, sim: Sim): void {
-    const w = sim.weaver;
-    const from = sim.mind.weaveFrom;
     const [x, y] = this.spool.tip(this.posture);
     const tip = { x, y };
-    /** Whichever back leg has drawn it out farthest. */
-    let hand: Point = tip;
+    drawSpunThread(s, sim.weaver, sim.mind.weaveFrom, this.spinner(sim, this.legs, tip), tip, this.t);
+  }
+  /** Whichever back foot has drawn it out farthest. */
+  private spinner({ weaver, mind }: Sim, feet: readonly Point[], tip: Point): Point {
+    let hand = tip;
     for (const i of [7, 3]) {
-      const leg = this.legs[i] as Leg;
-      if ((w.legHp[i] as number) > 0 && (leg.x - hand.x) * from > 0) hand = leg;
+      const foot = feet[i] as Point;
+      if ((weaver.legHp[i] as number) > 0 && (foot.x - hand.x) * mind.weaveFrom > 0) hand = foot;
     }
-    drawSpunThread(s, w, from, hand, tip, this.t);
+    return hand;
   }
 
   private drawLimb(s: ShapeBatch, sim: Sim, i: number): void {

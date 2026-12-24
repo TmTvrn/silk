@@ -2,10 +2,11 @@
 // Each square has three maps: -c color, -n normal, -m (red cavity shade, green roughness, blue metalness).
 import * as THREE from 'three';
 
-export async function materials(base = 'textures/maps/') {
+/** `where` says at what address a map is, by its name: 'silk-c'. */
+export async function materials(where = n => `textures/maps/${n}.jpg`) {
   const loader = new THREE.TextureLoader();
   const tex = async (n, kind) => {
-    const t = await loader.loadAsync(`${base}${n}-${kind}.jpg`);
+    const t = await loader.loadAsync(where(`${n}-${kind}`));
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
     if (kind === 'c') t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -73,4 +74,12 @@ export async function materials(base = 'textures/maps/') {
   M.linen = new THREE.MeshStandardMaterial({ color: '#d3c7ab', roughness: .95, side: THREE.DoubleSide });
   for (const [k, m] of Object.entries(M)) m.name = k;
   return M;
+}
+
+/** A studio of softboxes for the reflections: a big cool key upper left, tall strips behind for the rim. */
+export function studio(renderer) {
+  const s = new THREE.Scene(); s.background = new THREE.Color(.16, .16, .17);
+  const box = (x, y, z, w, h, k, c = '#ffffff') => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  box(-7, 6, 7, 7, 7, 7, '#e9f0ff'); box(9, 1, 4, 3, 9, 2.2, '#fff1e0'); box(-8, 0, -6, 2.5, 12, 9, '#dfe9ff'); box(8, 2, -6, 2.5, 12, 10, '#dfe9ff'); box(0, 10, 0, 8, 8, 2.5); box(0, -9, 3, 9, 6, .7);
+  const p = new THREE.PMREMGenerator(renderer), { texture } = p.fromScene(s, .02); p.dispose(); return texture;
 }
