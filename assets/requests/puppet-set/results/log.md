@@ -43,3 +43,5 @@
 | nursery-2-doorway | NB3 | 4992x3328 | Pass. Cradle rows, frame and ledge match. |
 | loom-2-doorway | NB3 | 4992x3328 | Pass. Woven wing panels and loose ends align. |
 | roof-2-doorway | NB3 | 4992x3328 | Pass with caveat. Wheel and frame align. Light opening at right narrower than guide. |
+| linen-1-back-wall-height | NB3 | 3504x4672 | Pass. Laundry and openings align at all three levels. |
+| ballroom-1-back-wall-height | NB3 | 3504x4672 | Pass. Drapery and broken mirrors register visually. |
