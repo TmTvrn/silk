@@ -68,6 +68,7 @@ export function animate(root, mats) {
     state = {
       sim, rig, stage, mats, time: 0, dt: 0, speed: 1,        // `speed` is how fast the game runs under a performance: slow it to hold a pose
       line: true,                                          // the silk she hangs from
+      props: null,                                         // a function to move props of your own, called last of all with where her feet, her mouth and the end of her thread are
        larva: 'cling', reel: 0, bite: false,
       cut(i) { sim.weaver.legHp[i] = 0; const l = legs[i]; rig.sever(i, l.side); l.cut = { from: l.now.hip.clone(), at: [...rig.legs[i].hip], gone: false }; },
       lose(i) { sim.weaver.legHp[i] = 0; legs[i].cut = { gone: true }; },     // it went before we came in: only the socket is left
@@ -204,6 +205,8 @@ export function animate(root, mats) {
     if (spun.visible) between(spun, tip, legs[sim.mind.weaveFrom > 0 ? 7 : 3].now.foot);
     const cloth = temper.manner?.cloth?.(temper.mannerTime) ?? 0;
     sheet.visible = cloth > .03; if (sheet.visible) hang(sheet, legs[0].now.foot, legs[4].now.foot, cloth, t);
+    // and whatever the performance has brought, now that her feet are where they will be
+    state.props?.({ feet: legs.map(l => l.now?.foot), mouth, end: V(held.x + G * (L.x - mx), held.y + G * (L.y - my), held.z) }, tick);
     if (drop <= 0) MOVES[name]?.dress?.(state);
   }
 
