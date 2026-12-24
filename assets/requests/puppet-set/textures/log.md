@@ -13,3 +13,6 @@ Original dimensions are listed below. Repository copies are 4096 pixels wide, sR
 | 3-lantern-grub | color | NB3 | 9344x7008 | Pass. Twelve materials in order. |
 | 3-lantern-grub | height | NB3 | 9344x7008 | Pass. Main splits align. Check the strong rounded bamboo relief under moving light. |
 | 3-lantern-grub | roughness | NB3 | 9344x7008 | Pass. Slight warm tint on paper and cloth. |
+| 4-house-staff-and-spiderling | color | NB3 | 9344x7008 | Pass. Twelve materials in order. Check glove folds when tiled. |
+| 4-house-staff-and-spiderling | height | NB3 | 9344x7008 | Pass. Thread damage, leather creases and hammer marks align visually. |
+| 4-house-staff-and-spiderling | roughness | NB3 | 9344x7008 | Pass. Slight tint on copper. |
