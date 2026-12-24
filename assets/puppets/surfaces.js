@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 /** Sheets that are painted, cut and in textures/NAME/. */
-export const READY = ['gentleman', 'grub', 'helpers', 'silkworm', 'guests'];
+export const READY = ['gentleman', 'grub', 'helpers', 'silkworm', 'guests', 'minions'];
 
 /** Squares in reading order. `as` is the Weaver square that stands in, `tint` its color meanwhile. */
 export const SHEETS = {

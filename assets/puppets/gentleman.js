@@ -6,19 +6,25 @@ import { V, PI, sin, cos, abs, max, min, exp, sqrt, sign, step, mix, clamp, tabl
 export const sheet = { file: 'gentleman', cx: 445, cy: 860, three: 1140, turn: 40, back: 1747, sets: ['gentleman'] };
 export const states = ['closed', 'open'];
 
-const load = async (n, srgb) => { if (typeof document === 'undefined') return null; const t = await new THREE.TextureLoader().loadAsync(new URL(`textures/art/gentleman-wing-${n}.jpg`, import.meta.url).href); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-const [silkC, silkN] = await Promise.all([load('c', true), load('n')]);
+/** The wings' artwork. It fills in when it has loaded; until then he can stand about with them put away. */
+const art = (n, srgb) => { const t = new THREE.TextureLoader().load(new URL(`textures/art/gentleman-wing-${n}.jpg`, import.meta.url).href); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+/** Takes the glare off where a surface turns away: only `least` of the shine is left right at the edge. */
+const calm = (m, least, by = .75) => {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nfloat calm=mix(${least.toFixed(3)},1.,smoothstep(.1,${by.toFixed(3)},saturate(dot(geometryNormal,geometryViewDir))));reflectedLight.directSpecular*=calm;reflectedLight.indirectSpecular*=calm;`); };
+  m.customProgramCacheKey = () => `${key.call(m)},calm${least},${by}`; return m;
+};
 const much = (r, g, b) => new THREE.Color(r, g, b);          // painted dark: these squares are lifted a little
-export const surfacesFor = ({ make, eyes }) => ({
+export const surfacesFor = ({ make, eyes }, silkC = art('c', true), silkN = art('n')) => ({
   ...eyes,
   glass: Object.assign(eyes.glass.clone(), { color: new THREE.Color('#b6b8b6'), name: 'glass' }),
-  lacquer: make('gentleman.lacquer', { worn: 'gentleman.lacquerWorn', color: much(.85, 1.3, 1.2), roughness: 1.3, clearcoat: .45, clearcoatRoughness: .2, specularIntensity: .2, bump: 1.2, coat: 1 }),
-  head: make('gentleman.head', { color: much(.95, .85, .8), roughness: 1, specularIntensity: .28, clearcoat: .2, clearcoatRoughness: .36, bump: .7 }),
-  limbs: make('gentleman.limbs', { color: '#94827a', roughness: 1.05, specularIntensity: .45, clearcoat: .12, clearcoatRoughness: .35, bump: .8 }),
+  lacquer: calm(make('gentleman.lacquer', { worn: 'gentleman.lacquerWorn', roughness: .95, ior: 2.3, specularIntensity: .3, bump: 1.2 }), .1, .95),
+  head: calm(make('gentleman.head', { color: much(.95, .85, .8), roughness: 1, specularIntensity: .28, clearcoat: .08, clearcoatRoughness: .36, bump: .7 }), .3),
+  limbs: calm(make('gentleman.limbs', { worn: 'gentleman.leatherWorn', color: '#94827a', roughness: 1.05, specularIntensity: .45, clearcoat: .05, clearcoatRoughness: .35, bump: .8 }), .4),
   linen: make('gentleman.linen', { color: '#e9ceac' }), hat: make('gentleman.hat', { worn: 'gentleman.hatWorn', color: '#cfcfd4', sheen: .06, sheenRoughness: .6 }), band: make('gentleman.band', { color: '#c2ada0' }),
   satin: make('gentleman.linen', { color: much(.88, .63, .39), bump: .2, roughness: .5, sheen: .8, sheenColor: '#e8cfa0', sheenRoughness: .35 }),
   wing: new THREE.MeshPhysicalMaterial({ map: silkC, normalMap: silkN, color: '#efe5d4', emissiveMap: silkC, emissive: '#ffe6c0', emissiveIntensity: .05, roughness: .8, specularIntensity: .5, vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .93, depthWrite: true }),
-  brass: make('gentleman.brass', { color: much(1, 1, 1.55), roughness: 1 }), leather: make('gentleman.leather', { worn: 'gentleman.leatherWorn', color: much(1.3, 1.1, .7), bump: .4, clearcoat: .12, clearcoatRoughness: .4 }), label: make('gentleman.label', { color: '#f0d9ac' }),
+  brass: make('gentleman.brass', { color: much(1, 1, 1.55), roughness: 1 }), leather: make('gentleman.leather', { worn: 'gentleman.leatherWorn', color: much(.88, .74, .22), bump: .35, clearcoat: .12, clearcoatRoughness: .4 }), label: make('gentleman.label', { color: '#e6c596' }),
 });
 
 // Half-width, depth forward and depth back at each height
@@ -78,7 +84,7 @@ export function build(mats, detail = 1) {
   /* ---------- shield behind the neck, and the two wing cases, hinged to it ---------- */
   const lump = (x, y, z) => .9 * noise(x * .035, y * .02, z * .035) + .5 * noise(x * .09, y * .05, z * .09) + .22 * noise(x * .2, y * .12, z * .2);      // lacquer over papier-mache is never quite even
   const back = (a, y, out = 0) => { const [w, b] = CASE(y); out += lump(sin(a) * w, y, cos(a) * b); return at(C + sin(a) * (w + out), y, Z - cos(a) * (b + out)); };   // a: 0 is the middle of his back
-  const rub = (k, f = .035) => (u, v, p) => { const e = min(u, 1 - u) * k, d = min(v, 1 - v) * k * 1.5; return exp(-((min(e, d) / 1.5) ** 2)) * (.8 + .7 * noise(p.x * f, p.y * f, p.z * f)); };
+  const rub = (k, f = .035) => (u, v, p) => { const e = min(u, 1 - u) * k, d = min(v, 1 - v) * k * 1.5; return exp(-((min(e, d) / .9) ** 2)) * (.8 + .7 * noise(p.x * f, p.y * f, p.z * f)); };
   add('lacquer', shell(90, 40, (u, v) => { const y = mix(550, 664, v); return back((u - .5) * 2 * 1.62, y, -5 - 3 * step(.8, 1, v) + .8 * noise(u * 9, v * 5)); }, 13, { tile: 200, lip: .06, inside: .5, wear: rub(26) }));
   add('lacquer', shell(24, 16, (u, v) => back((u - .5) * .6 * (1 - v * .97), mix(666, 709, v), -7), 10, { lip: .2, tile: 200, wear: () => .15 }));   // the small triangle between them
   for (const s of [-1, 1]) {
@@ -149,11 +155,11 @@ export function build(mats, detail = 1) {
     bone(`hand${k}`, `fore${k}`, wr); add('brass', ball(wr.clone().addScaledVector(d2, -1), 10.5, { nu: 18, nv: 12 }));
     const h = V(s * .72, -.69, .0).normalize(), w = V(s * .22, .1, 1).normalize(), f = h.clone().cross(w).normalize();   // along, across (toward the viewer), out of the palm
     const H = (i, j, q = 0) => wr.clone().addScaledVector(h, i).addScaledVector(w, j).addScaledVector(f, q);
-    add('limbs', tube([H(6, 0), H(50, 0)], (t, a) => mix(11, 21, step(0, .5, t)) * mix(1, .8, step(.8, 1, t)), { seg: 18, sides: 24, tile: 90, wear: worn([0, 1]) }).applyMatrix4(squash(wr, f, .62)));
+    add('limbs', tube([H(6, 0), H(50, 0)], (t, a) => mix(11, 21, step(0, .5, t)) * mix(1, .8, step(.8, 1, t)), { seg: 18, sides: 24, tile: 90, wear: (t, u, p) => .5 + .35 * noise(p.x * .09, p.y * .09, p.z * .09) }).applyMatrix4(squash(wr, f, .62)));
     const finger = (name, base, dir, lens, r, curl) => {
       let p = base, d = dir.clone(), parent = `hand${k}`;
       lens.forEach((l, i) => { const b = `${name}${i}${k}`; bone(b, parent, p); const q = p.clone().addScaledVector(d, l), R = r * (1 - i * .08), last = i === lens.length - 1;
-        add('limbs', tube([p, q], turned(last ? [[0, R * .8], [.1, R], [.6, R * .92], [.88, R * .6], [1, R * .15]] : [[0, R * .8], [.1, R], [.9, R * .95], [1, R * .75]]), { seg: 14, sides: 12, tile: 70, wear: worn([.05, last ? .95 : .95]) }));
+        add('limbs', tube([p, q], turned(last ? [[0, R * .8], [.1, R], [.6, R * .92], [.88, R * .6], [1, R * .15]] : [[0, R * .8], [.1, R], [.9, R * .95], [1, R * .75]]), { seg: 14, sides: 12, tile: 70, wear: (t, u, p) => .42 + .2 * i + .3 * worn([.05, .95])(t, u, p) }));
         p = q; parent = b; d = d.clone().addScaledVector(V(0, -1, 0), curl).normalize(); });
     };
     for (let i = 0; i < 4; i++) finger('finger' + i, H(47 - abs(i - 1.5) * 3, (i - 1.5) * 9.4), h.clone().addScaledVector(w, (i - 1.5) * .07).add(V(0, -.12, 0)).normalize(), [18 - abs(i - 1.4) * 2, 16 - abs(i - 1.4), 16], 6, .42);
@@ -167,7 +173,7 @@ export function build(mats, detail = 1) {
       bone(`shin${id}`, `thigh${id}`, b); add('limbs', ...e.tongue, limb(b.clone().addScaledVector(q, 9), c.clone().addScaledVector(q, -4), 20, 14.5, 1.0));
       bone(`foot${id}`, `shin${id}`, c); add('brass', ball(c.clone().add(V(0, 0, 0)), 9, { nu: 16, nv: 10 }));
       const T = V(s * toe[0], 0, toe[2]).normalize(), base = c.clone().addScaledVector(T, 12); base.y = sheet.cy - floorY + 17;
-      add('limbs', ball(base, [20, 17.5, 35], { nu: 28, nv: 18, tile: 100, turn: [0, Math.atan2(T.x, T.z), 0], bend: p => { if (p.y < 0) p.y *= .94; if (p.y < -11) p.y = -11 + (p.y + 11) * .3; p.y -= 2; p.y *= 1 - .22 * step(5, 30, p.z); }, wear: (u, v, p) => step(8, 30, p.z) * .55 + .25 * noise(p.x * .1, p.y * .1, p.z * .1) }));
+      add('limbs', ball(base, [20, 17.5, 35], { nu: 28, nv: 18, tile: 100, turn: [0, Math.atan2(T.x, T.z), 0], bend: p => { if (p.y < 0) p.y *= .94; if (p.y < -11) p.y = -11 + (p.y + 11) * .3; p.y -= 2; p.y *= 1 - .22 * step(5, 30, p.z); }, wear: (u, v, p) => step(0, 28, p.z) * .72 + .3 * noise(p.x * .1, p.y * .1, p.z * .1) }));
     }
   }
 
@@ -214,8 +220,8 @@ export function build(mats, detail = 1) {
 
   /* ---------- his suitcase, a thing of its own ---------- */
   const sx = C + 407, K = (x, y, z = 0) => at(sx + x - 2154, y, -30 + z);    // measured in the back view, where it stands round x 2154
-  bone('suitcase', 'root', K(2154, 1022)); const scuff = (u, v, p) => { const q = p.clone().sub(K(2154, 1177)); return step(120, 163, abs(q.x)) * step(75, 111, abs(q.y)) * .5; };
-  add('leather', block(K(2154, 1177), [163, 111, 50], 13, { n: 30, tile: 335, bend: p => { p.z += sign(p.z) * 5 * cos(p.x / 163 * 1.4) * cos(p.y / 111 * 1.4); }, shade: (u, v, p) => mix(.5, 1, step(1, 5, abs(p.z + 30))), wear: scuff }));
+  bone('suitcase', 'root', K(2154, 1022)); const scuff = (u, v, p) => { const q = p.clone().sub(K(2154, 1177)); return max(step(146, 163, abs(q.x)), step(95, 111, abs(q.y))) * (.5 + .4 * noise(p.x * .06, p.y * .06, p.z * .06)); };
+  add('leather', block(K(2154, 1177), [163, 111, 50], 13, { n: 30, tile: 170, bend: p => { p.z += sign(p.z) * 5 * cos(p.x / 163 * 1.4) * cos(p.y / 111 * 1.4); }, shade: (u, v, p) => mix(.5, 1, step(1, 5, abs(p.z + 30))), wear: scuff }));
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const c = K(2154 + x * 149, 1177 + y * 97, z * 37); add('leather', ball(c, 24, { nu: 24, nv: 16, tile: 120, wear: () => .55, bend: p => { p.x = clamp(p.x, -17, 17); p.y = clamp(p.y, -17, 17); p.z = clamp(p.z, -16, 16); } })); add('brass', ball(K(2154 + x * 146, 1177 + y * 93, z * 54.5), [4.5, 4.5, 3], { nu: 12, nv: 8, wear: .5 })); }
   for (const x of [2061, 2247]) {
     const w = 12, path = [[1066, 57], [1062, 48], [1062, 0], [1062, -48], [1066, -57], [1177, -59], [1289, -56], [1292, 0], [1289, 56]];
