@@ -31,6 +31,6 @@ export function stepBolts(sim: Sim, dt: number): void {
       sim.patches.push({ id: sim.newId(), x, y: b.y, side, age: 0 });
       return false;
     }
-    return b.age < SPIT.LIFETIME && b.y > -26 && b.y < 32;
+    return b.age < SPIT.LIFETIME && b.y > ARENA.CULL_Y && b.y < 32;
   });
 }

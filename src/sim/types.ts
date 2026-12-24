@@ -20,6 +20,7 @@ export type LarvaState =
   | "free";
 
 export type WeaverMode =
+  | "rescue"
   | "sleep"
   | "wake"
   | "prowl"
@@ -56,7 +57,7 @@ export type WeaverMode =
 
 export type Attack = "spit" | "drop" | "yank" | "weave";
 /** `claws` met you on your way into her; `bite` is hers closing on you because you held on too long. `spines` are a lantern's. */
-export type Hurt = "drop" | "yank" | "reel" | "claws" | "bite" | "brood" | "thorn" | "spines" | "barrier" | "web" | "lift";
+export type Hurt = "snap" | "drop" | "yank" | "reel" | "claws" | "bite" | "brood" | "thorn" | "spines" | "barrier" | "web" | "lift";
 export type Act = "sleep" | "fight" | "finale" | "won" | "lost";
 
 /** rest: a landing between floors. climb: the way up to her. duel: her. */
@@ -83,7 +84,7 @@ export interface Larva {
   hp: number;
   /** Strands when whole. */
   maxHp: number;
-  /** Skins shed: 0 to 3. 1 can bite, 2 can throw a thread, 3 can hold past full. */
+  /** Skins shed: 0 to 3. 1 can bite, 2 can throw a thread, 3 holds longer past full. */
   instar: number;
   /** Seconds left of shedding a skin. */
   moult: number;
@@ -93,7 +94,7 @@ export interface Larva {
   slack: number;
   /** Line length fixed when the wall was grabbed. */
   gripLength: number;
-  /** Wall that has run past while held at the bottom edge. */
+  /** Extra stretch when a sinking lantern reaches the bottom edge. */
   sunk: number;
   /** Tension she is forcing into the line (a landing jolt or her own pull). */
   forced: number;
@@ -103,7 +104,7 @@ export interface Larva {
   /** Wriggles left before the slime gives; 0 when clean. */
   slime: number;
   slimeTime: number;
-  /** Stretch beyond full, only possible while glued. */
+  /** Extra power from holding past full tension or tearing free of slime. */
   overfill: number;
   /** Id of the lantern being held, 0 for a wall. */
   lanternId: number;

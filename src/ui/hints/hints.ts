@@ -79,6 +79,10 @@ export class Hints {
     if (!this.on || sim.act !== "fight" || l.state === "dead" || l.moult > 0) return "";
     // Slime comes first: nothing else you know how to do works until it is off.
     if (l.slime > 0) return touch ? "wriggle:  left, right" : "wriggle  ←  →";
+    if (sim.rescue || sim.reeling) return "";
+    if (l.state === "cling" && l.strainTime > LINE.GRIP_TIME * 0.68 && sim.weaver.mode !== "yankWindup") {
+      return touch ? "swipe up to reel in" : "↑  reel in";
+    }
     if (l.state === "bite") return this.unsure("bite") ? (sim.clawing ? "let go" : "keep holding") : "";
 
     const attack = sim.windingUp;

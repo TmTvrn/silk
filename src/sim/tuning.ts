@@ -9,8 +9,10 @@ export const ARENA = {
   /** Half-width of the shaft. */
   HALF_WIDTH: 10,
   TOP: 15,
-  /** Lowest a clinging larva can slide before the wall just runs past it. */
-  FLOOR: -13.2
+  /** Bottom of the normal play area. A wall crawl can take you below it. */
+  FLOOR: -13.2,
+  /** Keep hazards around for deep pulls and the flight back up. */
+  CULL_Y: -60
 } as const;
 
 export const LARVA = {
@@ -23,6 +25,8 @@ export const LARVA = {
   STEER_GRAVITY: 0.34,
   /** Extra damping with no input, so letting go of the keys settles you. */
   IDLE_DRAG: 1.5,
+  /** Downward speed relative to the moving wall. */
+  CRAWL: 3.5,
   LEAP_VX: 24,
   LEAP_VY: 9,
   /** Pressing away this soon after releasing is a leap, not a fling. Every fling waits this long to be sure, and is felt to. */
@@ -45,12 +49,18 @@ export const LINE = {
   STRETCH: 11,
   TAUT: 0.45,
   FULL: 0.86,
-  /** How long you can hold a full line before your grip slips. */
+  /** How long you can hold a full line before the silk snaps. */
   GRIP_TIME: 1.5,
+  EXTRA_POWER: 0.25,
+  CLEAR_TIME: 2.1,
+  REEL_IN: 12,
+  SHORT_HANG: 3.5,
   SLIP_STUN: 0.55,
   /** Radius around a taut line that cuts brood. */
   CUT_RADIUS: 0.62
 } as const;
+
+export const RESCUE = { FALL: 0.55, TIED: 1, TOTAL: 1.75 } as const;
 
 export const FLING = {
   SPEED: 36,

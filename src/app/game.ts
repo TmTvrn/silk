@@ -144,13 +144,13 @@ export class Game {
 
   // ── Every step, and every frame ─────────────────────────────────────────
 
-  step(dir: Dir): void {
+  step(dir: Dir, up = false): void {
     this.between.remember(this.sim);
     if (this.title && dir !== 0) this.setOff();
     this.lastDir = dir;
     const { sim } = this;
     if (sim.act === "finale" && sim.weaver.mode === "hang") this.holding = dir === 0 ? 0 : this.holding + DT;
-    sim.step(dir);
+    sim.step(dir, up);
     for (const e of sim.drain()) this.react(e);
   }
 

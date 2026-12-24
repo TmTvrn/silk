@@ -144,7 +144,7 @@ export const MOULT = [
   null,
   { name: "Teeth", how: "Hold on as you hit her. Let go before her claws." },
   { name: "A thread of your own", how: "In the air, tap twice toward a wall." },
-  { name: "Clear skin", how: "Hold a full line and it goes on filling. Not for ever." }
+  { name: "Clear skin", how: "Your silk holds longer now. Let go before it breaks." }
 ] as const;
 
 /** The other twenty-four, as they go. Three to a floor, from the bottom up. */
@@ -179,3 +179,6 @@ export const ENDINGS = {
   let: { big: "You had six days.", line: "All of them were morning." },
   kept: { big: "You held on.", line: "Nothing was ever lost again." }
 } as const;
+
+/** When she has caught you and is tying the line again. */
+export const RETIED = ["There. All better.", "You nearly got away from me.", "Look what you’ve done."] as const;

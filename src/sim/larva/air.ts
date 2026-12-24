@@ -10,6 +10,8 @@ const BODY_RADIUS = 2.3;
 
 export function stepAir(sim: Sim, dir: Dir, dt: number): void {
   const { larva: l, weaver } = sim;
+  // Leaving a low grip must never teleport you back up to the play area.
+  const floor = Math.min(ARENA.FLOOR, l.y);
   swing(sim, l, dir, dt);
 
   const bx = l.x - weaver.x;
@@ -19,8 +21,8 @@ export function stepAir(sim: Sim, dir: Dir, dt: number): void {
     l.x += (bx / bd) * (BODY_RADIUS - bd);
     l.y += (by / bd) * (BODY_RADIUS - bd);
   }
-  if (l.y < ARENA.FLOOR) {
-    l.y = ARENA.FLOOR;
+  if (l.y < floor) {
+    l.y = floor;
     l.vy = Math.max(0, l.vy);
   }
   if (l.y > ARENA.TOP - 1) {
@@ -39,6 +41,7 @@ export function swing(sim: Sim, l: Larva, dir: Dir, dt: number): void {
   steer(l, dir, slimed, dt);
   l.slack = slackAfter(sim, l, dir, slimed, dt);
   pullOfTheLine(sim, l, dt);
+  if (sim.reeling) l.vy = Math.min(l.vy, LINE.REEL_IN);
   l.x += l.vx * dt;
   l.y += l.vy * dt;
 }
@@ -54,6 +57,7 @@ function steer(l: Larva, dir: Dir, slimed: boolean, dt: number): void {
 
 /** She pays line out while you pull for a wall, and takes it back when you do not. */
 function slackAfter(sim: Sim, { slack }: Larva, dir: Dir, slimed: boolean, dt: number): number {
+  if (sim.reeling) return Math.min(slack, approach(slack, LINE.SHORT_HANG - LINE.HANG, LINE.REEL_IN * dt));
   if (slimed && sim.weaver.mode === "reel") {
     const rate = LINE.HANG / (sim.plan.reelTime * sim.patience);
     return approach(slack, YANK.BITE_RADIUS * 0.6 - LINE.HANG, rate * dt);

@@ -47,6 +47,7 @@ import { stepSlimePatches } from "./hazards/slimePatches.ts";
 import { stepThorns } from "./hazards/thorns.ts";
 import type { LarvaControl } from "./larva/larva.ts";
 import { createControl, createLarva, stepLarva } from "./larva/larva.ts";
+import { stepRescue, type Rescue } from "./larva/rescue.ts";
 import { strandsFor } from "./larva/state.ts";
 import { Rng } from "./rng.ts";
 import type { ShaftState } from "./shaft.ts";
@@ -81,6 +82,8 @@ export class Sim {
 
   /** How far up the shaft you have come, and how fast you are going. */
   scroll = 0;
+  rescue: Rescue | null = null;
+  reeling = false;
   scrollV = 0;
   /** How far above you the landing still is; below zero, how far you have climbed from it. */
   landing = 0;
@@ -176,7 +179,7 @@ export class Sim {
 
   // ── Running it ──────────────────────────────────────────────────────────
 
-  step(dir: Dir): void {
+  step(dir: Dir, up = false): void {
     if (this.freeze > 0) {
       this.freeze -= DT;
       return;
@@ -189,6 +192,12 @@ export class Sim {
     this.time += dt;
     if (this.act === "fight") this.stats.time += dt;
 
+    if (this.rescue) {
+      stepRescue(this, this.rescue, dt);
+      return;
+    }
+    const l = this.larva;
+    this.reeling = up && this.act === "fight" && l.slime <= 0 && (l.state === "air" || l.state === "cling");
     stepShaft(this, dt);
     if (this.act === "finale" || this.act === "won") {
       stepFinale(this, dir, dt);
@@ -196,6 +205,7 @@ export class Sim {
     }
     stepWeaver(this, dt);
     stepLarva(this, dir, dt);
+    if (this.rescue) return;
     stepBolts(this, dt);
     stepSlimePatches(this, dt);
     stepBrood(this, dt);

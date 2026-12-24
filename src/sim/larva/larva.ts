@@ -6,7 +6,7 @@ import { LARVA, LINE, WEAVER, ZIP } from "../tuning.ts";
 import type { Difficulty, Dir, Larva, LarvaState } from "../types.ts";
 import { stepAir } from "./air.ts";
 import { stepBite } from "./bite.ts";
-import { stepCling } from "./cling.ts";
+import { leaveLantern, stepCling } from "./cling.ts";
 import { stepFling } from "./fling.ts";
 import { stepHauled } from "./hauled.ts";
 import { wriggle } from "./slime.ts";
@@ -73,11 +73,20 @@ const STEPS: Partial<Record<LarvaState, Step>> = {
   }
 };
 
-export function stepLarva(sim: Sim, dir: Dir, dt: number): void {
+export function stepLarva(sim: Sim, input: Dir, dt: number): void {
+  const dir = sim.reeling ? 0 : input;
   const { larva: l, control } = sim;
   l.stateTime += dt;
   if (l.invulnerable > 0) l.invulnerable -= dt;
   if (control.leapGrace > 0) control.leapGrace -= dt;
+  if (sim.reeling) control.tapDir = 0;
+  if (sim.reeling && l.state === "cling") {
+    // Take up the line from here without converting its stored stretch into a fling.
+    leaveLantern(sim, false);
+    l.strainTime = l.tension = l.power = l.vx = l.vy = 0;
+    l.slack = Math.hypot(sim.mouth.x - l.x, sim.mouth.y - l.y) - LINE.HANG - sim.shaft.lead;
+    setLarvaState(l, "air");
+  }
   const pressed = dir !== 0 && dir !== control.lastDir;
   if (l.slime > 0) {
     l.slimeTime += dt;

@@ -8,7 +8,7 @@ import { COCOONS_PER_FLOOR, floorOfLeg } from "../sim/floors.ts";
 import type { Sim } from "../sim/sim.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory } from "../story/story.ts";
-import { FLOOR_STORY, FREED, HANGING, KEPT, TAKEN, WAKE, WAKE_AGAIN } from "../story/story.ts";
+import { FLOOR_STORY, FREED, HANGING, KEPT, RETIED, TAKEN, WAKE, WAKE_AGAIN } from "../story/story.ts";
 import { Murmurs } from "../ui/subtitles/murmurs.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
 import { Subtitles } from "../ui/subtitles/subtitles.ts";
@@ -96,6 +96,11 @@ export class Narrator {
       // She has noticed, after they have had their say.
       const key = `taken${Math.floor(e.id / COCOONS_PER_FLOOR)}`;
       if (!me.said.has(key) && !me.hers.speaking) me.once(key, [me.nextTaken()], 2.4);
+    },
+    hurt(e, me, sim) {
+      if (e.by !== "snap" || !e.hp || me.hers.speaking) return;
+      const line = RETIED[sim.stats.slips - 1];
+      if (line) me.once("retied" + sim.stats.slips, [line], 0.18);
     },
     hanging(_e, me) {
       // Nothing else is asked of you here. She goes first.

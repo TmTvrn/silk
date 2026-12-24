@@ -59,7 +59,7 @@ export function stepBarriers(sim: Sim, dt: number): void {
     }
     const touching = dx < LARVA.RADIUS * 0.55 && Math.abs(n.y - l.y) < BARRIER.HALF_HEIGHT + LARVA.RADIUS * 0.6;
     if (touchable && l.invulnerable <= 0 && touching) runInto(sim, n);
-    return n.y > -28;
+    return n.y > ARENA.CULL_Y;
   });
 }
 

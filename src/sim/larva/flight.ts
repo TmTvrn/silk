@@ -68,7 +68,7 @@ export function wouldGetAcross(sim: Sim, wait: number): boolean {
   const l = { ...sim.larva };
   const way = l.side > 0 ? -1 : 1;
   const edge = ARENA.HALF_WIDTH - LARVA.RADIUS;
-  l.y = Math.max(ARENA.FLOOR, l.y - scrollV * wait);
+  l.y -= (scrollV + LARVA.CRAWL) * wait;
   l.vx = way * LARVA.LEAP_VX;
   l.vy = LARVA.LEAP_VY;
   l.slack = LINE.PAYOUT;
@@ -78,7 +78,7 @@ export function wouldGetAcross(sim: Sim, wait: number): boolean {
     if (landed || l.x * way >= edge) {
       landed += dt;
       l.x = way * edge;
-      l.y = Math.max(ARENA.FLOOR, l.y - scrollV * dt);
+      l.y -= (scrollV + LARVA.CRAWL) * dt;
     } else swing(sim, l, way, dt);
     const { x, y } = l;
     const beam = barriers.some((n) => {

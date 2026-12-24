@@ -25,6 +25,6 @@ export function stepThorns(sim: Sim, dt: number): void {
       }
       if (hurt(sim, "thorn")) knockAway(l, -n.side);
     }
-    return n.y > -27;
+    return n.y > ARENA.CULL_Y;
   });
 }

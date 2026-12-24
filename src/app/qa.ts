@@ -24,9 +24,9 @@ export function attach(game: Game): Bot["decide"] {
       return game.sim;
     },
     /** Holds one direction for a number of 120 Hz steps. */
-    run(steps: number, dir: Dir): void {
+    run(steps: number, dir: Dir, up = false): void {
       for (let i = 0; i < steps; i++) {
-        game.step(dir);
+        game.step(dir, up);
         if (i % 2 === 1 || i === steps - 1) game.settle();
       }
     },

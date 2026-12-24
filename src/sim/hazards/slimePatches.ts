@@ -2,7 +2,7 @@
 import { retain } from "../../shared/lists.ts";
 import { glueToWall } from "../larva/slime.ts";
 import type { Sim } from "../sim.ts";
-import { SLIME } from "../tuning.ts";
+import { ARENA, SLIME } from "../tuning.ts";
 
 export function stepSlimePatches(sim: Sim, dt: number): void {
   const { larva: l } = sim;
@@ -14,6 +14,6 @@ export function stepSlimePatches(sim: Sim, dt: number): void {
       glueToWall(sim);
       return false;
     }
-    return (p.age < SLIME.PATCH_LIFETIME || p.y > 0) && p.y > -27;
+    return (p.age < SLIME.PATCH_LIFETIME || p.y > 0) && p.y > ARENA.CULL_Y;
   });
 }

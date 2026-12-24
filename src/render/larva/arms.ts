@@ -75,6 +75,7 @@ export class Arms {
       reach(line.x * far, line.y * far);
       goal.held = true;
     };
+    if (sim.reeling) return onLine(0.48 + arm * 0.22 * Math.sin(t * 15));
     if (sim.act === "sleep") return mine ? reach(arm * 0.3, -0.16) : onLine(0.58);
     if (l.moult > 0 && l.state === "air") return this.struggle(arm, l, onLine, t);
     const special = POSES[l.state];

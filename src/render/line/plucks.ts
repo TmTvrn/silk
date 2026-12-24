@@ -21,7 +21,7 @@ export const PLUCKS: EventHandlers<[thread: Thread, sim: Sim]> = {
     thread.pluck(0.5, 0.09);
   },
   slip(_e, thread) {
-    thread.pluck(0.97, 0.34);
+    thread.snap();
   },
   leap({ side }, thread) {
     thread.pluck(0.95, side * 0.2);

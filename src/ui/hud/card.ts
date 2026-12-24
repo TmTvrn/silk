@@ -10,6 +10,7 @@ import { flourish } from "../marks/threads.ts";
 import { clock } from "../text.ts";
 
 const LESSON: Readonly<Record<Hurt, string>> = {
+  snap: "Let go before the thread breaks, or reel yourself in.",
   drop: "When the stone turns red, get out from under her.",
   claws: "When her claws turn red, stay away from her.",
   bite: "Teeth in, let go before her claws close.",
