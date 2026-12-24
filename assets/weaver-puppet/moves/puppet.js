@@ -71,6 +71,8 @@ export function animate(root, mats) {
        larva: 'cling', reel: 0, bite: false,
       cut(i) { sim.weaver.legHp[i] = 0; const l = legs[i]; rig.sever(i, l.side); l.cut = { from: l.now.hip.clone(), at: [...rig.legs[i].hip], gone: false }; },
       lose(i) { sim.weaver.legHp[i] = 0; legs[i].cut = { gone: true }; },     // it went before we came in: only the socket is left
+      /** It comes off as it is, and goes where the move takes it by this matrix. */
+      leave(i) { sim.weaver.legHp[i] = 0; const go = new THREE.Matrix4(); legs[i].cut = { go, was: ['thigh', 'shin', 'needle'].map(p => bones[`leg${i}.${p}`].matrix.clone()) }; return go; },
       at: (bone, place) => V(...place).applyMatrix4(bones[bone].matrix),        // where a place on one of her parts is on the stage, and back again
       into: (bone, place) => V(...place).applyMatrix4(m1.copy(bones[bone].matrix).invert()),
       grow(i) { sim.weaver.legHp[i] = FLOORS[1].legHp; legs[i].cut = null; },
@@ -186,7 +188,7 @@ export function animate(root, mats) {
     pins.forEach(([p, q], i) => { rods[i].a.copy(p).applyMatrix4(D.body); rods[i].b.copy(q).applyMatrix4(D.body); });
     rods[3].a.copy(tip); rods[3].b.set(tip.x + (line.at(4 / G).x - line.at(0).x) * G, tip.y + 4, tip.z);
     crowd.solve(legs, D.body, solids, rods);
-    for (const l of legs) if (!l.cut?.gone) draw(l);
+    for (const l of legs) if (!l.cut?.gone && !l.cut?.go) draw(l);
 
     // the thread she holds you by, a bead of spit, web, a sheet
     const mouth = LIPS.clone().applyMatrix4(D.head), held = MOUTH.clone().applyMatrix4(D.head), L = sim.larva;
@@ -219,6 +221,7 @@ export function animate(root, mats) {
     let g = rig.legs[l.i];
     const key = `leg${l.i}`, { side: s, pair } = l;
     const hip = l.hip.clone().applyMatrix4(D.body), foot = V(0, 0);
+    if (l.cut?.go) { put(`${key}.socket`, D.body); ['thigh', 'shin', 'needle'].forEach((p, i) => put(`${key}.${p}`, m1.multiplyMatrices(l.cut.go, l.cut.was[i]))); return; }
     if (l.cut) {                                           // off her, and on its way down
       const it = rig.severed.items.find(x => x.index === l.i);
       l.cut.gone ||= !it;
