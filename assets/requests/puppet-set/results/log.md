@@ -53,3 +53,6 @@
 | ballroom-3-side-rooms | NB3 | 3060x5440 | Pass. Window groups, piano and armchair match. |
 | garden-3-side-rooms | NB3 | 3060x5440 | Pass. Greenhouse, bedroom and pots align. |
 | nursery-3-side-rooms | NB3 | 3060x5440 | Pass. Three rows of five cradles and middle shelving align. |
+| loom-3-side-rooms | NB3 | 3060x5440 | Pass. Cocoon shelving, cradles and shaft edge align. |
+| roof-3-side-rooms | NB3 | 3060x5440 | Pass. Attic glazing, storage and iron edge align. |
+| lift-doors | NB3 | 3504x4672 | Pass. Mirrored leaves with separate central edges. |
