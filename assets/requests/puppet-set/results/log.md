@@ -62,3 +62,5 @@
 | lift-doors-height (retry) | NB3 | 3504x4672 | Pass. Mirrored rays, wires, bands and raised center edges visually align with the doors. Prior rate limit resolved. |
 | ballroom-5-barrier | NB3 | — | Blocked. AI Studio rate limit. No image or reset time returned. |
 | garden-5-barrier | NB3 | 6122x2624 | Pass. Eight thorns up and eight down, red tips, five leafy twigs and separate angled view. |
+| ballroom-5-barrier (retry) | NB3 | 6122x2624 | Pass. Retry recovered the five candle cups and eight thorns each way. |
+| nursery-5-barrier | NB3 | 6122x2624 | Pass. Eight thorns each way, two stars and two moons on the cot rails. |
