@@ -55,6 +55,8 @@ export async function materials(base = 'textures/maps/') {
     fuzz: new THREE.MeshStandardMaterial({ color: '#b5a688', roughness: 1 }),
     eye: patch(std('eye', { color: '#b9bfc2', roughness: 1.6, clearcoat: 1, clearcoatRoughness: .03 }), null, .16),
   };
+  M.bead = new THREE.MeshPhysicalMaterial({ color: '#efe9da', roughness: .22, clearcoat: 1, clearcoatRoughness: .08 });
+  M.linen = new THREE.MeshStandardMaterial({ color: '#d3c7ab', roughness: .95, side: THREE.DoubleSide });
   for (const [k, m] of Object.entries(M)) m.name = k;
   return M;
 }

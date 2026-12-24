@@ -1,0 +1,348 @@
+// Moves the 3D Weaver with the game's own animation (moves/game.js).
+// The game says where her body, joints and feet are, on a flat plane; this turns that into 3D on her own proportions.
+import * as THREE from 'three';
+import { FLOORS, MANNERS, SHAFT, Sim, WEAVER, WeaverRig, createLarva, gapeOf, setWeaverMode, startHaul, startReel, stepWeaver, washes, windUp } from './game.js';
+
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const { PI, sin, cos, abs, max, min, exp, hypot, sqrt } = Math;
+const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
+const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+
+/** Puppet units to one of the game's. Her legs match at this; her head and spool are bigger than the drawing's. */
+const G = .42;
+const HOME = WEAVER.HOME_Y;
+const NECK = V(0, -.55, .30), WAIST = V(0, .85, 0), TIP = V(0, 4.08, 0), MOUTH = V(0, -2.04, .95);
+/** Her line repeats in this length: ten turns of the twist, seven of the texture. */
+const LAY = 5.6, TURNS = 10, TILES = 7;
+
+// ---------------------------------------------------------------- what she can be asked to do
+
+const manner = (i, length) => ({
+  start(s) { setWeaverMode(s.sim, 'perch'); s.manner = i < 0 ? washes : MANNERS[i]; s.wait = .9; }, over: s => s.time > (length ?? s.manner.length) + 1.7,
+  tick(s) { if (s.time > s.wait && s.manner) { s.rig.temper.manner = s.manner; s.rig.temper.mannerTime = 0; s.wait = 1e9; } },
+});
+const attack = name => ({ start: s => windUp(s.sim, name), over: s => s.sim.weaver.mode === 'prowl' });
+
+export const MOVES = {
+  Climb: { start(s) { s.post = 0; }, over: s => s.time > 6, tick(s) { const n = Math.floor(s.time / 1.5); if (n !== s.post) { s.post = n; s.sim.mind.post = [1.6, -3.2, 3.2, 0][n % 4]; s.sim.weaver.modeTime = 0; } } },
+  Spit: attack('spit'),
+  Drop: attack('drop'),
+  Yank: {
+    start(s) { s.larva = 'air'; windUp(s.sim, 'yank'); }, over: s => s.sim.weaver.mode === 'prowl',
+    tick(s) { if (s.sim.weaver.mode === 'yank') { s.reel += s.dt * 52; if (s.sim.weaver.modeTime > .45) setWeaverMode(s.sim, 'prowl', 1e9); } },
+  },
+  'Yank, held': { start(s) { s.larva = 'cling'; windUp(s.sim, 'yank'); }, over: s => s.sim.weaver.mode === 'prowl' },
+  Web: attack('weave'),
+  'Reel in': { start(s) { s.larva = 'air'; s.sim.larva.slime = 3; startReel(s.sim); }, over: s => s.sim.weaver.mode === 'prowl', tick(s) { s.reel += s.dt * 5; } },
+  Bitten: {
+    start(s) { s.bite = true; setWeaverMode(s.sim, 'bitten', 1.9); }, over: s => s.sim.weaver.mode === 'prowl',
+    tick(s) { if (s.sim.weaver.mode === 'bitten' && s.sim.weaver.modeTime > 1.93) { s.sim.stats.hurts++; setWeaverMode(s.sim, 'prowl', 1e9); s.bite = false; } },
+  },
+  Stagger: { start(s) { setWeaverMode(s.sim, 'stagger', 1.7); s.rig.posture.jolt(5, 5); s.rig.crack(1); }, over: s => s.sim.weaver.mode === 'prowl' },
+  'Lose a leg': {
+    start(s) { s.cut(1); s.rig.temper.noticeLeg(1); setWeaverMode(s.sim, 'stagger', 1.5); }, over: s => s.time > 3.6,
+    end(s) { s.grow(1); },
+  },
+  'Sleep and wake': {
+    start: s => setWeaverMode(s.sim, 'sleep'), over: s => s.time > 6.2,
+    tick(s) { const w = s.sim.weaver; if (w.mode === 'sleep' && w.modeTime > 3.6) setWeaverMode(s.sim, 'wake', 1.9); else if (w.mode === 'wake' && w.modeTime > 1.85) setWeaverMode(s.sim, 'prowl', 1e9); },
+  },
+  Talk: { start(s) { setWeaverMode(s.sim, 'perch'); s.rig.temper.talk = 3.6; }, over: s => s.time > 4.4, tick(s) { s.rig.temper.nextManner = 9; } },
+  'Pat the wall': manner(0),
+  'Fold a sheet': manner(1),
+  'About so big': manner(2),
+  Waltz: manner(3),
+  'Stroke her leg': manner(4),
+  'Count the beds': manner(5),
+  'Pluck her line': manner(6),
+  'Count the days': manner(7),
+  'Wash her face': manner(-1),
+};
+
+// ---------------------------------------------------------------- her
+
+export function animate(root, mats) {
+  const { bones, legs: REST, eyes } = root.userData;
+  const rope = ropeOf(mats.silk), thread = stick(.009, mats.fuzz), spun = stick(.012, mats.fuzz), sheet = sheetOf(mats.linen);
+  const beads = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), mats.bead); m.castShadow = true; return m; });
+  const props = new THREE.Group(); props.add(rope, thread, spun, sheet, ...beads); props.visible = false; root.add(props);
+  const still = root.children.find(m => m.isMesh && m.name === 'rope');
+  const eyeCalm = mats.eye.color.clone(), eyeAngry = new THREE.Color('#8e0f0a');
+
+  // each leg's own measurements, and the plane it bends in
+  const legs = Array.from({ length: 8 }, (_, i) => {
+    const { hip, knee, ankle, foot } = REST[`leg${i}`], pole = bend(hip, knee, ankle), d1 = knee.clone().sub(hip), d2 = ankle.clone().sub(knee), d3 = foot.clone().sub(ankle), n = ankle.clone().sub(hip).cross(pole).normalize();
+    return { i, side: i < 4 ? -1 : 1, pair: i % 4, hip, knee, ankle, foot, n, f: d1.length(), t: d2.length(), s: d3.length(), b1: basis(d1, n).invert(), b2: basis(d2, n).invert(), b3: basis(d3, n).invert(), fz: foot.z, cut: null };
+  });
+
+  let sim, rig, state, name = null, tour = null, follow = V(0, 0), drop = 0, tick = 0;
+  const listeners = [];
+
+  function reset() {
+    sim = new Sim(7, { awake: true });
+    sim.phase = 'duel'; sim.landing = -200;
+    const calm = { ...FLOORS[0], rest: [1e8, 1e9] };       // she never picks a fight on her own
+    Object.defineProperty(sim, 'plan', { get: () => calm });
+    sim.weaver.y = HOME; setWeaverMode(sim, 'prowl', 1e9);
+    rig = new WeaverRig(); rig.light({ low: [0, 0, 0], warm: [0, 0, 0], lamps: 0 }, false);
+    follow.set(0, 0, 0); drop = 0; for (const l of legs) l.cut = null;
+    fresh();
+  }
+  function fresh() {
+    state = {
+      sim, rig, time: 0, dt: 0, larva: 'cling', reel: 0, bite: false,
+      cut(i) { sim.weaver.legHp[i] = 0; const l = legs[i]; rig.sever(i, l.side); l.cut = { from: l.now.hip.clone(), at: [...rig.legs[i].hip], gone: false }; },
+      grow(i) { sim.weaver.legHp[i] = FLOORS[1].legHp; legs[i].cut = null; },
+    };
+    Object.assign(sim.larva, createLarva(0, 'true'), { invulnerable: 1e9 });
+    sim.mind.chain = 0; sim.mind.post = 0;
+  }
+  function begin(n) {
+    if (state) MOVES[name]?.end?.(state);
+    name = n; fresh();
+    const w = sim.weaver;
+    if (w.mode !== 'prowl') setWeaverMode(sim, 'prowl', 1e9);
+    drop = .55;                                            // a breath before each one
+    for (const f of listeners) f(name);
+  }
+
+  function step(dt) {
+    if (drop > 0) { drop -= dt; if (drop <= 0) { state.time = 0; MOVES[name].start(state); } }
+    const w = sim.weaver, l = sim.larva, m = MOVES[name];
+    state.dt = dt; state.time += dt; sim.time += dt;
+    // her climb
+    const goes = ['perch', 'sleep', 'wake', 'drop', 'dropped', 'stagger', 'bitten'].includes(w.mode) ? 0 : sim.plan.climbSpeed;
+    const k = (goes > sim.scrollV ? 18 : 40) * dt; sim.scrollV += clamp(goes - sim.scrollV, -k, k); sim.shaft.pace = sim.scrollV;
+    sim.scroll += sim.scrollV * dt; sim.landing -= sim.scrollV * dt;
+    // whoever is on the other end of the thread
+    l.state = state.larva; l.vx = l.vy = 0; l.invulnerable = 1e9; l.stateTime += dt;
+    if (state.bite) { l.x = w.x + .4; l.y = w.y - 1.2; } else { l.x = 4 * sin(sim.time * .7); l.y = min(w.y - 4, w.y - 34 + state.reel); }
+    if (state.larva === 'air' && w.mode === 'reel') l.slime = 3;
+    stepWeaver(sim, dt);
+    if (w.mode === 'perch') { w.y += (HOME + 1 - w.y) * (1 - exp(-3 * dt)); w.vy = 0; }
+    if (w.mode === 'prowl') w.modeLength = 1e9;
+    if (drop <= 0) { m.tick?.(state); }
+    for (const b of sim.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.age += dt; } sim.bolts = sim.bolts.filter(b => b.age < .7);
+    sim.drain(); sim.freeze = sim.slowTime = 0;
+    rig.update(sim, dt); rig.footfalls.length = 0;
+    if (drop <= 0 && state.time > .3 && m.over(state)) begin(tour ? tour[(tour.indexOf(name) + 1) % tour.length] : name);
+  }
+
+  const D = { body: new THREE.Matrix4(), head: new THREE.Matrix4(), spool: new THREE.Matrix4(), tip: new THREE.Matrix4() };
+  const heart = V(0, 0), hood = V(0, 0);
+  const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
+  const about = (p, q, s, move) => { const o = p.clone(); if (move) o.add(move); return new THREE.Matrix4().compose(o, q, s ?? V(1, 1, 1)).multiply(m2.makeTranslation(-p.x, -p.y, -p.z)); };
+  const turnZ = a => new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), a);
+  const put = (n, m) => bones[n].matrix.copy(m);
+
+  function pose() {
+    const { posture, temper, spool, line, palps } = rig, w = sim.weaver, t = rig.t;
+    // body
+    D.body.compose(V(G * posture.x, G * (posture.y - HOME)), turnZ(posture.roll), V(1, 1, 1)); put('body', D.body);
+    D.head.copy(D.body).multiply(about(NECK, turnZ(posture.head.at), null, V(posture.nodX.at * .5, posture.nodY.at * .5, 0).applyQuaternion(turnZ(-posture.roll)))); put('head', D.head);
+    // face
+    const gape = gapeOf(sim, temper, t), { menace } = temper;
+    for (const s of [-1, 1]) {
+      put(`brow${s}`, m1.copy(D.head).multiply(about(V(.80 * s, -1.05, .95), turnZ(s * menace * .16), null, V(0, -.035 * menace, .01 * menace))));
+      put(`jaw${s}`, m1.copy(D.head).multiply(about(V(.31 * s, -1.52, .95), turnZ(s * gape * .95), null, V(s * gape * .10, 0, 0))));
+    }
+    eyes.forEach((e, i) => {
+      const shut = w.mode === 'sleep' ? .97 : max(temper.lid(i < 4 ? i * 2 : (i - 4) * 2 + 1), temper.dim * .55);
+      put(`lid${i}`, m1.copy(D.head).multiply(about(e, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), PI * shut))));
+    });
+    mats.eye.color.copy(eyeCalm).lerp(eyeAngry, menace); mats.eye.emissive.setRGB(.16 * menace, .004 * menace, .002 * menace);
+    // the two little arms by her mouth, from where the game holds the thread
+    const a = -(posture.roll + posture.head.at), [mx, my] = posture.onHead(0, WEAVER.MOUTH / 1.16);
+    [-1, 1].forEach((s, i) => {
+      const h = palps.hands[i], x = h.x - mx, y = h.y - my, dx = x * cos(a) - y * sin(a), dy = x * sin(a) + y * cos(a) + .3;
+      const from = V(.70 * s, -1.68, 1), rest = V(-.14 * s, -2.12, .945), to = rest.clone().add(V(dx * .75, dy * .75, .12 * abs(dx)));
+      const q = new THREE.Quaternion().setFromUnitVectors(rest.clone().sub(from).normalize(), to.clone().sub(from).normalize());
+      put(`palp${s}`, m1.copy(D.head).multiply(about(from, q, null, to.clone().sub(from).setLength(to.distanceTo(from) - rest.distanceTo(from)).multiplyScalar(.25))));
+    });
+    // spool: it hangs from the line, turns as it winds, and is squeezed
+    const waist = WAIST.clone().applyMatrix4(D.body), breath = 1 + sin(t * (w.mode === 'sleep' ? 1.3 : 2.6)) * .015, long = 1 - spool.squash * .4, wide = (1 + spool.squash * .35) * breath;
+    const lean = turnZ(spool.angle), axis = V(0, 1).applyQuaternion(lean);
+    D.spool.compose(waist, lean, V(wide, long, wide)).multiply(m2.makeRotationY(spool.spin)).multiply(m2.makeTranslation(-WAIST.x, -WAIST.y, 0)); put('spool', D.spool);
+    const tip = waist.clone().addScaledVector(axis, (TIP.y - WAIST.y) * long);
+    D.tip.compose(tip, lean, V(1, 1, 1)).multiply(m2.makeTranslation(-TIP.x, -TIP.y, 0)); put('tip', D.tip);
+    for (let i = 0; i < 5; i++) {                          // fingers, kneading the line in
+      const b = spool.spin * 1.5 + i * 2.3;
+      put(`finger${i}`, m1.copy(D.tip).multiply(about(V(0, 3.9), new THREE.Quaternion().setFromEuler(new THREE.Euler(.05 * cos(b), 0, .05 * sin(b))), null, V(0, .05 * sin(b), 0))));
+    }
+    put('rope', D.tip);
+    drawRope(rope, h => (line.at(h / G).x - line.at(0).x) * G, tip, sim.scroll * G);
+
+    const [bx, by] = posture.onBody(0, -.9), game = { waist: [bx, by], tip: spool.tip(posture), roll: posture.roll, line };
+    heart.set(0, 0, 0).applyMatrix4(D.body); hood.set(0, -1.35, .55).applyMatrix4(D.head);
+    for (const l of legs) poseLeg(l, game, tip, axis);
+
+    // the thread she holds you by, a bead of spit, web, a sheet
+    const mouth = MOUTH.clone().applyMatrix4(D.head), L = sim.larva;
+    thread.visible = !state.bite && w.mode !== 'sleep' && w.mode !== 'wake' && L.y < w.y - 5;
+    if (thread.visible) between(thread, mouth, V(mouth.x + G * (L.x - mx), mouth.y + G * (L.y - my), mouth.z));
+    const wind = w.mode === 'spitWindup' ? w.modeTime / w.modeLength : 0;
+    beads.forEach((b, i) => {
+      const s = i ? sim.bolts[i - 1] : null; b.visible = i ? !!s : wind > 0;
+      if (i && s) { s.start ??= { m: mouth.clone(), x: s.x, y: s.y }; b.position.set(s.start.m.x + G * (s.x - s.start.x), s.start.m.y + G * (s.y - s.start.y), s.start.m.z); b.scale.set(.17, .26, .17); b.quaternion.copy(turnZ(Math.atan2(-s.vx, s.vy))); }
+      else if (wind) { b.position.copy(mouth); b.position.y -= .12; b.scale.setScalar(.05 + .16 * wind + sin(t * 40) * .008 * wind); b.quaternion.identity(); }
+    });
+    spun.visible = w.mode === 'weaveWindup';
+    if (spun.visible) between(spun, tip, legs[sim.mind.weaveFrom > 0 ? 7 : 3].now.foot);
+    const cloth = temper.manner?.cloth?.(temper.mannerTime) ?? 0;
+    sheet.visible = cloth > .03; if (sheet.visible) hang(sheet, legs[0].now.foot, legs[4].now.foot, cloth, t);
+  }
+
+  function poseLeg(l, game, tip3, axis3) {
+    let g = rig.legs[l.i];
+    const key = `leg${l.i}`, { side: s, pair } = l;
+    const hip = l.hip.clone().applyMatrix4(D.body), foot = V(0, 0), ankleTo = V(0, 0), kneeTo = V(0, 0);
+    if (l.cut) {                                           // off her, and on its way down
+      const it = rig.severed.items.find(x => x.index === l.i);
+      l.cut.gone ||= !it;
+      put(`${key}.socket`, D.body);
+      if (l.cut.gone) { for (const p of ['thigh', 'shin', 'needle']) bones[`${key}.${p}`].matrix.makeScale(0, 0, 0); return; }
+      const [a, b, c, d] = it.joints; g = { hip: [a.x, a.y], knee: [b.x, b.y], ankle: [c.x, c.y], x: d.x, y: d.y, state: 'free', step: 1 };
+      hip.copy(l.cut.from).add(V(G * (a.x - l.cut.at[0]), G * (a.y - l.cut.at[1]), 0));
+    }
+    const [hx, hy] = g.hip;
+    if (l.cut || pair === 1 || pair === 2) foot.set(hip.x + G * (g.x - hx), hip.y + G * (g.y - hy), 0);
+    else {
+      // Her spool and head are longer than the drawing's. Between hip and tip (or mouth) heights are stretched to suit.
+      const up = pair === 3, a2 = up ? Math.atan2(game.tip[1] - game.waist[1], game.tip[0] - game.waist[0]) : game.roll - PI / 2;
+      const ux = cos(a2), uy = sin(a2), o2 = up ? game.tip : rig.posture.onHead(0, WEAVER.MOUTH / 1.16), o3 = up ? tip3 : MOUTH.clone().applyMatrix4(D.head), u3 = up ? axis3 : V(ux, uy);
+      const along = (x, y, o) => (x - o[0]) * ux + (y - o[1]) * uy, across = (x, y, o) => (x - o[0]) * uy - (y - o[1]) * ux;
+      const far2 = -along(hx, hy, o2), v = far2 + along(g.x, g.y, o2), q2 = across(g.x, g.y, o2), qh2 = across(hx, hy, o2);
+      const dx = hip.x - o3.x, dy = hip.y - o3.y, far3 = -(dx * u3.x + dy * u3.y), qh3 = dx * u3.y - dy * u3.x;
+      const top = ease(v / far2), v3 = v < 0 ? v * G : v < far2 ? v * far3 / far2 : far3 + G * (v - far2) + (up ? .22 * min(1, v - far2) : 0);
+      const q3 = G * q2 + (qh3 - G * qh2) * (1 - top);
+      foot.set(o3.x + u3.x * (v3 - far3) + u3.y * q3, o3.y + u3.y * (v3 - far3) - u3.x * q3, 0);
+      if (up && g.rope) foot.x += s * .17 * top;
+    }
+    // depth: braced feet reach back as she was modelled, hands come forward round her face, a stepping foot lifts toward you
+    const local = foot.clone().applyMatrix4(m1.copy(D.body).invert()), near = pair === 0 ? ease((1.9 - abs(local.x)) / .8) * ease((local.y + 4.4) / 1.2) * ease((.6 - local.y) / .8) : 0;
+    l.near = (l.near ?? 0) + (near - (l.near ?? 0)) * .25;
+    foot.z = l.fz + (1.45 - l.fz) * l.near + (g.state === 'swing' ? sin(PI * g.step) * .35 : 0);
+    if (pair === 3) foot.z += (.06 - foot.z) * (g.rope ? 1 : .5);
+
+    // the last joint comes in at the angle the game gives it
+    const tz = clamp((l.foot.z - l.ankle.z) / l.s, -.6, .2) * (1 - l.near), tx = g.x - g.ankle[0], ty = g.y - g.ankle[1], tl = hypot(tx, ty) || 1, flat = sqrt(1 - tz * tz);
+    const T = V(tx / tl * flat, ty / tl * flat, tz), ankle = foot.clone().addScaledVector(T, -l.s);
+    const A = ankle.clone().sub(hip);
+    if (l.reach && !l.cut) A.sub(l.reach).clampLength(0, 26 * tick).add(l.reach);    // no quicker than wood can be swung
+    (l.reach ??= V(0, 0)).copy(A);
+    const most = (l.f + l.t) * .995, d = clamp(A.length(), .55, most); A.setLength(d); ankle.copy(hip).add(A);
+    // the knee is thrown the way the drawing throws it, and the rest of the bend comes toward you
+    const e = A.clone().divideScalar(d), gx = g.ankle[0] - hx, gy = g.ankle[1] - hy, gd = hypot(gx, gy) || 1, kx = g.knee[0] - hx, ky = g.knee[1] - hy, r = clamp((kx * gx + ky * gy) / gd / gd, -.2, 1.2);
+    const cosA = clamp((l.f * l.f + d * d - l.t * l.t) / (2 * l.f * d), -1, 1), off = l.f * sqrt(1 - cosA * cosA), ox = (kx - gx * r) * G, oy = (ky - gy * r) * G, seen = hypot(ox, oy);
+    const pole = V(ox, oy, sqrt(max(0, max(off, .3) ** 2 - seen * seen)) + .38 * max(off, .3)); pole.addScaledVector(e, -pole.dot(e)).normalize();
+    // and round the outside of her: never through the silk, the thimble or the hood, nor over to the other side
+    if (!l.cut) {
+      const silk = V(0, 1.96).applyMatrix4(D.spool), side3 = e.clone().cross(pole), k = V(0, 0), thigh = V(0, 0);
+      const room = a => {
+        k.copy(hip).addScaledVector(e, l.f * cosA).addScaledVector(pole, off * cos(a)).addScaledVector(side3, off * sin(a)); thigh.copy(hip).lerp(k, .35);
+        const tight = pair > 1 ? min(apart(silk, thigh, k), apart(silk, k, ankle), 1.36) - 1.36 : 0;
+        const body = min(apart(heart, k, ankle), .98) - .98, head = pair === 0 ? min(apart(hood, thigh, k), apart(hood, k, ankle), .95) - .95 : 0;
+        return tight + body + head - max(0, .9 - s * (k.x - heart.x)) * .8 - max(0, k.z - 1.5) * .5 - abs(a) * .03;
+      };
+      const was = l.pole && l.pole.clone().addScaledVector(e, -l.pole.dot(e)).normalize(), at = was ? Math.atan2(was.dot(side3), was.dot(pole)) : 0;
+      let best = 0, most3 = -9;
+      for (let j = 0; j <= 16; j++) { const a = (j % 2 ? 1 : -1) * Math.ceil(j / 2) * .25, c = room(a) - (was ? abs(Math.atan2(sin(a - at), cos(a - at))) * .06 : 0); if (c > most3) { most3 = c; best = a; } }
+      // a knee swings round, and is never seen to jump
+      if (was) { const go = Math.atan2(sin(best - at), cos(best - at)); best = at + clamp(go * (1 - exp(-16 * tick)), -11 * tick, 11 * tick); }
+      pole.multiplyScalar(cos(best)).addScaledVector(side3, sin(best));
+      (l.pole ??= V(0, 0)).copy(pole);
+    }
+    const knee = hip.clone().addScaledVector(e, l.f * cosA).addScaledVector(pole, off), n = A.clone().cross(pole).normalize();
+    foot.copy(ankle).addScaledVector(T, l.s);
+    l.now = { hip, knee, ankle, foot };
+    const set = (part, at, from, to, inv) => put(`${key}.${part}`, m1.copy(basis(to.clone().sub(from), n)).setPosition(from).multiply(inv).multiply(m2.makeTranslation(-at.x, -at.y, -at.z)));
+    set('thigh', l.hip, hip, knee, l.b1); set('shin', l.knee, knee, ankle, l.b2); set('needle', l.ankle, ankle, foot, l.b3);
+    if (l.cut) return;
+    // the socket gives a little toward the thigh
+    const q = new THREE.Quaternion().setFromRotationMatrix(bones[`${key}.thigh`].matrix), b = new THREE.Quaternion().setFromRotationMatrix(D.body).slerp(q, .3);
+    put(`${key}.socket`, m1.compose(hip, b, V(1, 1, 1)).multiply(m2.makeTranslation(-l.hip.x, -l.hip.y, -l.hip.z)));
+  }
+
+  function rest() {
+    for (const b of Object.values(bones)) b.matrix.identity();
+    mats.eye.color.copy(eyeCalm); mats.eye.emissive.setRGB(0, 0, 0);
+    props.visible = false; still.visible = true; root.position.set(0, 0, 0); tour = null; name = null; state = null;
+  }
+
+  return {
+    names: Object.keys(MOVES),
+    get name() { return name; },
+    get moving() { return name !== null; },
+    onchange: f => listeners.push(f),
+    /** One move over and over, or 'All' for each in turn, or null for the pose she was modelled in. */
+    play(n) {
+      if (!n) { rest(); return; }
+      if (!state) { reset(); for (let i = 0; i < 90; i++) { name = 'Climb'; drop = 1; step(1 / 60); } }
+      if (n !== 'All' && sim.weaver.legHp[1] <= 0) MOVES['Lose a leg'].end(state);
+      tour = n === 'All' ? Object.keys(MOVES) : null;
+      props.visible = true; still.visible = false; begin(n === 'All' ? tour[0] : n);
+    },
+    update(dt) {
+      if (!name) return;
+      for (let left = min(dt, .05); left > 1e-4; left -= 1 / 60) step(min(left, 1 / 60));
+      tick = dt; pose();
+      // the camera goes after her, a little late
+      const k = 1 - exp(-5 * dt); follow.x += (G * rig.posture.x * .8 - follow.x) * k; follow.y += (G * (rig.posture.y - HOME) - follow.y) * k;
+      root.position.set(-follow.x, -follow.y, 0);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- small makings
+
+/** Which way a knee points, square to the line from hip to ankle. */
+function bend(hip, knee, ankle) { const e = ankle.clone().sub(hip).normalize(), k = knee.clone().sub(hip); return k.addScaledVector(e, -k.dot(e)).normalize(); }
+/** A turn that lays y along a bone and z along the pin through its joint. */
+function basis(along, n) { const y = along.clone().normalize(), z = n.clone().addScaledVector(y, -n.dot(y)).normalize(); return new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z); }
+
+/** How near a point is to the stretch between two others. */
+function apart(p, a, b) { const d = b.clone().sub(a), k = clamp(p.clone().sub(a).dot(d) / d.lengthSq()); return d.multiplyScalar(k).add(a).distanceTo(p); }
+
+function stick(r, mat) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 8, 1, true).translate(0, .5, 0), mat); m.castShadow = true; m.frustumCulled = false; paint(m.geometry); return m; }
+function between(m, a, b) { const d = b.clone().sub(a), l = d.length(); m.position.copy(a); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(V(0, 1), d.divideScalar(l)); }
+function paint(g, shade = 1) { const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n * 3).fill(shade), 3)); return g; }
+
+/** Two plies laid round each other, long enough to run out of sight. */
+function ropeOf(mat) {
+  const SEG = 900, SIDES = 10, TALL = LAY * 4, pos = [], nor = [], uv = [], col = [], idx = [], rows = [];
+  for (let k = 0; k < 2; k++) for (let i = 0; i <= SEG; i++) {
+    const h = i / SEG * TALL, a = h / LAY * TURNS * 2 * PI + k * PI, c = V(cos(a) * .046, 0, sin(a) * .046), turn = TURNS * 2 * PI / LAY * .046, T = V(-sin(a) * turn, 1, cos(a) * turn).normalize(), N = V(cos(a), 0, sin(a)), B = T.clone().cross(N);
+    const u = h / LAY * 2 * PI, dirt = .80 + .10 * sin(u * 3 + k) + .07 * sin(u * 11 + 2 * k);
+    for (let j = 0; j <= SIDES; j++) {
+      const b = j / SIDES * 2 * PI, n = N.clone().multiplyScalar(cos(b)).addScaledVector(B, sin(b)), p = c.clone().addScaledVector(n, .056);
+      pos.push(p.x, p.y + h, p.z); rows.push(p.x, h, p.y); nor.push(n.x, n.y, n.z); uv.push(h / LAY * TILES, (k * 6 + j / SIDES * 2) / 57); col.push(dirt, dirt * .95, dirt * .86);
+      if (i < SEG && j < SIDES) { const q = k * (SEG + 1) * (SIDES + 1) + i * (SIDES + 1) + j, m = q + SIDES + 1; idx.push(q, q + 1, m, q + 1, m + 1, m); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData = { rows, across: SIDES + 1 }; return m;
+}
+/** It runs down on to her spool as she climbs: `gone` is how much has. `aside(h)` is how far it is pulled at that height. */
+function drawRope(m, aside, tip, gone) {
+  const { rows, across } = m.userData, p = m.geometry.attributes.position, shift = ((gone % LAY) + LAY) % LAY;
+  for (let i = 0; i < p.count; i += across) {
+    const h = max(0, rows[i * 3 + 1] - shift), x = tip.x + aside(h);
+    for (let j = i; j < i + across; j++) p.setXYZ(j, x + rows[j * 3], tip.y + h + rows[j * 3 + 2], tip.z + (m.geometry.attributes.normal.getZ(j) * .056 + sin(rows[i * 3 + 1] / LAY * TURNS * 2 * PI + (j >= p.count / 2 ? PI : 0)) * .046));
+  }
+  p.needsUpdate = true;
+}
+
+/** A handkerchief, held by two corners. */
+function sheetOf(mat) {
+  const g = new THREE.PlaneGeometry(1, 1, 24, 16), m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m;
+}
+function hang(m, a, b, there, t) {
+  const p = m.geometry.attributes.position, far = a.distanceTo(b), slack = max(0, 1 - far / 2.3), drop = (1.5 - slack * .5) * there;
+  for (let j = 0; j <= 16; j++) for (let i = 0; i <= 24; i++) {
+    const u = i / 24, v = j / 16, sag = sin(u * PI) * slack * .7;
+    p.setXYZ(j * 25 + i, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - sag * (1 - v * .3) - v * drop, a.z + (b.z - a.z) * u + sin(u * PI * (3 + slack * 4) + t * 3) * (.05 + slack * .16) * (.3 + v) + sin(v * 5 + t * 6) * .05 * v);
+  }
+  p.needsUpdate = true; m.geometry.computeVertexNormals();
+}

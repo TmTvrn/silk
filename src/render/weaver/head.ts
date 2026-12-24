@@ -82,7 +82,7 @@ export function drawJaws(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temp
   }
 }
 
-function gapeOf(sim: Sim, temper: Temper, t: number): number {
+export function gapeOf(sim: Sim, temper: Temper, t: number): number {
   const w = sim.weaver;
   const wind = sim.windingUp;
   if (wind === "spit") return 0.12 + 0.28 * (w.modeTime / w.modeLength);

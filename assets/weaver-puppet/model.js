@@ -113,7 +113,10 @@ function carve(planes, o = {}) {
 
 export function build(mats) {
   const parts = {}, root = new THREE.Group(); root.name = 'Weaver';
-  const add = (name, mat, ...g) => { ((parts[name] ??= { mat, g: [] }).g).push(...g); };
+  root.userData = { legs: {}, eyes: [], bones: {} };
+  // `on` is the bone that whatever is added next moves with (see moves/puppet.js)
+  let on = 'body';
+  const add = (name, mat, ...g) => { for (const x of g) x.userData.bone = on; ((parts[name] ??= { mat, g: [] }).g).push(...g); };
 
   /* ---------- legs ---------- */
   // x is out to the side, z from the turn between the front and three-quarter views
@@ -139,13 +142,17 @@ export function build(mats) {
       add('bristles', 'thread', tube([p.clone().addScaledVector(s, r * .6), q], t => .0055 * (1 - t) + .001, { seg: 3, sides: 4, straight: true, cap: false }));
     }
   }
-  for (const side of [-1, 1]) for (const L of LEGS) {
+  for (const side of [-1, 1]) for (const [row, L] of LEGS.entries()) {
+    const leg = `leg${(side < 0 ? 0 : 4) + 3 - row}`;       // numbered as in the game
     const at = p => V(p[0] * side, p[1], p[2]);
     const hip = at(L.hip), knee = at(L.knee), ankle = at(L.ankle), foot = at(L.foot);
     const d1 = knee.clone().sub(hip).normalize(), d2 = ankle.clone().sub(knee).normalize();
+    root.userData.legs[leg] = { hip, knee, ankle, foot };
     // socket, ball, thigh
+    on = `${leg}.socket`;
     const inner = hip.clone().addScaledVector(d1, -.26);
     add('sockets', 'metal', tube([inner, hip.clone().addScaledVector(d1, -.04)], turn([[0, .13], [.7, .125], [.85, .14], [1, .135]]), { straight: true, sides: 22, wear: t => t > .8 ? .8 : .12 }));
+    on = `${leg}.thigh`;
     add('legs', 'wood', ball(hip, .118, { wear: .15 }));
     const f0 = hip.clone().addScaledVector(d1, .06), f1 = knee.clone().addScaledVector(d1, -.07);
     add('legs', 'wood', tube([f0, f1], femur, { straight: true, seg: 90, sides: 22, wear: rub([[.965, .045]], .30) }));
@@ -153,10 +160,14 @@ export function build(mats) {
     add('legs', 'wood', ball(knee, .108, { wear: .5 }));
     const pin = d1.clone().cross(d2).normalize(); if (pin.z < 0) pin.negate();
     for (const s of [-1, 1]) add('brass', 'brass', ball(knee.clone().addScaledVector(pin, .1 * s), .027, { seg: 12, rows: 8 }));
+    bristles(hip, knee, 7, .10, .10);
     // shin
+    on = `${leg}.shin`;
     const s0 = knee.clone().addScaledVector(d2, .07);
     add('legs', 'wood', tube([s0, ankle], tibia, { straight: true, seg: 90, sides: 22, wear: rub([[.02, .035], [.965, .035]], .24) }));
+    bristles(knee, ankle, 10, .12, .10);
     // last joint, slightly bowed
+    on = `${leg}.needle`;
     const mid = ankle.clone().lerp(foot, .52).add(V(L.bow * side, 0, .02));
     add('legs', 'wood', tube([ankle.clone().addScaledVector(d2, -.03), mid, foot], tarsus, { seg: 46, sides: 16, wear: rub([[.93, .02]], 0) }));
     // two bone hooks
@@ -165,10 +176,11 @@ export function build(mats) {
       const p0 = foot.clone().addScaledVector(out, .03 * s), p1 = p0.clone().addScaledVector(c, .13).addScaledVector(out, .040 * s).add(V(0, 0, .03 * s)), p2 = p0.clone().addScaledVector(c, .27).addScaledVector(out, .0 * s);
       add('hooks', 'bone', tube([p0, p1, p2], t => .038 * (1 - t) ** .7 + .003, { seg: 16, sides: 10, tile: .5 }));
     }
-    bristles(hip, knee, 7, .10, .10); bristles(knee, ankle, 10, .12, .10); bristles(ankle, foot, 7, .08, .05, mid);
+    bristles(ankle, foot, 7, .08, .05, mid);
   }
 
   /* ---------- thimble ---------- */
+  on = 'body';
   const T = [[0, 90, .60], [0, -90, .64]];
   for (const [a, d] of [[-78, .84], [-30, .74], [12, .73], [52, .78], [88, .84]]) T.push([a, 0, d]);
   for (const [a, e, d] of [[-62, 30, .80], [-14, 34, .74], [34, 28, .75], [80, 30, .80], [-50, -30, .77], [2, -34, .74], [56, -30, .76], [88, -28, .78], [-88, -28, .79]]) T.push([a, e, d]);
@@ -198,6 +210,7 @@ export function build(mats) {
   }
 
   /* ---------- hood and brows ---------- */
+  on = 'head';
   const move = (g, m) => g.applyMatrix4(m);
   const M = (p, e = [0, 0, 0]) => new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...e)), V(1, 1, 1));
   const hood = carve([
@@ -208,11 +221,13 @@ export function build(mats) {
   ], { nu: 420, nv: 240, tile: 1.3, soft: 140, rough: .005, wearEdge: .9, edge: .022, bend: (x, y, z, th) => { const s = exp(-(((abs(th) - PI) / .035) ** 2)); return { d: s * .05, s: 1 - s * .7 }; } });
   add('hood', 'hood', move(hood, M([0, -.86, .50], [.06, 0, 0])));
   for (const s of [-1, 1]) {
+    on = `brow${s}`;
     const brow = carve([[0, 6, .17], [180, 0, .20], [90, 0, .44], [-90, 0, .44], [0, 90, .15], [0, -90, .15], [22, 38, .19], [-30, 42, .185], [60, 10, .40], [-62, -8, .41], [10, -40, .19], [80, 40, .40], [-80, 36, .40]],
       { nu: 260, nv: 150, flat: true, tile: 1, soft: 120, rough: .005, wearEdge: 1, edge: .035 });
     add('brows', 'hood', move(brow, M([.42 * s, -1.120 + (s > 0 ? .012 : 0), 1.055], [.10, .42 * s, -.23 * s])));
   }
-  const lace = (a, b, r = .012) => add('stitches', 'thread', tube([V(...a), V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + (a[2] > 0 ? .02 : -.02)), V(...b)], () => r, { seg: 8, sides: 7 }));
+  on = 'head';
+  const lace = (a, b, r = .012) => add('lacing', 'thread', tube([V(...a), V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + (a[2] > 0 ? .02 : -.02)), V(...b)], () => r, { seg: 8, sides: 7 }));
   for (let i = 0; i < 3; i++) { const y = -.88 - i * .19, z = q => .5 - (.545 - .31 * (q + .86)) / .95 - .02; lace([-.11, y, z(y)], [.11, y - .13, z(y - .13)]); lace([.11, y, z(y)], [-.11, y - .13, z(y - .13)]); }
   for (const [y1, y2] of [[-1.0, -1.09], [-1.08, -1.0], [-1.05, -1.05]]) lace([-.12, y1, 1.235], [.12, y2, 1.235], .010);
 
@@ -226,19 +241,30 @@ export function build(mats) {
     add('eyes', 'eye', ball(V(x * s, y, z), r, { seg: 40, rows: 28, tilt: true }));
     const c = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * PI * 2; c.push(V(x * s + cos(a) * r * 1.03, y + sin(a) * r * 1.03, z + r * .18)); }
     add('lids', 'wood', tube(c, () => r * .13 + .006, { seg: 40, sides: 8, cap: false, wear: () => .35 }));
+    // a shutter, turned away inside her head until she blinks
+    const lid = new THREE.SphereGeometry(r * 1.05, 28, 14, 0, PI * 2, 0, PI / 2); lid.rotateX(-PI / 2); lid.translate(x * s, y, z);
+    lid.setAttribute('color', new THREE.Float32BufferAttribute(new Array(lid.attributes.position.count * 3).fill(.8), 3));
+    lid.setAttribute('_wear', new THREE.Float32BufferAttribute(new Array(lid.attributes.position.count).fill(0), 1));
+    on = `lid${root.userData.eyes.length}`; root.userData.eyes.push(V(x * s, y, z));
+    add('shutters', 'face', lid); on = 'head';
   }
   for (const s of [-1, 1]) {
     // jaw: ringed root, then the horn
+    on = `jaw${s}`;
     add('jaws', 'wood', tube([V(.31 * s, -1.50, .92), V(.345 * s, -1.62, 1.02), V(.35 * s, -1.75, 1.05)], t => .098 - t * .022 + .013 * abs(sin(t * PI * 5)), { seg: 60, sides: 20, wear: t => .25 + .5 * abs(sin(t * PI * 5)) ** 4 }));
     add('fangs', 'horn', tube([V(.35 * s, -1.70, 1.045), V(.345 * s, -1.90, 1.09), V(.30 * s, -2.05, 1.08), V(.235 * s, -2.17, 1.02)], t => .068 * (1 - t) ** .62 + .004, { seg: 40, sides: 18, tile: .8 }));
+    on = 'head';
     // mouth arm: two turned joints, a knuckle, a wooden needle
     add('jaws', 'wood', tube([V(.50 * s, -1.53, .80), V(.62 * s, -1.60, .92), V(.70 * s, -1.66, 1.0)], turn([[0, .05], [.3, .06], [.45, .045], [.6, .062], [.75, .048], [1, .055]]), { seg: 36, sides: 14, wear: () => .2 }));
+    on = `palp${s}`;
     add('jaws', 'wood', tube([V(.735 * s, -1.60, 1.0), V(.665 * s, -1.755, 1.02)], turn([[0, .062], [.14, .084], [.40, .078], [.60, .078], [.86, .084], [1, .062]]), { straight: true, seg: 40, sides: 16, wear: t => .25 + .5 * abs(t - .5) }));
     add('needles', 'peg', tube([V(.70 * s, -1.70, .955 + .022 * s), V(-.14 * s, -2.12, .945 + .022 * s)], t => .034 - t * .020, { straight: true, seg: 20, sides: 12, tile: .9 }));
   }
+  on = 'head';
   for (let i = 0; i < 13; i++) { const u = (i - 6) / 6; add('beard', 'wood', tube([V(u * .13, -1.57, 1.02), V(u * .20, -1.66, 1.07), V(u * .24 , -1.76 + .07 * abs(u) , 1.06 + rnd(-.03, .03))], t => .017 * (1 - t) + .003, { seg: 8, sides: 6, wear: () => .7 })); }
 
   /* ---------- the spool ---------- */
+  on = 'spool';
   const C = V(0, 1.96), S = V(1.13, 1.16, 1.12);
   add('spool core', 'mat', (() => {
     const g = ball(C, [S.x * 1.005, S.y * 1.005, S.z * 1.005], { seg: 90, rows: 60 }), p = g.attributes.position, c = g.attributes.color, uv = g.attributes.uv;
@@ -289,16 +315,20 @@ export function build(mats) {
   }
 
   /* ---------- five fingers, the knot and the line ---------- */
+  let finger = 0;
   for (const [x, z, bend] of [[-.26, .10, .09], [-.13, -.18, .05], [0, .24, 0], [.17, .12, -.05], [.28, -.10, -.09]]) {
+    on = `finger${finger++}`;
     const b = V(x, 3.02, z), k = V(x * 1.12, 3.50, z * 1.1), t = V(x * .62 + bend * .2, 3.74, z * .7);
     add('fingers', 'wood', tube([b, k], turn([[0, .06], [.8, .062], [1, .06]]), { straight: true, sides: 16, wear: () => .08 }), ball(k, .082, { wear: .2 }), tube([k, t], turn([[0, .06], [.25, .078], [1, .036]]), { straight: true, sides: 16, wear: () => .12 }));
     strand([[t.x, t.y - .03, t.z], [t.x * .55, 3.88, t.z * .5], [x * .1, 4.04, z * .1]], .018);
   }
+  on = 'tip';
   for (let k = 0; k < 5; k++) { const p = [], a0 = k * 1.26; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI * 2; const q = V(cos(a) * .125, sin(a) * .085, sin(a) * .06 + .02).applyEuler(new THREE.Euler(k * .7, a0, k * .5)); p.push(q.add(V(0, 4.08, 0))); } add('line', 'silk', tube(p, () => .046, { seg: 40, sides: 10, cap: false, silk: true, tile: .8, shade: () => .92 })); }
   strand([[.08, 4.10, .1], [.24, 4.02, .12], [.29, 3.88, .10], [.36, 3.76, .08]], .036, { fray: true });
+  on = 'rope';
   for (let k = 0; k < 2; k++) {
     const p = [], top = 7.6; for (let i = 0; i <= 200; i++) { const t = i / 200, a = t * 2 * PI * 6.2 + k * PI; p.push(V(cos(a) * .046, 4.1 + t * (top - 4.1), sin(a) * .046)); }
-    add('line', 'silk', tube(p, () => .056, { seg: 520, sides: 10, silk: true, tile: .8, shade: t => .9 + .08 * noise(t * 30, k, 0) }));
+    add('rope', 'silk', tube(p, () => .056, { seg: 520, sides: 10, silk: true, tile: .8, shade: t => .9 + .08 * noise(t * 30, k, 0) }));
   }
 
   // soot and tea stain: how deep each bit of silk sits under its neighbours decides how dirty it is
@@ -320,15 +350,32 @@ export function build(mats) {
         c.setXYZ(i, L * (1 - dirt * .52) * (1 - stain * .16), L * (1 - dirt * .60) * (1 - stain * .32), L * (1 - dirt * .68) * (1 - stain * .52));
       }
     }
-    for (const g of parts.line.g) { const c = g.attributes.color, p = g.attributes.position; for (let i = 0; i < c.count; i++) { const Y = p.getY(i), t = step(-.1, .6, noise(p.getX(i) * 9, Y * 2.2, p.getZ(i) * 9)) * .5 + step(4.6, 3.9, Y) * .25, k = c.getX(i) * .92; c.setXYZ(i, k * (1 - t * .35), k * (1 - t * .45), k * (1 - t * .58)); } }
+    for (const g of [...parts.line.g, ...parts.rope.g]) { const c = g.attributes.color, p = g.attributes.position; for (let i = 0; i < c.count; i++) { const Y = p.getY(i), t = step(-.1, .6, noise(p.getX(i) * 9, Y * 2.2, p.getZ(i) * 9)) * .5 + step(4.6, 3.9, Y) * .25, k = c.getX(i) * .92; c.setXYZ(i, k * (1 - t * .35), k * (1 - t * .45), k * (1 - t * .58)); } }
   }
 
+  // One mesh to a part, all of it still where it was modelled. A part that moves in one piece takes its bone's matrix;
+  // one that bends (the legs, mostly) is skinned, each vertex to a single bone. Every matrix is a move away from the pose above.
   let tris = 0;
+  const { bones } = root.userData, order = [], none = new THREE.Matrix4();
+  const boneOf = n => { if (!bones[n]) { const b = bones[n] = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; order.push(b); root.add(b); } return bones[n]; };
+  const skinned = [];
   for (const [name, { mat, g }] of Object.entries(parts)) {
-    const m = new THREE.Mesh(mergeGeometries(g.map(x => { x.deleteAttribute('uv1'); return x; })), mats[mat]);
-    m.name = name; m.castShadow = mat !== 'fuzz' && mat !== 'eye'; m.receiveShadow = mat !== 'eye';
+    const used = [...new Set(g.map(x => x.userData.bone))];
+    used.forEach(boneOf);
+    for (const x of g) {
+      x.deleteAttribute('uv1');
+      if (used.length === 1) continue;
+      const n = x.attributes.position.count, at = order.indexOf(bones[x.userData.bone]), I = new Uint16Array(n * 4), W = new Uint8Array(n * 4);
+      for (let i = 0; i < n; i++) { I[i * 4] = at; W[i * 4] = 255; }
+      x.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); x.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4, true));
+    }
+    const whole = mergeGeometries(g), m = used.length === 1 ? new THREE.Mesh(whole, mats[mat]) : new THREE.SkinnedMesh(whole, mats[mat]);
+    if (m.isSkinnedMesh) skinned.push(m); else { m.matrixAutoUpdate = false; m.matrix = bones[used[0]].matrix; }
+    m.name = name; m.castShadow = mat !== 'fuzz' && mat !== 'eye'; m.receiveShadow = mat !== 'eye'; m.frustumCulled = false;
     tris += m.geometry.index.count / 3; root.add(m);
   }
+  const skeleton = new THREE.Skeleton(order, order.map(() => none.clone()));
+  for (const m of skinned) m.bind(skeleton, none);
   root.userData.triangles = tris;
   return root;
 }
