@@ -247,10 +247,14 @@ export function build(mats) {
     // two shutters, upper and lower, turned away inside her head until she needs them
     for (const [bone, out] of [['lid', 1.055], ['low', 1.045]]) {
       const lid = new THREE.SphereGeometry(r * out, 28, 14, 0, PI * 2, 0, PI / 2); lid.rotateX(-PI / 2); lid.translate(x * s, y, z);
-      // rubbed paler than the face they close on, with a dark edge, so that a shut eye is a lid and not a hole
-      const edge = lid.attributes.position; lid.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: edge.count * 3 }, (_, i) => (abs(edge.getZ(i / 3 | 0) - z) < r * .1 ? .10 : .42)), 3));
-      lid.setAttribute('_wear', new THREE.Float32BufferAttribute(new Array(lid.attributes.position.count).fill(0), 1));
-      on = `${bone}${which}`; add('shutters', 'peg', lid); on = 'head';
+      // the hood's own walnut, a touch lighter than the socket, so that a shut eye is never taken for a dark one
+      const n = lid.attributes.position.count; lid.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n * 3).fill(1.8), 3)); lid.setAttribute('_wear', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
+      on = `${bone}${which}`; add('shutters', 'hood', lid);
+      // a pale line along the edge that closes, and on the upper one a crease that hangs in a curve once it is down. Both are out of sight while she is awake
+      const line = (at, k) => add('creases', 'bone', tube(Array.from({ length: 13 }, (_, i) => at((i - 6) / 6)), t => r * k * (.35 + .65 * sin(t * PI)) + .0015, { seg: 26, sides: 8, shade: () => 1.15 }));
+      line(u => { const a = u * 1.35; return V(x * s + sin(a) * r * out, y + (bone === 'lid' ? 1 : -1) * cos(a) * r * out, z); }, .035);
+      if (bone === 'lid') line(u => { const a = u * .74, b = .46 - .52 * u * u, c = Math.sqrt(max(0, 1 - a * a - b * b)); return V(x * s + a * r * 1.07, y + b * r * 1.07, z - c * r * 1.07); }, .075);
+      on = 'head';
     }
     root.userData.eyes.push(V(x * s, y, z));
   }
