@@ -10,3 +10,5 @@
 | ui-marks | NB3 | 4992x3328 | Failed. Cast shadows under the marks, especially both cocoons. Remove shadows. Keep all ten marks, six suns and eight beads with the fourth lit. |
 | ui-wordmark (revised) | NB3 | 4992x3328 | Pass. Shadow-free silk lettering and pearl. Tails slightly longer than guide. |
 | ui-marks (revised) | NB3 | 4992x3328 | Pass. All ten marks, six suns and eight beads with fourth lit. No visible cast shadows. |
+| lobby-1-back-wall | NB3 | 3504x4672 | Pass with caveat. Doorways and holes align. Minor offset in central crack at repeat. |
+| nursery-1-back-wall | NB3 | 3504x4672 | Pass. Nine cradles and side curtains match. Continuous horizontal floor trim. |
