@@ -18,3 +18,5 @@
 | nursery-1-back-wall-height | NB3 | 3504x4672 | Pass. All nine alcoves and hanging cradles align. |
 | kitchens-1-back-wall-height | NB3 | 3504x4672 | Pass. Dark ducts and raised pipes align. |
 | garden-1-back-wall-height | NB3 | 3504x4672 | Pass. Main arches and branches register with the wall. |
+| linen-1-back-wall | NB3 | 3504x4672 | Pass. Lines, hanging laundry, holes and monograms match. |
+| ballroom-1-back-wall | NB3 | 3504x4672 | Pass. Mirrors and breaks align. Moulding continues at repeat. |
