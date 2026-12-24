@@ -10,3 +10,6 @@ Original dimensions are listed below. Repository copies are 4096 pixels wide, sR
 | 2-silkworm-and-sibling | color | NB3 | 9344x7008 | Failed. Square 2 has broad shaded folds and square 3 concentrates pink in the center. Spread grime and pink fibers evenly to avoid repeating blotches. |
 | 2-silkworm-and-sibling | height | NB3 | — | Held after color failed. |
 | 2-silkworm-and-sibling | roughness | NB3 | — | Held after color failed. |
+| 3-lantern-grub | color | NB3 | 9344x7008 | Pass. Twelve materials in order. |
+| 3-lantern-grub | height | NB3 | 9344x7008 | Pass. Main splits align. Check the strong rounded bamboo relief under moving light. |
+| 3-lantern-grub | roughness | NB3 | 9344x7008 | Pass. Slight warm tint on paper and cloth. |
