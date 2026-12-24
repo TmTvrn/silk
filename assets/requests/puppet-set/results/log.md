@@ -49,3 +49,5 @@
 | roof-1-back-wall-height | NB3 | 3504x4672 | Pass. Wheel interiors are correctly recessed to sky depth. Use this mask for the solid color faces. |
 | lobby-3-side-rooms | NB3 | 3060x5440 | Pass. Three furnished rooms and continuous stone column. |
 | linen-3-side-rooms | NB3 | 3060x5440 | Pass. Bedroom, shelves and laundry match. |
+| kitchens-3-side-rooms | NB3 | 3060x5440 | Pass. Stoves, pots and wrapped bundles align. |
+| ballroom-3-side-rooms | NB3 | 3060x5440 | Pass. Window groups, piano and armchair match. |
