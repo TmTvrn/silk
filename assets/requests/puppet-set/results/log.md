@@ -14,3 +14,5 @@
 | nursery-1-back-wall | NB3 | 3504x4672 | Pass. Nine cradles and side curtains match. Continuous horizontal floor trim. |
 | kitchens-1-back-wall | NB3 | 3504x4672 | Pass. Three round ducts and right pipe align across storeys. Check pipe collar at join. |
 | garden-1-back-wall | NB3 | 3504x4672 | Pass with caveat. Three main holes align. Small additional dark blemish on middle left pane. |
+| lobby-1-back-wall-height | NB3 | 3504x4672 | Pass. Grilles, openings and columns register with the lobby. |
+| nursery-1-back-wall-height | NB3 | 3504x4672 | Pass. All nine alcoves and hanging cradles align. |
