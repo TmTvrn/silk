@@ -68,7 +68,7 @@ export async function materials(base = 'textures/maps/') {
       .replace('#include <lights_physical_fragment>', 'totalEmissiveRadiance+=eyeTint[eyeN]*eyeGlow[eyeN]*(1.-eyeHole);\n#include <lights_physical_fragment>');
   };
   M.eye.customProgramCacheKey = () => 'eye';
-  M.bead = new THREE.MeshPhysicalMaterial({ color: '#efe9da', roughness: .22, clearcoat: 1, clearcoatRoughness: .08 });
+  M.bead = patch(std('silk', { vertexColors: false, sheen: .5, sheenRoughness: .5, sheenColor: new THREE.Color('#d8cba9') }), null, .10);   // her silk again, on something small
   M.linen = new THREE.MeshStandardMaterial({ color: '#d3c7ab', roughness: .95, side: THREE.DoubleSide });
   for (const [k, m] of Object.entries(M)) m.name = k;
   return M;

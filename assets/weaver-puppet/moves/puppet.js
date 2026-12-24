@@ -117,7 +117,7 @@ export function animate(root, mats) {
   }
   const next = () => begin(tour ? tour[(tour.indexOf(name) + 1) % tour.length] : name);
 
-  const D = { stage: new THREE.Matrix4(), hang: new THREE.Matrix4(), body: new THREE.Matrix4(), head: new THREE.Matrix4(), spool: new THREE.Matrix4(), tip: new THREE.Matrix4() };
+  const D = { stage: new THREE.Matrix4(), hang: new THREE.Matrix4(), body: new THREE.Matrix4(), head: new THREE.Matrix4(), spool: new THREE.Matrix4(), tip: new THREE.Matrix4(), thread: new THREE.Matrix4() };
   const heart = V(0, 0), hood = V(0, 0);
   const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
   const about = (p, q, s, move) => { const o = p.clone(); if (move) o.add(move); return new THREE.Matrix4().compose(o, q, s ?? V(1, 1, 1)).multiply(m2.makeTranslation(-p.x, -p.y, -p.z)); };
@@ -150,7 +150,7 @@ export function animate(root, mats) {
     });
     put('whiskers', m1.copy(D.head).multiply(about(V(0, -1.57, 1.02), new THREE.Quaternion().setFromAxisAngle(X, -.45 * C.whisk), V(1 + .12 * abs(C.whisk), 1 + .1 * C.whisk, 1))));
     eyes.forEach((e, i) => {
-      const side = i < 4 ? 0 : 1, small = i % 4 > 0, [lx, ly] = small ? C.lookSmall : C.look, lean = turnZ((side ? 1 : -1) * C.lidTilt[side]);
+      const side = i < 4 ? 0 : 1, small = i % 4 > 0, [ax, ay] = small ? C.lookSmall : C.look, lx = ax + C.strayX[i], ly = ay + C.strayY[i], lean = turnZ((side ? 1 : -1) * C.lidTilt[side]);
       put(`eye${i}`, m1.copy(D.head).multiply(about(e, new THREE.Quaternion().setFromEuler(new THREE.Euler(-clamp(ly, -.8, .8), clamp(lx, -.9, .9), 0, 'YXZ')))));
       const shut = clamp(max(C.lid[side] + (small ? C.small : 0) + C.each[i], C.blink ? temper.lid(side ? (i - 4) * 2 + 1 : i * 2) : 0)), up = clamp(min(C.low[side] + (small ? C.small * .4 : 0), 1 - shut));
       put(`lid${i}`, m1.copy(D.head).multiply(about(e, lean.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, PI * shut)))));
@@ -182,6 +182,10 @@ export function animate(root, mats) {
     put('rope', D.tip);
     rope.visible = state.line; if (rope.visible) drawRope(rope, h => (line.at(h / G).x - line.at(0).x) * G, tip, sim.scroll * G * HOLD);
 
+    // the thread she holds you by, as something a hand can be put to
+    const mouth = LIPS.clone().applyMatrix4(D.head), held = MOUTH.clone().applyMatrix4(D.head), L = sim.larva, end = V(held.x + G * (L.x - mx), held.y + G * (L.y - my), held.z);
+    D.thread.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, -1), end.clone().sub(mouth).normalize())).setPosition(mouth);
+
     const [bx, by] = posture.onBody(0, -.9), game = { waist: [bx, by], tip: spool.tip(posture), roll: posture.roll, line };
     heart.set(0, 0, 0).applyMatrix4(D.body); hood.set(0, -1.35, .55).applyMatrix4(D.head);
     for (const l of legs) aim(l, game, tip, axis);
@@ -191,10 +195,9 @@ export function animate(root, mats) {
     crowd.solve(legs, D.body, solids, rods);
     for (const l of legs) if (!l.cut?.gone && !l.cut?.go) draw(l);
 
-    // the thread she holds you by, a bead of spit, web, a sheet
-    const mouth = LIPS.clone().applyMatrix4(D.head), held = MOUTH.clone().applyMatrix4(D.head), L = sim.larva;
+    // that thread, a bead of spit, web, a sheet
     thread.visible = C.thread && !state.bite && w.mode !== 'sleep' && w.mode !== 'wake' && L.y < w.y - 5;
-    if (thread.visible) between(thread, mouth, V(held.x + G * (L.x - mx), held.y + G * (L.y - my), held.z));
+    if (thread.visible) between(thread, mouth, end);
     const wind = w.mode === 'spitWindup' ? w.modeTime / w.modeLength : 0;
     beads.forEach((b, i) => {
       const s = i ? sim.bolts[i - 1] : null; b.visible = i ? !!s : wind > 0;
@@ -256,7 +259,7 @@ export function animate(root, mats) {
     if (pair === 3) foot.z += (.06 - foot.z) * (g.rope ? 1 : .5);
 
     // or wherever the performance wants it
-    const h = C.hands[l.i], hw = l.cut ? 0 : h.w.x, by3 = h.on === 'head' ? D.head : h.on === 'body' ? D.body : D.stage;
+    const h = C.hands[l.i], hw = l.cut ? 0 : h.w.x, by3 = h.on === 'head' ? D.head : h.on === 'body' ? D.body : h.on === 'thread' ? D.thread : D.stage;
     if (hw) foot.lerp(V(h.at[0].x, h.at[1].x, h.at[2].x).applyMatrix4(by3), hw);
     // the last joint comes in at the angle the game gives it
     const tz = clamp((l.foot.z - l.ankle.z) / l.s, -.6, .2) * (1 - l.near), tx = g.x - g.ankle[0], ty = g.y - g.ankle[1], tl = hypot(tx, ty) || 1, flat = sqrt(1 - tz * tz);
