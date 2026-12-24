@@ -33,3 +33,5 @@
 | lift-car | NB3 | 4992x3328 | Pass. Grid, posts, spikes and lower sill align. |
 | lift-parts | NB3 | 4992x3328 | Pass. Five upper parts and four luggage views in guide positions. |
 | slime | NB3 | 4992x3328 | Pass. Four separate slime shapes with drops and strands intact. |
+| sliding-barrier | NB3 | 6122x2624 | Pass. Rail, supports and three separate mechanism views match. |
+| foreground | NB3 | 3060x5440 | Pass. Two upright ropes, crossing rope and fine thread align. |
