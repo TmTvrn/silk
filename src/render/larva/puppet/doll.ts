@@ -20,13 +20,13 @@ export const BIG = 1.2;
 /** The same for its body, bead by bead: a drawn bead bulges past its neighbours, and a stuffed one has to be cut fuller toward the tail. */
 const STOUT = [0.9, 1, 1.02, 1.04, 1.06, 1.1, 1.18, 1.3] as const;
 /** Light of its own, so that it is the palest thing in the shaft wherever it is. */
-const OWN: Rgb = [0.17, 0.16, 0.145];
+const OWN: Rgb = [0.21, 0.205, 0.2];
 const EMBER: Rgb = [1, 0.72, 0.42];
 const DULL: Rgb = [0.6, 0.54, 0.47];
 const SLIMY: Rgb = [0.62, 0.66, 0.86];
 const INKY: Rgb = [0.035, 0.04, 0.05];
 /** What the lamp is given to make bone of the wool, which is yellower. */
-const BONY: readonly Rgb[] = [[0.95, 0.98, 1.08], [0.93, 0.98, 1.1], [0.98, 1.05, 1.2], [1.15, 1.2, 1.1]];
+const BONY: readonly Rgb[] = [[1, 1.05, 1.18], [0.98, 1.05, 1.2], [1, 1.08, 1.26], [1.15, 1.2, 1.1]];
 
 /** What a later skin has inside it that can be lit. */
 interface Within {

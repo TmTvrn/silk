@@ -26,8 +26,7 @@ interface Bed {
 
 export class Nursery {
   private readonly script: Script<"sibling">;
-  /** The paint they all share. */
-  readonly mats: Surfaces;
+  private readonly mats: Surfaces;
   private readonly dull: (m: THREE.Material) => THREE.Material;
   private readonly stage: Stage;
   private readonly beds = new Map<number, Bed>();

@@ -44,7 +44,7 @@ const felted = (m, pink) => { m.map = FELT; m.normalMap = NAP; m.roughnessMap = 
 export const moody = m => {
   const u = { uTint: { value: new THREE.Color(1, 1, 1) }, uShine: { value: new THREE.Color(0, 0, 0) } };
   for (const k of ['head', 'body', 'firm', 'tail', 'seam', 'down']) also(m[k], 'moody', s => { Object.assign(s.uniforms, u);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint,uShine;').replace('#include <opaque_fragment>', 'outgoingLight=outgoingLight*uTint+uShine*max(diffuseColor.rgb,vec3(.2));\n  // pale wool under a full moon would burn out, and take the face with it\n  { float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)); outgoingLight/=1.+max(0.,most-.5)*.7; }\n#include <opaque_fragment>'); });
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint,uShine;').replace('#include <opaque_fragment>', 'outgoingLight=outgoingLight*uTint+uShine*max(diffuseColor.rgb,vec3(.2));\n  // pale wool under a full moon would burn out, and take the face with it\n  { float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)); outgoingLight/=1.+max(0.,most-.58)*.65; }\n#include <opaque_fragment>'); });
   m.body.userData.mood = u; return m;
 };
 /** The skin it leaves behind: the same felt gone thin as paper, slit down the front as far as `userData.slit.value` says, 0 to 1. */

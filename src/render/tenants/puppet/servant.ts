@@ -187,7 +187,9 @@ export class Servant {
     }
     if (held === "none") return;
     // It is late round every corner, and at every step.
-    load.rotation.set(0.05 * Math.sin(beat * 2 - 0.6), 0, clamp(late, -0.5, 0.5) * 0.7 + 0.05 * Math.sin(beat - 0.5));
+    // What is flat is held up for you to see, or there would be only the edge of it.
+    const show = held === "wing" || held === "leaf" ? -yaw * 0.7 : 0;
+    load.rotation.set(0.05 * Math.sin(beat * 2 - 0.6), show, clamp(late, -0.5, 0.5) * 0.7 + 0.05 * Math.sin(beat - 0.5));
     this.script.live(root, w.time);
   }
 }

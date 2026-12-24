@@ -34,6 +34,9 @@ const cloths = {
 };
 const art = {}; if (typeof document !== 'undefined') for (const n of ['leaf', 'ticket']) { art[n] = new T.TextureLoader().load(new URL(`./textures/art/sibling-${n}.jpg`, import.meta.url).href); art[n].colorSpace = T.SRGBColorSpace; art[n].anisotropy = 8; }
 
+/** Dark on the inside, where nothing gets in but through the tear. */
+const hollow = m => { const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { was(s, r); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif(!gl_FrontFacing)diffuseColor.rgb*=vec3(.2,.16,.13);'); }; m.customProgramCacheKey = () => key + 'hollow'; return m; };
+
 const soft = { sheen: .35, sheenRoughness: .6, sheenColor: '#efe0c2' };
 export function surfacesFor({ make, eyes }) {
   // scorched yarn has no pale bloom
@@ -42,7 +45,7 @@ export function surfacesFor({ make, eyes }) {
   const haze = made.haze ??= cloths.haze();
   return {
     ...eyes, jet: Object.assign(eyes.jet.clone(), { name: 'jet', color: new T.Color('#0c0706'), envMapIntensity: .35 }),
-    thread: dull(drawn('silkworm.thread', 'yarn', { ...soft, vary: 1, bump: .7, color: bright(1.17, 1.11, 1.13), glow: .04 })), under: make('silkworm.threadOld', { side: 2, color: bright(.95, .8, .64) }), cord: drawn('silkworm.cord', 'yarn', { ...soft, vary: 1, bump: .8, color: bright(1.17, 1.11, 1.13) }), twine: drawn('silkworm.threadOld', 'yarn', { vary: 1 }),
+    thread: dull(drawn('silkworm.thread', 'yarn', { ...soft, vary: 1, bump: .7, color: bright(1.17, 1.11, 1.13), glow: .04 })), under: hollow(make('silkworm.threadOld', { side: 2, color: bright(.95, .8, .64) })), cord: drawn('silkworm.cord', 'yarn', { ...soft, vary: 1, bump: .8, color: bright(1.17, 1.11, 1.13) }), twine: drawn('silkworm.threadOld', 'yarn', { vary: 1 }),
     haze: plain({ map: haze, transparent: true, depthWrite: false, side: 2, color: '#dabf96', roughness: 1, opacity: .5 }, 'MeshStandardMaterial'), fuzz: plain({ color: '#e2cdab', roughness: 1, side: 2 }, 'MeshStandardMaterial'),
     floss: make('silkworm.floss', { ...soft, glow: .06, side: 2, color: bright(.98, .9, .82) }), ring: make('silkworm.ring', { sheen: .5, sheenRoughness: .4, sheenColor: '#8f8280', bump: 1.6, color: bright(.86, .84, .82) }), inside: make('silkworm.inside', { side: 2 }), amber: Object.assign(make('silkworm.amber', { side: 2, glow: 1, color: bright(.95, .85, .7) }), { sheen: 0, specularIntensity: .15, clearcoat: 0, roughness: 1 }),
     face: dull(make('silkworm.felt', { worn: 'silkworm.blush', bump: .5, sheen: .2, sheenRoughness: .55, sheenColor: '#fff3df', color: bright(1.2, 1.06, .92) })), felt: make('silkworm.felt', { ...soft, color: bright(.86, .72, .56) }), lash: make('silkworm.ring', { color: bright(.75, .62, .56) }), mouth: plain({ color: '#1d0f0c', roughness: .8 }), wet: plain({ color: '#2b0808', roughness: .35 }),

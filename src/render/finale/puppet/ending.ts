@@ -6,7 +6,6 @@
 import type * as THREE from "three";
 import { FLOORS } from "../../../sim/floors.ts";
 import { lerp } from "../../../shared/math.ts";
-import type { CocoonLife } from "../../props/cocoons/cocoons.ts";
 import type { Cast } from "../../stage/cast.ts";
 import type { Stage } from "../../stage/stage.ts";
 import type { Company, Now } from "../../stage/troupe.ts";
@@ -16,7 +15,8 @@ import { TOP as BEAM_TOP } from "../lastGuest.ts";
 import { firstFlight } from "../morning.ts";
 import { shrouded, woundAt } from "../shroud.ts";
 import { beamAt } from "../skylight.ts";
-import { Bundle, FOOT, TOP, girthAt } from "./bundle.ts";
+import { Bundle, FOOT, TOP, girthAt, slantAt } from "./bundle.ts";
+import { Roof } from "./roof.ts";
 import { Star } from "./star.ts";
 
 const SENT_FOR = FLOORS.length - 2;
@@ -30,25 +30,24 @@ export class Ending implements Company {
   private readonly stage: Stage;
   private readonly cast: Cast;
   private readonly finale: FinaleView;
-  private readonly kin: CocoonLife;
   private asked = false;
   private gone = false;
   private clock = 0;
   private star: Star | null = null;
   private bundle: Bundle | null = null;
+  private roof: Roof | null = null;
   private he: Gentleman | null = null;
   private suit: Suit[] = [];
 
-  constructor(stage: Stage, cast: Cast, finale: FinaleView, kin: CocoonLife) {
+  constructor(stage: Stage, cast: Cast, finale: FinaleView) {
     this.stage = stage;
     this.cast = cast;
     this.finale = finale;
-    this.kin = kin;
   }
 
   update({ dt, sim }: Now): void {
     this.clock += dt;
-    const { bundle, finale, he, star } = this;
+    const { bundle, finale, he, roof, star } = this;
     if (!this.asked && sim.act === "fight" && sim.floor >= SENT_FOR) {
       this.asked = true;
       void this.send();
@@ -56,13 +55,18 @@ export class Ending implements Company {
     // Nobody changes places once it has begun.
     if (sim.act !== "finale" && sim.act !== "won") {
       finale.modelled.you = star !== null;
-      finale.modelled.shroud = bundle && { foot: FOOT, top: TOP, at: girthAt };
+      finale.modelled.shroud = bundle && { foot: FOOT, top: TOP, at: girthAt, slant: slantAt };
+      finale.modelled.roof = roof !== null;
       finale.guest.modelled = he !== null;
     }
     if (star) {
       const you = sim.act === "won" && !sim.kept && finale.modelled.you ? firstFlight(finale.morning) : null;
       star.root.visible = you !== null;
       if (you) star.pose(you, finale.morning);
+    }
+    if (roof) {
+      roof.show(finale.open);
+      roof.root.visible &&= finale.modelled.roof;
     }
     if (he) this.showHim(he);
     if (bundle) {
@@ -75,29 +79,27 @@ export class Ending implements Company {
       root.rotation.set(0, 0, -w.swing);
       root.scale.setScalar(w.size * (1 + Math.sin(this.clock * 1.1) * 0.006));
       // The last turns go on a little before she is taken for wound.
-      bundle.wind(shrouded(finale.kept) ? TOP + 1 : lerp(FOOT, TOP + 0.4, w.k));
+      bundle.wind(shrouded(finale.kept) ? TOP + 2 : lerp(FOOT, TOP, w.k));
     }
   }
 
   dismiss(): void {
     this.gone = true;
     const { modelled, guest } = this.finale;
-    modelled.you = guest.modelled = false;
+    modelled.you = modelled.roof = guest.modelled = false;
     modelled.shroud = null;
-    for (const root of [this.star?.root, this.he?.root, this.bundle?.root]) root?.removeFromParent();
-    this.star = this.he = this.bundle = null;
+    for (const root of [this.star?.root, this.he?.root, this.bundle?.root, this.roof?.root]) root?.removeFromParent();
+    this.star = this.he = this.bundle = this.roof = null;
   }
 
   private async send(): Promise<void> {
     const { cast, stage } = this;
     try {
-      const paint = this.kin.modelled?.nursery.mats;
-      if (paint) {
-        await stage.calm();
-        const bundle = new Bundle(paint);
-        await stage.rehearse(bundle.root);
-        this.bundle = this.join("front", bundle);
-      }
+      const [bundle, roof] = await Promise.all([Bundle.make(), Roof.make()]);
+      await stage.calm();
+      await Promise.all([stage.rehearse(bundle.root), stage.rehearse(roof.root)]);
+      this.bundle = this.join("front", bundle);
+      this.roof = this.join("shaft", roof);
       this.he = this.join("shaft", (await Gentleman.hire(cast, true))());
       this.he.root.traverse((o) => {
         const { material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;

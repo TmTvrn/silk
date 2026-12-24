@@ -46,6 +46,8 @@ export interface Girth {
   foot: number;
   top: number;
   at: (v: number) => number;
+  /** How much higher the edge of it is, this far to the right. */
+  slant: (u: number) => number;
 }
 
 /** (wx, wy) is where she was when you began, `roof` what she hangs from after, (handX, handY) where the thread comes from. */
@@ -65,7 +67,7 @@ export function drawShroud(s: ShapeBatch, t: number, clock: number, wx: number, 
   }
   if (modelled) {
     const level = lerp(modelled.foot, high, k);
-    if (k < 1) drawLaying(s, at, t, level, modelled.at(level) + 0.12, handX, handY);
+    if (k < 1) drawLaying(s, at, t, level, modelled.at(level) + 0.12, handX, handY, modelled.slant);
     return;
   }
   const level = lerp(FOOT, TOP, k);
@@ -94,10 +96,11 @@ export function drawShroud(s: ShapeBatch, t: number, clock: number, wx: number, 
 }
 
 /** The thread itself, from you to where you have got to. */
-function drawLaying(s: ShapeBatch, at: (u: number, v: number) => [number, number], t: number, level: number, wide: number, handX: number, handY: number): void {
+function drawLaying(s: ShapeBatch, at: (u: number, v: number) => [number, number], t: number, level: number, wide: number, handX: number, handY: number, slant: (u: number) => number = () => 0): void {
   const a = t * 7;
-  const [x, y] = at(Math.sin(a) * wide, level + 0.1);
-  const [bx, by] = at(-Math.sin(a) * wide * 0.4, level - 0.1);
+  const [u, v] = [Math.sin(a) * wide, -Math.sin(a) * wide * 0.4];
+  const [x, y] = at(u, level + 0.1 + slant(u));
+  const [bx, by] = at(v, level - 0.1 + slant(v));
   s.line(handX, handY, x, y, 0.035, 0.045, BONE, 0.9, 0.06);
   if (Math.cos(a) > 0) s.line(x, y, bx, by, 0.055, 0.055, BONE, 0.9, 0.06);
 }

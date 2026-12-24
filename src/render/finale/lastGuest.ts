@@ -11,7 +11,7 @@ import { Traveller } from "../tenants/traveller/traveller.ts";
 import { Watch } from "../tenants/watch.ts";
 
 /** The door he comes out of, in the pier at the end of the beam, and where he stops along it. */
-const DOOR = 11;
+export const DOOR = 11;
 const OUT = DOOR + 0.5;
 const SPOT = 7;
 /** How far the top of the beam is above the middle of it. */
@@ -101,11 +101,11 @@ export class LastGuest {
     return this.gone ? 0 : clamp01((OUT - this.me.x) / 0.9);
   }
   /** `beam` is the height of the one he stands on. */
-  draw(s: ShapeBatch, beam: number): void {
+  draw(s: ShapeBatch, beam: number, painted: boolean): void {
     const { me, open, watch } = this;
     const was = s.offsetY;
     s.offsetY = was + beam + TOP;
-    drawDoor(s);
+    if (!painted) drawDoor(s);
     if (!this.modelled && !this.gone && me.x < OUT) {
       if (open > 0.02) drawWings(s, watch, me, open, this.beat);
       // It is dark in there, and he is a dark man.

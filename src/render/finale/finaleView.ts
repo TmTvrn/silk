@@ -22,7 +22,7 @@ export class FinaleView {
   private day = 0;
   readonly guest = new LastGuest();
   /** Who is on the stage by now, and need not be drawn. */
-  readonly modelled: { flock: boolean; you: boolean; shroud: Girth | null } = { flock: false, you: false, shroud: null };
+  readonly modelled: { flock: boolean; you: boolean; roof: boolean; shroud: Girth | null } = { flock: false, you: false, roof: false, shroud: null };
   /** How much anything may sway. */
   calm = 1;
 
@@ -58,8 +58,8 @@ export class FinaleView {
 
   drawRoof(s: ShapeBatch, sim: Sim, moon: Rgb): void {
     const lit = sim.kept ? 1 - 0.88 * clamp01((this.kept - 1) / 4.5) : 1;
-    drawSkylight(s, this.open, lit, bright(sim) && !sim.kept, moon);
-    if (this.open > 0.6) this.guest.draw(s, beamAt(this.open));
+    drawSkylight(s, this.open, lit, bright(sim) && !sim.kept, moon, this.modelled.roof);
+    if (this.open > 0.6) this.guest.draw(s, beamAt(this.open), this.modelled.roof);
   }
 
   /** What you did, if you held on. */

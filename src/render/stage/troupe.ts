@@ -58,7 +58,7 @@ export class Troupe {
     this.send("the thorn crawlers", ThornPuppets.hire(stage, cast, rigs.residents, rigs.fallingThorns));
     this.send("the siblings", Siblings.hire(stage, cast, rigs.residents.cocoons));
     this.send("the freed moths", Flock.hire(stage, cast, rigs.freedMoths, rigs.finale));
-    this.send("the ending", Promise.resolve(new Ending(stage, cast, rigs.finale, rigs.residents.cocoons)));
+    this.send("the ending", Promise.resolve(new Ending(stage, cast, rigs.finale)));
     this.send("the tenants", TenantPuppets.hire(stage, cast, rigs.tenants));
   }
 

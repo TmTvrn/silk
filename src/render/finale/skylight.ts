@@ -18,7 +18,7 @@ const SUN: Rgb = [2, 1.62, 1.1];
 const PANES = [[1, 5.1, 1.2], [2, 3.1, 0.8], [3, 4.7, 1], [5, 2.7, 0.7], [6, 4.9, 1.1], [7, 3.5, 1.3]] as const;
 
 /** The top of the shaft, and the sky through what is left of it. `lit` is how much of it still gets in. */
-export function drawSkylight(s: ShapeBatch, open: number, lit: number, won: boolean, light: Rgb): void {
+export function drawSkylight(s: ShapeBatch, open: number, lit: number, won: boolean, light: Rgb, painted: boolean): void {
   if (open < 0.01) return;
   const e = smooth(open);
   const y = roofAt(e);
@@ -42,6 +42,11 @@ export function drawSkylight(s: ShapeBatch, open: number, lit: number, won: bool
     s.ball(0.2, y + 0.9, 0.86, SUN, 0, 0, 1.6, day * lit);
   }
 
+  if (!painted) drawIron(s, open, y, light, e * lit);
+}
+
+/** The same, for as long as the painted one is not there. */
+function drawIron(s: ShapeBatch, open: number, y: number, light: Rgb, shine: number): void {
   // The old glazed roof of the shaft: a fan of ironwork, broken in the middle.
   for (let i = 0; i <= 8; i++) {
     const a = Math.PI + (Math.PI * i) / 8;
@@ -53,8 +58,8 @@ export function drawSkylight(s: ShapeBatch, open: number, lit: number, won: bool
     const a = (Math.PI * rib) / 8;
     const [px, py] = [Math.cos(a) * r, y + Math.sin(a) * r * 0.66];
     const o = rib < 4 ? -1 : 1;
-    s.line(px, py + size * 0.5, px + o * size * 0.8, py + 0.1, 0.03, 0.02, light, 0.7 * e * lit, 0.7);
-    s.line(px + o * size * 0.8, py + 0.1, px + o * size * 0.3, py - size * 0.4, 0.02, 0.035, light, 0.5 * e * lit, 0.7);
+    s.line(px, py + size * 0.5, px + o * size * 0.8, py + 0.1, 0.03, 0.02, light, 0.7 * shine, 0.7);
+    s.line(px + o * size * 0.8, py + 0.1, px + o * size * 0.3, py - size * 0.4, 0.02, 0.035, light, 0.5 * shine, 0.7);
   }
   for (const r of [2.0, 6.2]) {
     for (let i = 0; i < 16; i++) {
@@ -65,6 +70,6 @@ export function drawSkylight(s: ShapeBatch, open: number, lit: number, won: bool
   }
   const by = beamAt(open);
   s.limb(-11, by, 11, by, 0.34, 0.34, INK, 1.2, 0.4);
-  for (const o of [-1, 1]) s.line(0, by + 0.27, o * 9, by + 0.27, 0.05, 0.03, light, 0.75 * e * lit, 0.8, 0);
+  for (const o of [-1, 1]) s.line(0, by + 0.27, o * 9, by + 0.27, 0.05, 0.03, light, 0.75 * shine, 0.8, 0);
   for (let i = -5; i <= 5; i++) s.ball(i * 2, by, 0.13, INK, 1.4, 0.8);
 }
