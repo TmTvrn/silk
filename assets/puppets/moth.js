@@ -8,7 +8,7 @@ export const sheet = { file: 'silk-moth', cx: 511, cy: 790, three: 1177, turn: 0
 
 /* ---------- what the wings are printed with: cut from the sheet ---------- */
 const ART = {}, loader = new THREE.TextureLoader();
-if (globalThis.document) for (const n of ['fore', 'hind', 'fore-back', 'hind-back', 'fore-n', 'hind-n']) { const t = ART[n] = loader.load(new URL(`textures/art/moth-${n}.jpg`, import.meta.url).href); t.anisotropy = 8; if (!n.endsWith('-n')) t.colorSpace = THREE.SRGBColorSpace; }
+if (globalThis.document) for (const n of ['fore', 'hind', 'fore-back', 'hind-back', 'fore-n', 'hind-n']) { const t = ART[n] = loader.load(new URL(`./textures/art/moth-${n}.jpg`, import.meta.url).href); t.anisotropy = 8; if (!n.endsWith('-n')) t.colorSpace = THREE.SRGBColorSpace; }
 /** Printed silk. `other` is the print that shows through as the wings fold: the bright side, once the moth has closed them over itself. */
 function print(map, bump, other) {
   const m = new THREE.MeshPhysicalMaterial({ map, normalMap: bump, roughness: .82, vertexColors: true, sheen: .25, sheenRoughness: .5, sheenColor: '#fff1dc', color: '#ffffff' }); m.normalScale.setScalar(.8);
@@ -61,10 +61,10 @@ function spread(rows) {
 }
 
 /* ---------- fur: thousands of tapering hairs, shaded like the soft mass they make ---------- */
-let thick = 1, many = 1;
+let thick = 1, many = 1, small = false;
 /** at() gives { p, n, d, len }: a root, the way out, the way it is combed. Hairs come in locks that share a tip. */
 function fur(n, at, o = {}) {
-  const pos = [], nor = [], col = [], uv = [], idx = [], { r = .62, lock = 6, lift = .34, loose = .25, seg = 3, tone = 1, round: rd = .35, dark = .62 } = o; n = round(n * many / lock);
+  const pos = [], nor = [], col = [], uv = [], idx = [], { r = .62, lock = 6, lift = .34, loose = .25, seg = small ? 1 : 3, tone = 1, round: rd = .35, dark = .62 } = o; n = round(n * many / lock);
   const a = V(), b = V(), q = V(), m = V();
   for (let i = 0; i < n; i++) {
     const s = at(); if (!s) continue; const L = s.len * rnd(.75, 1.15), side = s.n.clone().cross(s.d).normalize(), sway = rnd(-loose, loose), t0 = tone * (s.tone ?? 1) * rnd(.86, 1.08) * (1 + .15 * noise(s.p.x * .07, s.p.y * .035, s.p.z * .07)), warm = rnd(.9, 1), tipP = s.p.clone().addScaledVector(s.d, L).addScaledVector(side, sway * L).addScaledVector(s.n, L * lift * rnd(.3, 1));
@@ -83,9 +83,10 @@ function fur(n, at, o = {}) {
 /** Hairs over a surface, combed along way(p). */
 const coat = (g, len, way, o = {}) => { const at = spots(g), L = typeof len === 'function' ? len : () => len; return fur(o.n, () => { const { p, n } = at(), l = L(p, n); if (!l) return null; const d = way(p, n); d.addScaledVector(n, -d.dot(n)); if (d.lengthSq() < 1e-4) return null; return { p, n, d: d.normalize(), len: l, wide: o.wide ?? 5, tone: o.shade?.(p, n) ?? 1 }; }, o); };
 
-export function build(mats, detail = 1) {
-  setDetail(detail); reseed(41); many = min(1, .12 + detail * .88); thick = 1 / many ** .5;
-  const { root, at, bone, add, finish, bones } = puppet('moth', sheet.cx, sheet.cy, mats), C = sheet.cx, Y = p => sheet.cy - p.y;
+/** who: 'far' is one of a flock, a tenth of the size. What is left of it is in userData.flier, for fliers(). */
+export function build(mats, detail = 1, who) {
+  small = who === 'far'; setDetail(detail); reseed(41); many = small ? .07 : min(1, .12 + detail * .88); thick = 1 / many ** .5;
+  const { root, at, bone, add: put_, finish, bones } = puppet('moth', sheet.cx, sheet.cy, mats), add = (mat, ...g) => { if (!small || !/stitch|horn|claw/.test(mat)) put_(mat, ...g); }, C = sheet.cx, Y = p => sheet.cy - p.y;
   const down = (x = .35) => p => V(p.x / 90 * x, -1, 0).add(V(rnd(-.12, .12), 0, 0));
 
   /* ---------- chest and belly ---------- */
@@ -125,7 +126,7 @@ export function build(mats, detail = 1) {
       const n = round((t1 - t0) * 29), len = table([[0, 8], [.12, 23], [.4, 33], [.7, 23], [.9, 11], [1, 5]]);
       for (let i = 0; i < n; i++) for (const j of [-1, 1]) {
         const t = mix(t0, t1, (i + .5) / n); if (t < .05) continue; const o = curve.getPointAt(t), d = curve.getTangentAt(t), w = V(-d.y, d.x, 0).multiplyScalar(j).normalize(), l = len(t) * (j * s > 0 ? .8 : 1.06) * rnd(.94, 1.05), e = d.clone().multiplyScalar(.62).addScaledVector(w, .8).normalize();
-        add('quill', tube([o, o.clone().addScaledVector(e, l * .5).add(V(0, 0, -1.5)), o.clone().addScaledVector(e, l).addScaledVector(d, l * .14).add(V(0, 0, -5))], q => 1.05 * mix(1, .45, q) * (1 + .3 * abs(sin(q * l * .55))), { seg: 14, sides: 4, tile: 40, cap: false, shade: q => mix(.85, 1.05, q) }));
+        add('quill', small ? barb(o, o.clone().addScaledVector(e, l), d) : tube([o, o.clone().addScaledVector(e, l * .5).add(V(0, 0, -1.5)), o.clone().addScaledVector(e, l).addScaledVector(d, l * .14).add(V(0, 0, -5))], q => 1.05 * mix(1, .45, q) * (1 + .3 * abs(sin(q * l * .55))), { seg: 14, sides: 4, tile: 40, cap: false, shade: q => mix(.85, 1.05, q) }));
       } };
     put(0, .52); bone(`plume${k}`, `feeler${k}`, curve.getPointAt(.52)); put(.52, 1);
   }
@@ -153,13 +154,13 @@ export function build(mats, detail = 1) {
     const O = W.outline.map(([x, y]) => at(x, y)), R = at(...W.root), len = O.length, along = t => { t = ((t % 1) + 1) % 1 * len; const i = floor(t); return O[i].clone().lerp(O[(i + 1) % len], t - i); };
     const span = at(...W.tip).sub(R), reach = span.length(); span.normalize(); const far = (x, y) => clamp(((x - R.x) * span.x + (y - R.y) * span.y) / reach, 0, 1.1);
     const Z = (x, y) => { const t = far(x, y); return z0 + 16 * sin(t * PI * .9) - 10 * t * t + t * (3.2 * noise(x * .021, y * .026, 3) + 1.4 * noise(x * .06, y * .06, 9)); };
-    const face = sd => { const nu = cut(150, 60), nv = cut(20, 10), g = { p: [], uv: [], c: [], i: [] };
+    const face = sd => { const nu = small ? 48 : cut(150, 60), nv = small ? 5 : cut(20, 10), g = { p: [], uv: [], c: [], i: [] };
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const v = 1 - (1 - j / nv) ** 1.7, e = along(i / nu), p = R.clone().lerp(e, v), d = e.distanceTo(R) * (1 - v), h = W.thick / 2 * sqrt(1 - max(0, 1 - d / 5) ** 2); g.p.push(p.x, p.y, Z(p.x, p.y) + sd * h); const px = p.x + C, py = sheet.cy - p.y; g.uv.push((px - x0) / (x1 - x0), 1 - (py - y0) / (y1 - y0)); const c = mix(.72, 1, step(6, 46, p.distanceTo(R))) * mix(.9, 1, step(0, 5, d)); g.c.push(c, c, c); if (i < nu && j < nv) { const a = j * (nu + 1) + i, b = a + nu + 1; g.i.push(...(sd < 0 ? [a, a + 1, b, a + 1, b + 1, b] : [a, b, a + 1, a + 1, b, b + 1])); } }
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(g.uv, 2)); G.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3)); G.setAttribute('_wear', new THREE.Float32BufferAttribute(new Float32Array(g.p.length / 3), 1)); G.setIndex(g.i); G.computeVertexNormals();
       const N = G.attributes.normal; if (N.getZ(nu * nv >> 1) * sd < 0) { const I = G.index.array; for (let k = 0; k < I.length; k += 3) [I[k], I[k + 1]] = [I[k + 1], I[k]]; G.computeVertexNormals(); } 
       for (let j = 0; j <= nv; j++) { const a = j * (nu + 1), b = a + nu; const n = V(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, n.x, n.y, n.z); N.setXYZ(b, n.x, n.y, n.z); } return G; };
     const parts = { [`${kind}Front`]: [face(1)], [`${kind}Back`]: [face(-1)], thread: [], fur: [], rail: [] };
-    for (const sd of [1, -1]) for (const l of W.veins) { const q = l.map(([x, y]) => { const p = at(x, y); p.z = Z(p.x, p.y) + sd * (W.thick / 2 + .3); return p; }); let L = 0; for (let i = 1; i < q.length; i++) L += q[i].distanceTo(q[i - 1]); parts.thread.push(tube(q, t => W.veinR * mix(.85, 1.25, step(0, 1, far(q[0].x, q[0].y) > .5 ? t : 1 - t)), { seg: round(L / 7), sides: 6, tile: 12, shade: () => 1 })); }
+    if (small) parts[`${kind}Back`] = []; else for (const sd of [1, -1]) for (const l of W.veins) { const q = l.map(([x, y]) => { const p = at(x, y); p.z = Z(p.x, p.y) + sd * (W.thick / 2 + .3); return p; }); let L = 0; for (let i = 1; i < q.length; i++) L += q[i].distanceTo(q[i - 1]); parts.thread.push(tube(q, t => W.veinR * mix(.85, 1.25, step(0, 1, far(q[0].x, q[0].y) > .5 ? t : 1 - t)), { seg: round(L / 7), sides: 6, tile: 12, shade: () => 1 })); }
     if (kind === 'fore') {     // the rolled front edge
       const q = [at(441, 700), at(438, 682)].concat(O.slice(82, 120)).concat(O.slice(0, 7)).filter((_, i) => i < 2 || i % 2 === 0).map(p => { const e = p.clone(); e.z = Z(p.x, p.y); return e; }); parts.rail.push(tube(q, t => mix(5, 2.6, t ** .8) * mix(.25, 1, step(0, .09, t)), { seg: 70, sides: 12, tile: 70, shade: t => mix(.95, 1.08, t) }));
     }
@@ -192,7 +193,49 @@ export function build(mats, detail = 1) {
   finish(); root.updateMatrixWorld(true);
   for (const b of Object.values(bones)) for (const m of b.children) if (m.name.endsWith('.fur')) m.castShadow = false;      // soft fur: only the body under it throws a shadow
   const wings = late.map(f => { const w = f(), b = bones[`fold-${w.id}`]; delete bones[`fold-${w.id}`]; return { ...w, bone: b, meshes: root.children.filter(m => m.name.startsWith(`${w.id}.`)) }; });
-  root.userData.wings = wings; root.userData.prints = [mats.foreBack, mats.hindBack]; return root;
+  root.userData.mats = mats; root.userData.wings = wings; root.userData.prints = [mats.foreBack, mats.hindBack]; if (small) root.userData.flier = reduce(root); return root;
+}
+
+/* ---------- one of many: three pieces for the lot of them ---------- */
+/** A barb of a feeler with one flat side to it. */
+const barb = (a, b, d) => { const G = new THREE.BufferGeometry(), q = a.clone().addScaledVector(d, 3.4), set = (n, k, v) => G.setAttribute(n, new THREE.Float32BufferAttribute(v, k)); set('position', 3, [a, q, b].flatMap(p => p.toArray())); set('normal', 3, [0, 0, 1, 0, 0, 1, 0, 0, 1]); set('uv', 2, [0, 0, 0, 0, 0, 0]); set('color', 3, Array(9).fill(1)); set('_wear', 1, [0, 0, 0]); G.setIndex([0, 1, 2]); return G; };
+/** Its paint, for something too small to have a grain. */
+const PLAIN = { fur: [.8, .71, .59], felt: [.72, .63, .52], jet: [.006, .005, .006], quill: [.62, .42, .27], rail: [.82, .72, .59] };
+/** The body in one piece, and one wing of each pair with the way it folds. */
+function reduce(root) {
+  const { bones, wings } = root.userData, bodies = [], keep = g => { for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'uv', 'sway'].includes(n)) g.deleteAttribute(n); return g; };
+  const paint = (g, c) => { const a = g.attributes.color.array; for (let i = 0; i < a.length; i++) a[i] *= c[i % 3]; return g; };
+  root.traverse(m => {
+    if (!m.isMesh || m.isSkinnedMesh) return; const mat = m.name.split('.')[1], bone = m.name.split('.')[0], g = paint(m.geometry.clone().applyMatrix4(m.matrixWorld), PLAIN[mat] ?? PLAIN.felt), P = g.attributes.position, sway = new Float32Array(P.count * 2), plume = /feeler|plume/.test(bone);
+    for (let i = 0; i < P.count; i++) { if (bone.startsWith('tail')) sway[i * 2] = clamp(-P.getY(i) / 2.4); if (plume) sway[i * 2 + 1] = clamp((abs(P.getX(i)) - .2) / 1.2) * Math.sign(P.getX(i)); }
+    g.setAttribute('sway', new THREE.BufferAttribute(sway, 2)); bodies.push(keep(g));
+  });
+  const wing = id => {
+    const w = wings.find(q => q.id === id), hinge = bones[id].getWorldPosition(V()), bend = bones[`${id}Tip`].getWorldPosition(V()), all = w.meshes.map(m => {
+      const g = m.geometry.clone(), mat = m.name.split('.')[1], W = g.attributes.skinWeight, n = g.attributes.position.count, tip = new Float32Array(n), to = g.morphAttributes.position[0].array, toN = g.morphAttributes.normal[0].array; for (let i = 0; i < n; i++) tip[i] = W.getY(i);
+      const cloth = mat.endsWith('Front'); if (!cloth) { paint(g, PLAIN[mat]); g.attributes.uv.array.fill(-1); }      // no print on it, only the color
+      g.morphAttributes = {}; for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(a)) g.deleteAttribute(a);
+      g.setAttribute('tip', new THREE.BufferAttribute(tip, 1)); g.setAttribute('foldTo', new THREE.BufferAttribute(to.slice(), 3)); g.setAttribute('foldTurn', new THREE.BufferAttribute(toN.slice(), 3)); return g;
+    });
+    return { g: mergeGeometries(all).translate(-hinge.x, -hinge.y, -hinge.z), hinge, bend: bend.sub(hinge), Q: w.Q.clone() };
+  };
+  return { body: mergeGeometries(bodies), fore: wing('wingL'), hind: wing('hindL') };
+}
+/** Meshes for up to `most` of them. Each instance has a matrix, a color and, in `pose`: how far folded, how far the tips bend, the tail, the feelers. A wing's middle is its hinge, and the right ones are the left ones mirrored. */
+export function fliers({ body, fore, hind }, most) {
+  const turned = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection=vNormal.z<0.?-1.:1.;')); };
+  const crowd = (geometry, material, n) => { const g = geometry.clone(), pose = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('pose', pose); const m = new THREE.InstancedMesh(g, material, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.frustumCulled = m.castShadow = m.receiveShadow = false; m.name = material.name; return m; };
+  const soft = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }); soft.name = 'flierBody'; soft.customProgramCacheKey = () => 'flierBody';
+  soft.onBeforeCompile = s => { turned(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 pose;attribute vec2 sway;').replace('#include <begin_vertex>', 'vec3 transformed=position;transformed.x+=pose.z*sway.x*sway.x*.55;transformed.z+=abs(pose.z)*sway.x*sway.x*.3;transformed.y+=pose.w*abs(sway.y)*.22;'); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.09;'); };
+  const cloth = ({ g, bend }, map, bump) => {
+    const m = new THREE.MeshStandardMaterial({ map, normalMap: bump, vertexColors: true, roughness: .85, side: THREE.DoubleSide }); m.name = 'flierWing'; m.customProgramCacheKey = () => 'flierWing';
+    m.onBeforeCompile = s => {
+      turned(s); s.uniforms.bend = { value: bend.x };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 pose;attribute float tip;attribute vec3 foldTo;attribute vec3 foldTurn;uniform float bend;').replace('#include <beginnormal_vertex>', 'float t_=pose.y*tip;mat2 r_=mat2(cos(t_),-sin(t_),sin(t_),cos(t_));vec3 objectNormal=normalize(normal+foldTurn*pose.x);objectNormal.xz=r_*objectNormal.xz;').replace('#include <begin_vertex>', 'vec3 transformed=position+foldTo*pose.x;transformed.xz=r_*(transformed.xz-vec2(bend,0.))+vec2(bend,0.);');
+      s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec3 print_=vMapUv.x<-.5?vec3(1.):pow(max(texture2D(map,vMapUv).rgb,vec3(0.)),vec3(1.35))*vec3(1.04,.995,.925);diffuseColor.rgb*=print_;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.12;');      // light comes through them
+    }; return crowd(g, m, most * 2);
+  };
+  return { body: crowd(body, soft, most), fore: cloth(fore, ART.fore, ART['fore-n']), hind: cloth(hind, ART.hind, ART['hind-n']) };
 }
 
 export const states = ['spread', 'folded'];

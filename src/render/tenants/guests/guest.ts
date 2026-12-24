@@ -1,12 +1,13 @@
 import { clamp01, damp, distance, ease, vary } from "../../../shared/math.ts";
 import { Spring } from "../../../shared/spring.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
+import type { Crew } from "../puppet/crew.ts";
 import type { Tenant } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
 import { Arm } from "./arm.ts";
 import { Nurse } from "./nurse.ts";
 import type { Bed, Kind } from "./wrapped.ts";
-import { drawWrapped } from "./wrapped.ts";
+import { drawWrapped, shadeWrapped } from "./wrapped.ts";
 
 export interface Stay {
   kind: Kind;
@@ -97,11 +98,24 @@ export class Guest implements Tenant, Bed {
   draw(s: ShapeBatch, w: Watch): void {
     this.drawTies(s, w);
     this.arm?.draw(s, w, this);
-    // Breathing, if you wait.
-    const breath = 1 + 0.02 * Math.sin(this.clock * 1.1) * clamp01(this.full * 2 - 0.6);
-    const { size } = this;
-    drawWrapped(s, w, this.stay.kind, this, 1, size * breath);
+    drawWrapped(s, w, this.stay.kind, this, 1, this.breathing);
     this.nurse?.draw(s, w);
+  }
+  drawUnder(s: ShapeBatch, w: Watch): void {
+    this.drawTies(s, w);
+    shadeWrapped(s, w, this);
+    this.arm?.draw(s, w, this);
+    this.nurse?.drawUnder(s, w);
+  }
+  /** `bald` for one who has been given something else to wear. */
+  pose(crew: Crew, w: Watch, bald = false): void {
+    crew.guest(this.stay.kind, this, w, this.breathing, undefined, bald);
+    this.nurse?.pose(crew, w);
+  }
+
+  /** How large they are at the moment, if you wait. */
+  private get breathing(): number {
+    return this.size * (1 + 0.02 * Math.sin(this.clock * 1.1) * clamp01(this.full * 2 - 0.6));
   }
 
   private drawTies(s: ShapeBatch, w: Watch): void {

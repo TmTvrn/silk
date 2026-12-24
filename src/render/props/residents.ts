@@ -47,15 +47,15 @@ const SHOCKS: EventHandlers<[now: Senses]> = {
  */
 export class Residents {
   private readonly now = new Senses();
-  private readonly view = new View();
+  readonly view = new View();
   private readonly barriers = new BarrierLife(this.now);
   private readonly lift = new LiftLife(this.now);
-  private readonly brood = new BroodLife(this.now);
-  private readonly cocoons = new CocoonLife(this.now);
-  private readonly lanterns = new LanternLife(this.now);
+  readonly brood = new BroodLife(this.now);
+  readonly cocoons = new CocoonLife(this.now);
+  readonly lanterns = new LanternLife(this.now);
   private readonly aim = new Aim();
   private readonly slime = new SlimeLife(this.now);
-  private readonly thorns = new ThornLife(this.now);
+  readonly thorns = new ThornLife(this.now);
 
   clear(): void {
     this.now.clear();
@@ -110,6 +110,16 @@ export class Residents {
   }
   drawThorns(s: ShapeBatch, sim: Sim): void {
     this.thorns.draw(s, sim.thorns, this.view);
+  }
+  /** What shines on or hangs from those who are modelled, once they are in the picture. */
+  drawOverShaft(s: ShapeBatch, sim: Sim): void {
+    this.cocoons.drawOver(s);
+    this.brood.drawOver(s, sim.brood, this.view);
+    this.thorns.drawOver(s, sim.thorns, this.view);
+  }
+  drawOverFront(s: ShapeBatch, sim: Sim, lag: number): void {
+    this.thorns.shineFalling(s);
+    this.lanterns.drawOver(s, sim, this.view, lag);
   }
   /** `lag` is how far the shaft is from where the game has it. */
   drawLanterns(s: ShapeBatch, sim: Sim, lag: number): void {

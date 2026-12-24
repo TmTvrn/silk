@@ -14,6 +14,8 @@ const PATS = [1.2, 1.55, 1.9];
 /** A lantern grub: too fat to fly, and flying. What it thinks of being held, and how its body takes the weight. */
 export class LanternMind {
   readonly id: number;
+  /** Its puppet has it now, and only its light is drawn. */
+  modelled = false;
   clock: number;
   x: number;
   y: number;

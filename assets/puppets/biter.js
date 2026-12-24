@@ -9,5 +9,5 @@ export const JAWS = {
   color: (t, n) => { const k = step(.35, 1, t); return [mix(.026, .085, k) + .02 * n, mix(.013, .032, k) + .008 * n, mix(.009, .018, k)]; },
 };
 export const shape = { ...SHAPE, name: 'biter', seed: 31, jaws: JAWS, holes: { rings: [1, 2, 3, 4, 5, 6], r: 10, bound: true } };
-export const build = (mats, detail = 1) => worm(shape, mats, detail);
+export const build = (mats, detail = 1, who) => worm(shape, mats, detail, who === 'supple');
 export const flex = [...swing, ['jawL', 'z', .18, 3], ['jawR', 'z', -.18, 3]];

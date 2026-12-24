@@ -1,5 +1,5 @@
 // You, nearly ready to change: hard clear amber, lit from within, with two folded wings asleep inside.
-import { SHAPE, worm, art, also, beneath, down, surfacesFor as wool, flex as swing } from './silkworm.js';
+import { SHAPE, worm, art, also, beneath, down, moody, surfacesFor as wool, flex as swing } from './silkworm.js';
 
 export const sheet = { file: 'silkworm-4-amber', cx: 443, cy: 810, three: 1177, turn: 30, back: 1916, strips: [835, 1555], sets: ['silkworm'] };
 const [WINGS, LINES, RELIEF] = await Promise.all([art('wings'), art('amber-c', true), art('amber-n', true)]);
@@ -27,9 +27,9 @@ const resin = (m, u, { thin, wings = false, cheeks = false, limb = false }) => a
 export const surfacesFor = kit => {
   const { make } = kit, u = { uWings: { value: WINGS }, uLines: { value: LINES }, uGlow: { value: 1 } }, o = { roughness: .4, specularIntensity: .7, specularColor: '#ffdcb0', sheen: .15, sheenRoughness: .45, sheenColor: '#ffb870' };
   const part = (thin, bump, wings, more, limb) => { const m = resin(make('silkworm.amber', { ...o, ...more, bump }), u, { thin, wings, cheeks: !!more, limb }); m.normalMap = RELIEF; m.roughnessMap = m.aoMap = null; m.userData.u = u; return m; };
-  return { ...wool(kit), head: part(.27, .42, false, { worn: 'silkworm.blush' }), body: part(.22, .45, true), firm: part(.36, .4, false, null, true), tail: part(.6, .3), seam: make('silkworm.thread', { strand: true, bump: .5, vary: .4, color: '#f0b890', glow: .1 }), down: down('#c98a48') };
+  return moody({ ...wool(kit), head: part(.27, .42, false, { worn: 'silkworm.blush' }), body: part(.22, .45, true), firm: part(.36, .4, false, null, true), tail: part(.6, .3), seam: make('silkworm.thread', { strand: true, bump: .5, vary: .4, color: '#f0b890', glow: .1 }), down: down('#c98a48') });
 };
 export const shape = { ...SHAPE, name: 'amber', seed: 41, sides: true, fluff: .06, nap: 8, lumps: .8, tile: 560, socket: 1.7, blush: .3, crease: [.95, .9, .85], bind: ['body', 'head', 'firm', 'tail'], hand: { ...SHAPE.hand, pink: [1, 1, 1] } };
 /** How brightly it shines from within: root.userData.u.uGlow.value, 1 at rest. */
-export const build = (mats, detail = 1) => { const r = worm(shape, mats, detail); r.userData.u = mats.body.userData?.u; return r; };
+export const build = (mats, detail = 1, who) => { const r = worm(shape, mats, detail, who === 'supple'); r.userData.u = mats.body.userData?.u; return r; };
 export const flex = swing;

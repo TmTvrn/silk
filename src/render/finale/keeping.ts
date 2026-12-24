@@ -10,6 +10,7 @@ import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { DOT, glintAt, writeWord } from "../line/wordmark.ts";
 import { BONE, INK, PALE } from "../palette.ts";
+import type { Girth } from "./shroud.ts";
 import { drawShroud } from "./shroud.ts";
 
 /** Silk over the skylight, strand by strand. */
@@ -82,9 +83,9 @@ function limb(s: ShapeBatch, ax: number, ay: number, bx: number, by: number, bow
 }
 
 /** You held on. `t` counts from the moment you never let go. */
-export function drawKept(s: ShapeBatch, t: number, roof: number, moon: Rgb, clock: number, wx: number, wy: number, calm: number): void {
+export function drawKept(s: ShapeBatch, t: number, roof: number, moon: Rgb, clock: number, wx: number, wy: number, calm: number, shroud: Girth | null): void {
   mend(s, t, roof);
-  drawShroud(s, t, clock, wx, wy, roof, FINALE.PERCH.x, FINALE.PERCH.y - 0.9, calm);
+  drawShroud(s, t, clock, wx, wy, roof, FINALE.PERCH.x, FINALE.PERCH.y - 0.9, calm, shroud);
   // What is left of the light, through her work.
   s.glow(0, roof + 1.5, 9, moon, 0.1 * ease((t - 3) / 3));
   reach(s, t, clock);

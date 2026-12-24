@@ -1,6 +1,7 @@
 // You, just hatched: a needle-felted silkworm. Also the body every later stage is made from: biter.js, spinner.js and amber.js
 // give worm() their own measures and get the same bones back, so one animation drives all four.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNIT, V, PI, sin, cos, abs, max, min, exp, sqrt, step, mix, clamp, table, noise, rnd, reseed, solid, tube, turned, ball, spots, rim, cut, puppet, setDetail } from './workshop.js';
 
 export const sheet = { file: 'silkworm-1-hatchling', cx: 443, cy: 810, three: 1177, turn: 30, back: 1916, strips: [835, 1555], sets: ['silkworm'] };
@@ -21,7 +22,7 @@ const HEAD = table([[311, .5], [313, 32], [320, 66], [330, 93], [340, 111], [350
 
 /* ---------- what it is made of ---------- */
 /** A picture of the silkworm's own, from textures/art/. */
-export const art = async (n, repeat) => { if (typeof document === 'undefined') return null; const t = await new THREE.TextureLoader().loadAsync(new URL(`textures/art/silkworm-${n}.jpg`, import.meta.url).href); t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+export const art = async (n, repeat) => { if (typeof document === 'undefined') return null; const t = await new THREE.TextureLoader().loadAsync(new URL(`./textures/art/silkworm-${n}.jpg`, import.meta.url).href); t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 /** Adds to what a material does when it is compiled. `key` keeps its program apart from the others. */
 export const also = (m, key, fn) => { const was = m.onBeforeCompile, k = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { was.call(m, s, r); fn(s); }; m.customProgramCacheKey = () => k.call(m) + key; return m; };
 /** Single hairs, lit as the felt they grow from. */
@@ -39,11 +40,23 @@ const [FELT, NAP] = await Promise.all([art('felt-c', true), art('felt-n', true)]
 /** Dresses a surface in that felt. `pink` colors the cheeks. */
 const felted = (m, pink) => { m.map = FELT; m.normalMap = NAP; m.roughnessMap = m.aoMap = m.metalnessMap = null; m.metalness = 0; return also(m, `felted${!!pink}`, s => { if (!pink) return; s.uniforms.wC.value = FELT; s.uniforms.wN.value = NAP;
   s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb*=mix(vec3(1.),vec3(1.02,.5,.44),smoothstep(.02,.4,vWear));'); }); };
+/** What the game does to all of its wool at once: `uTint` colors what the light makes of it, and `uShine` is light of its own. Both are in `body.userData.mood`. */
+export const moody = m => {
+  const u = { uTint: { value: new THREE.Color(1, 1, 1) }, uShine: { value: new THREE.Color(0, 0, 0) } };
+  for (const k of ['head', 'body', 'firm', 'tail', 'seam', 'down']) also(m[k], 'moody', s => { Object.assign(s.uniforms, u);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint,uShine;').replace('#include <opaque_fragment>', 'outgoingLight=outgoingLight*uTint+uShine*max(diffuseColor.rgb,vec3(.2));\n  // pale wool under a full moon would burn out, and take the face with it\n  { float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)); outgoingLight/=1.+max(0.,most-.5)*.7; }\n#include <opaque_fragment>'); });
+  m.body.userData.mood = u; return m;
+};
+/** The skin it leaves behind: the same felt gone thin as paper, slit down the front as far as `userData.slit.value` says, 0 to 1. */
+export const slough = () => { const slit = { value: 0 }, m = also(new THREE.MeshStandardMaterial({ map: FELT, normalMap: NAP, color: '#b9b2ab', roughness: .8, side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: .8, name: 'slough' }), 'slough', s => {
+  s.uniforms.uSlit = slit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;varying float vOutward;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt=position;vOutward=normal.z;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;varying float vOutward;uniform float uSlit;').replace('#include <map_fragment>', '#include <map_fragment>\n  { float w=uSlit*(.62+.1*sin(vAt.y*9.)+.06*sin(vAt.y*23.))*smoothstep(-4.2,-1.,vAt.y); if(vOutward>0.&&abs(vAt.x)<w) discard; diffuseColor.rgb*=mix(.55,1.,smoothstep(w,w+.12,abs(vAt.x))); }'); }); m.userData.slit = slit; return m; };
 const wool = { color: new THREE.Color().setRGB(.91, .8, .63), roughness: 1, sheen: .3, sheenRoughness: .6, sheenColor: '#fff0dc', glow: .05 };
-export const surfacesFor = ({ make, eyes }) => ({
+export const surfacesFor = ({ make, eyes }) => moody({
   ...eyes, head: felted(make('silkworm.felt', { worn: 'silkworm.blush', ...wool, bump: .55 }), true), body: felted(make('silkworm.felt', { ...wool, bump: .6 })), firm: felted(make('silkworm.felt', { ...wool, bump: .5 })),
   tail: make('silkworm.polished', { ...wool, color: new THREE.Color().setRGB(1.1, .88, .62), bump: .6 }), seam: make('silkworm.thread', { strand: true, bump: .5, vary: .5, color: new THREE.Color().setRGB(1.12, 1.04, 1) }), down: down('#e8cda8'), horn: horn(), ring: make('silkworm.thread', { strand: true, vary: .5, color: '#6b4330', bump: .5 }), jet: bead,
 });
+
 
 /* ---------- tools ---------- */
 /** Colors a part by hand: f gives [r, g, b] at a point. */
@@ -67,13 +80,15 @@ export function wisps(n, at, len, o = {}) {
 
 /* ---------- the body ---------- */
 /** Builds a silkworm. o: SHAPE with changes, and `jaws`, `holes`, `sides` (a seam down each flank), `fluff` (0 to 1), `lumps`, `bind` (surfaces that need to know where on the sheet they are). */
-export function worm(o, mats, detail = 1) {
+export function worm(o, mats, detail = 1, supple = false) {
   setDetail(detail); reseed(o.seed);
-  const { root, at, bone, add, finish } = puppet(o.name, o.cx, o.cy, mats), C = o.cx, fluff = o.fluff ?? 1, lumps = o.lumps ?? 1;
+  const { root, at, bone, add, finish, bones } = puppet(o.name, o.cx, o.cy, mats), C = o.cx, fluff = (o.fluff ?? 1) * (supple ? .45 : 1), lumps = o.lumps ?? 1;
   const lump = (p, k = 2.2) => lumps * k * (noise(p.x * .022, p.y * .022, p.z * .022) + .45 * noise(p.x * .06, p.y * .06, p.z * .06));
-  const hair = (gs, short, long, skip) => { if (!fluff) return; const s = spots(...[gs].flat()); if (short) add('down', wisps(short * 1.35 * fluff, s, o.nap ?? 10, { up: .6, curl: .8, w: .55, joints: 2, skip }), wisps(short * .5 * fluff, s, 25, { up: .2, curl: 1.4, w: .42, light: 1.1, joints: 3, skip })); if (long) add('down', wisps(long * fluff, s, 32, { up: .75, curl: 1.1, w: .5, skip })); };
+  const hair = (gs, short, long, skip) => { if (!fluff) return; const s = spots(...[gs].flat()); if (supple) return void (short && add('down', wisps(short * fluff, s, 9, { up: .6, curl: .8, w: .7, joints: 2, skip })));      // from across the shaft, a stray hair is only a jagged edge
+    if (short) add('down', wisps(short * 1.35 * fluff, s, o.nap ?? 10, { up: .6, curl: .8, w: .55, joints: 2, skip }), wisps(short * .5 * fluff, s, 25, { up: .2, curl: 1.4, w: .42, light: 1.1, joints: 3, skip })); if (long) add('down', wisps(long * fluff, s, 32, { up: .75, curl: 1.1, w: .5, skip })); };
   const stitch = (p, n, along, w, r = 1.9) => { const b = p.clone().addScaledVector(n, -2); return tube([b.clone().addScaledVector(along, -w), p.clone().addScaledVector(n, 2.4), b.clone().addScaledVector(along, w)], r, { seg: 8, sides: 6, tile: 14 }); };
 
+  const feet = {};
   /* stuffed rings, each from one seam to the next, their ends tucked into their neighbours */
   const S = o.seams.map(([y, z, t, R, dip = 0]) => ({ c: at(C + (o.off ?? 0) * .6, y, z), t: t * PI / 180, R, dip }));
   const ring = i => {
@@ -94,7 +109,7 @@ export function worm(o, mats, detail = 1) {
     if (o.sides) for (const s of [-1, 1]) for (let h = -.7; h < .8; h += .35) { const { p, n } = at0(h, s * 1.24, -2); add('seam', stitch(p, n, V(0, .35, 1).cross(n).cross(n).normalize(), 5.5, 1.3)); }
     if (i > 0 && i < 5) for (const s of [-1, 1]) {           // two soft feet on each of the four middle rings
       const [x, y] = o.feet[i - 1], want = at(C + (o.off ?? 0) + s * x, y); let best, d = 1e9; for (let h = -.9; h <= .9; h += .05) for (let q = 0; q < 1; q += .02) { const { p, n } = at0(h, s * q), e = Math.hypot(p.x + n.x * o.foot * .66 - want.x, p.y + n.y * o.foot * .66 - want.y); if (e < d) { d = e; best = p.addScaledVector(n, o.foot * .66); best.n = n; } }
-      const n = best.n; bone(`foot${i}${s < 0 ? 'L' : 'R'}`, `ring${i}`, best.clone().addScaledVector(n, -o.foot * .6));
+      const n = best.n; bone(`foot${i}${s < 0 ? 'L' : 'R'}`, `ring${i}`, best.clone().addScaledVector(n, -o.foot * .6)); feet[`foot${i}${s < 0 ? 'L' : 'R'}`] = n.clone();
       const b = ball(best, o.foot, { nu: 36, nv: 26, tile: 195, bend: p => p.multiplyScalar(1 + .025 * lumps * noise(p.x * .05 + i, p.y * .05, p.z * .05)), shade: (u, v, p) => mix(.55, 1, step(-.75, -.1, p.dot(n) / o.foot)) }); add('firm', b); hair(b, 260, 3); bone(`ring${i}`);
     }
     if (o.holes?.rings.includes(i)) for (const s of [-1, 1]) {      // breathing holes, bound round with brown thread
@@ -142,6 +157,19 @@ export function worm(o, mats, detail = 1) {
     if (fluff) { const a = V(1, 0, 0).addScaledVector(e.n, -e.n.x).normalize(), b = e.n.clone().cross(a); add('down', wisps(190 * fluff, () => { const t = rnd(0, 2 * PI), i = a.clone().multiplyScalar(cos(t)).addScaledVector(b, sin(t)); return { p: c.clone().addScaledVector(i, 53 * k0).addScaledVector(e.n, 1), n: e.n.clone().addScaledVector(i, -.55).normalize() }; }, 9, { up: .7, curl: .8, w: .4 })); }
   }
 
+  /* lids, asleep inside the head until they are wanted: a felt cap over each eye and one under it, each with a dark thread along its edge */
+  const lids = [];
+  for (const e of eyes) {
+    const k = e.s < 0 ? 'L' : 'R', c = L(e.p.x, 498, e.p.z), R = 55 * k0, on = (a, th) => V(sin(a) * sin(th), cos(th), cos(a) * sin(th)).multiplyScalar(R);
+    bone(`lids${k}`, 'head', c); lids.push([`lids${k}`, e.n]);
+    for (const [n, up] of [['lidU', 1], ['lidD', -1]]) {
+      const flip = p => V(p.x, p.y * up, p.z); bone(n + k, `lids${k}`, c);
+      const cap = solid(44, 20, (v, a) => flip(on(a, v * PI / 2)), { tile: 200 }).translate(c.x, c.y, c.z); dye(cap, () => [.9, .84, .78]); add('head', cap);
+      add('dark', tube(Array.from({ length: 9 }, (_, i) => flip(on((i / 4 - 1) * 1.35, PI / 2)).add(V(0, 0, 1.5))), t => 11.5 * k0 * (.4 + .6 * sin(t * PI)), { seg: 28, sides: 12 }).translate(c.x, c.y, c.z));
+    }
+  }
+  bone('head');
+
   /* mouth: every stage has the bones, some have jaws to hang on them */
   bone('mouth', 'head', L(0, 632, 175));
   for (const s of [-1, 1]) {
@@ -156,17 +184,48 @@ export function worm(o, mats, detail = 1) {
     bone(`tip${k}`, `feeler${k}`, b); const two = tube([b.clone().lerp(a, .03), b.clone().lerp(c, .5).add(m), c], turned([[0, r2 * .8], [.08, r2], [.6, mix(r2, r3, .5)], [1, r3]]), { seg: 40, sides: 32, tile: 200, round: 1, shade: t => mix(.6, 1, step(0, .08, t)) }); add('firm', two); hair(two, 560, 10);
   }
   finish();
-  root.updateMatrixWorld(true); const p = V(0, 0, 0);
+  for (const [k, n] of lids) { bones[k].quaternion.setFromUnitVectors(V(0, 0, 1), n); bones[k].scale.set(.98, 1.03, .78); bones[k.replace('lids', 'lidU')].rotation.x = -1.3; bones[k.replace('lids', 'lidD')].rotation.x = 1.3; }
+  root.updateMatrixWorld(true); root.userData.skinOf = mats.body; const p = V(0, 0, 0);
   root.traverse(m => {
     if (!m.isMesh) return; const mat = m.name.split('.')[1]; if (mat === 'down' || mat === 'seam') m.castShadow = false;
     // the belly is turned from the lamp and shaded by the head, and felt goes warm where it goes dark
     if (['body', 'firm', 'tail', 'down', 'head'].includes(mat)) { const P = m.geometry.attributes.position, N = m.geometry.attributes.normal, c = m.geometry.attributes.color; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).multiplyScalar(UNIT); const y = (top - p.y) / k0, k = (o.dim ?? .47) * step(-.5, .8, N.getZ(i)) * step(250, 420, y) * mix(.5, 1, step(390, 1000, y)), s = 1 - k; c.setXYZ(i, c.getX(i) * s ** .88, c.getY(i) * s, c.getZ(i) * s ** 1.1); } }
     if (o.bind?.includes(mat)) { const P = m.geometry.attributes.position, B = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) p.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).multiplyScalar(UNIT).toArray(B, i * 3); m.geometry.setAttribute('_bind', new THREE.BufferAttribute(B, 3)); }
   });
+  const of = p => p.clone().divideScalar(UNIT);
+  root.userData.measure = { seams: S.map(s => ({ at: of(s.c), r: s.R / UNIT })), head: { at: of(L(0, 498, 0)), r: 209 * k0 / UNIT }, feet, foot: o.foot / UNIT };
+  if (supple) soften(root, root.userData.measure.seams);
   return root;
 }
+/** Which way up it is at each seam: x across, y toward the head, z out of the stomach. */
+const frames = seams => seams.map((s, i) => {
+  const a = seams[max(0, i - 1)].at, b = seams[min(seams.length - 1, i + 1)].at, y = a.clone().sub(b).setX(0).normalize(), x = V(1, 0, 0);
+  return new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)).setPosition(s.at);
+});
+/**
+ * For the game: the rings become one soft skin over nine joints, `userData.nodes`, one at each seam, so that it can curl
+ * without coming apart. Whatever is on a ring goes with the two seams it is between. The ring joints stay, but move nothing.
+ */
+function soften(root, seams) {
+  const bind = frames(seams), nodes = bind.map((m, i) => { const b = new THREE.Bone(); b.name = `node${i}`; b.matrixAutoUpdate = false; b.matrix.copy(m); root.add(b); return b; }), heaps = new Map(), old = [];
+  root.traverse(m => { if (m.isMesh && /^ring\d/.test(m.name)) old.push(m); });
+  const p = V(0, 0, 0), d = V(0, 0, 0);
+  for (const m of old) {
+    const i = +m.name[4], a = seams[i].at, b = seams[i + 1].at, L = d.copy(b).sub(a).lengthSq(), g = m.geometry.applyMatrix4(m.matrixWorld), P = g.attributes.position, at = new Uint16Array(P.count * 4), w = new Float32Array(P.count * 4);
+    for (let k = 0; k < P.count; k++) { const t = clamp(p.fromBufferAttribute(P, k).sub(a).dot(d) / L); at[k * 4] = i; at[k * 4 + 1] = i + 1; w[k * 4] = 1 - t; w[k * 4 + 1] = t; }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(at, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
+    if (!heaps.has(m.material)) heaps.set(m.material, []); heaps.get(m.material).push(g); m.removeFromParent();
+  }
+  const skeleton = new THREE.Skeleton(nodes, bind.map(m => m.clone().invert()));
+  for (const [mat, gs] of heaps) {
+    const m = new THREE.SkinnedMesh(mergeGeometries(gs), mat); m.name = `skin.${mat.name}`; m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !['down', 'silkworm.thread'].includes(mat.name); root.add(m);
+    if (mat === root.userData.skinOf) root.userData.skin = m;
+  }
+  Object.assign(root.userData, { nodes, bind });
+}
 /** For shaders that look below the surface: where on the sheet a point is (`vBind`), the way to the eye (`vRay`) and the way out (`vOut`), all in the bone's own space. */
-export const beneath = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 _bind;varying vec3 vBind,vRay,vOut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind=_bind;vOut=normal;vRay=(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz-position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind,vRay,vOut;'); };
+export const beneath = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 _bind;varying vec3 vBind,vRay,vOut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind=_bind;vOut=normal;\n#ifdef USE_SKINNING\n  mat4 carried=bindMatrixInverse*(skinWeight.x*boneMatX+skinWeight.y*boneMatY+skinWeight.z*boneMatZ+skinWeight.w*boneMatW)*bindMatrix;\n  vRay=normalize((inverse(modelViewMatrix*carried)*vec4(0.,0.,1.,0.)).xyz);\n#else\n  vRay=(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz-position;\n#endif\n'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind,vRay,vOut;'); };
 
-export const build = (mats, detail = 1) => worm(SHAPE, mats, detail);
+/** `who` 'supple' is the one the game moves; the bench has the jointed rings. */
+export const build = (mats, detail = 1, who) => worm(SHAPE, mats, detail, who === 'supple');
 export const flex = [['head', 'y', .3, .9], ['head', 'z', .08, 1.4], ['ring1', 'z', .06, 1.8], ['ring2', 'z', .08, 1.8], ['ring3', 'x', .12, 1.6], ['ring4', 'x', .14, 1.6], ['ring5', 'x', .14, 1.6], ['ring6', 'x', .12, 1.6], ['tail', 'x', .25, 3], ['armL', 'z', .35, 2], ['armR', 'z', -.35, 2], ['foreL', 'z', .3, 2.4], ['foreR', 'z', -.3, 2.4], ['feelerL', 'z', .2, 1.7], ['feelerR', 'z', .2, 2.1], ['tipL', 'z', .25, 2.3], ['tipR', 'z', -.25, 2.7]];

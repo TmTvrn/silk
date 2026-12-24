@@ -24,7 +24,9 @@ import { Thread } from "./line/thread.ts";
 import { Residents } from "./props/residents.ts";
 import { drawBolts } from "./props/slime/spitting.ts";
 import { Tenants } from "./tenants/tenants.ts";
-import type { Photograph, Puppet } from "./weaver/puppet/puppet.ts";
+import type { Depth, Stage } from "./stage/stage.ts";
+import type { Troupe } from "./stage/troupe.ts";
+import type { Puppet } from "./weaver/puppet/puppet.ts";
 import { WeaverRig } from "./weaver/weaverRig.ts";
 
 /**
@@ -58,7 +60,10 @@ export class Scene implements Cast {
   private puppet: Puppet | null = null;
   /** Settled when she is, or when it is known that she is not coming. */
   readonly dressed: Promise<void>;
-  private whenCalm: (() => void) | null = null;
+  /** Where everything modelled stands, once there is one; and everybody on it who is not her. */
+  private stage: Stage | null = null;
+  private troupe: Troupe | null = null;
+  private readonly waiting: (() => void)[] = [];
   private tooMuch = false;
 
   constructor(gl: GL, quality: number) {
@@ -70,13 +75,18 @@ export class Scene implements Cast {
     this.dressed = this.sendForHer();
   }
 
-  /** She is a megabyte or two, and the game does not wait for her: until then, or without her, the Weaver is drawn. */
+  /** It is a few megabytes, and the game does not wait for it: until each of them comes, or without them, they are drawn. */
   private async sendForHer(): Promise<void> {
     try {
+      const { Stage } = await import("./stage/stage.ts");
+      const stage = (this.stage = new Stage(this.gl, () => new Promise((calm) => this.waiting.push(calm))));
       const { Puppet } = await import("./weaver/puppet/puppet.ts");
-      this.puppet = await Puppet.hire(this.gl, () => new Promise((calm) => (this.whenCalm = calm)));
+      this.puppet = await Puppet.hire(stage);
+      const { Troupe } = await import("./stage/troupe.ts");
+      this.troupe = new Troupe(stage, { larva: this.larva, residents: this.residents, tenants: this.tenants, freedMoths: this.freedMoths, fallingThorns: this.fallingThorns, finale: this.finale });
+      await this.troupe.here;
     } catch (err) {
-      console.warn("The Weaver stays as drawn.", err);
+      console.warn("Some of them stay as drawn.", err);
     }
   }
 
@@ -111,8 +121,8 @@ export class Scene implements Cast {
     this.time += dt;
     // Putting her together takes a moment, and nobody should lose a leap to it.
     if (sim.act !== "fight" || sim.phase === "rest") {
-      this.whenCalm?.();
-      if (this.tooMuch) this.puppet = null;
+      this.waiting.shift()?.();
+      if (this.tooMuch) this.dismiss();
     }
     weaver.update(sim, simDt);
     this.puppet?.update(sim, weaver, dt, simDt);
@@ -136,11 +146,17 @@ export class Scene implements Cast {
     this.tenants.update(sim, this.hotel.stretches(sim), camera.view, camera.reduced, dt);
     const met = this.tenants.greeting();
     if (met) this.larva.greet(met.x, met.y);
+    this.troupe?.update(sim, camera, dt, simDt);
   }
 
   /** She is more than this machine can carry: from the next quiet moment she is drawn with a pen, which costs next to nothing. */
   drawHer(): void {
     this.tooMuch = true;
+  }
+  private dismiss(): void {
+    this.troupe?.dismiss();
+    this.puppet = this.troupe = this.stage = null;
+    this.waiting.length = 0;
   }
 
   /** Where your line is held. */
@@ -156,24 +172,33 @@ export class Scene implements Cast {
     const mood = lighting.now(time);
     const lights = lighting.lights(sim, this.thread.gold, finale.light(mood.moon), hotel.light(sim, mood));
 
-    // Her picture is taken first, so that the scene is painted in one go.
-    const her = finale.hidesWeaver(sim) ? null : this.puppet?.photograph(view, w, h, mood, lights) ?? null;
-
     compositor.begin({ view, mood, lights, danger: lighting.shadow(sim), time, still: camera.reduced });
     hotel.drawFar(sim, view);
-    this.tenants.draw(compositor);
+    // One picture does for every floor in sight.
+    const rooms = this.stage?.photograph("rooms", view, w, h, mood, lights) ?? null;
+    if (this.stage) compositor.resume();
+    this.tenants.draw(compositor, rooms);
     hotel.drawNear(sim, view);
     shapes.begin();
     this.weaver.light(mood, camera.reduced);
     const flush = (): void => shapes.flush(view, camera.pixel, mood, lights, time);
-    this.drawShapes(shapes, sim, her, flush);
+    /** Lays in whoever is modelled at one depth, over everything drawn so far. */
+    const lay = (depth: Depth): void => {
+      if (!this.stage?.peopled(depth)) return;
+      flush();
+      const taken = this.stage.photograph(depth, view, w, h, mood, lights);
+      if (taken) compositor.figure(taken);
+      else compositor.resume();
+      shapes.begin();
+    };
+    this.drawShapes(shapes, sim, lay);
     flush();
     hotel.drawForeground(sim);
     compositor.finish(w, h, lighting.drained * 0.85);
   }
 
-  /** Back to front. `her` is the puppet's picture, if there is one, and `flush` paints what has been drawn so far. */
-  private drawShapes(s: ShapeBatch, sim: Sim, her: Photograph | null, flush: () => void): void {
+  /** Back to front. `lay` lays in whoever is modelled at a depth. */
+  private drawShapes(s: ShapeBatch, sim: Sim, lay: (depth: Depth) => void): void {
     const { moon } = this.lighting.mood;
     const { camera, finale, lag, larva, residents, time, weaver } = this;
     residents.look(camera);
@@ -184,7 +209,7 @@ export class Scene implements Cast {
     residents.drawSlime(s, sim);
     s.offsetY = 0;
     // While she is still arriving, the drawing is under her.
-    const drawn = herself && (her?.there ?? 0) < 1;
+    const drawn = herself && (this.puppet?.there ?? 0) < 1;
     if (drawn) weaver.drawBehind(s, sim);
 
     // What is fixed to the shaft goes past with the painted walls, not with the last step of the game.
@@ -194,18 +219,23 @@ export class Scene implements Cast {
     residents.drawBrood(s, sim);
     residents.drawThorns(s, sim);
     s.offsetY = 0;
+    lay("shaft");
+    s.offsetY = lag;
+    residents.drawOverShaft(s, sim);
+    s.offsetY = 0;
 
     residents.drawAim(s, sim);
     if (drawn) weaver.drawFront(s, sim);
-    if (her && this.puppet) {
+    if (herself && this.puppet) {
       weaver.drawUnder(s, sim, this.puppet);
-      flush();
-      this.compositor.figure(her);
+      lay("her");
       weaver.drawOver(s, sim, this.puppet);
     }
     residents.drawLanterns(s, sim, lag);
     this.fallingThorns.draw(s);
     residents.drawFalling(s);
+    lay("front");
+    residents.drawOverFront(s, sim, lag);
     this.thread.draw(s, sim, this.mouthHand, finale.morning, time);
     this.trail.draw(s);
     this.streaks.draw(s, sim.scroll, camera, this.lighting.mood.moon);
@@ -213,8 +243,13 @@ export class Scene implements Cast {
     drawBolts(s, sim.bolts, time);
     finale.drawKeeping(s, sim, moon, time);
     if (!finale.hidesLarva(sim)) larva.draw(s, sim, time);
+    if (!finale.hidesLarva(sim)) {
+      lay("you");
+      larva.drawOver(s, sim, time);
+    }
     this.freedMoths.draw(s);
     finale.drawMorning(s, sim, this.lighting.mood.moon);
+    lay("air");
     this.particles.draw(s);
     this.impact.draw(s);
     drawDustMotes(s, sim.scroll, this.streaks.rush, camera.reduced, moon, time);

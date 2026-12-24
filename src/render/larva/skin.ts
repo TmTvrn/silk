@@ -55,7 +55,7 @@ export function drawSkin(s: ShapeBatch, pose: Pose, c: Complexion, t: number): v
   if (instar < 3) drawCreases(s, pose, (0.26 - 0.06 * c.clear) * (1 - dark));
 }
 
-function swellOf({ shed }: Complexion, t: number): number {
+export function swellOf({ shed }: Complexion, t: number): number {
   if (shed >= 1) return 1;
   if (shed < OPENS) return 1 + 0.12 * ease(shed / OPENS);
   return 1 + 0.16 * Math.sin(ease((shed - OPENS) / 0.3) * Math.PI) + 0.07 * Math.sin(ease((shed - 0.78) / 0.2) * Math.PI) + 0.02 * Math.sin(t * 9) * (1 - shed);
@@ -84,8 +84,9 @@ function drawCreases(s: ShapeBatch, pose: Pose, strength: number): void {
 
 /** What every silkworm has at the end of its back, for no reason anybody knows. It is always the last to hear. */
 export class Horn {
-  private dx = 0;
-  private dy = -1;
+  /** Which way it points, near enough a unit long. */
+  dx = 0;
+  dy = -1;
 
   update(pose: Pose, dt: number): void {
     const a = pose.segments[SEGMENTS - 2] as Point;

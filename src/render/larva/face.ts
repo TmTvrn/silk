@@ -26,11 +26,11 @@ export class Face {
   /** Which way the head points: along the neck, turned toward whatever it is looking at. */
   readonly crown: Point = { x: 0, y: 1 };
   /** How far round the head its face has gone after that, in radians. */
-  private turn = 0;
+  turn = 0;
   /** And how far down it: 1 is a good deep nod. */
   bow = 0;
   /** How far down it is looking, over its own cheeks. */
-  private down = 0;
+  down = 0;
 
   update(pose: Pose, gaze: Point, dt: number): void {
     const h = pose.segments[0] as Point;
@@ -52,14 +52,19 @@ export class Face {
     this.turn += (round - this.turn) * damp(14, dt);
   }
 
+  /** What its jaws are doing: out for a bite or not, and how wide. */
+  jaws({ state }: Larva, t: number): { keen: boolean; gape: number } {
+    const bite = state === "bite";
+    const keen = bite || state === "fling" || state === "hauled";
+    return { keen, gape: bite ? 0.07 + 0.07 * Math.sin(t * 26) : keen ? 0.17 : 0.02 };
+  }
+
   /** Small and dark, and mostly under the head. Open when there is something to bite. */
   drawJaws(s: ShapeBatch, pose: Pose, l: Larva, t: number): void {
     if (pose.instar < 1) return;
     const { x: fx, y: fy } = this.crown;
     const h = pose.segments[0] as Point;
-    const bite = l.state === "bite";
-    const keen = bite || l.state === "fling" || l.state === "hauled";
-    const gape = bite ? 0.07 + 0.07 * Math.sin(t * 26) : keen ? 0.17 : 0.02;
+    const { keen, gape } = this.jaws(l, t);
     const r = radiusAt(pose, 0) * 0.84 + (keen ? 0.1 : -0.1);
     for (const o of ENDS) {
       const ax = h.x + fx * r + fy * o * 0.17;
@@ -101,6 +106,28 @@ export class Face {
       if (old > 0) for (const [along, across, r, at] of MORE_EYES) {
         const k = ease((old - at) * 9);
         if (k > 0) s.ball(h.x + fx * along + fy * o * across, h.y + fy * along - fx * o * across, r * k, HERS, 0, 0, 0.6);
+      }
+    }
+  }
+
+  /** How far the puppet's head is tipped: down over its own cheeks, or a little up, toward her. */
+  get tip(): number {
+    return 0.42 * this.down + 0.55 * this.bow - 0.1;
+  }
+
+  /** Over the puppet's own face, once it has gone over to her: her light in its eyes, and more of them. */
+  drawHers(s: ShapeBatch, pose: Pose, big: number): void {
+    const { x: fx, y: fy } = this.crown;
+    const h = pose.segments[0] as Point;
+    const R = radiusAt(pose, 0) * big;
+    const lit = ease((pose.dark - 0.45) * 3);
+    const up = -Math.sin(this.tip) * R;
+    for (const o of ENDS) {
+      const out = Math.sin(o * APART + this.turn) * R * 0.94;
+      if (lit > 0) s.ball(h.x + fx * up + fy * out, h.y + fy * up - fx * out, 0.1 * big, HERS, 0, 0, 0.6 * lit, lit);
+      for (const [along, across, r, at] of MORE_EYES) {
+        const k = ease((pose.dark - at) * 9);
+        if (k > 0) s.ball(h.x + fx * (along * big + up) + fy * o * across * big, h.y + fy * (along * big + up) - fx * o * across * big, r * k, HERS, 0, 0, 0.6);
       }
     }
   }

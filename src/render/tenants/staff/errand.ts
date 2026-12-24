@@ -1,4 +1,5 @@
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
+import type { Crew } from "../puppet/crew.ts";
 import type { Tenant } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
 import { Route } from "./route.ts";
@@ -19,5 +20,11 @@ export class Errand implements Tenant {
   }
   draw(s: ShapeBatch, w: Watch): void {
     for (const one of this.who) one.draw(s, w);
+  }
+  drawUnder(s: ShapeBatch, w: Watch): void {
+    for (const one of this.who) one.drawUnder(s, w);
+  }
+  pose(crew: Crew, w: Watch): void {
+    for (const one of this.who) one.pose(crew, w);
   }
 }

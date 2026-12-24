@@ -1,9 +1,10 @@
 import { damp, distance, vary } from "../../../shared/math.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
+import type { Crew } from "../puppet/crew.ts";
 import type { Tenant } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
 import type { Crawl } from "./crawler.ts";
-import { drawCrawler } from "./crawler.ts";
+import { drawCrawler, shadeCrawler } from "./crawler.ts";
 
 /** The night shift, asleep in a heap, all breathing. One of them is awake. It will not tell. */
 export class Dormitory implements Tenant {
@@ -45,11 +46,21 @@ export class Dormitory implements Tenant {
   }
 
   draw(s: ShapeBatch, w: Watch): void {
+    this.drawBed(s, w);
+    for (const c of this.heap) drawCrawler(s, w, c);
+  }
+  pose(crew: Crew, w: Watch): void {
+    for (const c of this.heap) crew.servant(c, w);
+  }
+  drawUnder(s: ShapeBatch, w: Watch): void {
+    this.drawBed(s, w);
+    for (const c of this.heap) shadeCrawler(s, w, c);
+  }
+  private drawBed(s: ShapeBatch, w: Watch): void {
     const mid = this.heap[0] as Crawl;
     // Somebody has put something soft under them.
     const w0 = this.heap.length * 0.19;
     s.shade(this.x, mid.y - 0.2, w0 + 1, 0.35);
     s.wound(this.x - w0, mid.y - 0.3, this.x + w0, mid.y - 0.34, 0.3, 0.3, w.silk, 0.6, 0, 0, 1.2);
-    for (const c of this.heap) drawCrawler(s, w, c);
   }
 }

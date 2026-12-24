@@ -66,20 +66,22 @@ export function drawBuds(s: ShapeBatch, pose: Pose, k: number, t: number): void 
   }
 }
 
-/** Down the back it goes, with the new one bright underneath. */
-export function drawSplit(s: ShapeBatch, pose: Pose, shed: number): void {
+/** Down the back it goes, with the new one bright underneath. `top` is the segment it starts at: a face that can be seen is spared. */
+export function drawSplit(s: ShapeBatch, pose: Pose, shed: number, top = 0): void {
   const k = ease((shed - OPENS * 0.45) / (OPENS * 0.6));
   if (k <= 0) return;
   const last = 1 + k * (SEGMENTS - 3);
-  for (let i = 0; i < last; i++) {
+  /** Widest in the middle, and closed at both ends. */
+  const wide = (u: number): number => 0.03 + 0.17 * k * Math.sin(Math.min(1, (u + 0.6 - top) / (last + 0.6 - top)) * Math.PI);
+  // All of the edge first, or it would show across the light at every segment.
+  for (const lit of [false, true]) for (let i = top; i < last; i++) {
     const a = pose.segments[i] as Point;
     const b = pose.segments[i + 1] as Point;
     const v = Math.min(1, last - i);
     const x = a.x + (b.x - a.x) * v;
     const y = a.y + (b.y - a.y) * v;
-    const w = 0.05 + 0.15 * k * Math.sin(((i + 0.6) / (SEGMENTS - 1)) * Math.PI);
-    s.line(a.x, a.y, x, y, w + 0.03, w + 0.03, [0.12, 0.08, 0.06], 0.9);
-    s.line(a.x, a.y, x, y, w, w * 0.9, PALE, 1, 0.35);
+    if (lit) s.line(a.x, a.y, x, y, wide(i), wide(i + v), PALE, 1, 0.35);
+    else s.line(a.x, a.y, x, y, wide(i) + 0.03, wide(i + v) + 0.03, [0.12, 0.08, 0.06], 0.9);
   }
   s.glow((pose.segments[2] as Point).x, (pose.segments[2] as Point).y, 1.6, PALE, 0.25 * k);
 }

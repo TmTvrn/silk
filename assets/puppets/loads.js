@@ -1,7 +1,8 @@
 // The seven things the staff carry about, each called what the game calls it. All stand at the same origin and one shows at a time.
 // buildLoad() makes one alone, for a servant's hands.
 import * as THREE from 'three';
-import { V, PI, UNIT, sin, cos, abs, max, min, exp, sqrt, floor, hypot, step, mix, clamp, table, noise, rnd, reseed, solid, shell, grid, cut, tube, turned, ball, hairs, spots, puppet, setDetail } from './workshop.js';
+import { V, PI, UNIT, sin, cos, abs, max, min, exp, sqrt, floor, hypot, step, mix, clamp, rnd, reseed, solid, shell, grid, cut, tube, turned, ball, hairs, spots, puppet, setDetail } from './workshop.js';
+import { noise, table } from './quick.js';
 
 export const states = ['linen', 'wing', 'leaf', 'spoon', 'blanket', 'bobbin', 'egg'];
 export const stateNames = { linen: 'Linen', wing: 'Moth wing', leaf: 'Leaf', spoon: 'Spoon', blanket: 'Blanket', bobbin: 'Bobbin', egg: 'Egg' };
@@ -13,7 +14,7 @@ export const sheet = { file: 'staff-loads', cx: 0, cy: 0, sets: ['guests'], cell
 // what is cut out of the sheet itself: the wing, and one leaf laid flat
 const art = {};
 // Loading starts on import; each picture fills in when it arrives.
-if (typeof document !== 'undefined') for (const n of ['wing-c', 'wing-a', 'wing-n', 'leaf-c', 'leaf-n']) { const t = art[n] = new THREE.TextureLoader().load(new URL(`textures/art/load-${n}.jpg`, import.meta.url).href); t.anisotropy = 8; if (n.endsWith('c')) t.colorSpace = THREE.SRGBColorSpace; }
+if (typeof document !== 'undefined') for (const n of ['wing-c', 'wing-a', 'wing-n', 'leaf-c', 'leaf-n']) { const t = art[n] = new THREE.TextureLoader().load(new URL(`./textures/art/load-${n}.jpg`, import.meta.url).href); t.anisotropy = 8; if (n.endsWith('c')) t.colorSpace = THREE.SRGBColorSpace; }
 
 export const surfacesFor = ({ make, eyes }) => {
   const own = o => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .8, ...o }), bright = (c, k) => new THREE.Color(c).multiplyScalar(k), cord = { strand: true, bump: 1.2, roughness: 1 };
@@ -27,6 +28,9 @@ export const surfacesFor = ({ make, eyes }) => {
   };
 };
 
+/** Whether they are being made for a hand on the far side of the shaft, where a hair is nothing. */
+let distant = false;
+const tufts = (n, at, len, o) => distant ? [] : hairs(n, at, len, o);
 const round = Math.round, turnOf = (a, b) => new THREE.Quaternion().setFromUnitVectors(a, b.clone().normalize());
 /** Two faces of a flat thing, with the picture laid on by hand: f gives the middle, face(u, v) the spot in the picture. */
 function pictured(nu, nv, f, face, thick, o = {}) {
@@ -47,8 +51,8 @@ const MAKE = {
       }, { tile: 420, shade: (u, v, p) => mix(.3, 1, step(1, .55, abs((p.y - at(0, y0).y) / H)) ** .8) * mix(.8, 1, step(0, .05, min(v, 1 - v))), ...o });
       add('linen', fold(142, 444, H - 1, D, 1), fold(330, 462, H - 7, D - 6, 1, { shade: () => .8 }));
       const hem = solid(70, 12, (v, a) => { const sq = (c, e) => (c < 0 ? -1 : 1) * abs(c) ** e, b = v * 2 * PI, x = 436 + cos(b) * 11 * abs(cos(b)) ** -.4, k = 1 + (sin(b) * 1.6) / H; return bent(at(x + dx, y0, 0).add(V(0, sq(cos(a), .74) * (H + .4) * k, sq(sin(a), .5) * (D + .6) * k)), x); }, { tile: 420, shade: (u, v, p) => mix(.3, 1, step(1, .55, abs((p.y - at(0, y0).y) / H)) ** .8) }); add('linen', hem);
-      for (let k = 0; k < 9; k++) { const y = mix(-.72, .72, k / 8) * H + rnd(-2, 2), z = D * .985; add('thread', tube([bent(at(420 + dx, y0, z).add(V(0, y, 1)), 420), bent(at(425 + dx, y0, z + 3).add(V(0, y + 1.5, 0)), 425), bent(at(431 + dx, y0, z + 1).add(V(0, y + 4, 0)), 431)], 1, { seg: 8, sides: 5, shade: () => .9 })); }
-      const g = fold(142, 444, H, D + 1, 1); add('lint', hairs(130, spots(g), 9, { r: .3 }));
+      if (!distant) for (let k = 0; k < 9; k++) { const y = mix(-.72, .72, k / 8) * H + rnd(-2, 2), z = D * .985; add('thread', tube([bent(at(420 + dx, y0, z).add(V(0, y, 1)), 420), bent(at(425 + dx, y0, z + 3).add(V(0, y + 1.5, 0)), 425), bent(at(431 + dx, y0, z + 1).add(V(0, y + 4, 0)), 431)], 1, { seg: 8, sides: 5, shade: () => .9 })); }
+      const g = fold(142, 444, H, D + 1, 1); add('lint', ...tufts(130, spots(g), 9, { r: .3 }));
     });
   },
   /* a wing, torn off */
@@ -57,9 +61,9 @@ const MAKE = {
     const P = (x, y, z = 0) => at(x, y, bow(x, y) + z), face = (u, v) => [u, 1 - v]; for (const z of [-.9, .9]) add('wing', pictured(54, 74, (u, v) => P(x0 + u * W, y0 + v * H, z), face, .9, { flat: true, shade: () => 1 }));
     const edge = [[768, 594], [800, 583], [850, 552], [900, 506], [950, 453], [1000, 385], [1035, 318], [1056, 255], [1065, 205], [1062, 170], [1048, 150]].map(([x, y]) => P(x - 1, y)); add('rib', tube(edge, t => mix(4.2, 1, t ** .7), { seg: 70, sides: 10, shade: t => .8 + .2 * noise(t * 30) }));       // the stiff leading edge
     for (const v of [[[772, 585], [808, 545], [840, 500], [870, 440], [900, 340], [914, 295]], [[772, 585], [812, 520], [826, 430], [820, 320]], [[772, 585], [860, 545], [915, 480], [958, 400], [975, 300]], [[745, 570], [775, 500], [782, 420], [772, 330]]]) for (const s of [-1, 1]) add('rib', tube(v.map(([x, y]) => P(x, y, s * 1.3)), t => mix(1.5, .5, t), { seg: 40, sides: 6, shade: () => .95 }));
-    const root = ball(P(766, 584), [14, 12, 8], { nu: 24, nv: 16, shade: () => .4 }); add('down', root, hairs(420, spots(root), 17, { r: .45, up: .5 }));
-    const side = [[741, 560], [743, 500], [746, 440], [751, 370], [760, 330]]; for (let i = 0; i < 190; i++) { const t = rnd() ** 1.3 * (side.length - 1.001), k = floor(t), f = t - k, x = mix(side[k][0], side[k + 1][0], f) + rnd(0, 4), y = mix(side[k][1], side[k + 1][1], f), l = rnd(5, 15), z = rnd(-2, 2); add('down', tube([P(x, y, z), P(x - l * .3, y - l * .6, z), P(x - l * .45, y - l, z + rnd(-4, 4))], q => .45 * (1 - q * .6), { seg: 4, sides: 3, cap: false, shade: () => 1.2 })); }
-    for (let i = 0; i < 260; i++) { const s = i % 2 ? 1 : -1, a = rnd(.35, 1.3), l = rnd(10, 105), x = 768 + cos(a) * l * .8, y = 582 - sin(a) * l, q = rnd(8, 18); add('down', tube([P(x, y, s * 1.4), P(x + cos(a) * q * .5, y - sin(a) * q * .5, s * 4), P(x + cos(a) * q, y - sin(a) * q, s * 3.4)], t => .5 * (1 - t * .6), { seg: 4, sides: 3, cap: false, shade: () => 1.15 })); }
+    const root = ball(P(766, 584), [14, 12, 8], { nu: 24, nv: 16, shade: () => .4 }); add('down', root, ...tufts(420, spots(root), 17, { r: .45, up: .5 }));
+    const side = [[741, 560], [743, 500], [746, 440], [751, 370], [760, 330]]; if (!distant) for (let i = 0; i < 190; i++) { const t = rnd() ** 1.3 * (side.length - 1.001), k = floor(t), f = t - k, x = mix(side[k][0], side[k + 1][0], f) + rnd(0, 4), y = mix(side[k][1], side[k + 1][1], f), l = rnd(5, 15), z = rnd(-2, 2); add('down', tube([P(x, y, z), P(x - l * .3, y - l * .6, z), P(x - l * .45, y - l, z + rnd(-4, 4))], q => .45 * (1 - q * .6), { seg: 4, sides: 3, cap: false, shade: () => 1.2 })); }
+    if (!distant) for (let i = 0; i < 260; i++) { const s = i % 2 ? 1 : -1, a = rnd(.35, 1.3), l = rnd(10, 105), x = 768 + cos(a) * l * .8, y = 582 - sin(a) * l, q = rnd(8, 18); add('down', tube([P(x, y, s * 1.4), P(x + cos(a) * q * .5, y - sin(a) * q * .5, s * 4), P(x + cos(a) * q, y - sin(a) * q, s * 3.4)], t => .5 * (1 - t * .6), { seg: 4, sides: 3, cap: false, shade: () => 1.15 })); }
   },
   /* a mulberry bud, its leaves still shut */
   leaf(at, add) {
@@ -74,7 +78,7 @@ const MAKE = {
     leaf(2.4, .1, 1.0, 120, 0, 10, { shade: .8 }); leaf(3.7, .1, .97, 125, 2, 14, { shade: .8 }); leaf(.9, .2, 1.04, 100, 1, 6, { shade: .9 }); leaf(-.35, .3, 1.05, 96, 2, 8, { shade: .85 });
     leaf(4.75, .12, 1.0, 105, 5, 16, { shade: .85 }); leaf(-.02, .16, .845, 116, 8, 4, { lifted: 6 }); const top = leaf(1.22, .02, .8, 112, 15, 16, { lifted: 8 }), low = leaf(-1.3, .12, .86, 86, 16, 26, { shade: .9, lifted: 10 });
     const node = at(1356, 480), main = C(.2, 0, R(.2) + 8); add('stem', tube([at(1259, 548), at(1310, 513), node], turned([[0, 17], [.1, 18.5], [.7, 17], [1, 22]]), { seg: 40, sides: 22, shade: (t, u) => .72 + .18 * noise(u * 26, t * 3) }), tube([node, at(1388, 455, 14), at(1425, 430, 50), main], turned([[0, 17], [.4, 13], [1, 5]]), { seg: 34, sides: 16 }), tube([node, A.clone().add(V(10, 8, 0)), C(.2, 0, 0)], 24, { seg: 24, sides: 18, shade: () => .7 }), tube([node, at(1372, 440, -4), at(1392, 418), top], turned([[0, 12], [.5, 8], [1, 5]]), { seg: 34, sides: 14 }), tube([node, at(1392, 496, 4), at(1436, 482, 6), low], turned([[0, 13], [.4, 8.5], [1, 5]]), { seg: 34, sides: 14 }));
-    const end = at(1258, 548), d = at(1310, 513).sub(end).normalize(); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = sqrt(i / 26) * 16; add('pith', ball(end.clone().addScaledVector(V(-d.y, d.x, 0), cos(a) * r).add(V(0, 0, sin(a) * r)), rnd(2.4, 3.6), { nu: 8, nv: 6 })); }
+    const end = at(1258, 548), d = at(1310, 513).sub(end).normalize(); if (!distant) for (let i = 0; i < 26; i++) { const a = i * 2.4, r = sqrt(i / 26) * 16; add('pith', ball(end.clone().addScaledVector(V(-d.y, d.x, 0), cos(a) * r).add(V(0, 0, sin(a) * r)), rnd(2.4, 3.6), { nu: 8, nv: 6 })); }
     for (const [x, y, z, a, l] of [[1364, 466, 20, .75, 38], [1376, 490, 20, .4, 54], [1366, 478, -20, .9, 40]]) add('sepal', shell(12, 16, (u, v) => at(x, y, z).add(V(cos(a) * v * l, sin(a) * v * l, 5 * sin(v * 3))).add(V(-sin(a), cos(a), 0).multiplyScalar((u - .5) * 13 * (1 - v ** 1.6 * .95))).add(V(0, 0, 3 * cos((u - .5) * 3))), 2));
   },
   /* a wooden spoon, longer than whoever has it */
@@ -94,13 +98,13 @@ const MAKE = {
     const cloth = shell(210, 100, wall, thick, { tile: 215, lip: .018, shade: (u, v, p) => { const y = at(0, 0).y - p.y, a = q1 + turns * 2 * PI * (1 - u), w = waist(y, a); return mix(1, .5, w * step(.5, .9, u)) * (u < .56 ? .45 : 1) * mix(.8, 1.05, .5 + .5 * noise(p.x * .04, p.y * .04, p.z * .04)) * mix(1, .4, step(.62, .555, u) * step(.5, .55, u)); } }); add('tweed', cloth);
     add('tweed', solid(40, 40, (v, a) => { const y = mix(866, 1478, clamp((v - .06) / .88)), k = v < .06 ? v / .06 : v > .94 ? (1 - v) / .06 : 1, [x] = mid(y); return at(x + sin(a) * 58 * k, y, cos(a) * 54 * k); }, { tile: 300, shade: () => .22 }));
     // blanket stitch along both ends and the loose edge
-    const stitch = (f, n, o) => { for (let i = 0; i < n; i++) { const t = (i + .5) / n, p = f(t, 0), q = f(t, 1), r = f(t, .5); add('wool', tube([p, r, q], 1.1, { seg: 8, sides: 5, shade: () => .42 })); } };
+    const stitch = (f, n, o) => { if (!distant) for (let i = 0; i < n; i++) { const t = (i + .5) / n, p = f(t, 0), q = f(t, 1), r = f(t, .5); add('wool', tube([p, r, q], 1.1, { seg: 8, sides: 5, shade: () => .42 })); } };
     const far = (u, v, k) => { const p = wall(u, v), [x] = mid(at(0, 0).y - p.y), o = V(p.x - at(x, 0).x, 0, p.z).normalize(); return p.addScaledVector(o, k); };
     for (const s of [0, 1]) stitch((t, k) => far(mix(.56, .995, t), s ? 1 - .022 * k : .022 * k, 5.6 - 2 * abs(k - .5)), 74); stitch((t, k) => far(1 - .006 * k, mix(.02, .98, t), 5.6), 60);
-    add('wool', hairs(3400, spots(...cloth), 24, { r: .42, up: .5 }));
+    add('wool', ...tufts(3400, spots(...cloth), 24, { r: .42, up: .5 }));
     ties.forEach(([y0, l], i) => { const ring = (dy, dr) => Array.from({ length: 36 }, (_, k) => { const a = k / 36 * 2 * PI, y = y0 + l * .5 * sin(a) + dy, [x] = mid(y), r = wide(y) - 13 + 8.5 + dr + 1.2 * noise(k, i); return at(x + sin(a) * r, y, cos(a) * r * .94); }); add('twine', tube(ring(0, 0), 3.5, { ring: true, seg: 120, sides: 10, tile: 26 })); if (i === 1) add('twine', tube(ring(8, 0), 3.4, { ring: true, seg: 120, sides: 10, tile: 26 })); });
     const k = at(420, 1169, 92); add('twine', ball(k, [10, 8, 7], { nu: 18, nv: 12, tile: 26 }), tube([k, at(408, 1146, 100), at(376, 1114, 97), at(342, 1098, 80)], 4.4, { seg: 40, sides: 10, tile: 26 }), tube([k, at(438, 1184, 101), at(454, 1212, 100), at(478, 1244, 88)], 4.6, { seg: 40, sides: 10, tile: 26 }));
-    for (const [x, y, z, dx, dy] of [[342, 1098, 80, -1, -.3], [478, 1244, 88, .5, 1]]) for (let i = 0; i < 22; i++) { const l = rnd(8, 18), a = rnd(-6, 6), b = rnd(-6, 6); add('twine', tube([at(x, y, z), at(x + dx * l * .5 + a * .5, y + dy * l * .5 + b * .5, z + a * .4), at(x + dx * l + a, y + dy * l + b, z + b * .8)], .9, { seg: 5, sides: 4, cap: false })); }
+    for (const [x, y, z, dx, dy] of [[342, 1098, 80, -1, -.3], [478, 1244, 88, .5, 1]]) if (!distant) for (let i = 0; i < 22; i++) { const l = rnd(8, 18), a = rnd(-6, 6), b = rnd(-6, 6); add('twine', tube([at(x, y, z), at(x + dx * l * .5 + a * .5, y + dy * l * .5 + b * .5, z + a * .4), at(x + dx * l + a, y + dy * l + b, z + b * .8)], .9, { seg: 5, sides: 4, cap: false })); }
   },
   /* a bobbin, badly wound */
   bobbin(at, add) {
@@ -111,11 +115,11 @@ const MAKE = {
     const full = table([[-160, 66], [-148, 80], [-120, 108], [-50, 129], [10, 131], [70, 128], [122, 108], [150, 80], [160, 66]]), lie = (x, a, k = 0) => full(clamp(x, -160, 160)) + 5 * noise(x * .025, cos(a) * 2, sin(a) * 2) + k, N = V(0, 0, 0);
     add('floss', put(solid(60, 40, (v, a) => { const x = mix(-150, 150, v), q = v === 0 || v === 1 ? 60 : lie(x, a, -10); return N.clone().set(x, cos(a) * q, sin(a) * q); }, { shade: (u, v, p) => .34 + .1 * noise(p.x * .05, p.y * .05, p.z * .05) })));
     const loop = (pts, r, o) => add('silk', put(tube(pts, r, { ring: true, seg: 46, sides: 6, tile: 16, ...o })));
-    for (let i = 0; i < 165; i++) { const top = i > 85, over = top ? rnd(0, 7) : 0, x = top ? 138 * rnd(-1, 1) : mix(-148, 148, i / 85) + rnd(-3, 3), l = top ? 40 : 24, light = top ? rnd(.95, 1.15) : rnd(.6, .85), room = 156 - abs(x); loop(turnRound(x, clamp(rnd(-l, l), -room, room), clamp(rnd(-l, l), -room, room), (q, a) => lie(q, a, over - 3)), 2.6, { shade: () => light }); }
+    for (let i = 0; i < 165; i += distant ? 3 : 1) { const top = i > 85, over = top ? rnd(0, 7) : 0, x = top ? 138 * rnd(-1, 1) : mix(-148, 148, i / 85) + rnd(-3, 3), l = top ? 40 : 24, light = top ? rnd(.95, 1.15) : rnd(.6, .85), room = 156 - abs(x); loop(turnRound(x, clamp(rnd(-l, l), -room, room), clamp(rnd(-l, l), -room, room), (q, a) => lie(q, a, over - 3)), distant ? 5 : 2.6, { shade: () => light }); }
     for (let i = 0; i < 11; i++) add('silk', put(tube([V(-126, -48, 98), V(-90, -50 + i * 2, 116), V(20, -22 + i * 3.6, 131), V(100, 2 + i * 4.4, 122), V(150, 10 + i * 5, 92)].map(p => p.add(V(0, rnd(-1.5, 1.5), (i % 3) * 1.4))), 2.2, { seg: 50, sides: 6, tile: 16 })));       // a hank thrown across
     for (const [x, y, z] of [[-124, -52, 101], [98, 26, 118], [30, -92, 92], [128, 6, 104]]) add('silk', put(ball(V(x, y, z), [9, 8, 6], { nu: 14, nv: 10, tile: 16 })));
     const loose = [[[60, 108, 60], [70, 150, 40], [100, 148, 44], [128, 100, 70], [142, 20, 104], [150, -60, 90], [130, -128, 50], [92, -152, 10], [60, -128, 0]], [[-150, 80, 40], [-142, 106, 40], [-110, 122, 40], [-60, 126, 40]], [[-70, -112, 40], [-30, -142, 30], [20, -146, 30], [50, -128, 40]], [[-20, -124, 40], [10, -152, 20], [48, -150, 10], [66, -122, 10]], [[-124, 60, 90], [-60, -10, 128], [0, -100, 82], [-16, -128, 30]], [[96, 92, 78], [70, 20, 128], [20, -60, 116], [-40, -108, 60]]];
-    for (const l of loose) add('silk', put(tube(l.map(p => V(...p)), 1.9, { seg: 70, sides: 6, tile: 16 }))); const skin = solid(40, 30, (v, a) => { const x = mix(-150, 150, v), q = lie(x, a, 1); return V(x, cos(a) * q, sin(a) * q); }); add('lint', hairs(1100, spots(skin), 26, { r: .34, up: .55 }).map(put));
+    for (const l of loose) add('silk', put(tube(l.map(p => V(...p)), 1.9, { seg: 70, sides: 6, tile: 16 }))); const skin = solid(40, 30, (v, a) => { const x = mix(-150, 150, v), q = lie(x, a, 1); return V(x, cos(a) * q, sin(a) * q); }); add('lint', ...tufts(1100, spots(skin), 26, { r: .34, up: .55 }).map(put));
   },
   /* an egg, too big for it, wrapped */
   egg(at, add) {
@@ -123,21 +127,22 @@ const MAKE = {
     add('egg', solid(90, 70, (v, a) => P(-cos(v * PI) * 193.4, a, .7 * noise(sin(a) * 3, v * 7, cos(a) * 3)), { tile: 200, shade: (u, v, p) => .93 + .07 * noise(p.x * .03, p.y * .03, p.z * .03) - .28 * step(.55, .8, noise(p.x * .15, p.y * .15, p.z * .15)) * step(-.1, .5, noise(p.x * .02, p.y * .02, 7)) }));
     const low = a => -126 + 9 * sin(a + 2) + 5 * noise(sin(a) * 2, cos(a) * 2), top = a => 74 + 12 * sin(a * 2 + 1) + 7 * noise(sin(a) * 3, cos(a) * 3, 2); add('veil', solid(70, 24, (v, a) => { const b = v < .5 ? v * 2 : 2 - v * 2; return P(mix(low(a), top(a), b), a, v < .5 ? 2.2 : 1.2); }, { shade: (u, v, p) => .95 + .1 * noise(p.x * .1, p.y * .03, p.z * .1) }));
     const loop = (y, l, m, k, mat, r, o, squeeze = min(1, min(80 - y, y + 128) / hypot(l, m))) => add(mat, tube(Array.from({ length: 30 }, (_, i) => { const a = i / 30 * 2 * PI; return P(y + (l * cos(a) + m * sin(a)) * squeeze + 3 * noise(cos(a) * 2, y, sin(a) * 2), a, k); }), r, { ring: true, seg: 60, sides: 5, ...o }));
-    for (let i = 0; i < 105; i++) loop(rnd(-80, 36), rnd(-70, 70), rnd(-70, 70), rnd(1.6, 3.6), 'floss', rnd(.3, .6), { seg: 48, sides: 3, shade: () => rnd(.85, 1.05) });
+    for (let i = 0; i < (distant ? 14 : 105); i++) loop(rnd(-80, 36), rnd(-70, 70), rnd(-70, 70), rnd(1.6, 3.6), 'floss', rnd(.3, .6) * (distant ? 3 : 1), { seg: 48, sides: 3, shade: () => rnd(.85, 1.05) });
     for (const [y, l, m, r] of [[66, -6, 4, 1.5], [-20, -20, 46, 2.3], [-30, 22, -58, 1.7], [-48, 10, 36, 2.1], [-104, 16, 12, 2.2], [-60, -30, -34, 1.5], [10, 34, 30, 1.4], [18, -26, -40, 1.5]]) loop(y, l, m, 3.6, 'floss', r, { seg: 90, sides: 7, shade: () => 1.04 });
     const k = P(-88, .46, 5); add('floss', ball(k, [6, 5, 4.5], { nu: 14, nv: 10 }), tube([k, k.clone().add(V(8, 7, 3)), k.clone().add(V(16, 5, 1))], 1.2, { seg: 10, sides: 5 }), tube([k, k.clone().add(V(-3, -10, 3)), k.clone().add(V(-9, -16, 0))], 1.2, { seg: 10, sides: 5 }));
-    const skin = solid(40, 24, (v, a) => P(mix(-118, 66, v), a, 3)); add('lint', hairs(170, spots(skin), 34, { r: .28, up: .7 }));
+    const skin = solid(40, 24, (v, a) => P(mix(-118, 66, v), a, 3)); add('lint', ...tufts(170, spots(skin), 34, { r: .28, up: .7 }));
   },
 };
 
 /** One load alone, standing at its own middle. `mats` is what surfacesFor() gives. */
 export function buildLoad(id, mats, detail = 1) {
-  setDetail(detail); reseed(17 + states.indexOf(id)); const [x, y] = AT[id], p = puppet(`load-${id}`, x, y, mats); MAKE[id](p.at, p.add); const g = p.finish(); if (id === 'egg') for (const m of g.children) m.castShadow = !/floss|veil|lint/.test(m.name); return g;       // silk this fine casts nothing
+  setDetail(detail); distant = detail < .12; reseed(17 + states.indexOf(id)); const [x, y] = AT[id], p = puppet(`load-${id}`, x, y, mats); MAKE[id](p.at, (mat, ...gs) => { if (gs.length) p.add(mat, ...gs); }); const g = p.finish(); if (id === 'egg') for (const m of g.children) m.castShadow = !/floss|veil|lint/.test(m.name); return g;       // silk this fine casts nothing
 }
-export function build(mats, detail = 1) {
+/** All seven, or only the one called `only`. */
+export function build(mats, detail = 1, only) {
   const root = new THREE.Group(), bones = { root }; root.name = 'loads'; let triangles = 0, meshes = 0;
-  for (const s of states) { const g = buildLoad(s, mats, detail); bones[s] = g; root.add(g); triangles += g.userData.triangles; meshes += g.userData.meshes; }
-  root.userData = { bones, triangles, meshes }; setState(root, 'linen'); return root;
+  for (const s of only ? [only] : states) { const g = buildLoad(s, mats, detail); bones[s] = g; root.add(g); triangles += g.userData.triangles; meshes += g.userData.meshes; }
+  root.userData = { bones, triangles, meshes }; setState(root, only ?? 'linen'); return root;
 }
-export function setState(root, state) { for (const s of states) root.userData.bones[s].visible = s === state; root.userData.state = state; }
+export function setState(root, state) { for (const s of states) if (root.userData.bones[s]) root.userData.bones[s].visible = s === state; root.userData.state = state; }
 export const flex = states.flatMap((s, i) => [[s, 'y', .5, .8], [s, 'z', .06, 1.7]]);

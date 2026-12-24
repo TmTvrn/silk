@@ -1,6 +1,7 @@
 // The lift boy, wound in silk at his post, one hand still on the lever. Front view round x 408, three-quarter view round x 1122.
 import { Quaternion } from 'three';
-import { V, PI, UNIT, sin, cos, abs, max, min, exp, sqrt, floor, hypot, step, mix, clamp, table, noise, rnd, reseed, solid, shell, grid, cut, tube, turned, ball, hairs, spots, puppet, setDetail } from './workshop.js';
+import { V, PI, UNIT, sin, cos, abs, max, min, exp, sqrt, floor, hypot, step, mix, clamp, rnd, reseed, solid, shell, grid, cut, tube, turned, ball, hairs, spots, puppet, setDetail } from './workshop.js';
+import { noise, table } from './quick.js';
 
 // The painter kept the lever on image right in the back view too; a real turn puts it on the left.
 export const sheet = { file: 'lift-boy', cx: 408, cy: 830, three: 1122, turn: 40, back: 1960, strips: [842, 1592], sets: ['guests'] };
@@ -14,10 +15,12 @@ export const surfacesFor = ({ make, eyes }) => ({
 
 /* ---------- winding: every bandage is a loop cut by a plane, pulled round a form and laid over the ones before it ---------- */
 const THICK = 4.6, round = Math.round;
+/** Whether he is being made for the far side of a room, where a thread is nothing. */
+let distant = false;
 /** A form with elliptical rings. rows: [sheet y, middle x, half-width, middle z, half-depth]. Negative inside. */
 const lathe = (rows, cx, cy) => { const t = table(rows), y0 = rows[0][0], y1 = rows[rows.length - 1][0]; return p => { const y = cy - p.y, [x, rx, z, rz] = t(clamp(y, y0, y1)), d = (hypot((p.x + cx - x) / rx, (p.z - z) / rz) - 1) * min(rx, rz), over = max(y0 - y, y - y1); return over > 0 ? max(d, over) : d; }; };
 /** A round limb through points with radii. */
-const limb = pts => p => { let d = 1e9; for (let i = 1; i < pts.length; i++) { const [a, ra] = pts[i - 1], [b, rb] = pts[i], ab = b.clone().sub(a), t = clamp(p.clone().sub(a).dot(ab) / ab.lengthSq()); d = min(d, p.distanceTo(a.clone().addScaledVector(ab, t)) - mix(ra, rb, t)); } return d; };
+const limb = pts => { const parts = pts.slice(1).map(([b, rb], i) => { const [a, ra] = pts[i], ab = b.clone().sub(a); return { a, ab, ra, rb, l: ab.lengthSq() }; }); return p => { let d = 1e9; for (const { a, ab, l, ra, rb } of parts) { const x = p.x - a.x, y = p.y - a.y, z = p.z - a.z, t = clamp((x * ab.x + y * ab.y + z * ab.z) / l); d = min(d, sqrt((x - ab.x * t) ** 2 + (y - ab.y * t) ** 2 + (z - ab.z * t) ** 2) - mix(ra, rb, t)); } return d; }; };
 /** What a tight loop does over a hollow: r holds distances round a middle, k how tight. */
 function taut(r, k) {
   const n = r.length, P = r.map((q, i) => [q * cos(i / n * 2 * PI), q * sin(i / n * 2 * PI), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -31,14 +34,16 @@ function taut(r, k) {
 }
 /** Winds strips, given bottom to top. Each: c, n the plane it lies in, w its width, form what it goes round, taut 0 to 1, on which limb it is, over: lies on every limb. */
 function wind(strips, add) {
+  const spot = V(0, 0, 0);
   for (const [i, s] of strips.entries()) { s.n.normalize(); s.e = abs(s.n.z) > .8 ? V(0, 1, 0) : V(0, 0, -1); s.e.addScaledVector(s.n, -s.e.dot(s.n)).normalize(); s.f = s.n.clone().cross(s.e); s.k = i * 7.31 + rnd(0, 40); s.wave ??= 3; }
   const wob = (s, p) => s.wave * noise(p.x * .011 + s.k, p.y * .011, p.z * .011) + 1.1 * noise(p.x * .09 + s.k, p.y * .09, p.z * .09), off = (s, p) => (p.x - s.c.x) * s.n.x + (p.y - s.c.y) * s.n.y + (p.z - s.c.z) * s.n.z;
-  const past = (s, p) => abs(off(s, p) + wob(s, p)) - s.w / 2, meets = (a, b) => a.on === b.on || a.over || b.over;
+  // more than 11 is as good as 99, and most are: then there is no need to ask how its edge wanders
+  const past = (s, p) => { const o = off(s, p); return abs(o) - s.wave - 1.2 - s.w / 2 > 11 ? 99 : abs(o + wob(s, p)) - s.w / 2; }, meets = (a, b) => a.on === b.on || a.over || b.over;
   for (const [me, s] of strips.entries()) {
-    const nu = cut(s.nu ?? 138, 36), inner = cut(max(6, round(s.w / 5)), 4), lipped = [0, .9, 2.4, 4.6], T = [...lipped, ...Array.from({ length: inner - 1 }, (_, i) => mix(4.6, s.w - 4.6, (i + 1) / inner)), ...lipped.map(e => s.w - e).reverse()], nv = T.length - 1;
+    const nu = distant ? 26 : cut(s.nu ?? 138, 36), inner = cut(distant ? 2 : max(6, round(s.w / 5)), distant ? 2 : 4), lipped = distant ? [0, 4.6] : [0, .9, 2.4, 4.6], T = [...lipped, ...Array.from({ length: inner - 1 }, (_, i) => mix(4.6, s.w - 4.6, (i + 1) / inner)), ...lipped.map(e => s.w - e).reverse()], nv = T.length - 1;
     const way = Array.from({ length: nu }, (_, i) => s.e.clone().multiplyScalar(cos(i / nu * 2 * PI)).addScaledVector(s.f, sin(i / nu * 2 * PI)));
     const lay = T.map(t => {
-      const o = s.c.clone().addScaledVector(s.n, t - s.w / 2), r = way.map(d => { let q = s.reach ?? 330; for (let k = 0; k < 40; k++) { const f = s.form(o.clone().addScaledVector(d, q)); if (f < .15) break; q -= f * .8; if (q < 1) { q = 1; break; } } return q; });
+      const o = s.c.clone().addScaledVector(s.n, t - s.w / 2), r = way.map(d => { let q = s.reach ?? 330; for (let k = 0; k < 40; k++) { const f = s.form(spot.copy(o).addScaledVector(d, q)); if (f < .15) break; q -= f * .8; if (q < 1) { q = 1; break; } } return q; });
       return taut(r, s.taut ?? .85).map((q, i) => { const p = o.clone().addScaledVector(way[i], q); return p.addScaledVector(s.n, -wob(s, p)); });
     });
     const under = strips.slice(0, me).filter(o => meets(s, o)), above = strips.slice(me + 1).filter(o => meets(s, o)), top = [], out = [], dim = [], hid = [];
@@ -56,7 +61,7 @@ function wind(strips, add) {
     if (s.over) add('under', grid(nu, 3, (u, v) => { const k = floor(round(v * 3) * nv / 3) * nu + round(u * nu) % nu; return top[k].clone().addScaledVector(out[k], -THICK * .8); }, { loop: true, tile: 330, shade: () => .3 }));
     // the cut edges have come undone: short ends sticking out, and here and there a long one
     const len = lay[0].reduce((a, p, i) => a + p.distanceTo(lay[0][(i + 1) % nu]), 0), many = round(len / 5.5 * min(1, cut(100, 10) / 70));
-    for (const side of [0, nv]) for (let q = 0; q < many; q++) {
+    if (!distant) for (const side of [0, nv]) for (let q = 0; q < many; q++) {
       const i = floor(rnd() * nu), i1 = (i + 1) % nu, k = side * nu + i, in2 = (side ? nv - 2 : 2) * nu, f = rnd(), long = rnd() < .012, w = rnd(-.8, .8), l = long ? rnd(14, 30) : rnd(2, 6.5), up = long ? rnd(.1, .7) : rnd(-.1, .35); if (hid[k] || dim[k] < .5) continue;
       const p = top[k].clone().lerp(top[in2 + i], .5).lerp(top[side * nu + i1].clone().lerp(top[in2 + i1], .5), f), d = s.n.clone().multiplyScalar(side ? 1 : -1), a = top[side * nu + i1].clone().sub(top[k]).normalize(), o = out[k];
       add('fray', tube([p, p.clone().addScaledVector(d, l * .5).addScaledVector(a, l * w * .3).addScaledVector(o, l * up * .7 + 1), p.clone().addScaledVector(d, l * .9).addScaledVector(a, l * w).addScaledVector(o, l * up)], t => (long ? .42 : .6) * (1 - .5 * t), { seg: 4, sides: 3, cap: false, shade: () => dim[k] }));
@@ -70,7 +75,7 @@ const BODY = [[425, 409, 46, 0, 46], [450, 409, 49, 0, 49], [482, 409, 53, 0, 54
 const HEAD = [[225, 408, 60, -4, 64], [255, 408, 90, -4, 94], [290, 408, 96, -4, 102], [335, 409, 95, -3, 102], [375, 409, 82, 0, 97], [410, 410, 65, 6, 86], [436, 410, 46, 14, 68], [452, 410, 27, 18, 45], [459, 410, 5, 20, 8]];
 
 export function build(mats, detail = 1) {
-  setDetail(detail); reseed(41);
+  setDetail(detail); distant = detail < .12; reseed(41);
   const { root, at, bone, add, finish } = puppet('liftboy', sheet.cx, sheet.cy, mats), { cx, cy } = sheet;
   /** A strip whose middle crosses the front from (x0, y0) to (x1, y1). back: how much lower it runs behind. */
   const band = (form, x0, y0, x1, y1, w, o = {}) => ({ form, c: at((x0 + x1) / 2, (y0 + y1) / 2 + (o.back ?? 0) / 2, 0), n: V(y1 - y0, x1 - x0, (o.back ?? 0) * -(x1 - x0) / 210), w, ...o });
@@ -79,7 +84,7 @@ export function build(mats, detail = 1) {
   /* ---------- body, with the other arm bound against it ---------- */
   bone('body', 'root', at(408, 1405)); const BOUND = [[300, 568, -8, 34], [264, 602, -20, 38], [250, 740, -14, 33], [262, 880, 0, 27], [275, 982, 12, 17]].map(([x, y, z, r]) => [at(x, y, z), r]);
   const body = lathe(BODY, cx, cy), arm = limb(BOUND), both = p => min(body(p), arm(p)), T = table(BODY);
-  add('under', solid(60, 80, (v, a) => { const y = mix(1414, 425, v), [x, rx, z, rz] = T(y); return at(x + sin(a) * (rx - 1), y, z + cos(a) * (rz - 1)); }, lining), tube(BOUND.map(q => q[0]), turned([[0, 34], [.14, 36], [.45, 32], [.78, 26], [1, 17]]), { seg: 50, sides: 22, round: 1, ...lining }));
+  add('under', solid(60, distant ? 400 : 80, (v, a) => { const y = mix(1414, 425, v), [x, rx, z, rz] = T(y); return at(x + sin(a) * (rx - 1), y, z + cos(a) * (rz - 1)); }, lining), tube(BOUND.map(q => q[0]), turned([[0, 34], [.14, 36], [.45, 32], [.78, 26], [1, 17]]), { seg: 50, sides: 22, round: 1, ...lining }));
   const b = (...a) => band(body, ...a), o = (...a) => ({ ...band(both, ...a), over: true, nu: 170 }), down = table([[560, 280], [610, 262], [740, 250], [880, 262], [990, 275]]), r = (y, w, tilt) => ({ form: arm, c: at(down(y), y, mix(-22, 10, clamp((y - 590) / 390))), n: V(tilt, 1, -.12), w, thick: .7, on: 'arm', nu: 60, taut: 1, reach: 90, wave: 2 });
   wind([
     b(350, 1405, 466, 1403, 40, { taut: 1 }), b(330, 1392, 480, 1380, 52), b(315, 1340, 500, 1372, 58), b(300, 1300, 505, 1335, 62, { back: 20 }), b(300, 1255, 512, 1318, 62, { back: -20 }), b(290, 1205, 515, 1262, 60), b(290, 1130, 525, 1222, 74, { back: 30 }),       // legs
@@ -111,11 +116,11 @@ export function build(mats, detail = 1) {
   const wall = table([[-2, 93], [0, 100], [5, 103], [30, 102], [70, 101.5], [86, 100], [94, 95], [98, 86]]), wool = p => 1.3 * noise(p.x * .03, p.y * .03, p.z * .03) + .5 * noise(p.x * .11, p.y * .11, p.z * .11);
   const felt = solid(110, 70, (v, a) => { const y = v < .62 ? mix(-2, 86, v / .62) : v < .8 ? mix(86, 98, sin((v - .62) / .18 * PI / 2)) : 98 - 12 * (v - .8), q = (v < .8 ? wall(y) : mix(86, .2, (v - .8) / .2)) - 3.2 * exp(-(((PI - a) / .02) ** 2)) * step(1, .9, v), w = wool(V(sin(a) * q, y, cos(a) * q)); return K(sin(a) * (q + (v < .9 ? w : 0)), y + (v > .7 ? w : 0), cos(a) * (q + (v < .9 ? w : 0))); }, { tile: 130, shade: (u, v) => mix(.55, 1, step(0, .06, v)) });
   const hoop = (R, y, r, o) => solid(90, 12, (v, a) => { const b = v * 2 * PI; return K(sin(a) * (R + cos(b) * r), y + sin(b) * r, cos(a) * (R + cos(b) * r)); }, { tile: 130, ...o });
-  add('felt', felt, hoop(101, 2.5, 3.7), hoop(94, 94, 1.8, { shade: () => .8 })); add('fuzz', hairs(1300, spots(felt), 11, { r: .42, up: .3 }));
+  add('felt', felt, hoop(101, 2.5, 3.7), hoop(94, 94, 1.8, { shade: () => .8 })); if (!distant) add('fuzz', hairs(1300, spots(felt), 11, { r: .42, up: .3 }));
   const square = x => sign0(x) * abs(x) ** .35; add('patent', solid(110, 18, (v, a) => { const b = v * 2 * PI, q = 103.5 + square(cos(b)) * 2.6; return K(sin(a) * q, 19 + square(sin(b)) * 9.5 + 1.2 * noise(a * 2, 4), cos(a) * q); }, { tile: 90 }));
   const peak = (u, v) => { const a = (u - .5) * 2.25, e = abs(u - .5) * 2, w = sqrt(max(0, 1 - e ** 2.6)), q = 101 + v * 40 * w; return K(sin(a) * q * mix(1, .96, v), 9 - v * w * 27 - 5 * e * e, cos(a) * q); };
   add('patent', shell(70, 18, peak, 4.2, { tile: 90, lip: .12 }), tube(Array.from({ length: 41 }, (_, i) => peak(i / 40, 1)), 2.9, { seg: 80, sides: 10 }));
-  for (let i = 3; i < 38; i++) add('stitch', tube([peak(i / 41, .8), peak((i + .55) / 41, .8)].map(p => p.add(V(0, 2.4, .4))), .8, { seg: 5, sides: 5 }));
+  if (!distant) for (let i = 3; i < 38; i++) add('stitch', tube([peak(i / 41, .8), peak((i + .55) / 41, .8)].map(p => p.add(V(0, 2.4, .4))), .8, { seg: 5, sides: 5 }));
   const button = (p, d, r) => add('brass', ball(V(0, 0, 0), [r, r, r * .6], { nu: 26, nv: 18, shade: (u, v, q) => mix(.6, 1.7, step(0, r * .4, q.z)) }).applyQuaternion(new Quaternion().setFromUnitVectors(V(0, 0, 1), d.normalize())).translate(p.x, p.y, p.z));
   button(K(0, 63, 106), V(0, sin(LEAN), 1), 14.5); for (const s of [-1, 1]) button(K(s * 106, 14, 6), V(s, 0, .12), 10.5);
 

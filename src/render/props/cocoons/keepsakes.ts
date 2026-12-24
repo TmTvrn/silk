@@ -26,6 +26,32 @@ function dangle(s: ShapeBatch, at: Frame, m: Sleeper, u: number, v: number, l: n
   at.line(s, u, v, end.u, end.v, 0.018, 0.018, BONE, 0.7);
 }
 
+/** The part of it that is only breath, water or light, and is drawn over the modelled ones as well. */
+export const OVER: Readonly<Partial<Record<Keepsake, Draw>>> = {
+  bubble(s, at, m) {
+    if (m.wake > 0.6) return;
+    const k = 0.5 + 0.5 * Math.sin(m.clock * 1.5);
+    const r = 0.05 + 0.13 * k * k;
+    at.ball(s, 0.1 + r * 0.7, 0.14 + r * 0.3, r, WET, 1.2, 1.4, 0.05, 0.3);
+    at.ball(s, 0.07 + r * 0.5, 0.17 + r * 0.7, r * 0.18, PALE, 0, 0, 0.8);
+  },
+  smoke(s, at, m) {
+    for (let i = 0; i < 4; i++) {
+      const k = (m.clock * 0.35 + i / 4) % 1;
+      s.glow(at.X(0, -1) + Math.sin(k * 7 + i) * 0.14 + 0.36 * k, at.Y(0, -1) + k * 2, 0.14 + 0.3 * k, SMOKE, 0.2 * Math.sin(k * Math.PI));
+    }
+  },
+  rain(s, at, m) {
+    // One gathers at the end, and goes.
+    const k = (m.clock * 0.45) % 1;
+    if (k < 0.7) at.ball(s, 0, -1.2, 0.055 * (k / 0.7), WET, 1, 1.6, 0.15);
+    else at.limb(s, 0, -1.2 - (k - 0.7) * (k - 0.7) * 30, 0, -1.1 - (k - 0.7) * (k - 0.7) * 26, 0.045, 0.01, WET, 1, 1.6, 0.15, 1 - (k - 0.7) * 3);
+  },
+  split(s, at, m) {
+    s.glow(at.X(0, -0.7), at.Y(0, -0.7), 0.5, [1, 0.72, 0.4], 0.3 + 0.06 * Math.sin(m.clock * 1.5));
+  }
+};
+
 export const KEEPSAKES: Readonly<Partial<Record<Keepsake, Draw>>> = {
   key(s, at, m) {
     dangle(s, at, m, 0.42, -0.2, 0.42);
@@ -49,13 +75,7 @@ export const KEEPSAKES: Readonly<Partial<Record<Keepsake, Draw>>> = {
     for (const o of SIDES) at.limb(s, o * 0.05, 1.16, o * 0.035, 0.78, 0.04, 0.05, [0.3, 0.22, 0.14], 0.8, 0.2);
     at.line(s, -0.09, 0.98, 0.09, 0.98, 0.02, 0.02, [0.3, 0.3, 0.32], 1);
   },
-  bubble(s, at, m) {
-    if (m.wake > 0.6) return;
-    const k = 0.5 + 0.5 * Math.sin(m.clock * 1.5);
-    const r = 0.05 + 0.13 * k * k;
-    at.ball(s, 0.1 + r * 0.7, 0.14 + r * 0.3, r, WET, 1.2, 1.4, 0.05, 0.3);
-    at.ball(s, 0.07 + r * 0.5, 0.17 + r * 0.7, r * 0.18, PALE, 0, 0, 0.8);
-  },
+  bubble: (s, at, m) => OVER.bubble?.(s, at, m),
   scarf(s, at, m) {
     for (let i = 0; i < 2; i++) at.limb(s, -0.46, -0.08 - i * 0.14, 0.46, -0.12 - i * 0.14, 0.1, 0.1, i ? [0.25, 0.3, 0.38] : [0.32, 0.38, 0.47], 0.6, 0);
     dangle(s, at, m, -0.4, -0.26, 0.12);
@@ -63,10 +83,7 @@ export const KEEPSAKES: Readonly<Partial<Record<Keepsake, Draw>>> = {
   },
   smoke(s, at, m) {
     at.limb(s, 0.02, -0.88, 0.03, -1.12, 0.26, 0.14, [0.05, 0.034, 0.028], 0.6, 0);
-    for (let i = 0; i < 4; i++) {
-      const k = (m.clock * 0.35 + i / 4) % 1;
-      s.glow(at.X(0, -1) + Math.sin(k * 7 + i) * 0.14 + 0.36 * k, at.Y(0, -1) + k * 2, 0.14 + 0.3 * k, SMOKE, 0.2 * Math.sin(k * Math.PI));
-    }
+    OVER.smoke?.(s, at, m);
   },
   ticket(s, at, m) {
     dangle(s, at, m, -0.4, -0.24, 0.24);
@@ -104,10 +121,7 @@ export const KEEPSAKES: Readonly<Partial<Record<Keepsake, Draw>>> = {
       const v = -0.2 - vary(m.id, 50 + i) * 0.6;
       at.ball(s, u, v, 0.04, WET, 1, 1.6, 0.1, 0.8);
     }
-    // One gathers at the end, and goes.
-    const k = (m.clock * 0.45) % 1;
-    if (k < 0.7) at.ball(s, 0, -1.2, 0.055 * (k / 0.7), WET, 1, 1.6, 0.15);
-    else at.limb(s, 0, -1.2 - (k - 0.7) * (k - 0.7) * 30, 0, -1.1 - (k - 0.7) * (k - 0.7) * 26, 0.045, 0.01, WET, 1, 1.6, 0.15, 1 - (k - 0.7) * 3);
+    OVER.rain?.(s, at, m);
   },
   twin(s, at, m) {
     // The little one, tied on beside it.
@@ -156,7 +170,7 @@ export const KEEPSAKES: Readonly<Partial<Record<Keepsake, Draw>>> = {
   },
   split(s, at, m) {
     // It had begun to come undone by itself.
-    s.glow(at.X(0, -0.7), at.Y(0, -0.7), 0.5, [1, 0.72, 0.4], 0.3 + 0.06 * Math.sin(m.clock * 1.5));
+    OVER.split?.(s, at, m);
     at.limb(s, 0.02, -0.4, -0.02, -1, 0.02, 0.055, PALE, 0, 0, 0.7);
   }
 };

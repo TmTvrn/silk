@@ -30,7 +30,7 @@ export const shape = {
   hand: { palm: [311, 832, 8], thumb: [[303, 838, 24], [303, 862, 34]], tips: [[348, 876, 24], [357, 877, 7], [357, 871, -11]] },
   feeler: { root: [146, 353, 70], joint: [226, 391, 90], tip: [311, 466, 90], r: [33, 30, 25, 19.5] },
 };
-export const build = (mats, detail = 1) => { const r = worm(shape, mats, detail); r.userData.u = mats.body.userData?.u; return r; };
+export const build = (mats, detail = 1, who) => { const r = worm(shape, mats, detail, who === 'supple'); r.userData.u = mats.body.userData?.u; return r; };
 /** Lets the light run down the cords. To light them up or put them out: root.userData.u.uGlow.value, 1 at rest. */
 export const live = (root, t) => { if (root.userData.u) root.userData.u.uTime.value = t; };
 export const flex = [...swing, ['jawL', 'z', .18, 3], ['jawR', 'z', -.18, 3]];

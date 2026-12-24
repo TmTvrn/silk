@@ -18,19 +18,39 @@ const EMBER: Rgb = mix3(INK, RED, 0.2);
 const at = new Frame();
 const head = new Frame();
 
-/** One lantern grub, belly at (x, y). `armour` is the side it is armoured on and `load` how tight you have the line. */
-export function drawLantern(s: ShapeBatch, m: LanternMind, x: number, y: number, armour: number, load: number, hook: number): void {
+/** Where its belly is, and what it is doing with the rest of itself. */
+function stand(m: LanternMind, x: number, y: number): void {
   const q = m.squash.at;
   // It rises a little on every downstroke, and sinks back between.
-  const heave = Math.sin(m.beat - 1.2) * 0.07 * (1 - m.doze) * (0.5 + m.effort * 0.5);
-  at.set(x, y + heave, m.lean.at, 1 + q * 0.6, 1 - q);
+  at.set(x, y + heaveOf(m), m.lean.at, 1 + q * 0.6, 1 - q);
   // Its head stays nearer level than the rest of it.
   head.set(at.X(0, 0.86), at.Y(0, 0.86), m.lean.at * 0.45, 1);
+}
+/** How far it is lifted by the stroke of its wings. */
+export const heaveOf = (m: LanternMind): number => Math.sin(m.beat - 1.2) * 0.07 * (1 - m.doze) * (0.5 + m.effort * 0.5);
+
+/** The light it throws on the wall, and what it hangs by. All there is to draw under one that is modelled. */
+export function drawUnderLantern(s: ShapeBatch, m: LanternMind, x: number, y: number, armour: number, hook: number): void {
+  stand(m, x, y);
   // The light is all on the side you can hold.
   const open = -armour * 0.5;
   s.glow(at.X(open, 0), y, 3.3, GOLD, 0.05 + 0.15 * m.lit);
   if (m.doze > 0.02 || hook > 0) drawHook(s, m, y, hook);
+}
 
+/** And what shines through the paper, over it: the flame, and the points of its armour. */
+export function drawOverLantern(s: ShapeBatch, m: LanternMind, x: number, y: number, armour: number, load: number): void {
+  stand(m, x, y);
+  drawFlame(s, m, armour, load, 0.45);
+}
+function drawFlame(s: ShapeBatch, m: LanternMind, armour: number, load: number, k: number): void {
+  s.glow(at.X(m.flame * 0.8 - armour * 0.15, -0.12), at.Y(m.flame * 0.8, -0.12), 0.85, mix3(GOLD, PALE, 0.35), (0.16 * m.lit + 0.18 * load) * k);
+}
+
+/** One lantern grub, belly at (x, y). `armour` is the side it is armoured on and `load` how tight you have the line. */
+export function drawLantern(s: ShapeBatch, m: LanternMind, x: number, y: number, armour: number, load: number, hook: number): void {
+  drawUnderLantern(s, m, x, y, armour, hook);
+  const q = m.squash.at;
   drawWings(s, head, -0.14, 1 - 0.06 * m.dread, m.beat, m.effort, Math.max(m.doze, m.shy * 0.25), 1);
   if (m.effort > 0.7) drawWings(s, head, -0.14, 1, m.beat - 1.1, m.effort, 0, 0.22);
   s.shade(x, y, 1.6, 0.4);
@@ -39,7 +59,7 @@ export function drawLantern(s: ShapeBatch, m: LanternMind, x: number, y: number,
 
   at.limb(s, -0.24, -0.8, 0.24, -0.8, 0.12, 0.12, WOOD, 1.1, 0.5);
   s.paper(at.X(0, -0.86), at.Y(0, -0.86), at.X(0, 0.84), at.Y(0, 0.84), BELLY * 0.95 * (1 + q * 0.6), AMBER, m.yaw.at, m.lit, m.flame, load);
-  s.glow(at.X(m.flame * 0.8 + open * 0.3, -0.12), at.Y(m.flame * 0.8, -0.12), 0.85, mix3(GOLD, PALE, 0.35), 0.16 * m.lit + 0.18 * load);
+  drawFlame(s, m, armour, load, 1);
   at.limb(s, -0.3, 0.8, 0.3, 0.8, 0.15, 0.15, WOOD, 1.1, 0.5);
   at.line(s, -0.3, 0.88, 0.3, 0.88, 0.02, 0.02, mix3(GOLD, INK, 0.5), 0.6);
   if (armour !== 0) drawArmour(s, m, armour);

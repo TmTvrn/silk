@@ -9,8 +9,8 @@ import { CREASE, DROPS, OPENS, RADII, SEGMENTS } from "./anatomy.ts";
 const PAPER: Rgb = [0.6, 0.5, 0.4];
 
 export class Husk {
-  private readonly points: Point[];
-  private readonly fat: number;
+  readonly points: Point[];
+  readonly fat: number;
   private vx = 0;
   private vy = 0;
   private spin = 0;
@@ -66,8 +66,13 @@ export class Husk {
     }
   }
 
+  /** How much of it is left, 0 to 1: it is lost to sight before it lands. */
+  left(shed: number): number {
+    return shed < DROPS ? 1 : Math.max(0, 1 - Math.max(0, this.age - 2.2) * 0.65);
+  }
+
   draw(s: ShapeBatch, shed: number): void {
-    const a = shed < DROPS ? 0.62 : Math.max(0, 0.62 - Math.max(0, this.age - 2.2) * 0.4);
+    const a = 0.62 * this.left(shed);
     for (let i = SEGMENTS - 1; i >= 1; i--) {
       const p = this.points[i] as Point;
       const q = this.points[i - 1] as Point;

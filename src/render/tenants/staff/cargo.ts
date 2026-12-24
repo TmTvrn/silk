@@ -13,7 +13,7 @@ const at = new Frame();
 
 /** Something on a walker's back. It is late round every corner. */
 export class Cargo {
-  private readonly load: Load;
+  readonly load: Load;
   private lean = 0;
 
   constructor(load: Load) {
@@ -21,8 +21,12 @@ export class Cargo {
   }
 
   update(who: Walker, w: Watch): void {
-    const off = Math.atan2(Math.sin(who.heading - this.lean), Math.cos(who.heading - this.lean));
-    this.lean += off * damp(5, w.dt);
+    this.lean += this.late(who) * damp(5, w.dt);
+  }
+
+  /** How far behind whoever has it it is, in radians. */
+  late(who: Walker): number {
+    return Math.atan2(Math.sin(who.heading - this.lean), Math.cos(who.heading - this.lean));
   }
 
   draw(s: ShapeBatch, w: Watch, who: Walker): void {

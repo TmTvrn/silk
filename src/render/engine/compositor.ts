@@ -7,6 +7,7 @@ import type { Light } from "./lights.ts";
 import { sendLights } from "./lights.ts";
 import type { Mood } from "./mood.ts";
 import type { Relief } from "./relief.ts";
+import type { Photograph } from "../stage/stage.ts";
 import type { ShapeBatch } from "./shapeBatch.ts";
 import { FIGURE_FRAGMENT } from "./shaders/figure.ts";
 import { BLOOM_DOWN_FRAGMENT, BLOOM_UP_FRAGMENT, GRADE_FRAGMENT, SCREEN_VERTEX } from "./shaders/post.ts";
@@ -22,6 +23,8 @@ export interface LayerPlacement {
   lamps: number;
   alpha?: number;
   sway?: number;
+  /** How far back its hollows go, in world units, and so how much they slide as you pass: left out, not at all. */
+  depth?: number;
   /** Out of reach of any light but the moon and the lamps. */
   unlit?: boolean;
   /** The only part of the world it may be drawn in: x from, x to, y from, y to. */
@@ -55,17 +58,18 @@ export interface Layer {
   rows: number;
   width: number;
   height: number;
+  real: boolean;
 }
 
 const WALL = [
   "uTone", "uView", "uMoon", "uAmb", "uFog", "uLow", "uWarm", "uDanger", "uTime", "uRays", "uLight", "uLightC",
-  "uTile", "uMirror", "uBump", "uTexel", "uMix", "uSway", "uDraught"
+  "uTile", "uMirror", "uBump", "uClose", "uDepth", "uMix", "uSway", "uDraught"
 ] as const;
 /** How far cloth, twigs and hanging things stir in the draught, in world units. */
 const STIR = 0.2;
 const DOWN = ["uTexel", "uThr"] as const;
 const UP = ["uTexel", "uK"] as const;
-const FIGURE = ["uOff", "uCast"] as const;
+const FIGURE = ["uOff", "uCast", "uAir", "uFog", "uLow"] as const;
 /** How far a modelled figure's shadow falls on the wall behind it, in world units, how blurred it is there and how dark. */
 const CAST = { x: 0.55, y: -0.9, blur: 0.3, dark: 0.55 } as const;
 const GRADE = ["uBloom", "uPost", "uShade", "uTime", "uRes"] as const;
@@ -111,7 +115,7 @@ export class Compositor {
   *upload(r: Relief): Job<Layer> {
     const tex = yield* reliefTexture(this.gl, r.data, r.cols, r.rows);
     const tone = yield* reliefTexture(this.gl, r.tone, r.toneCols, r.toneRows);
-    return { tex, tone, cols: r.cols, rows: r.rows, width: r.width, height: r.height };
+    return { tex, tone, cols: r.cols, rows: r.rows, width: r.width, height: r.height, real: r.real ?? false };
   }
   release(l: Layer): void {
     this.gl.deleteTexture(l.tex);
@@ -176,7 +180,11 @@ export class Compositor {
     gl.uniform4f(u.uTile, layer.width, layer.height, o.left, o.scroll % layer.height);
     gl.uniform1f(u.uMirror, o.mirror ? -1 : 1);
     gl.uniform1f(u.uBump, o.bump);
-    gl.uniform2f(u.uTexel, 1 / layer.cols, 1 / layer.rows);
+    // How many of its texels go to a world unit, how many times too fine it is for the window, and whether there is more to see in it.
+    const fine = layer.cols / layer.width;
+    const pixels = (this.scene as Target).height / ((this.frame.view[3] as number) * 2);
+    gl.uniform3f(u.uClose, fine, Math.max(0, Math.log2(fine / pixels)), layer.real ? 1 : 0);
+    gl.uniform1f(u.uDepth, o.depth ?? 0);
     gl.uniform4f(u.uMix, o.fog, o.light, o.lamps * m.lamps, o.alpha ?? 1);
     gl.uniform1f(u.uSway, o.sway ?? 0);
     if (this.lit !== !o.unlit) {
@@ -188,22 +196,40 @@ export class Compositor {
     if (o.clip) gl.disable(gl.SCISSOR_TEST);
   }
 
-  /** Lays in a picture as tall as the scene, `width` columns of it from `left`. `there` is how much of it has arrived. */
-  figure({ texture, left, width, there }: { texture: WebGLTexture; left: number; width: number; there: number }): void {
+  /** Goes on painting the scene, after something else has had the card. */
+  resume(): void {
     const { gl } = this;
-    const { width: w, height } = this.scene as Target;
-    const unit = height / ((this.frame.view[3] as number) * 2);
+    const { framebuffer, height, width } = this.scene as Target;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.viewport(0, 0, width, height);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  /** Lays in a picture that has just been taken, over the shadow it throws. `air` is how much of it there is in front, and `cast` how dark the shadow is, 0 to 1. */
+  figure({ bottom, height, left, texture, there, width }: Photograph, { air = 0, cast = 1, clip }: { air?: number; cast?: number; clip?: NonNullable<LayerPlacement["clip"]> } = {}): void {
+    const { gl } = this;
+    this.resume();
+    if (clip && !this.clipTo(clip)) return;
+    const { width: w, height: h } = this.scene as Target;
+    const unit = h / ((this.frame.view[3] as number) * 2);
+    const { fog, low } = this.frame.mood;
+    const foot = (this.frame.view[1] as number) + (bottom - h / 2) / unit;
     const u = this.picture.uniforms;
-    gl.viewport(left, 0, width, height);
+    gl.viewport(left, bottom, width, height);
     gl.useProgram(this.picture.handle);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.uniform2f(u.uOff, (CAST.x * unit) / width, (CAST.y * unit) / height);
-    gl.uniform3f(u.uCast, Math.log2(Math.max(1, CAST.blur * unit)), CAST.dark, there);
+    gl.uniform3f(u.uCast, Math.log2(Math.max(1, CAST.blur * unit)), CAST.dark * cast, there);
+    gl.uniform3f(u.uAir, air, foot, foot + height / unit);
+    gl.uniform3f(u.uFog, ...fog);
+    gl.uniform3f(u.uLow, ...low);
     gl.bindVertexArray(this.quad);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
-    gl.viewport(0, 0, w, height);
+    gl.viewport(0, 0, w, h);
+    if (clip) gl.disable(gl.SCISSOR_TEST);
   }
 
   /** What this frame has in common. */

@@ -1,7 +1,8 @@
 // One of the house staff: a small felt spider in leather gloves. Front view round x 451, three-quarter view round x 1190.
 import { Group, Matrix4, Quaternion } from 'three';
 import { buildLoad, states as loads, stateNames as loadNames, surfacesFor as loadSurfaces } from './loads.js';
-import { V, PI, UNIT, sin, cos, abs, max, min, exp, sqrt, step, mix, noise, rnd, reseed, solid, grid, cut, tube, turned, ball, hairs, spots, puppet, setDetail } from './workshop.js';
+import { V, PI, UNIT, sin, cos, abs, max, min, exp, sqrt, step, mix, rnd, reseed, solid, grid, cut, tube, turned, ball, hairs, spots, puppet, setDetail } from './workshop.js';
+import { noise } from './quick.js';
 
 export const sheet = { file: 'house-staff', cx: 451, cy: 830, three: 1190, turn: 28, back: 1916, strips: [850, 1550], sets: ['helpers', 'guests'] };
 const wool = { bump: 1.5, sheen: .1, sheenRoughness: .5, sheenColor: '#8a7f70', specularIntensity: .6 };
@@ -14,12 +15,13 @@ export const surfacesFor = ({ make, eyes }) => ({
 
 export function build(mats, detail = 1) {
   setDetail(detail); reseed(31);
-  const { at, bone, add, finish } = puppet('staff', sheet.cx, sheet.cy, mats), C = sheet.cx;
+  const P = puppet('staff', sheet.cx, sheet.cy, mats), { at, bone, finish } = P, C = sheet.cx, far = detail < .12;       // far: across the shaft, where nobody could count its hairs
+  const add = (mat, ...gs) => { if (!far || !/fuzz|lint|claw/.test(mat)) P.add(mat, ...gs); };
   const lump = p => 2 * noise(p.x * .025, p.y * .025, p.z * .025) + noise(p.x * .07, p.y * .07, p.z * .07);
   const bead = (c, [x, y, z], n, o = {}) => {
     const g = ball(c, [x, y, z], { nu: 140, nv: 96, tile: 150, bend: p => { o.dent?.(p); const a = Math.atan2(p.x, p.z), l = p.length(); p.multiplyScalar(1 + (lump(p) - 4.5 * exp(-(((PI - abs(a)) / .035) ** 2)) * step(1, .9, abs(p.y) / y)) / l); }, ...o });
-    add('felt', g); add('fuzz', hairs(n, spots(g), 20, { r: .5 })); add('lint', hairs(round(n / 14), spots(g), 26, { r: .6, up: .15 }));
-    for (let i = -3; i <= 3; i++) { const v = i / 3.6, h = sqrt(1 - v * v); add('seam', tube([c.clone().add(V(-9, v * y + 2, -h * z)), c.clone().add(V(0, v * y, -h * z - 4)), c.clone().add(V(9, v * y - 2, -h * z))], 2.4, { seg: 8, sides: 7, shade: () => 1.6 })); }
+    add('felt', g); if (!far) add('fuzz', hairs(n, spots(g), 20, { r: .5 })); if (!far) add('lint', hairs(round(n / 14), spots(g), 26, { r: .6, up: .15 }));
+    if (!far) for (let i = -3; i <= 3; i++) { const v = i / 3.6, h = sqrt(1 - v * v); add('seam', tube([c.clone().add(V(-9, v * y + 2, -h * z)), c.clone().add(V(0, v * y, -h * z - 4)), c.clone().add(V(9, v * y - 2, -h * z))], 2.4, { seg: 8, sides: 7, shade: () => 1.6 })); }
     return g;
   };
   const round = Math.round, wound = (pts, r, o = {}) => tube(pts, r, { seg: 70, sides: 18, tile: 105, ...o });
@@ -56,7 +58,7 @@ const a = onHead(s * 38, 577, 1), b = onHead(s * 23, 592, 15), c = onHead(s * 11
     add('glove', ball(H(44, 0), [27, 37, 16], { nu: 30, nv: 22, tile: 110, turn: [0, 0, Math.atan2(d.y, d.x) - PI / 2], wear: .12 }));
     const finger = (n, base, tip, r) => { bone(`${n}${k}`, `hand${k}`, base); const m = base.clone().lerp(tip, .5).add(V(0, 0, 4)); add('glove', tube([base, m, tip], turned([[0, r * 1.05], [.3, r], [.62, r * .95], [.9, r * .85], [1, r * .78]]), { round: 1, seg: 24, sides: 16, tile: 90, wear: t => .15 + .35 * step(.7, 1, t) })); };
     [[367, 950], [348, 974], [327, 977], [306, 968]].forEach(([x, y], i) => finger('finger' + i, H(66 - abs(i - 1.5) * 4, (i - 1.5) * 13), A(x, y, -30 - abs(i - 1.5) * 2), 8.6)); finger('thumb', H(30, -20, 6), A(350, 903, -12), 10);
-    for (let i = 0; i < 14; i++) { const a = i / 14 * 2 * PI, o = H(-1, 0).addScaledVector(w, cos(a) * 26.2).add(V(0, 0, sin(a) * 26.2)); bone(`hand${k}`); add('seam', tube([o, o.clone().addScaledVector(w, -sin(a) * 6).add(V(0, 0, cos(a) * 6))], 1.1, { seg: 5, sides: 5, shade: () => 1.8 })); }
+    if (!far) for (let i = 0; i < 14; i++) { const a = i / 14 * 2 * PI, o = H(-1, 0).addScaledVector(w, cos(a) * 26.2).add(V(0, 0, sin(a) * 26.2)); bone(`hand${k}`); add('seam', tube([o, o.clone().addScaledVector(w, -sin(a) * 6).add(V(0, 0, cos(a) * 6))], 1.1, { seg: 5, sides: 5, shade: () => 1.8 })); }
 
     /* ---------- three legs a side ---------- */
     for (const [n, hip, knee, ankle, toe] of [['A', [104, 866, 60], [164, 1018, 92], [160, 1238, 92], [172, 1262, 124]], ['B', [122, 864, -14], [232, 1002, 10], [262, 1228, 4], [296, 1238, 14]], ['C', [108, 868, -96], [190, 988, -118], [207, 1196, -126], [232, 1204, -140]]]) {
@@ -86,12 +88,18 @@ export const states = ['none', ...loads], stateNames = { none: 'Empty hands', ..
 const px = ([x, y, z]) => V(x, 785 - y, z + 18).divideScalar(UNIT), frame = (d, p) => { d = d.clone().normalize(); p = p.clone().addScaledVector(d, -p.dot(d)).normalize(); return new Matrix4().makeBasis(d, p, d.clone().cross(p)); }, toward = (a, b) => new Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
 const ARM = s => ({ upper: V(s * 108, -116, -22).divideScalar(UNIT), lower: V(s * 82, -92, 2).divideScalar(UNIT) });
 
+/** How a load is held: `size`, its middle `at` in the bone 'load', and its `turn` about z. */
+export const holding = id => ({ size: HOLD[id].size, at: px(HOLD[id].at), turn: HOLD[id].turn ?? 0 });
+/** Closes its hands on a load without putting one there, for whoever has their own. */
+export function grip(root, id) {
+  const u = root.userData, B = u.bones; u.load = id; u.hold = null;
+  for (const [n, b] of Object.entries(B)) if (/^(arm|fore|hand|finger\d|thumb)[LR]$/.test(n)) b.quaternion.identity(); B.load.rotation.set(0, 0, 0); if (id === 'none') return;
+  u.hold = Object.entries(HOLD[id].hands).map(([k, [spot, way, palm, close]]) => ({ k, s: k === 'L' ? -1 : 1, spot: px(spot), way: V(...way).normalize(), palm: V(...palm).normalize(), close })); live(root);
+}
 /** Puts a load in its hands: 'linen', 'wing', 'leaf', 'spoon', 'blanket', 'bobbin', 'egg', or 'none' to empty them. Each is made the first time it is asked for. */
 export function setLoad(root, id = 'none') {
-  const u = root.userData, B = u.bones; for (const g of Object.values(u.loads)) g.visible = false; u.load = id; u.hold = null;
-  for (const [n, b] of Object.entries(B)) if (/^(arm|fore|hand|finger\d|thumb)[LR]$/.test(n)) b.quaternion.identity(); B.load.rotation.set(0, 0, 0); if (id === 'none') return;
+  const u = root.userData, B = u.bones; for (const g of Object.values(u.loads)) g.visible = false; grip(root, id); if (id === 'none') return;
   const h = HOLD[id]; if (!u.loads[id]) { const g = u.loads[id] = new Group(); g.add(buildLoad(id, u.loadMats, u.loadDetail)); g.scale.setScalar(h.size); g.rotation.z = h.turn ?? 0; g.position.copy(px(h.at)); B.load.add(g); } u.loads[id].visible = true;
-  u.hold = Object.entries(h.hands).map(([k, [spot, way, palm, close]]) => ({ k, s: k === 'L' ? -1 : 1, spot: px(spot), way: V(...way).normalize(), palm: V(...palm).normalize(), close })); live(root);
 }
 export const setState = setLoad;
 /** Keeps its hands on what it carries. The bone 'load' can lean and lag behind; the arms follow. Call it after anything has moved them. */

@@ -1,6 +1,9 @@
 /**
  * Painted relief, lit: the sky from above, whatever comes back up from below, the
  * lamps on it, and up to four lights from the fight. What hangs on it stirs.
+ *
+ * What was made from a picture has its heights read at several sizes. Close to, they are the grain of the stone;
+ * out of focus, they say what is round a place, and so how deep in shade it lies.
  */
 export const WALL_FRAGMENT = `
 in vec2 uv; out vec4 o;
@@ -15,10 +18,15 @@ uniform vec4 uMix;      // fog amount, light scale, lamp scale, alpha
 uniform vec4 uLight[4]; uniform vec3 uLightC[4];
 uniform vec4 uDanger;   // x, half width, strength, top y
 uniform float uTime; uniform float uRays;
-uniform vec2 uTexel;
+uniform vec3 uClose;    // texels to a world unit, mips to a pixel, whether it is something real
+uniform float uDepth;   // how far it slides past itself
 uniform float uSway;    // how far what hangs in the middle of the shaft swings
 uniform float uDraught; // how far cloth and twigs stir
 const vec3 LUMA = vec3(0.3, 0.6, 0.1);
+// The face of the wall, and all that stands on it, keeps still: she climbs by it. And how far off your eye is.
+const float FACE = 0.36; const float EYE = 34.0;
+// How high things stand round a place, out of focus by so many world units.
+float among(vec2 t, float size){ return textureLod(uTex, t, max(uClose.y, log2(size * uClose.x))).r; }
 void main(){
   vec2 p = uView.xy + (uv * 2.0 - 1.0) * uView.zw;
   float loose = max(0.0, 1.0 - p.x * p.x / 66.0);
@@ -26,7 +34,14 @@ void main(){
   float x = (p.x + uSway * loose * swing - uTile.z) * uMirror;
   vec2 t = vec2(x / uTile.x, (p.y + uTile.w) / uTile.y);
   float side = step(0.0, t.x) * step(t.x, 1.0);
-  vec4 k = texture(uTone, t);
+  if (uDepth > 0.0) {
+    // Rooms and corridors go back into the wall, and show another side of themselves as you pass. Read out of focus,
+    // so that a grille goes along with the dark behind it, and is not bent by every hole in it.
+    vec2 past = (p - uView.xy) * vec2(uMirror, 1.0) * uDepth / (EYE * uTile.xy);
+    t += past * max(0.0, FACE - among(t, 0.7));
+  }
+  // By number, because the edges of what has just been moved would throw the card's own reckoning out.
+  vec4 k = textureLod(uTone, t, max(0.0, uClose.y - 1.0));
 
   // A draught comes up the shaft, goes along the cloth, and dies away again.
   float slack = (1.0 - k.a) * uDraught;
@@ -35,17 +50,34 @@ void main(){
   float lift = slack * gust;
   t += lift * vec2(sin(along) * uMirror, 0.4 * sin(along * 1.7 + 1.0)) / uTile.xy;
 
-  vec4 s = texture(uTex, t);
+  vec4 s = textureLod(uTex, t, uClose.y);
   float a = s.a * side * uMix.w;
   if (a < 0.004) discard;
-  vec2 e = uTexel * 1.6;
-  float hx = texture(uTex, t + vec2(e.x, 0.0)).r - s.r;
-  float hy = texture(uTex, t + vec2(0.0, e.y)).r - s.r;
-  vec3 n = normalize(vec3((-hx * uMirror * uBump - lift * cos(along)) * 1.6, -hy * uBump * 1.6, 1.0));
+  float real = uClose.z;
+  vec2 unit = 1.0 / uTile.xy;
+  const float STEP = 0.053;
+  vec2 lean;
+  float shut = 1.0; float open = 1.0;
+  if (real > 0.0) {
+    // Its shape and its grain, but steep places are not let run away with it.
+    vec2 e = unit * 1.3 * max(1.0, exp2(uClose.y)) / uClose.x;
+    lean = vec2(
+      textureLod(uTex, t + vec2(e.x, 0.0), uClose.y).r - textureLod(uTex, t - vec2(e.x, 0.0), uClose.y).r,
+      textureLod(uTex, t + vec2(0.0, e.y), uClose.y).r - textureLod(uTex, t - vec2(0.0, e.y), uClose.y).r) * STEP * 0.6 / (e * uTile.xy);
+    lean /= 1.0 + length(lean) * 2.2;
+    // Shade: how far down a place is among what is round it, and what stands over it between it and the sky.
+    float deep = max(0.0, among(t, 0.34) - s.r) + max(0.0, among(t, 0.9) - s.r) * 0.6;
+    shut = 1.0 / (1.0 + deep * 3.4);
+    float over = max(max(0.0, among(t + vec2(0.0, 0.2 * unit.y), 0.1) - s.r - 0.03), (among(t + vec2(0.0, 0.62 * unit.y), 0.3) - s.r - 0.06) * 0.9);
+    open = 1.0 / (1.0 + over * 5.0);
+  } else lean = vec2(textureLod(uTex, t + vec2(STEP * unit.x, 0.0), uClose.y).r, textureLod(uTex, t + vec2(0.0, STEP * unit.y), uClose.y).r) - s.r;
+  vec3 n = normalize(vec3((-lean.x * uMirror * uBump - lift * cos(along)) * 1.6, -lean.y * uBump * 1.6, 1.0));
 
   // The paint decides how light it is, and what it is made of decides the hue: neither can spoil the other.
   float tone = s.g * s.g;
   vec3 tint = vec3(k.r * 2.0, 1.0, k.b * 2.0);
+  // Real stone is allowed more of its own colour, or one lamp would make one thing of it all.
+  if (real > 0.0) tint = pow(max(tint, 0.02), vec3(1.5));
   tint /= dot(tint, LUMA);
   vec3 alb = tone * tint;
   float gloss = k.g;
@@ -63,8 +95,8 @@ void main(){
   vec3 L = normalize(vec3(0.16, 0.80, 0.58));
   float ndl = max(0.0, dot(n, L));
   // Shadows are lit from two sides: a little sky, and what the floor below throws back.
-  vec3 c = alb * mix(uLow, uAmb, clamp(0.5 + n.y * 0.75 + (high - 0.5) * 0.9, 0.0, 1.0));
-  vec3 key = uMoon * fall * uMix.y * (0.62 + ray * 1.2);
+  vec3 c = alb * mix(uLow, uAmb, clamp(0.5 + n.y * 0.75 + (high - 0.5) * 0.9, 0.0, 1.0)) * shut;
+  vec3 key = mix(uMoon, vec3(dot(uMoon, LUMA)), 0.22 * real) * fall * uMix.y * (0.62 + ray * 1.2) * open * mix(1.0, shut, 0.5);
   c += alb * key * (ndl * 1.05 + pow(max(0.0, n.y), 1.6) * 1.1);
   float glint = max(0.0, dot(n, vec3(0.09, 0.45, 0.888)));
   glint *= glint; glint *= glint; glint *= glint;
@@ -74,9 +106,18 @@ void main(){
     float r2 = dot(d, d);
     float att = uLight[i].w / (1.0 + r2 / (uLight[i].z * uLight[i].z));
     att *= att / (0.55 + att);
-    float f = max(0.0, dot(n, d / sqrt(r2)));
+    vec3 to = d / sqrt(r2);
+    float f = max(0.0, dot(n, to));
     float g = f * f; g *= g; g *= g;
-    c += uLightC[i] * att * (alb * f * 1.6 + gloss * g * 0.12);
+    float shine = g * 0.12;
+    if (real > 0.0 && att > 0.01) {
+      // It throws a short shadow away from the light, and what is polished has a spark in it that goes where the light goes.
+      float before = among(t + to.xy * vec2(uMirror, 1.0) * 0.22 * unit, 0.12) - s.r - 0.03;
+      f *= 1.0 / (1.0 + max(0.0, before) * 5.0);
+      float h = max(0.0, dot(n, normalize(to + vec3(0.0, 0.0, 1.0))));
+      shine = pow(h, 10.0 + 60.0 * gloss) * (0.1 + 0.5 * gloss);
+    }
+    c += uLightC[i] * att * mix(1.0, shut, 0.6) * (alb * f * 1.6 + gloss * shine * (0.4 + tint * 0.6));
   }
   c += s.b * s.b * uWarm * mix(vec3(1.0), tint, 0.6) * uMix.z;
 

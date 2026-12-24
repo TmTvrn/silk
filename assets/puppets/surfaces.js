@@ -2,6 +2,9 @@
 // Until a sheet has come back, its squares are stood in for by the Weaver's, tinted.
 import * as THREE from 'three';
 
+// Kept apart, or a bundler would pack every full-size sheet into the game, which brings its own small ones.
+const HERE = import.meta.url;
+
 /** Sheets that are painted, cut and in textures/NAME/. */
 export const READY = ['gentleman', 'grub', 'helpers', 'silkworm', 'guests', 'minions'];
 
@@ -23,11 +26,11 @@ let plied; function ply() {
 }
 const METAL = { brass: 1, cage: .55, plate: .9, copper: 1, brassOld: 1, iron: .7, ironWorn: .7, armour: .5, armourWorn: .7 };
 
-/** `where(set, square, kind)` says at what address a map is; set 'weaver' is hers. */
-export async function surfaces(sheets, where = (set, n, k) => set === 'weaver' ? new URL(`../weaver-puppet/textures/maps/${n}-${k}.jpg`, import.meta.url).href : new URL(`textures/${set}/${n}-${k}.jpg`, import.meta.url).href) {
+/** `where(set, square, kind)` says at what address a map is, or fetches it (a promise of a texture); set 'weaver' is hers. */
+export async function surfaces(sheets, where = (set, n, k) => set === 'weaver' ? new URL(`../weaver-puppet/textures/maps/${n}-${k}.jpg`, HERE).href : new URL(`textures/${set}/${n}-${k}.jpg`, HERE).href) {
   const loader = new THREE.TextureLoader(), had = {};
   const load = (set, n) => had[`${set}/${n}`] ??= Promise.all(['c', 'n', 'm'].map(async k => {
-    const t = await loader.loadAsync(where(set, n, k)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (k === 'c') t.colorSpace = THREE.SRGBColorSpace; return t;
+    const at = where(set, n, k), t = typeof at === 'string' ? await loader.loadAsync(at) : await at; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (k === 'c') t.colorSpace = THREE.SRGBColorSpace; return t;
   })).then(([c, nm, m]) => ({ c, n: nm, m }));
   const T = {};
   await Promise.all(sheets.flatMap(s => Object.entries(SHEETS[s]).map(async ([n, [as, tint]]) => { T[`${s}.${n}`] = READY.includes(s) ? { ...await load(s, n) } : { ...await load('weaver', as), tint, as }; })));

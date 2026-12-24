@@ -6,22 +6,25 @@ import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { drawKept } from "./keeping.ts";
 import { LastGuest } from "./lastGuest.ts";
 import { drawFirstFlight, drawFlock } from "./morning.ts";
+import type { Girth } from "./shroud.ts";
 import { shrouded } from "./shroud.ts";
 import { beamAt, drawSkylight, roofAt } from "./skylight.ts";
 
 /** The roof, and the two ways it can end up there. */
 export class FinaleView {
   /** How far the roof has come into view, 0 to 1. */
-  private open = 0;
+  open = 0;
   /** Seconds since you never let go. */
-  private kept = 0;
+  kept = 0;
   /** Seconds of morning. */
   morning = 0;
   /** How far the light has come up since you let go, 0 to 1. */
   private day = 0;
-  private readonly guest = new LastGuest();
+  readonly guest = new LastGuest();
+  /** Who is on the stage by now, and need not be drawn. */
+  readonly modelled: { flock: boolean; you: boolean; shroud: Girth | null } = { flock: false, you: false, shroud: null };
   /** How much anything may sway. */
-  private calm = 1;
+  calm = 1;
 
   reset(): void {
     this.open = this.kept = this.morning = this.day = 0;
@@ -61,17 +64,20 @@ export class FinaleView {
 
   /** What you did, if you held on. */
   drawKeeping(s: ShapeBatch, sim: Sim, moon: Rgb, t: number): void {
-    if (sim.kept) drawKept(s, this.kept, roofAt(this.open), moon, t, sim.weaver.x, sim.weaver.y, this.calm);
+    if (sim.kept) drawKept(s, this.kept, roofAt(this.open), moon, t, sim.weaver.x, sim.weaver.y, this.calm, this.modelled.shroud);
   }
 
+  /** Seconds since you let go of her; 0 if you have not. */
+  sinceSheFell({ weaver: w }: Sim): number {
+    return w.mode === "fall" ? this.morning + Math.min(2.4, w.modeTime) : 0;
+  }
   /** What you did, if you let go. */
   drawMorning(s: ShapeBatch, sim: Sim, moon: Rgb): void {
-    const w = sim.weaver;
-    if (w.mode === "fall") {
-      const t = this.morning + Math.min(2.4, w.modeTime);
-      if (t > 0) for (const front of [false, true]) drawFlock(s, sim.freed, t, front);
+    const t = this.sinceSheFell(sim);
+    if (t > 0) {
+      for (const front of [false, true]) drawFlock(s, sim.freed, t, front, this.modelled.flock);
     }
-    if (sim.act === "won" && !sim.kept) drawFirstFlight(s, this.morning, moon);
+    if (sim.act === "won" && !sim.kept) drawFirstFlight(s, this.morning, moon, this.modelled.you);
   }
 }
 

@@ -15,7 +15,7 @@ const DOOR = 11;
 const OUT = DOOR + 0.5;
 const SPOT = 7;
 /** How far the top of the beam is above the middle of it. */
-const TOP = 0.32;
+export const TOP = 0.32;
 
 const IRON: Rgb = [0.075, 0.085, 0.1];
 const INSIDE: Rgb = [0.008, 0.009, 0.014];
@@ -33,11 +33,13 @@ const WAY = [[0, SPOT, 0], [0.45, 6.9, 0.7], [1.1, 6.1, -0.9], [2.1, 4.4, -3.3],
 const PASSES = [2.4, 4] as const;
 
 export class LastGuest {
-  private readonly me = new Traveller(OUT, 0, -1);
-  private readonly watch = new Watch();
+  /** He is on the stage, and only his door is drawn. */
+  modelled = false;
+  readonly me = new Traveller(OUT, 0, -1);
+  readonly watch = new Watch();
   /** How far his wing-cases are up, and how hard he is trying. */
-  private open = 0;
-  private beat = 0;
+  open = 0;
+  beat = 0;
   /** Off the end of the beam, or out through the roof. */
   private gone = false;
 
@@ -94,16 +96,20 @@ export class LastGuest {
     this.gone = u > (WAY[WAY.length - 1] as (typeof WAY)[number])[0];
   }
 
+  /** How far out of the dark he is, 0 to 1. */
+  get lit(): number {
+    return this.gone ? 0 : clamp01((OUT - this.me.x) / 0.9);
+  }
   /** `beam` is the height of the one he stands on. */
   draw(s: ShapeBatch, beam: number): void {
     const { me, open, watch } = this;
     const was = s.offsetY;
     s.offsetY = was + beam + TOP;
     drawDoor(s);
-    if (!this.gone && me.x < OUT) {
+    if (!this.modelled && !this.gone && me.x < OUT) {
       if (open > 0.02) drawWings(s, watch, me, open, this.beat);
       // It is dark in there, and he is a dark man.
-      me.draw(s, watch, clamp01((OUT - me.x) / 0.9));
+      me.draw(s, watch, this.lit);
     }
     s.offsetY = was;
   }

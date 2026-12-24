@@ -26,7 +26,7 @@ import { Mind } from "./mind.ts";
 import { Pastimes } from "./pastimes.ts";
 import type { Complexion } from "./skin.ts";
 import { Horn, drawSkin, tintAt } from "./skin.ts";
-import { drawSlimeCoat } from "./slimeCoat.ts";
+import { drawBands, drawCoat, drawSlimeCoat } from "./slimeCoat.ts";
 import { ZipThread } from "./zipThread.ts";
 
 /** How far a pull on the line can draw its head out of its shoulders. */
@@ -34,15 +34,19 @@ const LEAN = 0.2;
 
 export class LarvaRig implements Pose {
   dark = 0;
+  /** The puppet has taken its place, and only what is behind it and on it is still drawn. */
+  modelled = false;
+  /** How much bigger the puppet's head is than the drawn one. */
+  big = 1;
   /** Where your line comes to it. */
   readonly hold: Point = { x: 0, y: 0 };
   private readonly body = new Body();
-  private readonly growth = new Growth();
-  private readonly arms = new Arms();
-  private readonly feet = new Feet();
-  private readonly horn = new Horn();
-  private readonly face = new Face();
-  private readonly mind = new Mind();
+  readonly growth = new Growth();
+  readonly arms = new Arms();
+  readonly feet = new Feet();
+  readonly horn = new Horn();
+  readonly face = new Face();
+  readonly mind = new Mind();
   private readonly pastimes = new Pastimes();
   private readonly manners = new Manners();
   private readonly zip = new ZipThread();
@@ -201,14 +205,28 @@ export class LarvaRig implements Pose {
 
   // ── Drawing it ──────────────────────────────────────────────────────────
 
+  /** What shines on it, or is stuck to it, once it is modelled and in the picture. */
+  drawOver(s: ShapeBatch, sim: Sim, time: number): void {
+    if (!this.modelled) return;
+    const l = sim.larva;
+    const shed = shedding(l);
+    if (l.moult > 0 && shed < OPENS) drawSplit(s, this, shed, 1);
+    if (l.slime > 0) drawBands(s, this, l, time, 2);
+    if (this.dark > 0) this.face.drawHers(s, this, this.big);
+  }
+
   draw(s: ShapeBatch, sim: Sim, time: number): void {
     const l = sim.larva;
     const c = this.complete(sim, time);
     const { arms, face, feet, horn, t } = this;
-    const bound = l.slime > 0 && l.state !== "cling";
+    const bound = isBound(l);
 
     this.zip.draw(s, l, time);
     this.drawHalo(s, c);
+    if (this.modelled) {
+      if (l.slime > 0) drawCoat(s, this, l, time);
+      return;
+    }
     horn.draw(s, this, c);
     if (!bound) feet.draw(s, sim, this, false, t);
     if (c.clear > 0.02) drawInside(s, this, c.clear, c.strain);
@@ -224,7 +242,8 @@ export class LarvaRig implements Pose {
     face.draw(s, this, this.mind, l.moult > 0 && c.shed > 0.62 ? 1 : 0);
   }
 
-  private complete(sim: Sim, time: number): Complexion {
+  /** What the light and the hour have made of it, this frame. */
+  complete(sim: Sim, time: number): Complexion {
     const l = sim.larva;
     const c = this.complexion;
     c.shed = shedding(l);
@@ -248,6 +267,9 @@ export class LarvaRig implements Pose {
     }
   }
 }
+
+/** Wrapped up in slime, hands and feet and all. */
+export const isBound = (l: Larva): boolean => l.slime > 0 && l.state !== "cling";
 
 /** Where the head is this frame. */
 const at: Point = { x: 0, y: 0 };

@@ -1,5 +1,6 @@
 import type { Point } from "../../shared/point.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import type { Crew } from "./puppet/crew.ts";
 import type { Watch } from "./watch.ts";
 
 /**
@@ -10,6 +11,11 @@ import type { Watch } from "./watch.ts";
 export interface Tenant {
   update(w: Watch): void;
   draw(s: ShapeBatch, w: Watch): void;
+  /** Has those of them who are modelled stand where they are. Whoever has no such thing is always drawn. */
+  pose?(crew: Crew, w: Watch): void;
+  /** What is drawn of them even so: behind the models, and in front. */
+  drawUnder?(s: ShapeBatch, w: Watch): void;
+  drawOver?(s: ShapeBatch, w: Watch): void;
   /** Their face, while they are greeting you. It would be rude not to answer. */
   greeting?(): Point | null;
 }

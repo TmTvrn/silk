@@ -11,4 +11,6 @@ export interface Relief {
   /** Size in world units. */
   width: number;
   height: number;
+  /** Made from a picture of something real, so there is more in it than was ever drawn, and the light can look closer. */
+  real?: boolean;
 }

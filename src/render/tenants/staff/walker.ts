@@ -1,8 +1,10 @@
 import { clamp01, damp, distance, vary } from "../../../shared/math.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
+import type { Crew } from "../puppet/crew.ts";
 import type { Watch } from "../watch.ts";
 import type { Crawl } from "./crawler.ts";
-import { drawCrawler } from "./crawler.ts";
+import { drawCrawler, shadeCrawler } from "./crawler.ts";
+import type { Load } from "./cargo.ts";
 import type { Route } from "./route.ts";
 
 /** How close you come before they stop what they are doing and look. */
@@ -23,6 +25,9 @@ export interface Habits {
   after?: number;
   /** Seconds before it does it all again; left out, once is enough. */
   again?: number;
+  /** The height of the ledge, for those who go along one on their feet; and what they do with their hands. */
+  ground?: number;
+  hands?: "up" | "out";
 }
 
 /** One of the staff on its way somewhere: a few quick steps, a stop to feel the wall, a few more. */
@@ -42,6 +47,8 @@ export class Walker implements Crawl {
   /** Seconds it will go on standing still. */
   still = 0;
   readonly route: Route;
+  readonly ground: number | undefined;
+  readonly hands: "up" | "out" | undefined;
   private readonly id: number;
   private readonly habits: Habits;
   private speed = 0;
@@ -55,6 +62,8 @@ export class Walker implements Crawl {
     this.route = route;
     this.habits = habits;
     this.size = habits.size;
+    this.ground = habits.ground;
+    this.hands = habits.hands;
     this.along = start;
     this.wait = habits.after ?? 0;
     this.until = start + 1 + vary(id, 1) * 3;
@@ -108,5 +117,12 @@ export class Walker implements Crawl {
 
   draw(s: ShapeBatch, w: Watch): void {
     if (this.out) drawCrawler(s, w, this, w.ink, this.seen);
+  }
+  drawUnder(s: ShapeBatch, w: Watch): void {
+    if (this.out) shadeCrawler(s, w, this);
+  }
+  /** With something in its arms, perhaps, which leans so far the other way. */
+  pose(crew: Crew, w: Watch, load?: Load, late?: number): void {
+    if (this.out) crew.servant(this, w, load, late);
   }
 }

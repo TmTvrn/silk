@@ -1,7 +1,7 @@
 // The lantern grub in half a suit of armour: everything of grub.js, lowered brows, and on one side five iron plates with seven thorns.
 // The side toward image right in the front view (+x) hurts; the other is bare paper and safe. The whole suit hangs on the bone `armour`.
 import * as THREE from 'three';
-import { V, PI, sin, cos, abs, max, min, sqrt, clamp, step, mix, table, noise, shell, tube, turned, ball, rim } from './workshop.js';
+import { V, PI, UNIT, sin, cos, abs, max, min, sqrt, clamp, step, mix, table, noise, shell, tube, turned, ball, rim } from './workshop.js';
 import { build as grub, surfacesFor as its, flex as moves, sheet as bareSheet, bare } from './grub.js';
 
 export const sheet = { ...bareSheet, file: 'lantern-grub-armoured', strips: [850, 1534], sets: ['grub', 'helpers', 'minions'] };
@@ -31,9 +31,9 @@ const iron = (k, a, y) => { const [t, b, a0, a1] = PLATES[k], w = step(0, .8, mi
 const THORNS = [[[105, 716, 4], [140, 563, 20]], [[158, 744, 16], [268, 620, 5]], [[206, 818, 28], [355, 741, 6]], [[226, 908, 38], [390, 907, 16]], [[208, 996, 52], [362, 1071, 45]], [[160, 1074, 78], [273, 1209, 104]], [[82, 1090, 128], [140, 1270, 186]]];
 const FIRE = table([[0, .13, .04, .028], [.2, .20, .035, .02], [.5, .68, .05, .01], [.74, 1.08, .16, .012], [.91, 1.3, .36, .035], [1, 1.35, .5, .07]]);
 
-function dress({ at, bone, add, C }) {
+function dress({ at, bone, add, C, bones, plain }) {
   const spot = (a, y, r) => at(C + sin(a) * r, y, cos(a) * r);
-  bone('armour', 'lantern', at(C, 920));
+  bone('armour', 'paper', at(C, 920));
 
   /* ---------- plates, each lapping over the one above ---------- */
   PLATES.forEach(([t, b, a0, a1], k) => {
@@ -52,7 +52,7 @@ function dress({ at, bone, add, C }) {
   /* ---------- thorns: a ring, an iron cuff, and glowing horn ---------- */
   THORNS.forEach(([r, q], i) => {
     const a = at(C + r[0], r[1], r[2]), z = at(C + q[0], q[1], q[2]), d = z.clone().sub(a).normalize(), long = a.distanceTo(z), pt = t => a.clone().addScaledVector(d, long * t), s = V(0, 0, 1).cross(d).normalize(), e = d.clone().cross(s), big = long / 165;
-    bone(`thorn${i}`, 'armour', a);
+    bone(`thorn${i}`, 'armour', a); bones[`thorn${i}`].userData.tip = z.clone().sub(a).divideScalar(UNIT);
     add('armour', tube([pt(-.07), pt(.35)], turned([[0, 23], [.1, 22], [.85, 16.5], [.96, 17], [1, 15.6]].map(([t, w]) => [t, w * big])), { seg: 14, sides: 20, tile: 260, shade: () => .62, wear: (t, u) => .5 * step(.9, .97, t) }));
     add('worn', rim(t => pt(.03).addScaledVector(s, cos(t) * 22.5 * big).addScaledVector(e, sin(t) * 22.5 * big), 4, { seg: 40, sides: 9, shade: () => .62 }));
     const w = turned([[0, 13.4], [.05, 15.2], [.25, 15.4], [.6, 9.8], [.9, 4.2], [1, 2.2]].map(([t, w]) => [t, w * big])), bend = s.clone().multiplyScalar(3 * noise(i * 3.7)), n = 26, g = tube([pt(.345), pt(.56).add(bend), pt(.8).add(bend), z], t => w(t) * (1 + .035 * noise(t * 9, i * 5)), { seg: n, sides: 16, tile: 80, round: 1 });
@@ -62,7 +62,7 @@ function dress({ at, bone, add, C }) {
   });
 
   /* ---------- straps and buckles at the back ---------- */
-  bone('armour');
+  bone('armour'); if (plain) return;      // in the shaft it never turns its back
   [[768, 63, 31, -25, 0], [836, 85, 48, -18, 1], [917, 95, 58, -15, 2], [997, 90, 54, -15, 3], [1069, 77, 42, -24, 4]].forEach(([y, x0, xb, x1, k]) => {
     const R = bare(y)[0], ang = x => PI - Math.asin(clamp(x / (R + 6), -1, 1)), a0 = ang(x0), a1 = ang(x1), end = PLATES[k][3], tilt = k > 2 ? 9 : k ? 2 : -4;
     const lie = (a, y) => mix(iron(k, min(a, end - .02), y) + 6.5, bare(y)[0] + 5, step(end - .03, end + .12, a)), line = a => y - tilt * (a - a0) / (a1 - a0), over = (a, dy, o) => spot(a, line(a) + dy, lie(a, line(a)) + o);
@@ -80,4 +80,5 @@ function dress({ at, bone, add, C }) {
 
 export const build = (mats, detail = 1) => grub(mats, detail, { name: 'armoured', cross: true, armR: [18, 56, 24], drapeR: 36, dress });
 // its wings beat backward only, clear of the thorns
+export { kindle } from './grub.js';
 export const flex = [...moves.map(m => /^wing/.test(m[0]) ? [m[0], m[1], m[2] / 2, m[3], -m[2] / 2] : m), ...THORNS.map((_, i) => [`thorn${i}`, 'z', .03, 2.1 + i * .23])];

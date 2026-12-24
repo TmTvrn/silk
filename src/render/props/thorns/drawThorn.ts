@@ -7,9 +7,9 @@ import { Frame } from "../frame.ts";
 
 /** How it is getting on. `u` runs from its tail to its head and `v` off the wall. */
 export interface Going {
-  readonly id: number;
-  readonly floor: number;
-  readonly clock: number;
+  id: number;
+  floor: number;
+  clock: number;
   gait: number;
   /** How hard it is walking, 0 to 1. */
   going: number;

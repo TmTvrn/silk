@@ -15,6 +15,12 @@ const ROUND = 1.35;
 
 /** The slime you are in, with one band of silk round you for every wriggle still to go. */
 export function drawSlimeCoat(s: ShapeBatch, pose: Pose, l: Larva, t: number): void {
+  drawCoat(s, pose, l, t);
+  drawBands(s, pose, l, t);
+}
+
+/** The slime itself. Behind the puppet, which is wet enough by itself: over it there would be no face to see. */
+export function drawCoat(s: ShapeBatch, pose: Pose, l: Larva, t: number): void {
   if (l.state === "cling") drawStrings(s, pose, l);
   for (let i = SEGMENTS - 1; i >= 0; i--) {
     const a = pose.segments[i] as Point;
@@ -22,7 +28,11 @@ export function drawSlimeCoat(s: ShapeBatch, pose: Pose, l: Larva, t: number): v
     const sag = 0.1 * (0.5 + 0.5 * Math.sin(t * 1.6 - i * 0.9));
     s.ball(a.x, a.y - sag * 0.6, radiusAt(pose, i) + 0.1 + sag, WET, 0.8, 1.7, 0, i ? 0.22 : 0.12);
   }
-  for (let j = 0; j < l.slime; j++) drawBand(s, pose, j, l.slime, t);
+}
+
+/** `top` is the segment the first goes round. */
+export function drawBands(s: ShapeBatch, pose: Pose, l: Larva, t: number, top = 1): void {
+  for (let j = 0; j < l.slime; j++) drawBand(s, pose, j, l.slime, t, top);
   const last = pose.segments[SEGMENTS - 1] as Point;
   const drip = (t * 0.7) % 1;
   const r = radiusAt(pose, SEGMENTS - 1);
@@ -49,8 +59,8 @@ function drawStrings(s: ShapeBatch, pose: Pose, l: Larva): void {
 }
 
 /** Once round you, on a slant, tight enough to dent. */
-function drawBand(s: ShapeBatch, pose: Pose, j: number, count: number, t: number): void {
-  const i = 1 + Math.min(SEGMENTS - 3, Math.round((j * (SEGMENTS - 2)) / Math.max(4, count)));
+function drawBand(s: ShapeBatch, pose: Pose, j: number, count: number, t: number, top: number): void {
+  const i = top + Math.min(SEGMENTS - 2 - top, Math.round((j * (SEGMENTS - 1 - top)) / Math.max(4, count)));
   const a = pose.segments[i] as Point;
   const b = pose.segments[i - 1] as Point;
   const d = distance(a.x - b.x, a.y - b.y) || 1;

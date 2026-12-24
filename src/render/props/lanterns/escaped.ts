@@ -7,12 +7,13 @@ import type { Look } from "./drawGrub.ts";
 import { drawGrubHead, drawWings } from "./drawGrub.ts";
 import type { LanternMind } from "./lanternMind.ts";
 
-interface Loose extends Look {
+export interface Loose extends Look {
+  /** Whether it was a puppet that got out, or a drawing. */
+  readonly modelled: boolean;
   x: number;
   y: number;
   vx: number;
   vy: number;
-  clock: number;
   age: number;
   /** Which way it is heading, and which way it likes to turn. */
   heading: number;
@@ -28,11 +29,12 @@ const at = new Frame();
  * goes up like a cork, and then it finds that it can loop.
  */
 export class Escaped {
-  private items: Loose[] = [];
+  readonly items: Loose[] = [];
 
   /** `fed` when it was you who burst it, and hard. Otherwise it only wants to be elsewhere. */
   add(m: LanternMind, fed: boolean): void {
     this.items.push({
+      modelled: m.modelled,
       x: m.x, y: m.y + 0.6, vx: m.lean.at * -4, vy: fed ? 8 : -1, clock: m.clock, age: 0, beat: m.beat, fed,
       heading: 1.57, turn: m.id % 2 ? 1 : -1,
       dismay: 1, shy: 0, pride: 0, doze: 0, dread: fed ? 0 : 1, blink: 0, pat: 0, gazeX: 0, gazeY: 1
@@ -70,6 +72,7 @@ export class Escaped {
       const k = 0.86;
       at.set(f.x, f.y + Math.sin(f.beat) * 0.05, f.vx * -0.05, 1);
       if (f.fed) s.glow(f.x, f.y - 0.1, 1.5, GOLD, 0.26 * (1 - clamp01(f.age / 4)));
+      if (f.modelled) continue;
       drawWings(s, at, 0, 0.72, f.beat, 0.8, 0, 1);
       // There is not much of it, under the paper.
       for (let i = 3; i >= 0; i--) {

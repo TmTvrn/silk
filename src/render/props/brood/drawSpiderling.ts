@@ -6,8 +6,8 @@ import { Frame } from "../frame.ts";
 
 /** How a spiderling is holding itself: what its mind decides, or a fall does. */
 export interface Bearing {
-  readonly id: number;
-  readonly clock: number;
+  id: number;
+  clock: number;
   /** Every foot flung out, 0 to 1; over its eyes; out to you; up to be picked up; up like hers; tucked in; hand over hand; holding the thread the wrong way up. */
   splay: number;
   hide: number;

@@ -40,6 +40,11 @@ const at = new Frame();
 const across: number[] = [0, 0, 0, 0, 0, 0];
 const wide: number[] = [0, 0, 0, 0, 0, 0];
 
+/** The dark they hang in, against the wall. */
+export function shadeWrapped(s: ShapeBatch, w: Watch, b: Bed, k = b.size): void {
+  if (w.shows(b.x, b.y - k, 2.6 * k)) s.shade(b.x, b.y - k * 0.9, 1.25 * k, 0.34);
+}
+
 export function drawWrapped(s: ShapeBatch, w: Watch, kind: Kind, b: Bed, alpha = 1, k = b.size): void {
   if (!w.shows(b.x, b.y - k, 2.6 * k)) return;
   at.set(b.x, b.y, b.angle, k);

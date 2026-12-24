@@ -12,7 +12,7 @@ const SLUGGARDS: readonly number[] = [0, 4, 5];
 /** Going up past you, a glimmer comes off the wings. */
 const DUST = 7;
 
-interface Flyer {
+export interface Flyer {
   x: number;
   y: number;
   vx: number;
@@ -39,7 +39,9 @@ interface Flyer {
  * was, and then they are off.
  */
 export class FreedMoths {
-  private items: Flyer[] = [];
+  readonly items: Flyer[] = [];
+  /** They are on the stage, and only their light is drawn. */
+  modelled = false;
 
   release(x: number, y: number, vx: number, id: number): void {
     this.add(x, y, vx, id, 0.6, 0);
@@ -119,7 +121,7 @@ export class FreedMoths {
       // The one bright moment it all comes right.
       const ping = (f.age - f.wakes) * 3.2;
       if (ping > 0 && ping < 1) s.ring(f.x, f.y, 0.6 + 2 * ease(ping), 0.03, PALE, 0.5 * (1 - ping));
-      drawMoth(s, f.x, f.y, f.size, f.spread, f.beat, 1, f.lean);
+      if (!this.modelled) drawMoth(s, f.x, f.y, f.size, f.spread, f.beat, 1, f.lean);
     }
   }
 }

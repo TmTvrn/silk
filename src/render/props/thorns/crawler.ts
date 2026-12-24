@@ -12,6 +12,8 @@ const TCHOO = 1.15;
 
 /** What a thorn is about: feeling its way down the wall, and whether that is you. */
 export class Crawler {
+  /** Its puppet has it now, and it is not to be drawn. */
+  modelled = false;
   clock: number;
   /** Where it is in its stride, in radians, and how hard it is going. */
   gait = 0;

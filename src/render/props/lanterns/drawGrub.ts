@@ -12,7 +12,7 @@ const FACE: Rgb = [0.05, 0.036, 0.034];
 
 /** What shows on its face, all 0 to 1. */
 export interface Look {
-  readonly clock: number;
+  clock: number;
   dismay: number;
   shy: number;
   pride: number;

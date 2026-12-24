@@ -3,7 +3,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { calm } from './spiderling.js';
-import { V, PI, UNIT, sin, cos, abs, max, min, exp, sqrt, step, mix, clamp, table, noise, rnd, reseed, solid, shell, tube, turned, ball, rim, puppet, setDetail } from './workshop.js';
+import { V, PI, UNIT, sin, cos, abs, max, min, exp, sqrt, step, mix, clamp, table, noise, rnd, reseed, solid, shell, tube as pipe, turned, ball, rim, puppet, setDetail } from './workshop.js';
+
+/** Whether tubes are left open at the ends: more than half of a thin one is the turning in of its ends, and in a crowd nobody can see them. */
+let open = false;
+const tube = (pts, r, o = {}) => pipe(pts, r, open && !o.round && o.cap === undefined ? { ...o, cap: false } : o);
 
 export const sheet = { file: 'thorn-crawler', sets: ['minions', 'helpers', 'silkworm'], cells: [{ x: 449, y: 1040, deg: -32, state: 'walking@sheet', box: [0, 0, 890, 1568] }, { x: 1262, y: 1050, deg: -130, state: 'walking@sheet', box: [890, 0, 1590, 1568] }, { x: 1950, y: 1060, deg: -17, state: 'rolled', box: [1590, 0, 2353, 1568] }] };
 export const surfacesFor = ({ make, eyes }) => {
@@ -32,7 +36,7 @@ const LIFT = v => mix(-13, 17, v ** .7);
 const LOW = 1.86;                     // how far round a plate reaches, in radians from the top
 
 export function build(mats, detail = 1) {
-  setDetail(detail); reseed(91);
+  setDetail(detail); open = detail < .25; reseed(91); const plain = detail < .25;      // one of several: fewer hairs, each a little stouter
   const { root, bone, add, finish } = puppet('crawler', 0, 0, mats), pose = {};
   /** On the back, out at angle a from the top. */
   const back = (x, a, out = 0) => { const [T, W, L] = FORM(clamp(x, -352, 330)), c = L + (T - L) * .3, k = abs(a) > PI / 2 ? c - L : T - c, dip = abs(a) > PI / 2 ? min(1, -cos(a) / -cos(LOW)) : 0; return V(x, abs(a) > PI / 2 ? c - k * dip : c + k * cos(a), sin(a) * W).add(V(0, max(0, cos(a)), sin(a)).normalize().multiplyScalar(out)); };
@@ -96,11 +100,13 @@ export function build(mats, detail = 1) {
     const k = s < 0 ? 'L' : 'R', e = face(s * .9, .02, -4); bone(`eye${k}`, 'head', e); add('ember', ball(e, 16.5, { nu: 30, nv: 20 })); bone('head'); const n = face(s * .9, .02).sub(hc).normalize(), a = V(0, 1, 0).cross(n).normalize(), b = n.clone().cross(a); add('plate', rim(q => face(s * .9, .02, 0).addScaledVector(a, cos(q) * 17).addScaledVector(b, sin(q) * 17), 3, { shade: () => .15, seg: 40 }));
     const j = face(s * .36, -.72, -4); bone(`jaw${k}`, 'head', j); add('claw', tube([j, j.clone().add(V(9, -16, s * 2)), j.clone().add(V(16, -31, s * -5))], turned([[0, 8], [.3, 8], [.4, 6.5], [1, .8]]), { seg: 22, sides: 12, shade: t => mix(.5, 1.7, t) }));
     // feelers: a stalk of horsehair, tied, and a whisk
-    const f0 = face(s * .5, .52, -3), f1 = f0.clone().add(V(40, 27, s * 26)), f2 = f1.clone().add(V(40, -20, s * 44)); bone(`feeler${k}`, 'head', f0); add('plate', ball(f0, 8.5, { nu: 16, nv: 12, shade: .2 })); for (let i = 0; i < 9; i++) { const o = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(2.6); add('hair', tube([f0.clone().add(o), f1.clone().addScaledVector(o, .7)], 1.35, { seg: 5, sides: 5, shade: () => rnd(.75, 1) })); }
-    bone(`whisk${k}`, `feeler${k}`, f1); add('claw', ball(f1, 4.4, { nu: 12, nv: 8, shade: .6 })); for (let i = 0; i < 20; i++) add('hair', tube([f1, f2.clone().add(V(rnd(-10, 10), rnd(-9, 9), rnd(-10, 10)))], t => .95 * (1 - .55 * t), { seg: 6, sides: 4, shade: () => rnd(.8, 1.05) }));
+    const f0 = face(s * .5, .52, -3), f1 = f0.clone().add(V(40, 27, s * 26)), f2 = f1.clone().add(V(40, -20, s * 44)); bone(`feeler${k}`, 'head', f0); add('plate', ball(f0, 8.5, { nu: 16, nv: 12, shade: .2 })); for (let i = 0; i < (plain ? 2 : 9); i++) { const o = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(2.6); add('hair', tube([f0.clone().add(o), f1.clone().addScaledVector(o, .7)], plain ? 3 : 1.35, { seg: 5, sides: 5, shade: () => rnd(.75, 1) })); }
+    bone(`whisk${k}`, `feeler${k}`, f1); add('claw', ball(f1, 4.4, { nu: 12, nv: 8, shade: .6 })); for (let i = 0; i < (plain ? 6 : 20); i++) add('hair', tube([f1, f2.clone().add(V(rnd(-10, 10), rnd(-9, 9), rnd(-10, 10)))], t => (plain ? 1.8 : .95) * (1 - .55 * t), { seg: 6, sides: 4, shade: () => rnd(.8, 1.05) }));
   }
   finish();
   PLATES.forEach((_, i) => { for (const [n, m] of [['shell', mergeGeometries(leaves[i])], ['edge', beads[i]]]) { const o = root.userData.bones[`${n}${i}`].children[0], g = o.geometry; m.scale(1 / UNIT, 1 / UNIT, 1 / UNIT); g.morphAttributes.position = [m.attributes.position]; g.morphAttributes.normal = [m.attributes.normal]; o.updateMorphTargets(); } });
+  // where each thorn ends, from its own root: that is where it hurts
+  root.userData.tips = Object.fromEntries(THORNS.flatMap(([, , len, , dir], i) => [-1, 1].map(s => [`thorn${i}${s < 0 ? 'L' : 'R'}`, V(dir[0], dir[1], dir[2] * s).normalize().multiplyScalar(len / UNIT)])));
   root.userData.flat = Object.fromEntries(Object.entries(root.userData.bones).filter(([n]) => n !== 'root').map(([n, b]) => [n, b.position.clone()])); setState(root, 'walking'); return root;
 }
 

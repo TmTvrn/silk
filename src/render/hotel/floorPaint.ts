@@ -2,6 +2,7 @@ import type { Job } from "../../shared/job.ts";
 import { runJob } from "../../shared/job.ts";
 import { FLOORS } from "../../sim/floors.ts";
 import type { Compositor, Layer } from "../engine/compositor.ts";
+import { Shelf } from "./painted/shelf.ts";
 import { paintBackWall } from "./shaft/backWall.ts";
 import { paintLanding } from "./shaft/landing.ts";
 import { paintNearWall } from "./shaft/nearWall.ts";
@@ -27,10 +28,13 @@ export class FloorPaint {
   private readonly quality: number;
   private readonly done = new Map<number, FloorLayers>();
   private job: { floor: number; run: Job<FloorLayers> } | null = null;
+  /** The same layers as somebody made them by hand, where they have. */
+  readonly shelf: Shelf;
 
   constructor(compositor: Compositor, quality: number) {
     this.compositor = compositor;
     this.quality = quality;
+    this.shelf = new Shelf(compositor);
   }
 
   /** A floor's layers, whatever it costs. */

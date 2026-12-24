@@ -25,7 +25,7 @@ export interface Hands {
   salute: number;
 }
 
-type Arm = -1 | 1;
+export type Arm = -1 | 1;
 interface Goal extends Point {
   /** It has hold of your line. */
   held: boolean;
@@ -38,10 +38,14 @@ const reach = (x: number, y: number): void => {
 
 export class Arms {
   /** Where the hands are, from the middle of the head: the one toward the negative side of `across`, then the other. */
-  private readonly hands: readonly [Point, Point] = [{ x: -0.1, y: 0.6 }, { x: 0.1, y: 0.6 }];
+  readonly hands: readonly [Point, Point] = [{ x: -0.1, y: 0.6 }, { x: 0.1, y: 0.6 }];
   /** Where your line comes to, from the same place. */
   readonly grip: Point = { x: 0, y: 0 };
   private free: Arm = 1;
+  /** Which hand that is, if either has hold of it. */
+  holder: Arm | 0 = 0;
+  /** Whether each is on your line, in the same order as the hands. */
+  readonly onLine: [boolean, boolean] = [false, false];
 
   /** `line` is which way your line leaves you. */
   update(sim: Sim, line: Point, will: Hands, t: number, dt: number): void {
@@ -50,10 +54,12 @@ export class Arms {
     else if (l.state === "cling") this.free = l.side < 0 ? -1 : 1;
     let gx = 0;
     let gy = 0;
+    this.holder = 0;
     for (const arm of ARMS) {
       goal.held = false;
       this.aim(arm, sim, line, will, t);
       const hand = this.hands[arm > 0 ? 1 : 0];
+      this.onLine[arm > 0 ? 1 : 0] = goal.held;
       const k = damp(goal.held ? 34 : 20, dt);
       hand.x += (goal.x - hand.x) * k;
       hand.y += (goal.y - hand.y) * k;
@@ -61,6 +67,7 @@ export class Arms {
       if (goal.held && distance(goal.x, goal.y) > distance(gx, gy)) {
         gx = goal.x;
         gy = goal.y;
+        this.holder = arm;
       }
     }
     const k = damp(34, dt);
@@ -130,7 +137,7 @@ export class Arms {
   }
 }
 
-const ARMS = [-1, 1] as const;
+export const ARMS = [-1, 1] as const;
 
 type Posing = (arm: Arm, sim: Sim, line: Point, onLine: (far: number) => void, t: number) => void;
 

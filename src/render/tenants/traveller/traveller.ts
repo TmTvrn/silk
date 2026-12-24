@@ -35,21 +35,29 @@ export class Traveller {
   /** His hat held to his front, for somebody; and off the ground, with nothing to put his feet on. */
   bare = 0;
   air = 0;
+  /** On something, with his feet in front of him. */
+  sits = false;
   /** How far he leans into it. */
   lean = 0;
   /** Tipped on to his back by somebody else, in radians. */
   laid = 0;
   /** Looks back over his shoulder, 0 to 1. */
   back = 0;
-  private turned: number;
-  private walked = 0;
-  private speed = 0;
-  private swing = 0;
+  /** The hand that has his case, and always has had: the one behind him when he set out. */
+  readonly right: boolean;
+  /** How far his head has got round to what is behind him, 0 to 1. */
+  over = 0;
+  /** How far round he is; how far he has come, how fast, and how far his case has swung. */
+  turned: number;
+  walked = 0;
+  speed = 0;
+  swing = 0;
 
   constructor(x: number, y: number, dir: 1 | -1) {
     this.x = x;
     this.y = y;
     this.dir = this.turned = dir;
+    this.right = dir < 0;
   }
 
   /** Walks toward `x`, and says whether he is there. */
@@ -78,6 +86,7 @@ export class Traveller {
     this.turned = approach(this.turned, this.dir, dt * 7);
     this.swing += (clamp(-this.speed * 0.16, -0.5, 0.5) - this.swing) * damp(6, dt);
     this.lean += (this.speed * 0.07 - this.lean) * damp(7, dt);
+    this.over += (this.back - this.over) * damp(11, dt);
   }
 
   draw(s: ShapeBatch, w: Watch, alpha = 1): void {

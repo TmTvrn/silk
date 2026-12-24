@@ -1,7 +1,8 @@
 import { damp, distance, vary } from "../../../shared/math.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
-import { drawCrawler } from "../staff/crawler.ts";
+import { drawCrawler, shadeCrawler } from "../staff/crawler.ts";
 import type { Crawl } from "../staff/crawler.ts";
+import type { Crew } from "../puppet/crew.ts";
 import type { Watch } from "../watch.ts";
 import type { Guest } from "./guest.ts";
 
@@ -63,7 +64,17 @@ export class Nurse implements Crawl {
   }
 
   draw(s: ShapeBatch, w: Watch): void {
-    s.line(this.x, this.y, this.homeX, this.homeY + 0.4, 0.016, 0.02, w.silk, 0.5);
+    this.drawThread(s, w);
     drawCrawler(s, w, this);
+  }
+  drawUnder(s: ShapeBatch, w: Watch): void {
+    this.drawThread(s, w);
+    shadeCrawler(s, w, this);
+  }
+  pose(crew: Crew, w: Watch): void {
+    crew.servant(this, w);
+  }
+  private drawThread(s: ShapeBatch, w: Watch): void {
+    s.line(this.x, this.y, this.homeX, this.homeY + 0.4, 0.016, 0.02, w.silk, 0.5);
   }
 }

@@ -1,8 +1,11 @@
 import type { Point } from "../../../shared/point.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
+import type { Crew } from "../puppet/crew.ts";
+import type { Thing } from "../puppet/gentleman.ts";
 import type { Tenant } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
 import type { Traveller } from "./traveller.ts";
+import { drawCase } from "./traveller.ts";
 
 /** How far below the ledge you are when the scene begins. */
 const CURTAIN = -10.5;
@@ -13,9 +16,11 @@ export interface Script {
   act: (t: number, w: Watch, me: Traveller) => boolean;
   /** Who else is in it, behind him. */
   cast?: readonly Tenant[];
-  /** What else there is: the first of these behind him, and the other in front. */
+  /** What else there is behind him. */
   behind?: (s: ShapeBatch, w: Watch, me: Traveller) => void;
-  before?: (s: ShapeBatch, w: Watch, me: Traveller) => void;
+  /** Where his case is, if he has not got it; and whether it goes by in front of him. */
+  luggage?: (w: Watch, me: Traveller) => Thing;
+  nearer?: boolean;
 }
 
 /** One thing that happens to him, on one ledge. It waits for you to be there to see it. */
@@ -41,10 +46,27 @@ export class Scene implements Tenant {
   }
 
   draw(s: ShapeBatch, w: Watch): void {
-    const { before, behind, cast, me } = this.script;
+    const { behind, cast, me, nearer } = this.script;
     behind?.(s, w, me);
+    if (!nearer) this.drawLuggage(s, w);
     if (cast) for (const one of cast) one.draw(s, w);
     me.draw(s, w);
-    before?.(s, w, me);
+    if (nearer) this.drawLuggage(s, w);
+  }
+  private drawLuggage(s: ShapeBatch, w: Watch): void {
+    const at = this.script.luggage?.(w, this.script.me);
+    if (at) drawCase(s, w, at.x, at.y, at.size, at.angle);
+  }
+
+  drawUnder(s: ShapeBatch, w: Watch): void {
+    const { behind, cast, me } = this.script;
+    behind?.(s, w, me);
+    if (cast) for (const one of cast) (one.pose ? one.drawUnder : one.draw)?.call(one, s, w);
+    s.shade(me.x, me.y + 0.75 * me.size, 1.05 * me.size, 0.32);
+  }
+  pose(crew: Crew, w: Watch): void {
+    const { cast, luggage, me } = this.script;
+    if (cast) for (const one of cast) one.pose?.(crew, w);
+    crew.gentleman(me, w, { luggage: luggage?.(w, me) ?? null });
   }
 }

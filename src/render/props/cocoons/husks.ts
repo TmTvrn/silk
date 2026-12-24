@@ -7,7 +7,7 @@ import { BONE, GOLD } from "../../palette.ts";
 import { Frame } from "../frame.ts";
 import type { Sleeper } from "./sleeper.ts";
 
-interface Half {
+export interface Half {
   x: number;
   y: number;
   vx: number;
@@ -16,6 +16,8 @@ interface Half {
   age: number;
   side: number;
   dull: boolean;
+  /** It is on the stage, and need not be drawn. */
+  modelled: boolean;
 }
 
 const SILK: Rgb = [0.66, 0.58, 0.47];
@@ -24,11 +26,11 @@ const at = new Frame();
 
 /** Beds, when somebody has got up: the two halves come away and rock down the shaft like leaves. */
 export class Husks {
-  private items: Half[] = [];
+  readonly items: Half[] = [];
 
   add(m: Sleeper): void {
     for (const side of [-1, 1]) {
-      this.items.push({ x: m.x + side * 0.2, y: m.y, vx: side * (m.open ? 1 : 2.6), vy: m.open ? 0 : 2.4, angle: m.swing.at, age: 0, side, dull: m.open });
+      this.items.push({ x: m.x + side * 0.2, y: m.y, vx: side * (m.open ? 1 : 2.6), vy: m.open ? 0 : 2.4, angle: m.swing.at, age: 0, side, dull: m.open, modelled: false });
     }
   }
   clear(): void {
@@ -51,6 +53,7 @@ export class Husks {
 
   draw(s: ShapeBatch): void {
     for (const h of this.items) {
+      if (h.modelled) continue;
       const o = h.side;
       const open = 0.2 + 0.24 * clamp01(h.age * 5);
       const silk = h.dull ? DULL : mix3(SILK, GOLD, 0.3 * (1 - clamp01(h.age * 1.2)));

@@ -35,10 +35,11 @@ function key(k) {
   for (const [x, y, w, h] of [[463, 620.5, 9, 14], [470, 615, 9, 5], [469, 626, 9, 5]]) k.add('brass', block(p(x, y), [w, h, 4.4], 2, { n: 8 }));
 }
 function tassel(k) {
-  k.hang('keep', k.on(206, 1015, 12)); const tilt = 17;
+  k.worn(); const tilt = 17;
   for (const [y, r] of [[985, 9.6], [1005, 9.6]]) k.add('sash', tube(Array.from({ length: 48 }, (_, i) => { const a = i / 48 * 2 * PI; return k.skin(a, y + tilt * sin(a) + 2.5 * noise(a * 2, y), 6); }), r, { ring: true, seg: 150, sides: 8, tile: 62 }));
   const o = [206, 1016]; for (let i = 0; i < 3; i++) { const a = i * 1.1 - 1.1; k.add('sash', tube(Array.from({ length: 14 }, (_, j) => { const q = j / 14 * 2 * PI; return k.on(o[0] + cos(q) * 15 * cos(a) - sin(q) * 23 * sin(a), o[1] + cos(q) * 15 * sin(a) + sin(q) * 23 * cos(a), 13 + 10 * cos(q * 2 + i)); }), 8.4, { ring: true, seg: 34, sides: 8, tile: 62 })); }
   k.add('sash', ball(k.on(o[0], o[1], 12), [15, 20, 13], { nu: 18, nv: 12 }));
+  k.hang('keep', k.on(206, 1015, 12));
   for (const [x, top, len, lean, dz] of [[188, 1062, 128, -11, 4], [220, 1056, 126, 16, -8]]) {
     const z = 176 + dz, at = (dx, y, d = 0) => k.at(x + dx, y, z + d); strands(k, 'sash', [k.on(204, 1024, 14), at(2, 1042, 8), at(0, top + 4)], 7.5, { tile: 62 });
     k.add('sash', ball(at(0, top + 10), [16, 17, 15], { nu: 20, nv: 14, tile: 46 })); for (const y of [27, 32, 37]) k.add('sash', tube(Array.from({ length: 12 }, (_, i) => { const a = i / 12 * 2 * PI; return at(sin(a) * 11, top + y, cos(a) * 11); }), 3.4, { ring: true, seg: 22, sides: 6, tile: 30 }));
@@ -46,12 +47,12 @@ function tassel(k) {
   }
 }
 function napkin(k) {
-  k.hang('keep', k.on(0, 850, 20)); const w = table([[0, 137], [.1, 139], [.2, 130], [.55, 74], [.9, 22], [1, 7]]);
+  k.worn(); const w = table([[0, 137], [.1, 139], [.2, 130], [.55, 74], [.9, 22], [1, 7]]);
   const fold = (x, v) => 7 * sin(x * .055 + 1.2) * (1 - v * .7) + 9 * exp(-(((x + 20 - 50 * v) / 13) ** 2)) + 6 * exp(-(((x - 62 + 50 * v) / 12) ** 2)) * (1 - v);
   k.add('linen', laid(k, 40, 40, (u, v) => { const x = mix(-1, 1, u) * w(v) + 2 - 4 * v; return [x, mix(836 + 10 * cos(x * .023) - 6 * u, 1015, v), 26 + fold(x, v) + 22 * step(.62, .1, v) - 34 * step(.1, 0, v)]; }, 6, { tile: 340, lip: .035, inside: .85, shade: (u, v) => mix(.75, 1, step(0, .16, v)) }));
 }
 function peg(k) {
-  const y0 = 304, y1 = 512, z = y => mix(104, 226, (y - y0) / (y1 - y0)); k.hang('keep', k.at(0, 420, 160));
+  const y0 = 304, y1 = 512, z = y => mix(104, 226, (y - y0) / (y1 - y0)); k.worn();
   for (const s of [-1, 1]) {
     // half a peg: straight outside, and inside it opens at the top, closes at the wire, has a round bite, and closes again
     const inner = table([[0, 10], [.38, 4], [.5, 3.5], [.62, 3.5], [.68, 8], [.72, 11], [.76, 8], [.82, 2.2], [.97, 1.5], [1, 6]]), outer = table([[0, 31], [.05, 33], [.45, 35], [.52, 32], [.58, 32], [.64, 36], [.94, 35], [1, 29]]);
@@ -61,7 +62,7 @@ function peg(k) {
   strands(k, 'steel', [w(8, wy - 14, 17), w(24, wy - 6, 18), w(37, wy + 2, 14), w(38, wy + 3, -14)], 2.4, { straight: false }); strands(k, 'steel', [w(-8, wy - 16, 17), w(-37, wy - 24, 15), w(-40, wy, 10), w(-37, wy + 6, -12)], 2.4);
 }
 function scarf(k) {
-  k.hang('keep', k.on(-120, 900, 30)); const mid = a => 908 + 26 * cos(a) - 6 * sin(a), H = 60;
+  k.worn(); const mid = a => 908 + 26 * cos(a) - 6 * sin(a), H = 60;
   k.add('knit', shell(22, 150, (u, v) => { const a = v * 2 * PI + PI, y = mid(a) + mix(-H, H, u), r = 20 + 7 * sin(PI * u) + 2.4 * noise(a * 5, u * 2); return k.skin(a, y, r); }, 19, { tile: 540, open: 'tb', lip: .12, shade: (u, v) => mix(.72, 1, sin(PI * u) ** .6) }));
   // the loose end comes over the band and hangs
   k.add('knit', shell(18, 60, (u, v) => { const x = mix(-148, -116, step(.35, 0, v)) + mix(-1, 1, u) * mix(50, 58, v) - 50 * v, y = mix(862, 1212, v) + 9 * (u - .5) * v, up = step(0, .1, v); return k.at(x, y, k.on(clamp(x, -190, 0), min(y, 1010), 0).z + mix(14, 52, up) * mix(1, .42, step(.3, .75, v)) + 5 * sin(PI * u) - 26 * step(.4, 1, v)); }, 20, { tile: 540, lip: .08, shade: (u, v) => mix(.66, 1, sin(PI * u) ** .5) }));
@@ -76,12 +77,12 @@ function ticket(k) {
   strands(k, 'twine', [k.on(...k.P(1897, 1250), -4), k.on(...k.P(1896, 1262), 12), p(1891, 1290, 48), p(1894, 1311, 45), p(1896, 1316, 30), p(1899, 1300, 26), k.on(...k.P(1897, 1272), 8)], 3);
 }
 function frill(k) {
-  const y0 = 1236, N = 18; k.hang('keep', k.at(0, y0 + 8, 0));
+  const y0 = 1236, N = 18; k.worn();
   k.add('paper', shell(288, 14, (u, v) => { const a = u * 2 * PI, fold = 2 * abs(((u * N + .25) % 1) - .5) * 2 - 1, L = mix(0, 1, v), r = mix(34, 172, L ** .95) * (1 + .05 * fold * L), w = sin(a), out = w * .93; return k.at(r * sin(out) * 1.16, y0 + 206 * L * cos(out * .82), cos(a) * mix(26, 66, L) + fold * 9 * L * sign(cos(a) || 1) * sqrt(abs(cos(a)))); }, 3, { tile: 160, open: 'lr', lip: .05, shade: (u, v) => (.8 + .2 * step(-.6, .5, 2 * abs(((u * N + .25) % 1) - .5) * 2 - 1)) * mix(.68, 1, step(0, .35, v)) }));
   k.add('paper', ball(k.at(0, y0 + 14, 0), [44, 24, 42], { nu: 24, nv: 12, shade: .7 }));
 }
 function bow(k) {
-  k.hang('keep', k.on(2, 938, 20));
+  k.worn();
   for (const s of [-1, 1]) for (const back of [0, 1]) {
     const h = table([[0, 16], [.18, 22], [.6, 52], [.9, 61], [1, 59]]), o = back ? .93 : 1;
     k.add('satin', shell(26, 24, (u, v) => { const x = mix(8, 148 * o, u), q = v * 2 - 1, y = 938 + q * h(u) * o - (back ? 5 : 0) - 4 * u * s * .3, puff = back ? 4 : 13 + 24 * sin(PI * clamp(u * .92 + .06)) * sqrt(max(0, 1 - q * q * .9)); return k.on(2 + s * x, y, puff + 5 * exp(-(((q - .24 + .3 * u) / .13) ** 2)) * (1 - u) - 5 * exp(-(((q + .2 - .3 * u) / .12) ** 2)) * (1 - u * .8)); }, 7, { tile: 30, lip: .06, inside: .6, shade: (u, v) => mix(.5, 1, step(0, .3, u)) }));
@@ -98,12 +99,12 @@ function feet(k) {
 }
 function leaf(k) {
   const s = 150 / 512, W = (x, y, o) => [...k.P(LEAF[0] + x * s, LEAF[1] + y * s), o], A = table([[0, 200, 286], [.1, 189, 250], [.24, 190, 205], [.36, 220, 160], [.5, 262, 112], [.64, 320, 92], [.78, 385, 78], [.9, 436, 54], [1, 478, 36]]), B = table([[0, 206, 290], [.1, 228, 314], [.24, 284, 322], [.36, 332, 298], [.5, 372, 252], [.64, 398, 206], [.78, 424, 148], [.9, 452, 92], [1, 478, 36]]);
-  k.hang('keep', k.on(...W(120, 380, 12)));
+  k.worn();
   const lift = v => 14 + 34 * step(.35, 1, v), put = (x, y, o) => { const [a, b] = W(x, y); return k.at(a, b, k.on(min(a, 212), b, 0).z + o); };
   k.add('leaf', ...shell(24, 60, (u, v) => { const [a, b] = A(v), [c, d] = B(v), q = u * 2 - 1, saw = 1 - .13 * (((v * 13 + (q > 0 ? .4 : 0)) % 1)) * abs(q) ** 6 * step(1, .9, v), m = [(a + c) / 2, (b + d) / 2]; return put(mix(m[0], q < 0 ? a : c, abs(q) * saw), mix(m[1], q < 0 ? b : d, abs(q) * saw), lift(v) + 11 * abs(q) ** 1.3 + 4 * sin(v * 9 + q)); }, 3, { lip: .03 }).map(g => k.art(g, LEAF)));
   k.add('stem', tube([put(24, 446, 8), put(80, 392, 13), put(140, 338, 15), put(206, 284, 20)], t => 5.8 - 1.6 * t, { seg: 30, sides: 9, shade: t => 1 }));
 }
-function rain(k) { for (const [x, y, r] of [[1401, 1251, 19], [1480, 1257, 19], [1355, 1302, 19], [1540, 1348, 20]]) { const [a, b] = k.P(x, y), h = k.half(b) + 2, p = k.skin(Math.asin(clamp(a / h, -.96, .96)), b, 6); k.hang('keep', p); k.add('drop', ball(p, [r, r * 1.08, r * .9], { nu: 26, nv: 18, shade: (u, v, q) => { const x = q.x / r, y = q.y / r, d = hypot(x, y); return mix(.62, 1.5, step(-.7, .8, x * .5 - y * .8)) * mix(1, .3, step(.72, 1, d)); } })); k.add('spark', ball(p.clone().add(V(-r * .36, r * .42, r * .72)), [r * .2, r * .26, 1.6], { nu: 8, nv: 6 }), ball(p.clone().add(V(r * .3, -r * .52, r * .6)), [r * .3, r * .09, 1.2], { nu: 8, nv: 6 })); } }
+function rain(k) { for (const [x, y, r] of [[1401, 1251, 19], [1480, 1257, 19], [1355, 1302, 19], [1540, 1348, 20]]) { const [a, b] = k.P(x, y), h = k.half(b) + 2, p = k.skin(Math.asin(clamp(a / h, -.96, .96)), b, 6); k.worn(); k.add('drop', ball(p, [r, r * 1.08, r * .9], { nu: 26, nv: 18, shade: (u, v, q) => { const x = q.x / r, y = q.y / r, d = hypot(x, y); return mix(.62, 1.5, step(-.7, .8, x * .5 - y * .8)) * mix(1, .3, step(.72, 1, d)); } })); k.add('spark', ball(p.clone().add(V(-r * .36, r * .42, r * .72)), [r * .2, r * .26, 1.6], { nu: 8, nv: 6 }), ball(p.clone().add(V(r * .3, -r * .52, r * .6)), [r * .3, r * .09, 1.2], { nu: 8, nv: 6 })); } }
 function twin(k) {
   const x0 = 373, z0 = 30, p = (x, y, z = z0) => k.at(...k.P(x, y), z); k.hang('keep', k.skin(PI / 2, 560, 0));
   strands(k, 'thread', [k.skin(1.35, 520, 2), p(498, 262, 20), p(530, 325, 26), p(543, 370), p(549, 412)], 6, { seg: 40, tile: 150 }); strands(k, 'thread', [k.skin(1.4, 845, 2), p(520, 402, 20), p(541, 412)], 5.4, { tile: 150 });
@@ -118,12 +119,12 @@ function loose(k) {
   for (let i = 0; i < 16; i++) k.add('fuzz', tube([e.clone().addScaledVector(d, -6), e.clone().addScaledVector(d, 9).add(V(rnd(-5, 5), rnd(-4, 4), rnd(-4, 4))), e.clone().addScaledVector(d, 20).add(V(rnd(-13, 13), rnd(-9, 9), rnd(-9, 9)))], t => 1.7 * (1 - t * .7), { seg: 4, sides: 3 }));
 }
 function stitches(k) {
-  k.hang('keep', k.on(0, 994, 0));
+  k.worn();
   const Y = 994, y = a => Y + 5 * sin(a * 2) - 4; for (let i = 0; i < 26; i++) { const a = -1.36 + i * 2 * PI / 26 + .03 * noise(i * 3.3), l = .02 + .035 * sin(a), h = 27 + 3 * noise(i * 1.7); k.add('black', tube([k.skin(a + l, y(a) - h, -2), k.skin(a + l * .8, y(a) - h * .8, 8), k.skin(a, y(a), 12), k.skin(a - l * .5, y(a) + h * .8, 8), k.skin(a - l, y(a) + h, -2)], 3, { seg: 14, sides: 7 })); }
   k.add('black', tube(Array.from({ length: 40 }, (_, i) => { const a = i / 40 * 2 * PI; return k.skin(a, y(a) + 2 * noise(i), 6); }), t => 1.1 + .7 * noise(t * 60), { ring: true, seg: 160, sides: 5 }));
 }
 function needle(k) {
-  const z = k.half(1062) + 8, p = (x, y, d = 0) => k.at(...k.P(x, y), z + d), a = p(181, 1239), b = p(526, 1351), d = b.clone().sub(a), n = V(-d.y, d.x, 0).normalize(), at = t => a.clone().addScaledVector(d, t); k.hang('keep', at(.45));
+  const z = k.half(1062) + 8, p = (x, y, d = 0) => k.at(...k.P(x, y), z + d), a = p(181, 1239), b = p(526, 1351), d = b.clone().sub(a), n = V(-d.y, d.x, 0).normalize(), at = t => a.clone().addScaledVector(d, t); k.worn();
   // a flat eye with a hole in it, then a long taper
   const eye = at(.052), E = Array.from({ length: 28 }, (_, i) => { const q = i / 28 * 2 * PI; return eye.clone().addScaledVector(d, .042 * cos(q)).addScaledVector(n, 11 * sin(q) * (1 + .1 * cos(q))); }); k.add('bone', tube(E, 7.4, { ring: true, seg: 60, sides: 12, tile: 200 }));
   k.add('bone', tube([at(.088), at(.55), b], turned([[0, 15], [.08, 16.5], [.3, 15], [.62, 11], [.88, 5.6], [.97, 2.4], [1, .8]]), { straight: true, seg: 60, sides: 16, tile: 200 }));
@@ -140,7 +141,7 @@ function feather(k) {
   } });
 }
 function split(k) {
-  const w = v => 26 * sin(PI * clamp(v)) ** .8 * mix(.5, 1.12, step(0, .62, v)), y = v => mix(938, 1286, v); k.hang('keep', k.on(4, 1100, 0));
+  const w = v => 26 * sin(PI * clamp(v)) ** .8 * mix(.5, 1.12, step(0, .62, v)), y = v => mix(938, 1286, v); k.worn();
   k.add('light', grid(cut(12, 6), cut(40, 16), (u, v) => k.on(4 + (u * 2 - 1) * (w(v) + 1), y(v), -12), { flip: true, shade: (u, v) => mix(.3, 1, (1 - abs(u * 2 - 1)) ** .8 * step(0, .3, v) ** .5) }));
   const halo = (wide, tall, out, k0) => grid(cut(24, 10), cut(24, 10), (u, v) => { const a = u * 2 * PI; return k.at(4 + sin(a) * v * wide, 1155 + cos(a) * v * tall, k.half(1100) + out); }, { shade: (u, v) => k0 * (1 - v) ** 2 }); k.add('halo', halo(90, 215, 14, .06));
 }

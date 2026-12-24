@@ -11,6 +11,8 @@ export class Sleeper {
   readonly id: number;
   readonly guest: Guest;
   readonly open: boolean;
+  /** It is on the stage, and need not be drawn. */
+  modelled = false;
   clock: number;
   x: number;
   y: number;

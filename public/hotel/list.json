@@ -1,0 +1,194 @@
+{
+  "ballroom-back": {
+    "cols": 1536,
+    "rows": 2140,
+    "width": 28.0,
+    "height": 39.0,
+    "cover": false,
+    "mark": "22c5b9c0"
+  },
+  "ballroom-landing": {
+    "cols": 1536,
+    "rows": 964,
+    "width": 28.0,
+    "height": 17.6,
+    "cover": true,
+    "mark": "1b2fa225"
+  },
+  "ballroom-near": {
+    "cols": 1208,
+    "rows": 2140,
+    "width": 22.0,
+    "height": 39.0,
+    "cover": true,
+    "mark": "362caeec"
+  },
+  "garden-back": {
+    "cols": 1536,
+    "rows": 2140,
+    "width": 28.0,
+    "height": 39.0,
+    "cover": false,
+    "mark": "d2c84987"
+  },
+  "garden-landing": {
+    "cols": 1536,
+    "rows": 964,
+    "width": 28.0,
+    "height": 17.6,
+    "cover": true,
+    "mark": "fdbe23d3"
+  },
+  "garden-near": {
+    "cols": 1208,
+    "rows": 2140,
+    "width": 22.0,
+    "height": 39.0,
+    "cover": true,
+    "mark": "65303ed9"
+  },
+  "kitchens-back": {
+    "cols": 1536,
+    "rows": 2140,
+    "width": 28.0,
+    "height": 39.0,
+    "cover": false,
+    "mark": "bb304911"
+  },
+  "kitchens-landing": {
+    "cols": 1536,
+    "rows": 964,
+    "width": 28.0,
+    "height": 17.6,
+    "cover": true,
+    "mark": "736a39b2"
+  },
+  "kitchens-near": {
+    "cols": 1208,
+    "rows": 2140,
+    "width": 22.0,
+    "height": 39.0,
+    "cover": true,
+    "mark": "6d779bf2"
+  },
+  "linen-back": {
+    "cols": 1536,
+    "rows": 2140,
+    "width": 28.0,
+    "height": 39.0,
+    "cover": false,
+    "mark": "12c38a53"
+  },
+  "linen-landing": {
+    "cols": 1536,
+    "rows": 964,
+    "width": 28.0,
+    "height": 17.6,
+    "cover": true,
+    "mark": "e0c8b466"
+  },
+  "linen-near": {
+    "cols": 1208,
+    "rows": 2140,
+    "width": 22.0,
+    "height": 39.0,
+    "cover": true,
+    "mark": "bc8692b3"
+  },
+  "lobby-back": {
+    "cols": 1536,
+    "rows": 2140,
+    "width": 28.0,
+    "height": 39.0,
+    "cover": false,
+    "mark": "14f57c9b"
+  },
+  "lobby-landing": {
+    "cols": 1536,
+    "rows": 964,
+    "width": 28.0,
+    "height": 17.6,
+    "cover": true,
+    "mark": "e9dfb2eb"
+  },
+  "lobby-near": {
+    "cols": 1208,
+    "rows": 2140,
+    "width": 22.0,
+    "height": 39.0,
+    "cover": true,
+    "mark": "742e177c"
+  },
+  "loom-back": {
+    "cols": 1536,
+    "rows": 2140,
+    "width": 28.0,
+    "height": 39.0,
+    "cover": false,
+    "mark": "7dfbf284"
+  },
+  "loom-landing": {
+    "cols": 1536,
+    "rows": 964,
+    "width": 28.0,
+    "height": 17.6,
+    "cover": true,
+    "mark": "5cf11dfa"
+  },
+  "loom-near": {
+    "cols": 1208,
+    "rows": 2140,
+    "width": 22.0,
+    "height": 39.0,
+    "cover": true,
+    "mark": "dfbbf102"
+  },
+  "nursery-back": {
+    "cols": 1536,
+    "rows": 2140,
+    "width": 28.0,
+    "height": 39.0,
+    "cover": false,
+    "mark": "ae04c8c7"
+  },
+  "nursery-landing": {
+    "cols": 1536,
+    "rows": 964,
+    "width": 28.0,
+    "height": 17.6,
+    "cover": true,
+    "mark": "0b8aa654"
+  },
+  "nursery-near": {
+    "cols": 1208,
+    "rows": 2140,
+    "width": 22.0,
+    "height": 39.0,
+    "cover": true,
+    "mark": "0e553c27"
+  },
+  "roof-back": {
+    "cols": 1536,
+    "rows": 2140,
+    "width": 28.0,
+    "height": 39.0,
+    "cover": false,
+    "mark": "fa971f88"
+  },
+  "roof-landing": {
+    "cols": 1536,
+    "rows": 964,
+    "width": 28.0,
+    "height": 17.6,
+    "cover": true,
+    "mark": "951c9220"
+  },
+  "roof-near": {
+    "cols": 1208,
+    "rows": 2140,
+    "width": 22.0,
+    "height": 39.0,
+    "cover": true,
+    "mark": "c2799be7"
+  }
+}

@@ -11,7 +11,7 @@ export class Growth {
   /** What it is wearing: between two of them for a moment, while it fills the new one. */
   skin: Skin = SKINS[0] as Skin;
   instar = 0;
-  private husk: Husk | null = null;
+  husk: Husk | null = null;
 
   /** Whether the last one is still about. */
   get trailing(): boolean {

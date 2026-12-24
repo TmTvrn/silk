@@ -3,7 +3,10 @@ import { Guest } from "../guests/guest.ts";
 import { Husk } from "../guests/husk.ts";
 import { Clutch } from "../staff/clutch.ts";
 import { Dormitory } from "../staff/dormitory.ts";
+import { Bearers } from "../staff/bearers.ts";
 import { Errand } from "../staff/errand.ts";
+import type { Crew } from "../puppet/crew.ts";
+import type { Thing } from "../puppet/gentleman.ts";
 import type { Tenant } from "../tenant.ts";
 import { NEAR_WALL } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
@@ -33,6 +36,7 @@ function lobby(shelf: number): Tenant {
 function linen(): Tenant {
   const sway = (y: number, w: Watch): number => 0.6 + Math.sin(y * 0.3 + w.time * 0.8) * 0.12 * w.calm;
   const me = new Traveller(0.6, 2.4, 1);
+  const dangles = (w: Watch): number => me.x + Math.sin(w.time * 1.9) * 0.16 * w.calm;
   me.luggage = false;
   let slip = 0;
   return new Scene({
@@ -55,10 +59,9 @@ function linen(): Tenant {
         for (const o of [-1, 1]) s.limb(sway(y, w) + o * 0.12, y, sway(y, w) + o * 0.42, y - 0.24 - o * 0.06, 0.09, 0.03, w.silk, 0.6, 0);
         s.line(sway(y, w) - 0.12, y - 0.1, sway(y, w) + 0.1, y + 0.12, 0.026, 0.026, w.dusk, 0.8);
       }
-      const x = me.x + Math.sin(w.time * 1.9) * 0.16 * w.calm;
-      s.line(me.x, me.y + 0.7, x, me.y - 0.9, 0.024, 0.024, w.silk, 0.9);
-      drawCase(s, w, x, me.y - 0.85, me.size, (me.x - x) * 0.7);
-    }
+      s.line(me.x, me.y + 0.7, dangles(w), me.y - 0.9, 0.024, 0.024, w.silk, 0.9);
+    },
+    luggage: (w) => ({ x: dangles(w), y: me.y - 0.85, angle: (me.x - dangles(w)) * 0.7, size: me.size })
   });
 }
 
@@ -68,7 +71,7 @@ function kitchens(shelf: number): Tenant {
   const y = shelf + 0.45;
   return new Scene({
     me,
-    cast: [new Errand(71, [[-AWAY - 1, y], [AWAY, y]], { size: 0.66, pace: 3.7, bold: true, after: 1.4 }, 4)],
+    cast: [new Errand(71, [[-AWAY - 1, y], [AWAY, y]], { size: 0.66, pace: 3.7, bold: true, after: 1.4, ground: shelf, hands: "out" }, 4)],
     act: (t, w) => {
       // One look behind him, which he regrets.
       const looks = t > 2.7 && t < 3.5;
@@ -85,11 +88,10 @@ function larder(shelf: number): Tenant {
   const me = new Traveller(-AWAY, LIFTED, 1);
   me.luggage = false;
   me.laid = 1.45;
-  const y = shelf + 0.4;
   const pace = 1.5;
   return new Scene({
     me,
-    cast: [new Errand(72, [[-AWAY - 2, y], [AWAY + 2, y]], { size: 0.6, pace: 2.55, bold: true }, 4)],
+    cast: [new Bearers(72, me, shelf, [-0.7, -1.7, -2.6, -3.7])],
     act: (t, w) => {
       me.x = -AWAY + t * pace;
       me.y = LIFTED + Math.sin(t * 6) * 0.03;
@@ -97,7 +99,8 @@ function larder(shelf: number): Tenant {
       me.hold({ hat: passing(w, me) ? 0.8 : 0 }, w.dt);
       return false;
     },
-    before: (s, w) => drawCase(s, w, me.x - 3.7, shelf + 1.65, me.size, Math.sin(w.time * 5) * 0.06)
+    luggage: (w) => ({ x: me.x - 3.7, y: shelf + 1.65, angle: Math.sin(w.time * 5) * 0.06, size: me.size }),
+    nearer: true
   });
 }
 
@@ -116,9 +119,24 @@ class PutToBed implements Tenant {
   draw(s: ShapeBatch, w: Watch): void {
     const { guest: g } = this;
     g.draw(s, w);
-    const over = g.angle + g.effort * 0.5 * Math.sin(g.clock * 9);
-    drawHat(s, w, g.x - Math.sin(g.angle) * 0.2, g.y + 0.32, 1.8, Math.cos(over), Math.sin(over));
-    drawCase(s, w, 6.6, this.shelf + 0.84, 1.8, 0);
+    const { hat, luggage } = this;
+    drawHat(s, w, hat.x, hat.y, hat.size, Math.cos(hat.angle), Math.sin(hat.angle));
+    drawCase(s, w, luggage.x, luggage.y, luggage.size, 0);
+  }
+  drawUnder(s: ShapeBatch, w: Watch): void {
+    this.guest.drawUnder(s, w);
+  }
+  pose(crew: Crew, w: Watch): void {
+    this.guest.pose(crew, w, true);
+    if (w.shows(this.guest.x, this.guest.y, 7)) crew.belongings(this.hat, this.luggage);
+  }
+
+  private get hat(): Thing {
+    const { guest: g } = this;
+    return { x: g.x - Math.sin(g.angle) * 0.2, y: g.y + 0.32, size: 1.8, angle: g.angle + g.effort * 0.5 * Math.sin(g.clock * 9) };
+  }
+  private get luggage(): Thing {
+    return { x: 6.6, y: this.shelf + 0.84, size: 1.8, angle: 0 };
   }
 }
 
@@ -166,7 +184,7 @@ function loom(shelf: number): Tenant {
     me: new Traveller(0.1, shelf, -1),
     cast: [
       ...[-3.8, -1.6, 1.8, 4].map((x, i) => new Husk(660 + i, x, shelf + 3.7 + (i % 2) * 0.5, 1.35)),
-      new Errand(66, [[AWAY, y], [-AWAY, y]], { size: 0.62, pace: 3.3, after: 0.8 }, 2)
+      new Errand(66, [[AWAY, y], [-AWAY, y]], { size: 0.62, pace: 3.3, after: 0.8, ground: shelf }, 2)
     ],
     act: (t, w, me) => {
       const safe = t > 6.4;
@@ -180,6 +198,7 @@ function loom(shelf: number): Tenant {
 /** Roof. He has all his things with him, and the sun is nearly up. After you. */
 function roof(shelf: number): Tenant {
   const me = new Traveller(0.4, shelf + 0.44, 1);
+  me.sits = true;
   me.luggage = false;
   return new Scene({
     me,
@@ -189,7 +208,7 @@ function roof(shelf: number): Tenant {
       me.hold({ low: 1, hat: greets ? 1 : 0.12 }, w.dt);
       return false;
     },
-    behind: (s, w) => drawCase(s, w, me.x - 0.1, shelf + 0.72, 1.6, 0)
+    luggage: () => ({ x: me.x - 0.1, y: shelf + 0.72, angle: 0, size: 1.6 })
   });
 }
 

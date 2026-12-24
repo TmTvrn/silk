@@ -7,7 +7,7 @@ import { clamp01, damp, wrap } from "../../shared/math.ts";
 import { FLOORS } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA } from "../../sim/tuning.ts";
-import type { Compositor, Layer } from "../engine/compositor.ts";
+import type { Compositor, Layer, LayerPlacement } from "../engine/compositor.ts";
 import type { GL } from "../engine/gl.ts";
 import type { Light } from "../engine/lights.ts";
 import type { Mood } from "../engine/mood.ts";
@@ -16,6 +16,7 @@ import type { FloorLayers } from "./floorPaint.ts";
 import { FloorPaint } from "./floorPaint.ts";
 import { decorOf } from "./floors/index.ts";
 import type { Moment } from "./life/life.ts";
+import type { Which } from "./painted/pictures.ts";
 import { paintForeground } from "./paint/foreground.ts";
 import { STOREY } from "./paint/sizes.ts";
 import { Needle, drawNeedle } from "./shaft/dial.ts";
@@ -34,6 +35,15 @@ const ROOM = 22;
 
 /** How much air there is between you and each. */
 const AIR = { back: 0.36, landing: 0.16, rails: 0.22, near: 0.05 } as const;
+
+/** How far back the deepest places in the finished back wall seem to go, in world units, as you move past them. */
+const DEEP = 5;
+/** There is less air in front of real things. They stand back by being dull, not by being hidden. */
+const CLEARER = 0.62;
+/** The walls you climb are in more shade once they are real, and you have to see where they are. */
+const CLIMBED = 1.45;
+/** Milliseconds a frame for sending finished pictures to the card. */
+const SENDING = 1.5;
 
 /** A piece of back wall, in world heights. */
 export interface Stretch {
@@ -94,6 +104,9 @@ export class Hotel {
       here = this.here = { floor: sim.floor, origin, open: 0, seen: 0 };
     } else if (origin < here.origin - 2) here.origin = origin;
     this.paint.of(here.floor);
+    const above = sim.act === "won" ? 0 : Math.min(here.floor + 1, FLOORS.length - 1);
+    this.paint.shelf.want(this.below?.floor ?? here.floor, here.floor, above);
+    this.paint.shelf.update(dt, SENDING, here.floor, this.below?.floor);
 
     const y = here.origin - sim.scroll;
     if (this.below && y < -44) this.below = null;
@@ -127,11 +140,20 @@ export class Hotel {
     return { x: 0, y, radius: 6.5, strength: 1.5 * here.open * mood.lamps * company(y - LANDING.SILL - 5, here.floor), colour: [mood.warm[0] * 1.05, mood.warm[1] * 1.45, mood.warm[2] * 2.2] };
   }
 
+  /** One layer of a floor: as the game paints it, and over that as it was made by hand, once that has come. */
+  private lay(layers: FloorLayers, which: Which, o: LayerPlacement): void {
+    const { compositor: c, paint } = this;
+    const made = paint.shelf.of(layers.floor, which);
+    if (!made || made.there < 1) c.draw(layers[which], o);
+    if (made?.layer) c.draw(made.layer, { ...o, alpha: made.there, depth: which === "back" ? DEEP : 0, fog: o.fog * CLEARER, light: o.light * (which === "near" ? CLIMBED : 1) });
+  }
+
   /** Everything behind whoever lives here: the back wall, what moves on it, and the landings. */
   drawFar(sim: Sim, view: Float32Array): void {
-    const { below, compositor: c } = this;
-    this.eachFloor(sim, view, DEPTH.back, ({ back }, scroll, y0, y1) =>
-      c.draw(back, { left: -14, scroll: wrap(scroll, back.height), bump: 3.2, fog: AIR.back, light: 0.95, lamps: 0.75, clip: [-FAR, FAR, y0, y1] }));
+    const { below } = this;
+    // No wider than the shaft: the near walls would only cover it.
+    this.eachFloor(sim, view, DEPTH.back, (layers, scroll, y0, y1) =>
+      this.lay(layers, "back", { left: -14, scroll: wrap(scroll, layers.back.height), bump: 3.2, fog: AIR.back, light: 0.95, lamps: 0.75, clip: [-EDGE - 1, EDGE + 1, y0, y1] }));
     this.drawWallLife(sim, view);
 
     if (below) this.drawLanding(below, sim, view);
@@ -148,9 +170,9 @@ export class Hotel {
 
     // Very wide windows see into the next rooms along.
     const wide = (view[2] as number) + 1 > EDGE + ROOM;
-    this.eachFloor(sim, view, DEPTH.near, ({ near }, scroll, y0, y1) => {
+    this.eachFloor(sim, view, DEPTH.near, (layers, scroll, y0, y1) => {
       const wall = (mirror: boolean, left: number, shift: number, light: number, x0: number, x1: number): void =>
-        c.draw(near, { left, mirror, scroll: wrap(scroll + shift, near.height), bump: 3.4, fog: AIR.near, light, lamps: 0.42, clip: [x0, x1, y0, y1] });
+        this.lay(layers, "near", { left, mirror, scroll: wrap(scroll + shift, layers.near.height), bump: 3.4, fog: AIR.near, light, lamps: 0.42, clip: [x0, x1, y0, y1] });
       wall(false, EDGE, 0, 0.85, EDGE, FAR);
       if (wide) wall(false, -EDGE - ROOM * 2, 26, 0.45, -FAR, FAR);
       wall(true, -EDGE, 26, 0.85, -FAR, -EDGE);
@@ -183,7 +205,7 @@ export class Hotel {
     const { open } = at;
     const y = this.sill(at, sim);
     if (Math.abs(y - (view[1] as number)) > (view[3] as number) + LANDING.H) return;
-    c.draw(this.paint.of(at.floor).landing, {
+    this.lay(this.paint.of(at.floor), "landing", {
       left: -LANDING.W / 2, scroll: -y, bump: 3.2, fog: AIR.landing, light: 0.95, lamps: 0.25 + 0.75 * open * company(y, at.floor), clip: [-FAR, FAR, y, y + LANDING.H - 0.05]
     });
     const slide = LANDING.HALF * 0.86 * open;

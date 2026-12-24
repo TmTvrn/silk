@@ -22,7 +22,7 @@ export class Feet {
   private readonly hip = new Float64Array(ON.length);
   /** 1 as it lifts, 0 when it is down. */
   private readonly lift = new Float64Array(ON.length).fill(1);
-  private held = false;
+  held = false;
   private loose = 0;
 
   update(sim: Sim, pose: Pose, effort: number, dt: number): void {
@@ -81,6 +81,12 @@ export class Feet {
         s.limb(p.x + nx * root, p.y + ny * root, x, y, 0.115 * skin.fat, 0.085 * skin.fat, colour, 0.35, 0, 0.05);
       }
     }
+  }
+
+  /** The same for the puppet: where the foot on its `j`th pair would put its sole. Only while it is holding on to something. */
+  sole(sim: Sim, pose: Pose, j: number, t: number): readonly [number, number] {
+    const p = pose.segments[ON[j] as number] as Point;
+    return this.stand(sim, p, j, t, p.x, p.y);
   }
 
   /** Where a foot is that has hold of something, or has just lost it. */

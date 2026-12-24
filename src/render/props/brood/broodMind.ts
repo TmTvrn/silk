@@ -20,6 +20,11 @@ const JUMPS = [1.1, 1.5, 1.9];
 export class BroodMind {
   readonly id: number;
   readonly temper: Temper;
+  /** Its puppet has it now, and only its thread is drawn. */
+  modelled = false;
+  /** Where that has its tail. */
+  tailX = 0;
+  tailY = 0;
   /** Its own time. */
   clock: number;
   x: number;

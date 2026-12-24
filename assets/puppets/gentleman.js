@@ -1,13 +1,14 @@
 // The gentleman, a beetle in a bowler hat. Measured from his sheet: front view round x 445, three-quarter view round x 1140.
 // His flight wings are cut from the sheet gentleman-wings, back view, drawn there at .68 of the size.
 import * as THREE from 'three';
-import { V, PI, sin, cos, abs, max, min, exp, sqrt, sign, step, mix, clamp, table, noise, rnd, reseed, solid, shell, grid, cut, tube, turned, ball, block, pins, hairs, spots, punch, puppet, setDetail } from './workshop.js';
+import { V, PI, sin, cos, abs, max, min, exp, sqrt, sign, step, mix, clamp, rnd, reseed, solid, shell, grid, cut, tube, turned, ball, block, pins, hairs, spots, punch, puppet, setDetail } from './workshop.js';
+import { noise, table } from './quick.js';
 
 export const sheet = { file: 'gentleman', cx: 445, cy: 860, three: 1140, turn: 40, back: 1747, sets: ['gentleman'] };
 export const states = ['closed', 'open'];
 
 /** The wings' artwork. It fills in when it has loaded; until then he can stand about with them put away. */
-const art = (n, srgb) => { const t = new THREE.TextureLoader().load(new URL(`textures/art/gentleman-wing-${n}.jpg`, import.meta.url).href); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const art = (n, srgb) => { const t = new THREE.TextureLoader().load(new URL(`./textures/art/gentleman-wing-${n}.jpg`, import.meta.url).href); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 /** Takes the glare off where a surface turns away: only `least` of the shine is left right at the edge. */
 const calm = (m, least, by = .75) => {
   const was = m.onBeforeCompile, key = m.customProgramCacheKey;
@@ -45,9 +46,11 @@ const VANES = [
 ];
 const HEM = [[1650, 918], [1709, 859], [1766, 807], [1791, 787], [1812, 776]];      // the last wire, inside the lowest vane
 
-export function build(mats, detail = 1) {
+/** `who`: 'plain' for one who will never open his cases, and leaves the wings and the lining out. */
+export function build(mats, detail = 1, who = 'winged') {
   setDetail(detail); reseed(11);
-  const { at, bone, add, finish, bones, root } = puppet('gentleman', sheet.cx, sheet.cy, mats), C = sheet.cx, X = V(1, 0, 0);
+  const P = puppet('gentleman', sheet.cx, sheet.cy, mats), { at, bone, finish, bones, root } = P, plain = who === 'plain', far = detail < .12;       // far: across the shaft
+  const add = (mat, ...gs) => { if (!plain || !/satin|wing/.test(mat)) P.add(mat, ...gs); }, C = sheet.cx, X = V(1, 0, 0);
   // His own back, under the cases: full in the middle and at the sides, with a pocket on each side where the folded wings lie
   const rear = (g, y) => {                                    // g: how far round from the middle of the back
     const t = TORSO(y)[2], x = sin(g) * TORSO(y)[0], lie = step(.1, .42, g) * step(1.5, 1.15, g) * step(690, 730, y) * step(1050, 940, y), tri = step(2, -4, abs(x) - 50 * (709 - y) / 43) * step(664, 672, y);
@@ -94,7 +97,7 @@ export function build(mats, detail = 1) {
     // quilted satin inside, sewn down in rows
     const row = (u, v) => v * 5.2 - .9 * (u - .5) ** 2 * 2 + .3 * u, lineA = u => mix(.1, 1.36, u), lineY = v => mix(706, 1116, v), bed = (u, v, out) => { const y = lineY(v), k = .2 * (1 - step(690, 735, y)) + .3 * step(1030, 1116, y) ** 1.5, a = mix(lineA(0) + k, lineA(1) - k * 1.4, u); return back(s * a, y, out - 9 + 4 * sin(PI * clamp((a - .012) / 1.6)) ** .6); };
     add('satin', shell(40, 90, (u, v) => { const q = abs(sin(row(u, v) * PI)), e = min(1, 9 * min(u, 1 - u), 9 * min(v, 1 - v)); return bed(u, v, -8.5 - e * (1.5 + 4.5 * q ** .5 + 1.4 * noise(u * 5, v * 14, s) + .7 * noise(u * 14, v * 30))); }, 3, { lip: .03, tile: 70, shade: (u, v) => mix(.55, 1, step(0, .35, abs(sin(row(u, v) * PI)))) * mix(.6, 1, step(0, .06, min(u, 1 - u, v, 1 - v))) * (1 + .16 * noise(u * 3, v * 7, 4)) * (1 - .35 * step(.35, .8, noise(u * 2.4, v * 4, 9))) }));
-    for (let n = 1; n < 6; n++) for (let u = .05; u < .93; u += .055) { const on = u => { const v = (n + .9 * (u - .5) ** 2 * 2 - .3 * u) / 5.2; return v > .97 ? null : bed(u, v, -13); }, a = on(u), b = on(u + .034); if (a && b) add('satin', tube([a, b], 1.2, { seg: 5, sides: 5, cap: false, tile: 40, shade: () => .55 })); }
+    if (!plain && !far) for (let n = 1; n < 6; n++) for (let u = .05; u < .93; u += .055) { const on = u => { const v = (n + .9 * (u - .5) ** 2 * 2 - .3 * u) / 5.2; return v > .97 ? null : bed(u, v, -13); }, a = on(u), b = on(u + .034); if (a && b) add('satin', tube([a, b], 1.2, { seg: 5, sides: 5, cap: false, tile: 40, shade: () => .55 })); }
     // the hinge: two brass leaves, a barrel, four screws
     const n = V(sin(s * .62) * .9, .22, -cos(.62)).normalize(), side = V(-n.z, 0, n.x).normalize(), up = n.clone().cross(side).normalize();
     const put = (i, j, k = 0) => h.clone().addScaledVector(side, i).addScaledVector(up, j).addScaledVector(n, k), turn = [0, Math.atan2(n.x, n.z), 0];
@@ -104,7 +107,7 @@ export function build(mats, detail = 1) {
 
   /* ---------- flight wings: silk on wire, five vanes a side, each folding in half; identity is spread flat ---------- */
   const flight = root.userData.flight = { wings: [] };
-  for (const s of [-1, 1]) {
+  if (!plain) for (const s of [-1, 1]) {
     const k = s < 0 ? 'L' : 'R', K = .68, lies = (x, y) => { const [w, b] = CASE(y); return at(C + s * x, y, Z - (b - 34) * sqrt(max(0, 1 - (x / (w - 34)) ** 2))); }, P = lies(88, 714);
     const put = ([x, y], z = 0) => P.clone().add(V(s * (ROOT[0] - x) / K, (ROOT[1] - y) / K, z));
     const paint = g => { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (ROOT[0] - (p.getX(i) - P.x) * s * K - 1494) / 360, 1 - (ROOT[1] - (p.getY(i) - P.y) * K - 600) / 336); return g; };
@@ -198,6 +201,7 @@ export function build(mats, detail = 1) {
   // whiskers of twisted cord, two a side
   bone('head'); for (const s of [-1, 1]) for (const [x, y, z] of [[111, 630, 118], [100, 664, 112]]) {
     const a = at(C + s * 33, 597, 98), b = at(C + s * x, y, z), m = a.clone().lerp(b, .5).add(V(0, 4, 5));
+    if (far) { add('black', tube([a, m, b], t => 3.8 - 1.6 * t, { seg: 30, sides: 7, shade: () => 2.4 })); continue; }
     const n = 34, P = [0, 1].map(j => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, p = a.clone().multiplyScalar((1 - t) ** 2).addScaledVector(m, 2 * t * (1 - t)).addScaledVector(b, t * t), w = t * 30 + j * PI; return p.add(V(0, cos(w) * 1.7, sin(w) * 1.7)); }));
     for (const p of P) add('black', tube(p, 2.1, { seg: 90, sides: 7, shade: () => 2.4 }));
   }
@@ -213,7 +217,7 @@ export function build(mats, detail = 1) {
   const fray = u => 1.6 * noise(u * 60, 1) + .8 * noise(u * 160, 2);
   add('band', solid(120, 14, (v, a) => { const y = mix(462, 427 + fray(a), v), r = 106.5 + .8 * noise(a * 3, v * 2) - 3 * step(.9, 1, v); return at(C + sin(a) * r, y, cos(a) * r); }, { tile: 110, shade: (u, v) => mix(.5, 1, step(0, .25, v)) }));
   add('band', shell(14, 14, (u, v) => { const a = 1.12 + u * .2, r = 110.5 + 2 * sin(u * PI); return at(C + sin(a) * r, mix(425 + fray(u * 5), 461, v), cos(a) * r); }, 4, { lip: .12, tile: 110 }));
-  add('hat', hairs(420, spots(crownG, brim), 7, { r: .35 }).flat());
+  if (!far) add('hat', hairs(420, spots(crownG, brim), 7, { r: .35 }).flat());
   // antennae, through the brim
   for (const s of [-1, 1]) { const a = at(C + s * 74, 470, 80), m = at(C + s * 95, 394, 82), b = at(C + s * 134, 344, 74); bone(s < 0 ? 'feelerL' : 'feelerR', 'hat', a);
     add('limbs', tube([a, m, b], t => t > .6 ? mix(3.6, 6.8, step(.6, .82, t)) * mix(1, .7, step(.92, 1, t)) : 3.9 + 1.3 * exp(-((((t * 9) % 1 - .5) / .16) ** 2)), { seg: 80, sides: 12, wear: t => t > .9 ? .7 : .2 })); }

@@ -5,7 +5,7 @@ import { BONE, GOLD } from "../../palette.ts";
 import { Frame } from "../frame.ts";
 import { drawFace } from "./drawFace.ts";
 import type { Keepsake } from "./guests.ts";
-import { KEEPSAKES } from "./keepsakes.ts";
+import { KEEPSAKES, OVER } from "./keepsakes.ts";
 import type { Sleeper } from "./sleeper.ts";
 
 const SILK: Rgb = [0.72, 0.63, 0.51];
@@ -19,13 +19,32 @@ const CLUTTERED: readonly Keepsake[] = ["key", "tassel", "twin", "leaf"];
 
 const at = new Frame();
 
+/** It turns about the knot it hangs from, but no further than the game would have it. */
+const stand = (m: Sleeper, x: number, y: number): Frame => at.set(x + Math.sin(m.swing.at) * 0.35, y, m.swing.at, 1);
+
 /** One of the other twenty-four, put away. A small face, and something warm still going on inside. */
 export function drawCocoon(s: ShapeBatch, m: Sleeper, x: number, y: number, top: number): void {
-  // It turns about the knot it hangs from, but no further than the game would have it.
-  at.set(x + Math.sin(m.swing.at) * 0.35, y, m.swing.at, 1);
+  stand(m, x, y);
   s.line(at.X(0, 0.92), at.Y(0, 0.92), x, top, 0.032, 0.02, BONE, 0.75, 0.05, 0.6);
   if (m.open) drawEmpty(s, m);
   else drawFull(s, m);
+}
+
+/** Something warm is still going on inside, and more so as you come. */
+const warmth = (m: Sleeper): number => 0.11 + 0.03 * Math.sin(m.clock * (1.5 + 0.9 * m.wake) + m.id) + 0.2 * m.hope * (1 - m.forlorn);
+
+/** What there is to draw behind one that is modelled: its warmth on the wall, and the thread on up from the end of its cord. */
+export function drawBehind(s: ShapeBatch, m: Sleeper, x: number, y: number, top: number, end: { x: number; y: number }): void {
+  stand(m, x, y);
+  if (!m.open) s.glow(at.x, at.y, 2.3, GOLD, warmth(m));
+  s.line(end.x, end.y - 0.12 - s.offsetY, x, top, 0.034, 0.02, BONE, 0.8, 0.05, 0.6);
+}
+/** And over it: breath, water and light. */
+export function drawOver(s: ShapeBatch, m: Sleeper, x: number, y: number): void {
+  if (m.open) return;
+  stand(m, x, y);
+  s.glow(at.X(0, WINDOW), at.Y(0, WINDOW), 0.7, GOLD, 0.07 * m.hope * (1 - m.forlorn));
+  OVER[m.guest.keep]?.(s, at, m);
 }
 
 function drawFull(s: ShapeBatch, m: Sleeper): void {
@@ -35,7 +54,7 @@ function drawFull(s: ShapeBatch, m: Sleeper): void {
   const end = -1.06 * g.long;
   const b = m.bow.at;
   s.shade(at.x, at.y - 0.1, 1.55, 0.45);
-  s.glow(at.x, at.y, 2.3, GOLD, 0.11 + 0.03 * breath + 0.2 * hope * (1 - m.forlorn));
+  s.glow(at.x, at.y, 2.3, GOLD, warmth(m));
   const warm = 0.06 + 0.02 * breath + 0.12 * wake + 0.1 * hope;
   const silk = mix3(SILK, GOLD, 0.05 + 0.14 * hope);
   const turn = m.id * 0.7;

@@ -14,6 +14,8 @@ import type { GL } from "../engine/gl.ts";
 import { ShapeBatch } from "../engine/shapeBatch.ts";
 import type { Stretch } from "../hotel/hotel.ts";
 import { LANDING } from "../hotel/shaft/landing.ts";
+import type { Photograph } from "../stage/stage.ts";
+import type { Crew } from "./puppet/crew.ts";
 import { householdOf } from "./household.ts";
 import type { Tenant } from "./tenant.ts";
 import { NEAR_WALL, STOREY_HEIGHT } from "./tenant.ts";
@@ -41,6 +43,8 @@ interface Storey {
   top: number;
   who: readonly Tenant[];
   seen: boolean;
+  /** Whether they are modelled. It is settled before they come in sight, and does not change while they are. */
+  modelled: boolean;
 }
 
 export class Tenants {
@@ -48,6 +52,8 @@ export class Tenants {
   private readonly shapes: ShapeBatch;
   private readonly storeys: Storey[] = [];
   private jolt = 0;
+  /** Whoever stands in for them, once they have come. */
+  private standIns: Crew | null = null;
 
   private low = 0;
   private high = 0;
@@ -55,6 +61,12 @@ export class Tenants {
   /** `shapes` is whatever the rest of the scene is drawn with. */
   constructor(gl: GL, shapes: ShapeBatch) {
     this.shapes = new ShapeBatch(gl, 2000, shapes);
+  }
+
+  /** Taken away, everybody is drawn again at once. */
+  set crew(crew: Crew | null) {
+    this.standIns = crew;
+    if (!crew) for (const s of this.storeys) s.modelled = false;
   }
 
   clear(): void {
@@ -77,7 +89,7 @@ export class Tenants {
     for (const { floor, foot, top } of stretches) {
       for (let n = Math.max(1, Math.floor((low - foot) / STOREY_HEIGHT)); foot + n * STOREY_HEIGHT < Math.min(high, top); n++) {
         let here = storeys.find((s) => s.floor === floor && s.n === n);
-        if (!here) storeys.push((here = { floor, n, y: 0, foot, top, who: householdOf(floor, n), seen: true }));
+        if (!here) storeys.push((here = { floor, n, y: 0, foot, top, who: householdOf(floor, n), seen: true, modelled: this.standIns !== null }));
         here.y = foot + n * STOREY_HEIGHT;
         here.foot = foot;
         here.top = top;
@@ -98,6 +110,22 @@ export class Tenants {
     }
   }
 
+  /** Puts everybody who is modelled in their places. */
+  stand(crew: Crew): void {
+    const { watch } = this;
+    for (const { modelled, who, y } of this.storeys) {
+      if (!modelled) continue;
+      crew.up = y;
+      this.look(y);
+      for (const one of who) one.pose?.(crew, watch);
+    }
+  }
+  /** The window, as it is measured from a ledge at `y`. */
+  private look(y: number): void {
+    this.watch.low = this.low - y;
+    this.watch.high = this.high - y;
+  }
+
   /** Whoever is lifting his hat to you, and where. */
   greeting(): Point | null {
     for (const { who, y } of this.storeys) {
@@ -109,16 +137,44 @@ export class Tenants {
     return null;
   }
 
-  draw(compositor: Compositor): void {
+  /** `modelled` is the picture of those who are, and stand among the rest. */
+  draw(compositor: Compositor, modelled: Photograph | null): void {
     const { shapes, watch } = this;
-    this.storeys.forEach(({ floor, foot, top, who, y }, i) => {
+    let first = 0;
+    this.storeys.forEach(({ floor, foot, modelled: models, top, who, y }, i) => {
       shapes.offsetY = y;
-      watch.low = this.low - y;
-      watch.high = this.high - y;
-      for (const one of who) one.draw(shapes, watch);
+      this.look(y);
+      for (const one of who) {
+        if (models && one.pose) one.drawUnder?.(shapes, watch);
+        else one.draw(shapes, watch);
+      }
       shapes.offsetY = 0;
       // A floor at a time, and never in front of its landing.
-      if (this.storeys[i + 1]?.floor !== floor) compositor.alive(shapes, AIR, [-NEAR_WALL, NEAR_WALL, foot + LANDING.H, top]);
+      if (this.storeys[i + 1]?.floor !== floor) {
+        const clip = [-NEAR_WALL, NEAR_WALL, foot + LANDING.H, top] as const;
+        compositor.alive(shapes, AIR, clip);
+        if (modelled) compositor.figure(modelled, { air: AIR, clip });
+        if (this.drawOver(first, i)) compositor.alive(shapes, AIR, clip);
+        first = i + 1;
+      }
     });
+  }
+
+  /** What is in front of the models on some of the storeys, if there is any of it. */
+  private drawOver(first: number, last: number): boolean {
+    const { shapes, watch } = this;
+    let any = false;
+    for (const { modelled, who, y } of this.storeys.slice(first, last + 1)) {
+      if (!modelled) continue;
+      this.look(y);
+      shapes.offsetY = y;
+      for (const one of who) {
+        if (!one.drawOver) continue;
+        one.drawOver(shapes, watch);
+        any = true;
+      }
+    }
+    shapes.offsetY = 0;
+    return any;
   }
 }
