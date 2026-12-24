@@ -8,7 +8,7 @@ export const sheet = { file: 'gentleman', cx: 445, cy: 860, three: 1140, turn: 4
 export const states = ['closed', 'open'];
 
 /** The wings' artwork. It fills in when it has loaded; until then he can stand about with them put away. */
-const art = (n, srgb) => { const t = new THREE.TextureLoader().load(new URL(`./textures/art/gentleman-wing-${n}.jpg`, import.meta.url).href); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const art = (n, srgb) => { const t = new THREE.TextureLoader().load(new URL(`./textures/art/gentleman-wing-${n}.avif`, import.meta.url).href); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 /** Takes the glare off where a surface turns away: only `least` of the shine is left right at the edge. */
 const calm = (m, least, by = .75) => {
   const was = m.onBeforeCompile, key = m.customProgramCacheKey;

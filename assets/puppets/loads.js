@@ -14,7 +14,7 @@ export const sheet = { file: 'staff-loads', cx: 0, cy: 0, sets: ['guests'], cell
 // what is cut out of the sheet itself: the wing, and one leaf laid flat
 const art = {};
 // Loading starts on import; each picture fills in when it arrives.
-if (typeof document !== 'undefined') for (const n of ['wing-c', 'wing-a', 'wing-n', 'leaf-c', 'leaf-n']) { const t = art[n] = new THREE.TextureLoader().load(new URL(`./textures/art/load-${n}.jpg`, import.meta.url).href); t.anisotropy = 8; if (n.endsWith('c')) t.colorSpace = THREE.SRGBColorSpace; }
+if (typeof document !== 'undefined') for (const n of ['wing-c', 'wing-a', 'wing-n', 'leaf-c', 'leaf-n']) { const t = art[n] = new THREE.TextureLoader().load(new URL(`./textures/art/load-${n}.avif`, import.meta.url).href); t.anisotropy = 8; if (n.endsWith('c')) t.colorSpace = THREE.SRGBColorSpace; }
 
 export const surfacesFor = ({ make, eyes }) => {
   const own = o => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .8, ...o }), bright = (c, k) => new THREE.Color(c).multiplyScalar(k), cord = { strand: true, bump: 1.2, roughness: 1 };

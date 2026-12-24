@@ -32,7 +32,7 @@ const cloths = {
   // one stitch: two fat drops of yarn leaning together
   haze: () => { const w = 128, h = 512, A = new Float32Array(w * h); reseed(97); for (let k = 0; k < 150; k++) { let x = w / 2 + (rnd() + rnd() + rnd() - 1.5) * 62, y = rnd(0, h), a = rnd(-.45, .45); const bend = rnd(-.012, .012), L = rnd(60, 260), dark = rnd(.35, 1); for (let i = 0; i < L; i++) { a += bend + rnd(-.03, .03); x += sin(a); y += cos(a); const e = min(1, i / 20, (L - i) / 30) * dark * step(0, 12, x) * step(w, w - 12, x), X = floor(x), Y = floor(y); for (const [d, q] of [[0, 1], [1, .45], [-1, .45]]) if (X + d >= 0 && X + d < w) { const n = ((Y % h + h) % h) * w + X + d; A[n] = max(A[n], e * q); } } } return texture(w, h, (i, j) => [1, 1, 1, A[j * w + i]], true); },
 };
-const art = {}; if (typeof document !== 'undefined') for (const n of ['leaf', 'ticket']) { art[n] = new T.TextureLoader().load(new URL(`./textures/art/sibling-${n}.jpg`, import.meta.url).href); art[n].colorSpace = T.SRGBColorSpace; art[n].anisotropy = 8; }
+const art = {}; if (typeof document !== 'undefined') for (const n of ['leaf', 'ticket']) { art[n] = new T.TextureLoader().load(new URL(`./textures/art/sibling-${n}.avif`, import.meta.url).href); art[n].colorSpace = T.SRGBColorSpace; art[n].anisotropy = 8; }
 
 /** Dark on the inside, where nothing gets in but through the tear. */
 const hollow = m => { const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { was(s, r); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif(!gl_FrontFacing)diffuseColor.rgb*=vec3(.2,.16,.13);'); }; m.customProgramCacheKey = () => key + 'hollow'; return m; };

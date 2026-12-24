@@ -70,7 +70,7 @@ anyone who wants one, and an unkind one for afterwards. There are two ways it ca
 
 My Stack:
   - Language: TypeScript
-  - Rendering: hand-written WebGL 2 (signed-distance creatures over relief-lit painted walls), with three.js for the Weaver
+  - Rendering: hand-written WebGL 2 (relief-lit painted walls, spun silk and effects), with three.js for the puppets
   - Audio: Web Audio (a synthesised score, strings and voices) with recorded effects
   - Simulation: deterministic, 120 steps a second, playable without a browser
   - Dev Server & Bundler: Vite

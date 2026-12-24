@@ -10,7 +10,7 @@ const tube = (pts, r, o = {}) => pipe(pts, r, open && !o.round && o.cap === unde
 export const sheet = { file: 'lantern-grub', cx: 440, cy: 860, three: 1224, turn: 33, back: 1908, strips: [850, 1500], sets: ['grub', 'helpers'] };
 // the wings' own artwork, cut from the picture sheet: name → color and relief; they fill in as they load
 const art = {};
-if (typeof document !== 'undefined') for (const n of ['fore', 'foreback', 'hind']) for (const k of ['c', 'n']) { const t = art[n + k] = new THREE.TextureLoader().load(new URL(`./textures/art/grub-${n}-${k}.jpg`, import.meta.url).href); t.anisotropy = 8; if (k === 'c') t.colorSpace = THREE.SRGBColorSpace; }
+if (typeof document !== 'undefined') for (const n of ['fore', 'foreback', 'hind']) for (const k of ['c', 'n']) { const t = art[n + k] = new THREE.TextureLoader().load(new URL(`./textures/art/grub-${n}-${k}.avif`, import.meta.url).href); t.anisotropy = 8; if (k === 'c') t.colorSpace = THREE.SRGBColorSpace; }
 const painted = (n, color) => { const m = new THREE.MeshPhysicalMaterial({ map: art[n + 'c'], normalMap: art[n + 'n'], roughness: .92, specularIntensity: .4, vertexColors: true, color }); m.normalScale.setScalar(n === 'fore' ? 1 : .6); m.name = n; return m; };
 const wool = { bump: .8, sheen: .12, sheenRoughness: .5, sheenColor: '#8a857c' };
 /** Paper round a flame: the light gathers where you look past the flame itself, and paper seen edge on goes dull. The flame hangs at the lantern bone, and `fire` in the material's userData says how well it burns and where. */

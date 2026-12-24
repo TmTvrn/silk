@@ -43,7 +43,7 @@ export interface Part {
 }
 
 /** Twelve squares to a sheet, four across. */
-const SHEET = import.meta.glob<string>("../../../assets/puppets/textures/small/*.jpg", { query: "?url", import: "default", eager: true });
+const SHEET = import.meta.glob<string>("../../../assets/puppets/textures/small/*.avif", { query: "?url", import: "default", eager: true });
 const SQUARE = 256;
 
 export class Cast {
@@ -98,7 +98,7 @@ export class Cast {
     return cut;
   }
   private async cutOut(set: string, square: string, kind: string): Promise<THREE.Texture> {
-    const url = SHEET[`../../../assets/puppets/textures/small/${set}-${kind}.jpg`];
+    const url = SHEET[`../../../assets/puppets/textures/small/${set}-${kind}.avif`];
     const n = Object.keys(SHEETS[set] ?? {}).indexOf(square);
     if (!url || n < 0) throw new Error(`There is no ${square} on ${set}.`);
     let sheet = this.sheets.get(url);

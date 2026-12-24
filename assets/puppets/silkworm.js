@@ -22,7 +22,7 @@ const HEAD = table([[311, .5], [313, 32], [320, 66], [330, 93], [340, 111], [350
 
 /* ---------- what it is made of ---------- */
 /** A picture of the silkworm's own, from textures/art/. */
-export const art = async (n, repeat) => { if (typeof document === 'undefined') return null; const t = await new THREE.TextureLoader().loadAsync(new URL(`./textures/art/silkworm-${n}.jpg`, import.meta.url).href); t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+export const art = async (n, repeat) => { if (typeof document === 'undefined') return null; const t = await new THREE.TextureLoader().loadAsync(new URL(`./textures/art/silkworm-${n}.avif`, import.meta.url).href); t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 /** Adds to what a material does when it is compiled. `key` keeps its program apart from the others. */
 export const also = (m, key, fn) => { const was = m.onBeforeCompile, k = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { was.call(m, s, r); fn(s); }; m.customProgramCacheKey = () => k.call(m) + key; return m; };
 /** Single hairs, lit as the felt they grow from. */

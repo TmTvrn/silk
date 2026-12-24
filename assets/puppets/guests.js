@@ -17,7 +17,7 @@ export const states = Object.keys(GUESTS), stateNames = { beetle: 'Stag beetle',
 const SEED = { beetle: 77, cricket: 1845996728, moth: 129867549, snail: 327747064, plain: 608881957, empty: 554351699 };
 
 /* ---------- cloth ---------- */
-const ART = {}; if (globalThis.document) for (const n of ['fore', 'hind']) { const t = ART[n] = new THREE.TextureLoader().load(new URL(`./textures/art/guest-${n}.jpg`, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }
+const ART = {}; if (globalThis.document) for (const n of ['fore', 'hind']) { const t = ART[n] = new THREE.TextureLoader().load(new URL(`./textures/art/guest-${n}.avif`, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }
 export const surfacesFor = ({ make, eyes }) => {
   const cloth = (k, o) => make(`guests.${k}`, { bump: .8, worn: 'guests.bandageOld', color: '#ebdcc7', ...o });
   const wing = t => { const m = new THREE.MeshPhysicalMaterial({ map: t, roughness: .9, vertexColors: true, sheen: .2, sheenColor: '#e8cfa8', sheenRoughness: .6 }); m.name = 'wing'; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=pow(diffuseColor.rgb,vec3(1.12))*1.3;\n#include <color_fragment>'); }; return m; };

@@ -79,7 +79,7 @@ export class Bundle {
   static async make(): Promise<Bundle> {
     const [map, bumps] = await Promise.all([
       picture(new URL("../../../../assets/puppets/textures/art/shroud.webp", import.meta.url)),
-      picture(new URL("../../../../assets/puppets/textures/art/shroud-n.jpg", import.meta.url), false)
+      picture(new URL("../../../../assets/puppets/textures/art/shroud-n.avif", import.meta.url), false)
     ]);
     return new Bundle(map, bumps);
   }

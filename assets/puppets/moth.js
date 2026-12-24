@@ -8,7 +8,7 @@ export const sheet = { file: 'silk-moth', cx: 511, cy: 790, three: 1177, turn: 0
 
 /* ---------- what the wings are printed with: cut from the sheet ---------- */
 const ART = {}, loader = new THREE.TextureLoader();
-if (globalThis.document) for (const n of ['fore', 'hind', 'fore-back', 'hind-back', 'fore-n', 'hind-n']) { const t = ART[n] = loader.load(new URL(`./textures/art/moth-${n}.jpg`, import.meta.url).href); t.anisotropy = 8; if (!n.endsWith('-n')) t.colorSpace = THREE.SRGBColorSpace; }
+if (globalThis.document) for (const n of ['fore', 'hind', 'fore-back', 'hind-back', 'fore-n', 'hind-n']) { const t = ART[n] = loader.load(new URL(`./textures/art/moth-${n}.avif`, import.meta.url).href); t.anisotropy = 8; if (!n.endsWith('-n')) t.colorSpace = THREE.SRGBColorSpace; }
 /** Printed silk. `other` is the print that shows through as the wings fold: the bright side, once the moth has closed them over itself. */
 function print(map, bump, other) {
   const m = new THREE.MeshPhysicalMaterial({ map, normalMap: bump, roughness: .82, vertexColors: true, sheen: .25, sheenRoughness: .5, sheenColor: '#fff1dc', color: '#ffffff' }); m.normalScale.setScalar(.8);
