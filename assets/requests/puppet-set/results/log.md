@@ -45,3 +45,5 @@
 | roof-2-doorway | NB3 | 4992x3328 | Pass with caveat. Wheel and frame align. Light opening at right narrower than guide. |
 | linen-1-back-wall-height | NB3 | 3504x4672 | Pass. Laundry and openings align at all three levels. |
 | ballroom-1-back-wall-height | NB3 | 3504x4672 | Pass. Drapery and broken mirrors register visually. |
+| loom-1-back-wall-height | NB3 | 3504x4672 | Pass. Cloth, horizontal beams and holes align. |
+| roof-1-back-wall-height | NB3 | 3504x4672 | Pass. Wheel interiors are correctly recessed to sky depth. Use this mask for the solid color faces. |
