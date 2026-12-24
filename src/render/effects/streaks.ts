@@ -33,7 +33,10 @@ export class Streaks {
       const len = (1.5 + r * 5) * k * depth;
       // Bright where it is, and gone where it was.
       const bright = 0.42 * k * (1 - r * 0.6);
-      s.ribbon(x, y + len * 1.3, x, y, 0.012, 0.045 * depth, light, 0, bright, 0.6);
+      // Lint, drawn out by the speed of it: never quite straight.
+      const bow = 0.05 * Math.sin(i * 5.3) * len;
+      s.ribbon(x, y + len * 1.3, x + bow, y + len * 0.6, 0.01, 0.028 * depth, light, 0, bright * 0.55, 0.6);
+      s.ribbon(x + bow, y + len * 0.6, x, y, 0.028 * depth, 0.045 * depth, light, bright * 0.55, bright, 0.6);
       s.ribbon(x, y, x, y - len * 0.12, 0.045 * depth, 0.01, light, bright, 0, 0.6);
     }
   }

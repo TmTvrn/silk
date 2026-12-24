@@ -21,18 +21,18 @@ const CURLED = {
 };
 
 export function build(mats, detail = 1) {
-  setDetail(detail); reseed(29);
+  const far = detail < .06; setDetail(detail); reseed(29);       // far: for the other side of a room, where a hair is nothing
   const { root, bone, add, finish } = puppet('hatchling', 0, 0, mats), O = V(0, 0, 0);
   const on = (x, y, k = 1) => V(x, y, R[2] * sqrt(max(.01, 1 - (x / R[0]) ** 2 - (y / R[1]) ** 2))).multiplyScalar(k);
   // combed round and round, as a ball of wool is felted
   const edge = p => p.z > 0 ? Math.min(...[-1, 1].map(s => Math.hypot(p.x - s * 48, (p.y - 15) * .9))) : 99;
-  const coat = (g, c, n) => { const any = spots(g), at = () => { for (;;) { const s = any(); if (c !== true || (edge(s.p) > 41 && !(s.p.z > 0 && Math.hypot(abs(s.p.x) - 65, s.p.y - 60) < 20))) return s; } }; for (let i = 0; i < 4; i++) { const w = V([1, -1, .2, -.4][i], .3, [.4, .5, -1, 1][i]).normalize(); add('fuzz', hairs(n / 4, at, 10, { r: .3, up: .3, lie: w.clone().cross(V(.3, 1, .2)).normalize() })); } add('fuzz', hairs(n / 40, at, 15, { r: .24, up: .4 })); };
+  const coat = (g, c, n) => { if (far) return; const any = spots(g), at = () => { for (;;) { const s = any(); if (c !== true || (edge(s.p) > 41 && !(s.p.z > 0 && Math.hypot(abs(s.p.x) - 65, s.p.y - 60) < 20))) return s; } }; for (let i = 0; i < 4; i++) { const w = V([1, -1, .2, -.4][i], .3, [.4, .5, -1, 1][i]).normalize(); add('fuzz', hairs(n / 4, at, 10, { r: .3, up: .3, lie: w.clone().cross(V(.3, 1, .2)).normalize() })); } add('fuzz', hairs(n / 40, at, 15, { r: .24, up: .4 })); };
 
   /* ---------- the bead, its eyes and its two small jaws ---------- */
   bone('body', 'root', O); bone('head', 'body', O);
   const EYE = s => on(s * 47.5, 15, .87); const bead = solid(110, 76, (v, a) => { const q = sin(v * PI) || 1e-4, d = V(sin(a) * q, -cos(v * PI), cos(a) * q), p = V(d.x * R[0], d.y * R[1], d.z * R[2]), seam = d.z < .35 ? exp(-((p.x / 5) ** 2)) : 0; return p.addScaledVector(d, 1.4 * noise(p.x * .03, p.y * .03, p.z * .03) + .8 * noise(p.x * .09, p.y * .09, p.z * .09) - 5 * seam + 2.5 * exp(-(((edge(p) - 40) / 6) ** 2))); }, { tile: 230, shade: (u, v, p) => mix(.35, 1, step(28, 42, edge(p))) * (p.z < 30 ? 1 - .6 * exp(-((p.x / 4) ** 2)) : 1) });
   add('wool', bead); coat(bead, true, 5200);
-  for (let i = 0; i < 15; i++) { const a = mix(1.05, -1.3, i / 14), r = 100, y = sin(a) * r, z = -cos(a) * r, n = V(0, sin(a), -cos(a)), t = rnd(-3, 3); add('stitch', tube([V(-11, y + t, z).addScaledVector(n, -5), V(-8, y + t * .7, z).addScaledVector(n, 2), V(8, y - t * .7, z).addScaledVector(n, 2), V(11, y - t, z).addScaledVector(n, -5)], 1.9, { seg: 16, sides: 7, tile: 30, shade: () => 1.5 })); }
+  for (let i = far ? 1 : 0; i < 15; i += far ? 3 : 1) { const a = mix(1.05, -1.3, i / 14), r = 100, y = sin(a) * r, z = -cos(a) * r, n = V(0, sin(a), -cos(a)), t = rnd(-3, 3); add('stitch', tube([V(-11, y + t, z).addScaledVector(n, -5), V(-8, y + t * .7, z).addScaledVector(n, 2), V(8, y - t * .7, z).addScaledVector(n, 2), V(11, y - t, z).addScaledVector(n, -5)], 1.9, { seg: 16, sides: 7, tile: 30, shade: () => 1.5 })); }
   for (const s of [-1, 1]) {
     const k = s < 0 ? 'L' : 'R', e = EYE(s), out = on(s * 47.5, 15).normalize(), a = V(0, 1, 0).cross(out).normalize(), b = out.clone().cross(a);
     bone(`eye${k}`, 'head', e); add('glass', ball(e, [33, 36, 33], { nu: 48, nv: 34, shade: (u, v, p) => mix(.42, 1.12, step(35, 17, Math.hypot(p.clone().sub(e).dot(a), p.clone().sub(e).dot(b) + 3))) }));
@@ -50,22 +50,27 @@ export function build(mats, detail = 1) {
   root.userData.legs = {};
   for (const s of [-1, 1]) LEGS.forEach((L, i) => {
     const id = `${i}${s < 0 ? 'L' : 'R'}`, P = L.map(([x, y, z]) => V(-x * s, y, z)), [hip, knee, ankle, toe] = P; root.userData.legs[id] = P;
-    const wound = (a, m, b, r0, r1, worn) => tube([a, m, b], t => mix(r0, r1, t) * (1 + .1 * exp(-(((t - .06) / .06) ** 2)) + .035 * noise(t * 30, i, s)), { seg: 60, sides: 16, tile: 88, round: .9, wear: t => worn(t), shade: () => 1 }), f = toe.clone().sub(ankle).normalize(), w = V(-f.z, 0, f.x).normalize();
+    const wound = (a, m, b, r0, r1, worn) => tube([a, m, b], t => mix(r0, r1, t) * (1 + .1 * exp(-(((t - .06) / .06) ** 2)) + .035 * noise(t * 30, i, s)), { seg: 60, sides: 16, cap: !far, tile: 88, round: .9, wear: t => worn(t), shade: () => 1 }), f = toe.clone().sub(ankle).normalize(), w = V(-f.z, 0, f.x).normalize();
     bone(`thigh${id}`, 'body', hip); add('wire', wound(hip, hip.clone().lerp(knee, .55).add(V(0, 5, 0)), knee, 8.8, 7.8, t => .5 * step(.86, .97, t)));
     bone(`shin${id}`, `thigh${id}`, knee); add('wire', wound(knee, knee.clone().lerp(ankle, .5).addScaledVector(V(-s * 0, 0, 0), 1), ankle, 7.8, 6.6, t => .5 * step(.1, 0, t)));
-    bone(`foot${id}`, `shin${id}`, ankle); add('wire', wound(ankle, ankle.clone().lerp(toe, .5).add(V(0, 1, 0)), toe, 6.6, 6.2, () => .15)); for (const j of [-1, 0, 1]) { const o = toe.clone().addScaledVector(w, j * 3.6).addScaledVector(f, 3), e = f.clone().addScaledVector(w, j * .3); add('claw', tube([o, o.clone().addScaledVector(e, 7).add(V(0, 1, 0)), o.clone().addScaledVector(e, 13).add(V(0, -4, 0))], t => 2.3 * (1 - t) ** .7 + .3, { seg: 9, sides: 7 })); }
+    bone(`foot${id}`, `shin${id}`, ankle); add('wire', wound(ankle, ankle.clone().lerp(toe, .5).add(V(0, 1, 0)), toe, 6.6, 6.2, () => .15)); for (const j of far ? [] : [-1, 0, 1]) { const o = toe.clone().addScaledVector(w, j * 3.6).addScaledVector(f, 3), e = f.clone().addScaledVector(w, j * .3); add('claw', tube([o, o.clone().addScaledVector(e, 7).add(V(0, 1, 0)), o.clone().addScaledVector(e, 13).add(V(0, -4, 0))], t => 2.3 * (1 - t) ** .7 + .3, { seg: 9, sides: 7 })); }
   });
   finish(); setState(root, 'awake'); return root;
 }
 export const states = ['awake', 'curled'], stateNames = { awake: 'Awake', curled: 'Curled up' };
 /** awake or curled. '@sheet' after the name looks down on it as its sheet does. */
 export function setState(root, name) {
-  const [s, on] = name.split('@'), b = root.userData.bones, curled = s === 'curled', Q = () => new THREE.Quaternion(); root.rotation.x = on ? .2 : 0;
-  b.head.rotation.set(curled ? .3 : 0, curled ? -.3 : 0, curled ? .46 : 0); b.head.scale.setScalar(curled ? .92 : 1); b.rear.visible = curled; b.beads.visible = !curled; b.rear.position.set(82 / UNIT, -48 / UNIT, -46 / UNIT);
-  for (const k of ['L', 'R']) { b[`lid${k}`].visible = curled; b[`eye${k}`].visible = !curled; }
+  const [s, on] = name.split('@'); root.rotation.x = on ? .2 : 0; curl(root, s === 'curled' ? 1 : 0);
+}
+/** How far it is curled up: 0 awake, 1 asleep, and anything between on its way from one to the other. */
+export function curl(root, k) {
+  const b = root.userData.bones, Q = () => new THREE.Quaternion();
+  b.head.rotation.set(.3 * k, -.3 * k, .46 * k); b.head.scale.setScalar(1 - .08 * k); b.rear.visible = k > 0; b.beads.visible = k < .5; b.rear.position.set(82 / UNIT * k, -48 / UNIT * k, -46 / UNIT * k);
+  // the lids come out from behind the eyes, and go back there
+  for (const s of ['L', 'R']) { b[`lid${s}`].visible = k > 0; b[`lid${s}`].scale.setScalar(mix(.86, 1, step(.3, .8, k))); b[`eye${s}`].visible = k < 1; }
   for (const [id, P] of Object.entries(root.userData.legs)) {
-    const T = curled ? CURLED[id].map(p => V(...p)) : P; let up = Q(); b[`thigh${id}`].position.copy(T[0]).divideScalar(UNIT);
-    ['thigh', 'shin', 'foot'].forEach((n, i) => { const o = b[n + id], d = P[i + 1].clone().sub(P[i]), t = T[i + 1].clone().sub(T[i]), k = t.length() / d.length(), turn = Q().setFromUnitVectors(d.clone().normalize(), t.normalize()); o.quaternion.copy(up.clone().invert().multiply(turn)); up = turn; length(o, d.clone().normalize(), k); const next = b[['shin', 'foot'][i] + id]; if (next) next.position.copy(d).multiplyScalar(k / UNIT); });
+    const T = P.map((p, i) => p.clone().lerp(V(...CURLED[id][i]), k)); let up = Q(); b[`thigh${id}`].position.copy(T[0]).divideScalar(UNIT);
+    ['thigh', 'shin', 'foot'].forEach((n, i) => { const o = b[n + id], d = P[i + 1].clone().sub(P[i]), t = T[i + 1].clone().sub(T[i]), l = t.length() / d.length(), turn = Q().setFromUnitVectors(d.clone().normalize(), t.normalize()); o.quaternion.copy(up.clone().invert().multiply(turn)); up = turn; length(o, d.clone().normalize(), l); const next = b[['shin', 'foot'][i] + id]; if (next) next.position.copy(d).multiplyScalar(l / UNIT); });
   }
 }
 export const flex = [['body', 'z', .05, 2.2], ['head', 'y', .3, .9], ['head', 'z', .1, 1.4], ['eyeL', 'y', .25, 1.7], ['eyeR', 'y', .25, 1.7], ['jawL', 'z', .25, 5], ['jawR', 'z', -.25, 5], ...['L', 'R'].flatMap((k, j) => [0, 1, 2, 3].flatMap(i => [[`thigh${i}${k}`, 'y', .16 * ((i + j) % 2 ? 1 : -1), 4], [`shin${i}${k}`, 'z', .12 * (j ? 1 : -1), 4]]))];

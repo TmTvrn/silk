@@ -54,7 +54,7 @@ export class Residents {
   readonly cocoons = new CocoonLife(this.now);
   readonly lanterns = new LanternLife(this.now);
   private readonly aim = new Aim();
-  private readonly slime = new SlimeLife(this.now);
+  readonly slime = new SlimeLife(this.now);
   readonly thorns = new ThornLife(this.now);
 
   clear(): void {

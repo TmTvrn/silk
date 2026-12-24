@@ -1,3 +1,4 @@
+import { lerp } from "../../shared/math.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { GOLD, PALE } from "../palette.ts";
@@ -45,6 +46,17 @@ export class Impact {
       const to = from + length * (0.5 + 1.1 * out) * power * (1 - u * 0.5);
       const colour = i % 3 ? PALE : mix3(PALE, GOLD, 0.45);
       s.ribbon(x + c * from, y + n * from, x + c * to, y + n * to, 0.13 * power * left, 0.004, colour, 1.5 * left, 0.7 * left);
+      // Threads are torn out along with it, and whip as they go.
+      for (const o of [-1, 1]) {
+        const b = a + o * (0.1 + 0.07 * Math.sin(i * 3.7));
+        const [bc, bn] = [Math.cos(b), Math.sin(b)];
+        const mid = lerp(from, to, 0.55);
+        const end = to * (0.86 + 0.2 * Math.sin(i * 2.3 + o));
+        const whip = o * 0.22 * power * (1 - left);
+        const [mx, my] = [x + bc * mid - bn * whip, y + bn * mid + bc * whip];
+        s.cord(x + bc * from, y + bn * from, mx, my, 0.055 * power * left, 0.045 * power * left, colour, left, 0.4, 0, 5, 0);
+        s.cord(mx, my, x + bc * end, y + bn * end, 0.045 * power * left, 0.006, colour, left, 0.5, mid - from, 5, 0, 0.4);
+      }
     });
     this.drawArc(s, out, left);
     s.glow(x, y, (0.9 + out) * power, mix3(PALE, GOLD, 0.35), 0.55 * left);
@@ -69,6 +81,8 @@ export class Impact {
       const [ax, ay] = at(v);
       const [bx, by] = at(w);
       s.ribbon(ax, ay, bx, by, thick(v), thick(w), PALE, 0.6 * left, 0.6 * left);
+      // It is a loop of thread that has been snapped straight.
+      s.cord(ax, ay, bx, by, thick(v) * 0.45, thick(w) * 0.45, PALE, Math.min(1, 1.5 * left), 0.35, i * 0.4 * r, 4.6, 0);
     }
   }
 }

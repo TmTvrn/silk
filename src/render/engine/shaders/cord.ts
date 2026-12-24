@@ -10,17 +10,17 @@
 export const CORD = `
 // The hairs on one side of it. s is how far along, up how far out from its skin.
 float hairs(float s, float up, float side, float w, float px){
-  float cell = s * 6.5 + side * 0.31;
+  float cell = s * 4.3 + side * 0.31;
   float id = floor(cell);
   float h = hash(vec2(id, side * 7.0)), g = hash(vec2(id, side * 7.0 + 3.0));
-  float high = w * (0.5 + 1.5 * h) + 0.012;
+  float high = w * (0.25 + 1.1 * h * h) + 0.012;
   float t = up / high;
-  if (g < 0.3 || t > 1.0 || t < -0.6) return 0.0;
+  if (g < 0.22 || t > 1.0 || t < -0.6) return 0.0;
   t = max(t, 0.0);
   // They come away at a low angle and curl.
-  float lean = (g - 0.65) * 0.4;
-  float x = (fract(cell) - 0.5) / 6.5 - lean * (t * t * 0.8 - 0.35);
-  float steep = lean * 1.6 * t / high;
+  float lean = (g > 0.6 ? 1.0 : -1.0) * (0.05 + 0.1 * fract(g * 7.0));
+  float x = (fract(cell) - 0.5) / 4.3 - lean * (sqrt(t) - 0.5);
+  float steep = lean * 0.5 / (sqrt(max(t, 0.02)) * high);
   float d = abs(x) / sqrt(1.0 + steep * steep);
   float thin = 0.0035;
   return clamp((max(thin, px * 0.5) - d) / px + 0.5, 0.0, 1.0) * min(1.0, thin / (px * 0.5) + 0.25) * (1.0 - t * 0.7);
@@ -41,7 +41,7 @@ vec4 cord(vec2 p, vec2 a, vec2 ba, float r, float d, float h, float fuzz, vec4 t
   float loose = 0.0;
   if (fuzz > 0.0 && al < 1.0 && inside && uPx < 0.05) {
     float up = abs(side) - w;
-    loose = hairs(s, up, side < 0.0 ? 0.0 : 1.0, w, uPx) * 0.62;
+    loose = hairs(s, up, side < 0.0 ? 0.0 : 1.0, w, uPx) * 0.5;
     loose = max(loose, 0.3 * exp(-max(up, 0.0) * 5.0 / w)) * fuzz * smoothstep(0.05, 0.02, uPx);
   }
   float all = al + loose * (1.0 - al);
@@ -64,7 +64,7 @@ vec4 cord(vec2 p, vec2 a, vec2 ba, float r, float d, float h, float fuzz, vec4 t
   float fine = clamp(1.4 - uPx * 90.0, 0.0, 1.0);
   c *= 1.0 + 0.16 * fine * seen * sin(ply * 34.0 + sin(s * 9.0) * 1.5);
   vec3 sky = uSky / max(uSky.r, max(uSky.g, uSky.b));
-  c *= mix(vec3(1.0), sky, 0.3 * pale);
+  c *= mix(vec3(1.0), sky, 0.18 * pale);
   c += (uSky * 0.7 + tint.rgb * 0.3) * pow(max(0.0, dot(n, vec3(0.09, 0.42, 0.9))), 26.0) * 0.3 * round * smoothstep(0.02, 0.3, top);
   c = mix(tint.rgb * 0.8, c, al / max(all, 1e-3));
   return vec4(c, all * tint.a * mix(1.0, par.y, h));

@@ -26,8 +26,10 @@ const STRAIGHT = 0.42;
 const WARM: Rgb = [1, 0.7, 0.36];
 /** How many beads long the bands are on a line she is about to haul on. Not everybody can tell red from gold, and one says hold on and the other let go. */
 const BAND = 2;
-/** Turns of one strand round the other in a unit of it. */
-const TWIST = 2.6;
+/** Turns of its plies round each other in a unit of it. The word is wound the same. */
+export const TWIST = 4.6;
+/** Where its shadow falls on what is behind it: down and to the right, as for everything on the walls. */
+const [CAST_X, CAST_Y] = [0.17, -0.26];
 
 export class Thread {
   /** 0 the word is written, 1 it has been pulled out into the line. */
@@ -161,7 +163,7 @@ export class Thread {
           const k = ease(u * 3 - i) * (1 - ease((u - 1) * 3));
           if (!k) continue;
           const h = y - 0.18 - i * 0.19;
-          s.cord(x - 0.48, h, x - 0.48 + 0.96 * k, h + 0.12, 0.045, 0.045, BONE, k, 0.2, 0, TWIST);
+          s.cord(x - 0.48, h, x - 0.48 + 0.96 * k, h + 0.12, 0.055, 0.055, BONE, k, 0.1, 0, TWIST);
         }
       }
     }
@@ -185,11 +187,16 @@ export class Thread {
     const full = held && l.tension >= LINE.FULL;
     const colour = mix3(mix3(BONE, WARM, gold * 0.85), PALE, beyond);
     // Soft and thick while it hangs; drawn fine as it tightens; and swollen with light when it is too much.
-    const width = 0.047 - 0.007 * ease(tense * 1.6) + 0.03 * beyond;
+    const width = 0.056 - 0.01 * ease(tense * 1.6) + 0.03 * beyond;
+    // Pulled tight it lies smooth; when it is giving way it is all hair.
+    const fuzz = 1.1 - 0.5 * ease(tense * 1.4) + 0.9 * fray;
     const { red, path } = this;
     const anger = coming || mode === "yank" ? 1 : mode === "reel" ? 0.35 + 0.65 * red : red;
     const glow = 0.03 + 0.09 * gold + (full ? 0.045 : 0);
     const hot = mix3(colour, RED, anger);
+    for (let i = 0; i < ROPE - 2; i += 2) {
+      s.cast((path[i * 2] as number) + CAST_X, (path[i * 2 + 1] as number) + CAST_Y, (path[i * 2 + 4] ?? l.x) + CAST_X, (path[i * 2 + 5] ?? l.y) + CAST_Y, 0.15, 0.15, 0.36);
+    }
     let far = 0;
     for (let i = 0; i < ROPE - 1; i++) {
       const x0 = path[i * 2] as number;
@@ -201,13 +208,13 @@ export class Thread {
       const over = beyond * (1 - k);
       if (taut) s.glowLine(x0, y0, x1, y1, 0.2 + 0.25 * over, 0.2 + 0.25 * over, GOLD, glow + 0.1 * over);
       const dark = k > 0.5 && Math.floor(i / BAND) % 2 === 0;
-      const thick = k > 0.5 ? width * (dark ? 1.9 : 1.5) : width;
-      s.cord(x0, y0, x1, y1, thick, thick, dark ? INK : k > 0 ? hot : colour, 1, dark ? 0 : 0.08 + gold * 0.2 + k * 0.3 + over * 0.5, far, TWIST);
+      const thick = k > 0.5 ? width * (dark ? 1.65 : 1.3) : width;
+      s.cord(x0, y0, x1, y1, thick, thick, dark ? INK : k > 0 ? hot : colour, 1, dark ? 0 : 0.03 + gold * 0.2 + k * 0.3 + over * 0.5, far, TWIST, fuzz);
       if (k > 0 && !dark) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, RED, 0.17 * k);
       far += distance(x1 - x0, y1 - y0);
     }
     // And over your hands, and in at your mouth.
-    s.cord(path[ROPE * 2 - 2] as number, path[ROPE * 2 - 1] as number, l.x, l.y, width, width, red > 0.98 ? hot : colour, 1, 0.08, far, TWIST);
+    s.cord(path[ROPE * 2 - 2] as number, path[ROPE * 2 - 1] as number, l.x, l.y, width, width, red > 0.98 ? hot : colour, 1, 0.03, far, TWIST, fuzz);
 
     drawBeads(s, this.along, tense, gold, full, colour, t);
     if (fray > 0.08) drawFibres(s, this.along, fray, colour, t);

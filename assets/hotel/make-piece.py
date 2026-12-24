@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from shelf import LUMA, PX, backing, grey, ship, smooth, to_linear
+from shelf import LUMA, PX, cut, grey, ship, sized, smooth, to_linear
 
 # Which layer it is, where it is on its sheet (as if that were 1400 across), and how many world units its width is.
 # fine: texels to a unit, against a wall. round: how far in from its edge it goes on rising, in units. light: the middle of its albedo.
@@ -19,34 +19,12 @@ from shelf import LUMA, PX, backing, grey, ship, smooth, to_linear
 PIECES = {
     "kitchens-fan": {"from": "moving-parts", "box": (30, 30, 456, 456), "across": 426 / 194, "fine": 3.1, "round": 0.09, "light": 0.05, "gloss": 0.3},
     "roof-spokes": {"from": "moving-parts", "box": (620, 32, 1042, 454), "across": 422 / 193, "fine": 3.4, "round": 0.06, "light": 0.065, "gloss": 0.35},
-    "loom-shuttle": {"from": "moving-parts", "box": (74, 530, 654, 664), "across": 580 / 550, "fine": 3.2, "round": 0.05, "light": 0.13, "gloss": 0.4},
-    "loom-bar": {"from": "moving-parts", "box": (64, 745, 1336, 889), "across": 1272 / 1243 * 8.8, "fine": 1.1, "round": 0.1, "light": 0.1, "gloss": 0.2},
+    "loom-shuttle": {"from": "moving-parts", "box": (74, 530, 654, 664), "across": 580 / 550, "fine": 3.2, "round": 0.05, "light": 0.1, "gloss": 0.4, "hue": 0.55},
+    "loom-bar": {"from": "moving-parts", "box": (64, 745, 1336, 889), "across": 1272 / 1243 * 8.8, "fine": 1.1, "round": 0.1, "light": 0.06, "gloss": 0.2, "hue": 0.55},
     "house-needle": {"from": "moving-parts", "box": (1276, 48, 1356, 540), "across": 80 / 205, "fine": 2.6, "round": 0.05, "light": 0.03, "gloss": 0.4},
 }
 # What is close to the lens has no grain left in it, and may not come between you and her.
 CLOSE = {"from": "foreground", "across": 26, "fine": 0.3, "blur": 0.3, "light": 0.02, "sides": 5.2}
-
-
-def cut(colour):
-    """How much of each texel is the thing, and the colours of the thing carried on past its edge."""
-    bare = backing(colour, 14, 7)
-    named, n = ndimage.label(bare)
-    size = ndimage.sum(bare, named, range(1, n + 1))
-    edge = np.unique(np.concatenate([named[0], named[-1], named[:, 0], named[:, -1]]))
-    # Not counting its edge, where it is a little of both.
-    clean = lambda hole: np.std(colour[ndimage.binary_erosion(hole, iterations=6)].astype(np.float32)) < 2.2
-    # A worn patch may be just as grey. It is a hole only if it is a clean one.
-    holes = [i + 1 for i in range(n) if size[i] > 900 and clean(named == i + 1)]
-    bare = np.isin(named, np.union1d(edge[edge > 0], holes))
-    solid = ndimage.binary_erosion(~bare, iterations=2)
-    nearest = ndimage.distance_transform_edt(~ndimage.binary_erosion(solid, iterations=2), return_distances=False, return_indices=True)
-    return ndimage.gaussian_filter(solid.astype(np.float32), 1.0), colour[tuple(nearest)]
-
-
-def sized(v, w, h):
-    if v.ndim == 2:
-        return np.asarray(Image.fromarray(v.astype(np.float32)).resize((w, h), Image.BOX))
-    return np.stack([sized(v[..., i], w, h) for i in range(v.shape[-1])], -1)
 
 
 def paint_of(colour, light):
@@ -73,6 +51,10 @@ def piece(name, spec, folder, out):
     # Pale thread and worn edges are let down gently.
     albedo = lin * gain
     lum = albedo @ LUMA
+    # Polished wood is nearly red, and red is hers.
+    hue = spec.get("hue", 1)
+    albedo = lum[..., None] ** (1 - hue) * albedo**hue
+    albedo = albedo * (lum / np.maximum(albedo @ LUMA, 1e-4))[..., None]
     albedo = albedo / (1 + np.maximum(0, lum - 0.16) * 2.4)[..., None]
     deep = np.clip(ndimage.distance_transform_edt(on) / (spec["round"] * w / units[0]), 0, 1)
     round_ = np.sqrt(1 - (1 - deep) ** 2)

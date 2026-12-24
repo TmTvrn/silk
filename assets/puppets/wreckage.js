@@ -37,10 +37,10 @@ function length(name, bars) {
   const { px, u, v } = spot(`${name}.body`), end = px[0] + (px[2] - px[0]) / TURNS, across = rows => skin(rows.map(([y, z]) => [[0, y * BEAM, z * BEAM, u(px[0]), v(y)], [1, y * BEAM, z * BEAM, u(end), v(y)]]));
   return [across([[px[3], 0], [px[1], 0]]), ...bars.map(across)];
 }
-/** Something round lying along x from 0 to 1, its skin wrapped from edge to edge over the front and again over the back. */
+/** Something round lying along x from 0 to 1, its skin wrapped from edge to edge over the front and again over the back. Each ring of it: [how far along, how wide, how far along the picture if that is not the same]. */
 function rod(name, radii, sides, bend = () => 0) {
   const { uv } = PIECES[name];
-  return skin(Array.from({ length: sides + 1 }, (_, j) => { const a = -j / sides * 2 * PI; return radii.map(([t, r]) => [t, r * cos(a) + bend(t), -r * sin(a), uv[0] + t * (uv[2] - uv[0]), uv[1] + (.5 + .5 * cos(a)) * (uv[3] - uv[1])]); }));
+  return skin(Array.from({ length: sides + 1 }, (_, j) => { const a = -j / sides * 2 * PI; return radii.map(([t, r, along = t]) => [t, r * cos(a) + bend(t), -r * sin(a), uv[0] + along * (uv[2] - uv[0]), uv[1] + (.5 + .5 * cos(a)) * (uv[3] - uv[1])]); }));
 }
 /** Cut out of plate, with the picture on its face. Angles in turns. */
 function plate(name, unit, outline, holes, thick) {
@@ -90,7 +90,7 @@ const pieces = () => ({
   trunk: [[card('trunk', PACKED)], 'wreck', 2], case: [[card('case', 1 / 145)], 'wreck', 1], hatbox: [[card('hatbox', 1 / 105)], 'wreck', 1],
 
   prow: [[card('prow', SHUTTLE, { swell: .3, rows: 6, mirror: true })], 'wreck', 3], prowL: [[card('prow', SHUTTLE, { swell: .3, rows: 6 })], 'wreck', 3], hollow: [[hollow()], 'wreck', 24],
-  bobbin: [[rod('bobbin', [[0, .06], [.08, .11], [.09, .17], [.2, .25], [.5, .31], [.8, .25], [.91, .17], [.92, .11], [1, .06]], 12)], 'wreck', 3], string: [[card('string', SHUTTLE)], 'wreck', 60],
+  bobbin: [[rod('bobbin', [[0, .06], [.06, .11, .08], [.065, .17, .1], [.2, .25, .5], [.355, .29, .9], [.5, .31, .5], [.645, .29, .1], [.8, .25, .5], [.935, .17, .9], [.94, .11, .92], [1, .06]], 12)], 'wreck', 3], string: [[card('string', SHUTTLE)], 'wreck', 60],
 });
 /** One slat of nine, a little proud in the middle. They are one below the other in the picture. */
 function slat() {
@@ -109,16 +109,18 @@ function hollow() { const g = card('hollow', SHUTTLE), p = g.attributes.position
 export const SHEETS = ['wreck', ...Object.keys(BARS).map(n => `wreck-${n}`)];
 /** Moves where a copy finds itself on the sheet. */
 function shifted(m) {
-  m.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 shift;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv += shift;\nvNormalMapUv += shift;'); };
+  m.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '// What glows is what is bright and red in the picture.\ntotalEmissiveRadiance *= diffuseColor.rgb * smoothstep(0.03, 0.3, diffuseColor.r);');
+     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 shift;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv += shift;\nvNormalMapUv += shift;'); };
   m.customProgramCacheKey = () => 'shifted';
   return m;
 }
 /** `maps(sheet)` gives its [colour, relief]. */
 export function build(maps) {
   const paint = (sheet, o = {}) => { const [map, normalMap] = maps(sheet); return shifted(new THREE.MeshStandardMaterial({ map, normalMap, roughness: .62, metalness: .25, alphaTest: .45, side: THREE.DoubleSide, normalScale: new THREE.Vector2(1.2, 1.2), ...o })); };
-  const wreck = paint('wreck', { color: new THREE.Color(1.7, 1.7, 1.75) }), [ember] = maps('wreck');
+  const wreck = paint('wreck', { color: new THREE.Color(1.7, 1.7, 1.75) });
   const paints = {
-    wreck, thorn: paint('wreck', { emissive: new THREE.Color(1.5, .75, .5), emissiveMap: ember, roughness: .35, metalness: 0 }), lamp: paint('wreck', { emissive: new THREE.Color(1, .74, .46), emissiveMap: ember, metalness: 0 }),
+    wreck, thorn: paint('wreck', { color: new THREE.Color(.75, .7, .72), emissive: new THREE.Color(2.4, 1.1, .7), roughness: .5, metalness: 0 }), lamp: paint('wreck', { emissive: new THREE.Color(1, .74, .46), metalness: 0 }),
     ...Object.fromEntries(Object.keys(BARS).map(n => [n, paint(`wreck-${n}`, { color: new THREE.Color(1.8, 1.8, 1.85) })])),
   };
   return Object.entries(pieces()).map(([name, [shapes, p, room]]) => ({ name, shapes, material: paints[p], room }));

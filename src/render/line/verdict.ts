@@ -48,7 +48,7 @@ export class Verdict {
       const a = up(u);
       const b = up(Math.max(0, u - 0.022 * seen));
       const k = this.clear * (1 - i / 14) * (1 - clamp01((head - 0.95) / 0.3));
-      s.line(a.x, a.y, b.x, b.y, 0.075, 0.07, PALE, 0.9 * k, 0.6);
+      s.cord(a.x, a.y, b.x, b.y, 0.08, 0.075, PALE, 0.95 * k, 0.6, i * 0.3, 4.6, 0);
       s.glowLine(a.x, a.y, b.x, b.y, 0.42, 0.42, colour, 0.2 * k);
     }
   }

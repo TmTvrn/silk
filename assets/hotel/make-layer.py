@@ -206,7 +206,7 @@ class Maker:
         print(f"  height: {k:.2f} of the picture's, from {start:.2f}")
         return np.clip(high * k + start + np.clip(fine * 0.35, -0.03, 0.03), 0, 1)
 
-    def albedo_of(self, colour, height):
+    def albedo_of(self, colour, height, brightest):
         """Takes the light out of a picture, and brings it to the lightness the floor was designed at."""
         lin = to_linear(colour / 255) + 1e-4
         L = lin @ LUMA
@@ -233,8 +233,8 @@ class Maker:
         k = float(np.clip(1.15 * spread(rest_own) / spread(rest), 0.5, 1.15))
         print(f"  brightness moved by {np.exp((low_own - low).mean() / 2):.2f}, contrast by {k:.2f}")
         tone = np.exp((low_own + (low - low.mean() - low_own + low_own.mean()) * 0.15 + rest * k) / 2)
-        knee = BRIGHTEST * 0.8
-        tone = np.where(tone > knee, knee + (BRIGHTEST - knee) * np.tanh((tone - knee) / (BRIGHTEST - knee)), tone)
+        knee = brightest * 0.8
+        tone = np.where(tone > knee, knee + (brightest - knee) * np.tanh((tone - knee) / (brightest - knee)), tone)
 
         # Hue against a middle of its own. It leans half way to the floor's, and gold and red belong to the fight.
         hue = np.log(lin / lin[..., 1:2])
@@ -280,6 +280,7 @@ def main():
     p.add_argument("--sheet")
     p.add_argument("--seam", default="patch", choices=["patch", "ease"], help="ease: never cover a break with another storey's ledge")
     p.add_argument("--sky", type=float, help="the wall has gaps with sky behind them, and how light that may be against how it was painted, 0 to 1")
+    p.add_argument("--brightest", type=float, default=BRIGHTEST, help="the lightest that anything in it may be")
     p.add_argument("--most", type=int, default=690, help="kB for all of it")
     p.add_argument("--best", type=int, default=84, help="the quality to begin at")
     o = p.parse_args()
@@ -304,7 +305,7 @@ def main():
             colour = m.open_sky(colour, deep)
             luma = np.sqrt(to_linear(colour / 255) @ LUMA).astype(np.float32)
     height = m.height_of(deep, luma).astype(np.float32)
-    tone, hue = m.albedo_of(colour, height)
+    tone, hue = m.albedo_of(colour, height, o.brightest)
     if o.sky:
         tone = tone * (1 - (1 - o.sky) * m.blur((deep < 0.05).astype(np.float32), 0.03))
     gloss, warm = m.gloss_of(tone, height), m.warm_of(height)

@@ -17,6 +17,7 @@ import { Siblings } from "../props/cocoons/puppet/siblings.ts";
 import { LanternPuppets } from "../props/lanterns/puppet/lanternPuppets.ts";
 import type { Residents } from "../props/residents.ts";
 import { ThornPuppets } from "../props/thorns/puppet/thornPuppets.ts";
+import { SlimePuppet } from "../props/slime/puppet/slimePuppet.ts";
 import { Wreckage } from "../props/wreckage/puppet/wreckage.ts";
 import { TenantPuppets } from "../tenants/puppet/crew.ts";
 import type { Tenants } from "../tenants/tenants.ts";
@@ -57,6 +58,7 @@ export class Troupe {
     this.send("her young", BroodPuppets.hire(stage, cast, rigs.residents));
     this.send("the lantern grubs", LanternPuppets.hire(stage, cast, rigs.residents));
     this.send("the thorn crawlers", ThornPuppets.hire(stage, cast, rigs.residents, rigs.fallingThorns));
+    this.send("the slime", SlimePuppet.hire(stage, rigs.residents));
     this.send("the wreckage", Wreckage.hire(stage, cast, rigs.residents));
     this.send("the siblings", Siblings.hire(stage, cast, rigs.residents.cocoons));
     this.send("the freed moths", Flock.hire(stage, cast, rigs.freedMoths, rigs.finale));

@@ -12,8 +12,10 @@ import { Unwinding } from "./guests/unwinding.ts";
 import type { Kind } from "./guests/wrapped.ts";
 import type { Place } from "./homes.ts";
 import { placesOn } from "./homes.ts";
+import { LiftBoy } from "./liftBoy.ts";
 import type { Load } from "./staff/cargo.ts";
 import { Clutch } from "./staff/clutch.ts";
+import { Creche } from "./staff/creche.ts";
 import { Dormitory } from "./staff/dormitory.ts";
 import { Errand } from "./staff/errand.ts";
 import { Eyes } from "./staff/eyes.ts";
@@ -37,6 +39,8 @@ const passes = (load: Load, many: number, id: number, shelf: number): Tenant => 
 const lobby: Household = (id, n, shelf) => {
   // One of them, put away in a corner, a long time ago.
   if (n % 3 === 0) return [new Guest(id, -5.6, 8.4, { kind: "beetle", how: "sleeps", size: 1.2 })];
+  // Where the gate stuck half open; and every other time you come to it, he is there.
+  if (n % 6 === 4) return [new LiftBoy(0.1, shelf + 0.3)];
   return n > 3 && n % 3 === 1 ? [passes("spoon", 2, id, shelf)] : [];
 };
 
@@ -74,6 +78,7 @@ const nursery: Household = (id, n, shelf) => {
   const up = 2 - (((n % 3) + 3) % 3);
   const dark = [-1, 0, 1].filter((k) => (k + up + 4) % 3 !== 0).map((k) => k * 5.6);
   const beds = dark.slice(0, n === 3 ? 1 : 2).map((x, i): Tenant => new Dormitory(id + i, x, 5.2, 5));
+  if (n % 3 === 2) beds.push(new Creche(id, either(id, 17) * 3.6, shelf));
   return n % 3 === 1 ? [...beds, passes("blanket", 3, id, shelf)] : beds;
 };
 
@@ -120,8 +125,8 @@ export function householdOf(floor: number, storey: number): Tenant[] {
   const shelf = SHELVES[floor] as number;
   const him = travellerOn(floor, storey, shelf);
   const theirs = (HOUSEHOLDS[floor] as Household)(id, storey, shelf);
-  // One thing at a time: nobody else is about while he is, or while something is being carried past.
-  if (!him && !theirs.some((one) => one instanceof Procession)) {
+  // One thing at a time: nobody else is about while he is, or while something is being carried past, or somebody is trying to get them off to sleep.
+  if (!him && !theirs.some((one) => one instanceof Procession || one instanceof Creche || one instanceof LiftBoy)) {
     if (floor < 7) them.push(...rounds(id));
     them.push(...errands(id, holes));
   }

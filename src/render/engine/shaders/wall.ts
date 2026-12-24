@@ -61,7 +61,10 @@ void main(){
   float shaded = 0.0;
   if (uOnce > 0.0) {
     vec2 off = (vec2(0.11, -0.19) * turn) * vec2(uMirror, 1.0) / uTile.xy;
-    shaded = textureLod(uTex, t - off, max(uClose.y, log2(0.16 * uClose.x))).a * 0.5 * uMix.w * (1.0 - a);
+    // Not past the edge of its picture, or whatever comes near the edge would throw a shade without end.
+    vec2 from = t - off;
+    vec2 in0 = smoothstep(0.0, 0.03, from) * smoothstep(0.0, 0.03, 1.0 - from);
+    shaded = textureLod(uTex, from, max(uClose.y, log2(0.16 * uClose.x))).a * 0.5 * uMix.w * (1.0 - a) * in0.x * in0.y;
   }
   if (a + shaded < 0.004) discard;
   float real = uClose.z;

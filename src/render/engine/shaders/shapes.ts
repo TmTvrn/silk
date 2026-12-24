@@ -1,4 +1,5 @@
 import { CARAPACE } from "./carapace.ts";
+import { CORD } from "./cord.ts";
 import { PEN } from "./pen.ts";
 import { SHELL } from "./shell.ts";
 import { SPOOL } from "./spool.ts";
@@ -23,7 +24,7 @@ void main(){
   vec2 c = mix(a, b, corner.x * 0.5 + 0.5) + u * corner.x * pad + vec2(-u.y, u.x) * corner.y * pad;
   if (dim.w > 6.5 && dim.w < 7.5) // a wing: root, one axis to seg.zw, the other in dim.xy
     c = a + d * (corner.x * 0.65 + 0.5) + dim.xy * corner.y * 1.15;
-  if (dim.w > 13.5) // a cut-out, or a piece of her drawn whole: its middle, and half of it each way
+  if (dim.w > 13.5 && dim.w < 15.5) // a cut-out, or a piece of her drawn whole: its middle, and half of it each way
     c = a + d * corner.x * 1.1 + dim.xy * corner.y * 1.1;
   vP = c; vSeg = seg; vDim = dim; vTint = tint; vPar = par;
   gl_Position = vec4((c - uView.xy) / uView.zw, 0.0, 1.0);
@@ -133,7 +134,7 @@ float wing(vec2 q, float hind, float wet, float seed, float px, vec3 tint, out v
 }
 
 // Something cut out of card, tin or glass, one across: what is left of it is below nought. Paints lines on it, dark.
-float cutout(vec2 q, int kind, out float mark){
+float cutout(vec2 q, int kind, float own, out float mark){
   mark = 0.0;
   if (kind == 0) { // a star
     const vec2 k1 = vec2(0.809, -0.588);
@@ -165,12 +166,32 @@ float cutout(vec2 q, int kind, out float mark){
     float grip = max(abs(length(max(g - vec2(0.12, 0.12), 0.0)) - 0.16) - 0.05, -g.y);
     return min(body, grip);
   }
+  if (kind == 6) { // a splinter, split along the grain and torn off short
+    float step1 = hash(vec2(floor(q.y * 14.0 + own * 9.0), own)), step2 = hash(vec2(floor(q.y * 14.0 + own * 9.0), own + 5.0));
+    float w = mix(0.26, 0.07, smoothstep(-0.7, 0.95, q.x + 0.35 * sin(own * 17.0)));
+    mark = 0.75 * smoothstep(0.3, 0.05, abs(fract(q.y * 9.0 + 0.5 * sin(q.x * 3.0 + own)) - 0.5)) - 0.5 * step2;
+    return max(abs(q.y + 0.08 * sin(q.x * 2.4 + own * 6.0)) - w, max(q.x - 0.98 + 0.55 * step1, -q.x - 0.98 + 0.4 * step2));
+  }
+  if (kind == 7) { // a tuft of felt: a soft middle, and hairs every way
+    float an = atan(q.y, q.x) * 3.5 + own * 11.0;
+    float l = hash(vec2(floor(an), own)), k = abs(fract(an) - 0.5);
+    float rr = length(q);
+    mark = 0.5 * smoothstep(0.1, 0.55, rr) - 0.3 * hash(floor(q * 9.0) + own);
+    float clump = rr - 0.4 - 0.12 * sin(an * 1.8) - 0.08 * sin(an * 4.1 + 2.0);
+    return min(clump, max(rr - 0.6 - 0.4 * l, (k * 0.29 - 0.03) * rr));
+  }
+  if (kind == 8) { // a crumb of plaster or paper: a few flat sides
+    float an = atan(q.y, q.x);
+    float n = 6.2832 / 5.0, f = mod(an + own * 7.0, n) - n * 0.5, i = floor((an + own * 7.0) / n);
+    mark = 0.35 * hash(vec2(i, own)) + 0.4 * step(0.0, q.x * sin(own * 9.0) - q.y * cos(own * 9.0) - 0.1);
+    return length(q) * cos(f) - 0.5 - 0.3 * hash(vec2(mod(i + 10.0, 5.0), own));
+  }
   // a key, bow up
   float k = abs(length(q - vec2(0.0, 0.6)) - 0.25) - 0.1;
   k = min(k, max(abs(q.x) - 0.09, abs(q.y + 0.3) - 0.66));
   return min(k, max(abs(q.x - 0.2) - 0.2, min(abs(q.y + 0.86), abs(q.y + 0.56)) - 0.08));
 }
-${SHELL}${CARAPACE}${SPOOL}
+${CORD}${SHELL}${CARAPACE}${SPOOL}
 void main(){
   vec2 a = vSeg.xy, b = vSeg.zw, p = vP;
   vec2 ba = b - a; float bb = max(dot(ba, ba), 1e-6);
@@ -239,17 +260,10 @@ void main(){
     vec3 c = lit(alb, n, p, 0.0, 0.25 * vPar.y) + alb * uSky * 0.2;
     float al = cov * vTint.a;
     o = vec4(c * al, al);
-  } else if (type == 10) { // a cord of two strands
-    float w = max(r, uPx * 0.5);
-    float al = clamp((w - d) / uPx + 0.5, 0.0, 1.0) * min(1.0, r / (uPx * 0.5)) * vTint.a;
-    if (al <= 0.0) discard;
-    float len = sqrt(bb);
-    float v = dot(p - a, vec2(-ba.y, ba.x)) / (len * w);
-    float strand = abs(sin(((vPar.z + h * len) * vPar.w + v * 0.3) * 3.14159));
-    // From far off it is only a line.
-    float near = clamp(w / uPx * 0.45 - 0.5, 0.0, 1.0);
-    vec3 c = vTint.rgb * mix(1.0, (0.5 + 0.62 * sqrt(strand)) * (1.0 - 0.3 * v * v), near);
-    o = vec4(c * al, al * (1.0 - vPar.x));
+  } else if (type == 10) { // spun silk
+    vec4 c = cord(p, a, ba, r, d, h, vDim.z, vTint, vPar);
+    if (c.a <= 0.0) discard;
+    o = vec4(c.rgb * c.a, c.a * (1.0 - vPar.x));
   } else if (type == 11) { // a piece of a ribbon of light
     float along = dot(p - a, ba) / bb;
     if (along < 0.0 || along > 1.0 || bb < 1e-5) discard; // a piece of no length has no sides
@@ -263,7 +277,7 @@ void main(){
     det = abs(det) < 1e-4 ? 1e-4 : det;
     vec2 w = vec2((p.x - a.x) * Y.y - (p.y - a.y) * Y.x, X.x * (p.y - a.y) - X.y * (p.x - a.x)) / det;
     float mark;
-    float cov = clamp(0.5 - cutout(w, int(vPar.x + 0.5), mark) * sqrt(abs(det)) / uPx, 0.0, 1.0) * min(1.0, abs(det) / (uPx * uPx * 4.0));
+    float cov = clamp(0.5 - cutout(w, int(vPar.x + 0.5), vDim.z, mark) * sqrt(abs(det)) / uPx, 0.0, 1.0) * min(1.0, abs(det) / (uPx * uPx * 4.0));
     if (cov <= 0.0) discard;
     vec3 n = normalize(vec3(vPar.w, 0.25 + w.y * 0.2, 0.75)); // it faces the way it has turned
     vec3 c = lit(vTint.rgb * (1.0 - 0.5 * mark), n, p, 0.0, vPar.y) + vTint.rgb * vPar.z;
@@ -335,6 +349,20 @@ void main(){
     vec4 c = carapace(w, normalize(X), normalize(Y), sqrt(abs(det)), int(vPar.x + 0.5), p, vTint.rgb, vPar);
     if (c.a <= 0.0) discard;
     o = vec4(c.rgb * c.a, c.a);
+  } else if (type == 16) { // a pearl
+    float cov = clamp((r - d) / uPx + 0.5, 0.0, 1.0) * vTint.a;
+    if (cov <= 0.0) discard;
+    vec2 m = q / max(r, 1e-4);
+    vec3 n = vec3(m, sqrt(max(0.0, 1.0 - dot(m, m))));
+    float turned = 1.0 - n.z;
+    // The light goes in a little way before it comes back: soft over the shoulder, and round again at the rim below.
+    float over = 0.5 + 0.5 * dot(n, vec3(-0.35, 0.66, 0.66));
+    vec3 c = vTint.rgb * (0.2 + 0.85 * over * over + vPar.x);
+    c += vTint.rgb * vec3(1.0, 0.8, 0.62) * 0.3 * turned * smoothstep(0.2, -0.9, m.y);
+    c *= 1.0 + 0.12 * sin(turned * 9.0 + vec3(0.0, 2.1, 4.2)); // nacre
+    float w = length(m - vec2(-0.3, 0.38));
+    c += (uSky * 0.4 + 0.6) * (0.6 * smoothstep(0.24, 0.08, w) + 0.12 * smoothstep(0.62, 0.1, w));
+    o = vec4(c * cov, cov);
   } else {
     vec4 c = spool(p, a, ba, vDim.x, vTint.rgb, vPar);
     if (c.a <= 0.0) discard;

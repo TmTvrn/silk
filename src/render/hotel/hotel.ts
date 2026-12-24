@@ -35,7 +35,7 @@ const EDGE = ARENA.HALF_WIDTH - 0.7;
 const ROOM = 22;
 
 /** How much air there is between you and each. */
-const AIR = { back: 0.36, landing: 0.16, rails: 0.22, near: 0.05 } as const;
+const AIR = { back: 0.36, landing: 0.16, rails: 0.14, near: 0.05 } as const;
 
 /** How far back the deepest places in the finished back wall seem to go, in world units, as you move past them. */
 const DEEP = 5;
@@ -177,7 +177,7 @@ export class Hotel {
   drawNear(sim: Sim, view: Float32Array): void {
     const { still } = this.compositor.now;
     this.eachFloor(sim, view, DEPTH.rails, (layers, scroll, y0, y1) =>
-      this.lay(layers, "rails", { left: -12, scroll: wrap(scroll, layers.rails.height), bump: 3, fog: AIR.rails, light: 0.8, lamps: 0.4, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }));
+      this.lay(layers, "rails", { left: -12, scroll: wrap(scroll, layers.rails.height), bump: 3, fog: AIR.rails, light: 0.72, lamps: 0.4, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }));
     this.drawHungLife(sim, view);
 
     // Very wide windows see into the next rooms along.

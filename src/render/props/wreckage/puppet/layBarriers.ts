@@ -28,8 +28,8 @@ export function layBeam(stock: Stock, w: Span, floor: number, z = Z): void {
   const count = wireCount(half);
   const long = (half * 2) / count;
   const step = turnStep(beam);
-  // Any stretch of it will do, so long as its wire comes round where the thorns are.
-  const from = 1 + 2 * Math.floor((quirk(id, 300) * TURNS) / 2);
+  // Any stretch of it will do, so long as its wire comes round where the thorns are; with no join in it if it is short enough.
+  const from = 1 + 2 * Math.floor(quirk(id, 300) * Math.max(1, Math.floor((TURNS - count + 1) / 2)));
   for (let i = 0; i < count; i++) {
     const u = -half + i * long;
     stock.put(`${beam}.body`, at.X(u, 0), at.Y(u, 0), z, at.angle, { sx: long, u: ((i + from) % TURNS) * step });

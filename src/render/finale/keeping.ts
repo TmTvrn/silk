@@ -105,7 +105,7 @@ export function drawKept(s: ShapeBatch, t: number, roof: number, moon: Rgb, cloc
     s.line((word[i * 2 - 2] as number) + sway, (word[i * 2 - 1] as number) + sway * 0.6, (word[i * 2] as number) + sway, (word[i * 2 + 1] as number) + sway * 0.6, 0.05, 0.05, mix3(BONE, PALE, glint), 0.85, glint * 0.3);
   }
   const dot = ease((t - 12.6) / 0.6);
-  if (dot > 0) s.ball(DOT[0], DOT[1], 0.15 * dot, BONE, 0.8, 0.9, 0.35);
+  if (dot > 0) s.pearl(DOT[0], DOT[1], 0.23 * dot, BONE);
   const born = ease((t - 12.8) / 1);
   if (born <= 0) return;
   // Someone very small.

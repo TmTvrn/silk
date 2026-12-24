@@ -29,6 +29,28 @@ def backing(colour, near=20, flat=9):
     return ndimage.binary_opening(there, iterations=2)
 
 
+def cut(colour):
+    """How much of each texel is the thing, and the colours of the thing carried on past its edge."""
+    bare = backing(colour, 14, 7)
+    named, n = ndimage.label(bare)
+    size = ndimage.sum(bare, named, range(1, n + 1))
+    edge = np.unique(np.concatenate([named[0], named[-1], named[:, 0], named[:, -1]]))
+    # Not counting its edge, where it is a little of both.
+    clean = lambda hole: np.std(colour[ndimage.binary_erosion(hole, iterations=6)].astype(np.float32)) < 2.2
+    # A worn patch may be just as grey. It is a hole only if it is a clean one.
+    holes = [i + 1 for i in range(n) if size[i] > 900 and clean(named == i + 1)]
+    bare = np.isin(named, np.union1d(edge[edge > 0], holes))
+    solid = ndimage.binary_erosion(~bare, iterations=2)
+    nearest = ndimage.distance_transform_edt(~ndimage.binary_erosion(solid, iterations=2), return_distances=False, return_indices=True)
+    return ndimage.gaussian_filter(solid.astype(np.float32), 1.0), colour[tuple(nearest)]
+
+
+def sized(v, w, h):
+    if v.ndim == 2:
+        return np.asarray(Image.fromarray(v.astype(np.float32)).resize((w, h), Image.BOX))
+    return np.stack([sized(v[..., i], w, h) for i in range(v.shape[-1])], -1)
+
+
 def packed(im, quality):
     b = io.BytesIO()
     im.save(b, "WEBP", quality=quality, method=6)

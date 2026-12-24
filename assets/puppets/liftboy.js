@@ -17,6 +17,8 @@ export const surfacesFor = ({ make, eyes }) => ({
 const THICK = 4.6, round = Math.round;
 /** Whether he is being made for the far side of a room, where a thread is nothing. */
 let distant = false;
+/** Or for the far side of a dark one, where a strip is only a strip. */
+let coarse = false;
 /** A form with elliptical rings. rows: [sheet y, middle x, half-width, middle z, half-depth]. Negative inside. */
 const lathe = (rows, cx, cy) => { const t = table(rows), y0 = rows[0][0], y1 = rows[rows.length - 1][0]; return p => { const y = cy - p.y, [x, rx, z, rz] = t(clamp(y, y0, y1)), d = (hypot((p.x + cx - x) / rx, (p.z - z) / rz) - 1) * min(rx, rz), over = max(y0 - y, y - y1); return over > 0 ? max(d, over) : d; }; };
 /** A round limb through points with radii. */
@@ -40,10 +42,10 @@ function wind(strips, add) {
   // more than 11 is as good as 99, and most are: then there is no need to ask how its edge wanders
   const past = (s, p) => { const o = off(s, p); return abs(o) - s.wave - 1.2 - s.w / 2 > 11 ? 99 : abs(o + wob(s, p)) - s.w / 2; }, meets = (a, b) => a.on === b.on || a.over || b.over;
   for (const [me, s] of strips.entries()) {
-    const nu = distant ? 26 : cut(s.nu ?? 138, 36), inner = cut(distant ? 2 : max(6, round(s.w / 5)), distant ? 2 : 4), lipped = distant ? [0, 4.6] : [0, .9, 2.4, 4.6], T = [...lipped, ...Array.from({ length: inner - 1 }, (_, i) => mix(4.6, s.w - 4.6, (i + 1) / inner)), ...lipped.map(e => s.w - e).reverse()], nv = T.length - 1;
+    const nu = coarse ? 16 : distant ? 26 : cut(s.nu ?? 138, 36), inner = cut(distant ? 2 : max(6, round(s.w / 5)), distant ? 2 : 4), lipped = distant ? [0, 4.6] : [0, .9, 2.4, 4.6], T = coarse ? [0, s.w / 2, s.w] : [...lipped, ...Array.from({ length: inner - 1 }, (_, i) => mix(4.6, s.w - 4.6, (i + 1) / inner)), ...lipped.map(e => s.w - e).reverse()], nv = T.length - 1;
     const way = Array.from({ length: nu }, (_, i) => s.e.clone().multiplyScalar(cos(i / nu * 2 * PI)).addScaledVector(s.f, sin(i / nu * 2 * PI)));
     const lay = T.map(t => {
-      const o = s.c.clone().addScaledVector(s.n, t - s.w / 2), r = way.map(d => { let q = s.reach ?? 330; for (let k = 0; k < 40; k++) { const f = s.form(spot.copy(o).addScaledVector(d, q)); if (f < .15) break; q -= f * .8; if (q < 1) { q = 1; break; } } return q; });
+      const o = s.c.clone().addScaledVector(s.n, t - s.w / 2), r = way.map(d => { let q = s.reach ?? 330; for (let k = 0; k < (coarse ? 14 : 40); k++) { const f = s.form(spot.copy(o).addScaledVector(d, q)); if (f < .15) break; q -= f * .8; if (q < 1) { q = 1; break; } } return q; });
       return taut(r, s.taut ?? .85).map((q, i) => { const p = o.clone().addScaledVector(way[i], q); return p.addScaledVector(s.n, -wob(s, p)); });
     });
     const under = strips.slice(0, me).filter(o => meets(s, o)), above = strips.slice(me + 1).filter(o => meets(s, o)), top = [], out = [], dim = [], hid = [];
@@ -75,7 +77,7 @@ const BODY = [[425, 409, 46, 0, 46], [450, 409, 49, 0, 49], [482, 409, 53, 0, 54
 const HEAD = [[225, 408, 60, -4, 64], [255, 408, 90, -4, 94], [290, 408, 96, -4, 102], [335, 409, 95, -3, 102], [375, 409, 82, 0, 97], [410, 410, 65, 6, 86], [436, 410, 46, 14, 68], [452, 410, 27, 18, 45], [459, 410, 5, 20, 8]];
 
 export function build(mats, detail = 1) {
-  setDetail(detail); distant = detail < .12; reseed(41);
+  setDetail(detail); distant = detail < .12; coarse = detail < .06; reseed(41);
   const { root, at, bone, add, finish } = puppet('liftboy', sheet.cx, sheet.cy, mats), { cx, cy } = sheet;
   /** A strip whose middle crosses the front from (x0, y0) to (x1, y1). back: how much lower it runs behind. */
   const band = (form, x0, y0, x1, y1, w, o = {}) => ({ form, c: at((x0 + x1) / 2, (y0 + y1) / 2 + (o.back ?? 0) / 2, 0), n: V(y1 - y0, x1 - x0, (o.back ?? 0) * -(x1 - x0) / 210), w, ...o });

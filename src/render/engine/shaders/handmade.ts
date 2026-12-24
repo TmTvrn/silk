@@ -13,8 +13,11 @@ float soft(vec2 p){
   vec2 i = floor(p); vec2 f = fract(p); f *= f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
 }
-// Fibres lie more or less along each other, in tufts.
-float nap(vec2 p){ return soft(p * vec2(34.0, 13.0) + soft(p * 5.0) * 6.0) * 0.62 + soft(p * vec2(15.0, 40.0)) * 0.38; }
+// Fibres lie more or less along each other, in tufts. The finest are left out where the window has not the pixels for them.
+float nap(vec2 p){
+  float fine = smoothstep(50.0, 110.0, uPx.x);
+  return soft(p * 4.0) * 0.4 + soft(p * vec2(13.0, 5.0) + soft(p * 3.0) * 2.0) * (0.6 - 0.3 * fine) + soft(p * vec2(34.0, 14.0)) * 0.3 * fine;
+}
 void main(){
   vec2 one = uPx.x * uPx.yz;
   vec4 c = texture(uTex, uv);
@@ -32,8 +35,8 @@ void main(){
       + texture(uTex, uv + vec2(0.0, 0.07) * one).a + texture(uTex, uv - vec2(0.0, 0.07) * one).a;
     float turned = smoothstep(1.6, 4.0, in0);
     float n = nap(p);
-    float lit = n - nap(p + vec2(0.012, 0.022));
-    vec3 made = c.rgb * mix(0.52, 0.94, turned) * (0.72 + n * 0.42 + lit * 1.1);
+    float lit = n - nap(p + vec2(0.02, 0.04));
+    vec3 made = c.rgb * mix(0.52, 0.94, turned) * (0.8 + n * 0.28 + lit * 0.7);
     made += uSky * c.a * (max(0.0, lit) * 0.16 + (1.0 - turned) * n * 0.05);
     // Light is not made of anything.
     float bright = smoothstep(0.7, 1.3, max(c.r, max(c.g, c.b)));

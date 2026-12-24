@@ -21,8 +21,18 @@ export const LEAF = 2;
 export const DROP = 3;
 export const KEY = 4;
 export const CASE = 5;
+export const SPLINTER = 6;
+export const TUFT = 7;
+export const CRUMB = 8;
 const UNIFORMS = ["uView", "uPx", "uSky", "uAmb", "uFog", "uLow", "uFar", "uTime", "uLight", "uLightC"] as const;
 const NONE: Rgb = [0, 0, 0];
+/** How many ends of threads are remembered, so that the twist carries on into the next piece of each: a web is drawn several strands at a time. */
+const ENDS = 6;
+
+/** Whether something is the color of silk: pale, and a little warm. */
+const isSilk = ([r, g, b]: Rgb): boolean => r > 0.3 && g < r && g > r * 0.83 && b < g && b > r * 0.66;
+/** Turns to a unit of a thread this thick: a thick one is laid more slowly. */
+export const twistOf = (r: number): number => 0.24 / Math.max(r, 0.015);
 
 export class ShapeBatch {
   private readonly max: number;
@@ -30,6 +40,9 @@ export class ShapeBatch {
   private n = 0;
   /** Added to the height of everything drawn from here on. */
   offsetY = 0;
+  /** Where the last few pieces of thread ended, and how much of the thread there was by then: x, y and length in turn. */
+  private readonly ends = new Float64Array(ENDS * 3).fill(Infinity);
+  private nextEnd = 0;
   private vao: WebGLVertexArrayObject;
   private buf: WebGLBuffer;
   private prog: Program<(typeof UNIFORMS)[number]>;
@@ -60,6 +73,7 @@ export class ShapeBatch {
 
   begin(): void {
     this.n = 0;
+    this.ends.fill(Infinity);
   }
 
   private put(
@@ -92,9 +106,30 @@ export class ShapeBatch {
   glowLine(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, a: number): void {
     this.put(ax, ay, bx, by, ra, rb, 1, c, a, 0, 0, 0, 0);
   }
-  /** `add` 0 is opaque ink, 1 is pure light. `fade` is the alpha at the far end. */
+  /** `add` 0 is opaque ink, 1 is pure light. `fade` is the alpha at the far end. Anything thin and long and the color of silk is spun, piece after piece. */
   line(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, a: number, add = 0, fade = 1): void {
+    if (add <= 0.3 && ra < 0.1 && isSilk(c) && this.spin(ax, ay, bx, by, ra, rb, c, a, add, fade)) return;
     this.put(ax, ay, bx, by, ra, rb, 2, c, a, add, fade, 0, 0);
+  }
+  /** Draws it as thread, if it is long enough to be one or goes on from one. */
+  private spin(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, a: number, add: number, fade: number): boolean {
+    const { ends } = this;
+    let from = -1;
+    for (let i = 0; i < ENDS * 3 && from < 0; i += 3) {
+      if (Math.abs((ends[i] as number) - ax) < 1e-3 && Math.abs((ends[i + 1] as number) - ay) < 1e-3) from = i;
+    }
+    const long = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+    if (from < 0 && long < 0.16) return false;
+    const along = from < 0 ? 0 : (ends[from + 2] as number);
+    if (from < 0) {
+      from = this.nextEnd * 3;
+      this.nextEnd = (this.nextEnd + 1) % ENDS;
+    }
+    ends[from] = bx;
+    ends[from + 1] = by;
+    ends[from + 2] = along + long;
+    this.cord(ax, ay, bx, by, ra, rb, c, a, add, along, twistOf(ra), 0.7, fade);
+    return true;
   }
   ring(x: number, y: number, r: number, w: number, c: Rgb, a: number): void {
     this.put(x, y, x, y, r, w, 3, c, a, 0, 0, 0, 0);
@@ -140,9 +175,20 @@ export class ShapeBatch {
     this.put(ax, ay, bx, by, r, r, 5, c, 1, spin, gold, wear, tension);
   }
 
-  /** Two strands of silk twisted together, if you are near enough to see it. `along` is how far from its end this piece begins, and `twist` how many turns to a unit. */
-  cord(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, a: number, add: number, along: number, twist: number): void {
-    this.put(ax, ay, bx, by, ra, rb, 10, c, a, add, 1, along, twist);
+  /** Spun silk, whose plies and loose hairs show if you are near enough to see them. `along` is how far from its end this piece begins, `twist` how many turns to a unit, `fuzz` how much of it has come loose, and `fade` the alpha at the far end. */
+  cord(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, c: Rgb, a: number, add: number, along: number, twist: number, fuzz = 1, fade = 1): void {
+    this.put(ax, ay, bx, by, ra, rb, 10, c, a, add, fade, along, twist, fuzz);
+  }
+  /** A pearl on a thread, or a drop of dew as good as one. `self` is the light inside. */
+  pearl(x: number, y: number, r: number, c: Rgb, self = 0, alpha = 1): void {
+    this.put(x, y, x, y, r, r, 16, c, alpha, self, 0, 0, 0);
+  }
+  /** A tiny piece of something that came off something, tumbling. `own` is which piece: no two broke alike. */
+  scrap(kind: number, x: number, y: number, r: number, turn: number, a: number, c: Rgb, own: number, alpha = 1, self = 0): void {
+    const [ca, sa] = [Math.cos(a) * r, Math.sin(a) * r];
+    const wide = Math.cos(turn);
+    // Across is what turns away, so that a splinter keeps its length.
+    this.put(x, y, x + ca, y + sa, -sa * wide, ca * wide, 14, c, alpha, kind, 0.2, self, Math.sin(turn), own);
   }
 
   /** One piece of a longer streak of light, soft at its edges and square at its ends, so that nothing shows at the joints. `ab` and `bb` are how strong it is at each end. */

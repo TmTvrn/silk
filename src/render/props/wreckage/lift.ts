@@ -76,10 +76,6 @@ export class LiftLife {
 
   update(n: Lift | null): void {
     const { dt, jolt, sway } = this.now;
-    if (n !== this.coming) {
-      this.coming = n;
-      this.solid = this.modelled;
-    }
     if (!n || dt <= 0) return;
     const was = Math.floor(this.climbed / PITCH);
     this.clock += dt;
@@ -105,6 +101,12 @@ export class LiftLife {
     this.heat += (0.55 + 0.45 * breath + 0.3 * Math.min(1, n.stallTime) - this.heat) * damp(8, dt);
   }
 
+  /** It is real or drawn from the moment it comes, and does not change on the way. */
+  private meet(n: Lift): void {
+    if (n === this.coming) return;
+    this.coming = n;
+    this.solid = this.modelled;
+  }
   private stance(n: Lift, view: View): Stance {
     const k = this.climbed / PITCH;
     const push = ease((k - Math.floor(k)) * 1.7);
@@ -116,6 +118,7 @@ export class LiftLife {
   }
   /** Has it put together, if it shows and is real. */
   pose(n: Lift, view: View, to: (stance: Stance) => void): void {
+    this.meet(n);
     const stance = this.stance(n, view);
     if (this.solid && stance.y > view.low - 1.6) to(stance);
   }
@@ -126,6 +129,7 @@ export class LiftLife {
 
   /** Its light comes up the shaft well before it does. */
   draw(s: ShapeBatch, n: Lift, view: View): void {
+    this.meet(n);
     this.follow(s.offsetY);
     const stance = this.stance(n, view);
     const { lean, real, swing, y } = stance;

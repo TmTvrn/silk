@@ -5,6 +5,7 @@ import type { Bolt } from "../../../sim/types.ts";
 import { spitAngles } from "../../../sim/weaver/attacks.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { BONE, PALE, RED, WET } from "../../palette.ts";
+import type { Wet } from "./wet.ts";
 
 /** Seconds it takes to click shut once she has chosen. */
 const CLICK = 0.1;
@@ -54,33 +55,48 @@ export class Aim {
   }
 }
 
+/** Whether there is something real for the next that she spits. */
+export const spat = { modelled: false };
+
 /** Heavy in front, stringy behind, and never the same shape twice. */
 export function drawBolts(s: ShapeBatch, bolts: readonly Bolt[], t: number): void {
   for (const b of bolts) {
-    const v = distance(b.vx, b.vy) || 1;
-    const ux = b.vx / v;
-    const uy = b.vy / v;
-    const len = Math.min(3.6, b.age * 26);
-    s.glowLine(b.x, b.y, b.x - ux * len, b.y - uy * len, 0.95, 0.25, RED, 0.5);
+    const { len, ux, uy } = flight(b);
+    // Once it is modelled this comes over it, and is thinner for that: it still has to be seen that it will hurt.
+    s.glowLine(b.x, b.y, b.x - ux * len, b.y - uy * len, 0.95, 0.25, RED, spat.modelled ? 0.34 : 0.5);
     for (let i = 0; i < 3; i++) {
       const o = (i - 1) * 0.2;
       const wv = Math.sin(t * 40 + i * 2) * 0.09;
-      s.line(b.x - uy * o, b.y + ux * o, b.x - ux * len * 0.9 - uy * (o * 0.3 + wv), b.y - uy * len * 0.9 + ux * (o * 0.3 + wv), 0.075, 0.02, BONE, 0.9, 0.1, 0);
+      const from = spat.modelled ? Math.min(1.4, len * 0.5) : 0;
+      s.line(b.x - ux * from - uy * o, b.y - uy * from + ux * o, b.x - ux * len * 0.9 - uy * (o * 0.3 + wv), b.y - uy * len * 0.9 + ux * (o * 0.3 + wv), 0.075, 0.02, BONE, 0.9, 0.1, 0);
     }
-    // Drops that cannot keep up.
-    for (let i = 1; i <= 3; i++) {
-      const back = len * (0.35 + i * 0.2);
-      const o = Math.sin(t * 17 + i * 2.6) * 0.16;
-      s.ball(b.x - ux * back - uy * o, b.y - uy * back + ux * o, 0.15 - i * 0.028, WET, 0.8, 1.4, 0.25);
-    }
-    // It swells across as it shortens, and back.
-    const wag = Math.sin(t * 34) * 0.12;
-    const fat = 1 + Math.sin(t * 27 + b.id) * 0.1;
-    const back = Math.min(1.5, len) / fat;
-    const mx = b.x - ux * back * 0.5 - uy * wag;
-    const my = b.y - uy * back * 0.5 + ux * wag;
-    s.limb(mx, my, b.x - ux * back + uy * wag, b.y - uy * back - ux * wag, 0.25, 0.05, WET, 0.7, 1.3, 0.25);
-    s.limb(b.x, b.y, mx, my, 0.43 * fat, 0.27, WET, 0.7, 1.4, 0.35);
+    if (spat.modelled) continue;
+    drawSpit(s, b, t);
     s.ball(b.x - uy * 0.13 - ux * 0.04, b.y + Math.abs(ux) * 0.13 + 0.06, 0.075, PALE, 0, 0, 0.7, 0.8);
   }
+}
+
+/** Which way it is going, and how far it has strung out behind. */
+function flight(b: Bolt): { ux: number; uy: number; len: number } {
+  const v = distance(b.vx, b.vy) || 1;
+  return { ux: b.vx / v, uy: b.vy / v, len: Math.min(3.6, b.age * 26) };
+}
+
+/** All of it that is wet. */
+export function drawSpit(s: Wet, b: Bolt, t: number): void {
+  const { len, ux, uy } = flight(b);
+  // Drops that cannot keep up.
+  for (let i = 1; i <= 3; i++) {
+    const back = len * (0.35 + i * 0.2);
+    const o = Math.sin(t * 17 + i * 2.6) * 0.16;
+    s.ball(b.x - ux * back - uy * o, b.y - uy * back + ux * o, 0.15 - i * 0.028, WET, 0.8, 1.4, 0.25);
+  }
+  // It swells across as it shortens, and back.
+  const wag = Math.sin(t * 34) * 0.12;
+  const fat = 1 + Math.sin(t * 27 + b.id) * 0.1;
+  const back = Math.min(1.5, len) / fat;
+  const mx = b.x - ux * back * 0.5 - uy * wag;
+  const my = b.y - uy * back * 0.5 + ux * wag;
+  s.limb(mx, my, b.x - ux * back + uy * wag, b.y - uy * back - ux * wag, 0.25, 0.05, WET, 0.7, 1.3, 0.25);
+  s.limb(b.x, b.y, mx, my, 0.43 * fat, 0.27, WET, 0.7, 1.4, 0.35);
 }

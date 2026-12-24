@@ -9,6 +9,8 @@ import { PALE, WET } from "../../palette.ts";
 import { Memories } from "../memories.ts";
 import type { Senses } from "../senses.ts";
 import type { View } from "../view.ts";
+import type { Wet } from "./wet.ts";
+import { DRY } from "./wet.ts";
 
 const WALL = ARENA.HALF_WIDTH;
 const BUBBLES = 4;
@@ -17,6 +19,7 @@ const DRYING = 0.5;
 
 /** One patch of it. */
 class Skin {
+  modelled = false;
   clock: number;
   /** How far it is pulled out toward you, where, and how it shivers. */
   readonly pucker = new Spring();
@@ -55,7 +58,15 @@ interface Strand {
 export class SlimeLife {
   private strands: Strand[] = [];
   private readonly now: Senses;
-  private readonly skins = new Memories((p: SlimePatch) => new Skin(p));
+  /** There is something real for what lands from now on. */
+  modelled = false;
+  /** Told how far the shaft is from where the game has it, just before the picture is taken. */
+  follow: (lag: number) => void = () => undefined;
+  private readonly skins = new Memories((p: SlimePatch) => {
+    const skin = new Skin(p);
+    skin.modelled = this.modelled;
+    return skin;
+  });
 
   constructor(now: Senses) {
     this.now = now;
@@ -89,8 +100,27 @@ export class SlimeLife {
     retain(this.strands, (f) => f.x * f.side < WALL && f.age < 0.7);
   }
 
+  /** Lays out what shows of those that are modelled. What was here before that could be done changes over out of sight. */
+  pose(patches: readonly SlimePatch[], view: View, wet: Wet): void {
+    for (const p of patches) {
+      const skin = this.skins.of(p);
+      if (!view.shows(p.y, 4)) skin.modelled = this.modelled;
+      else if (skin.modelled) layWet(wet, p, skin);
+    }
+    this.layStrands(wet);
+  }
+  unmodel(): void {
+    this.modelled = false;
+    this.skins.clear();
+    this.follow = () => undefined;
+  }
+
   draw(s: ShapeBatch, patches: readonly SlimePatch[], view: View): void {
+    this.follow(s.offsetY);
     for (const p of patches) if (view.shows(p.y, 4)) drawSkin(s, p, this.skins.of(p));
+    if (!this.modelled) this.layStrands(s);
+  }
+  private layStrands(s: Wet): void {
     for (const f of this.strands) {
       const mx = (f.x + f.side * WALL) / 2;
       const my = (f.y + f.root) / 2 - 0.12;
@@ -100,24 +130,24 @@ export class SlimeLife {
   }
 }
 
+/** How big it is, how far it has slid as it shivers, and how dry it is. */
+function size(p: SlimePatch, m: Skin): { grow: number; slump: number; dry: number } {
+  const dry = clamp01((p.age - SLIME.PATCH_LIFETIME + DRYING) / DRYING);
+  return { grow: Math.min(1, p.age * 6) * (1 - 0.35 * dry), slump: m.shiver.at * 0.18, dry };
+}
+
 function drawSkin(s: ShapeBatch, p: SlimePatch, m: Skin): void {
   const wall = p.side * WALL;
   const into = -p.side;
-  const dry = clamp01((p.age - SLIME.PATCH_LIFETIME + DRYING) / DRYING);
-  const grow = Math.min(1, p.age * 6) * (1 - 0.35 * dry);
-  const slump = m.shiver.at * 0.18;
+  const { dry, grow, slump } = size(p, m);
   s.shade(wall, p.y - 0.2, 1.7, 0.4 * (1 - 0.5 * dry));
-  s.slime(wall, p.y + slump, into, vary(p.id, 1) * 40, p.age, grow * (1 + m.shiver.at * 0.06), WET);
-  if (grow < 0.9) return;
-
-  // Pulled up into a lip where you are in it, or have just left.
-  const u = m.pucker.at;
-  if (u > 0.04) {
-    const y = p.y + m.at;
-    for (let i = -1; i <= 1; i++) s.limb(wall, y + i * 0.42, wall + into * u * (0.75 - 0.2 * Math.abs(i)), y + i * 0.22 - u * 0.06, 0.34, 0.07, WET, 0.5, 1.4, 0, 0.75);
+  if (m.modelled) {
+    if (grow >= 0.9) layBubbles(DRY, s, p, m, wall, into, slump);
+    return;
   }
-  drawDrips(s, p, m, wall, into);
-  drawBubbles(s, p, m, wall, into, slump);
+  layWet(s, p, m);
+  if (grow < 0.9) return;
+  layBubbles(DRY, s, p, m, wall, into, slump);
   // The wet on it slides as it sags.
   for (let i = 0; i < 3; i++) {
     const y = p.y + slump + 0.42 - i * 0.4 + Math.sin(m.clock * 0.7 + i * 2) * 0.05;
@@ -126,8 +156,25 @@ function drawSkin(s: ShapeBatch, p: SlimePatch, m: Skin): void {
   }
 }
 
+/** All of it that is wet. */
+function layWet(s: Wet, p: SlimePatch, m: Skin): void {
+  const wall = p.side * WALL;
+  const into = -p.side;
+  const { grow, slump } = size(p, m);
+  s.slime(wall, p.y + slump, into, vary(p.id, 1) * 40, p.age, grow * (1 + m.shiver.at * 0.06), WET);
+  if (grow < 0.9) return;
+  // Pulled up into a lip where you are in it, or have just left.
+  const u = m.pucker.at;
+  if (u > 0.04) {
+    const y = p.y + m.at;
+    for (let i = -1; i <= 1; i++) s.limb(wall, y + i * 0.42, wall + into * u * (0.75 - 0.2 * Math.abs(i)), y + i * 0.22 - u * 0.06, 0.34, 0.07, WET, 0.5, 1.4, 0, 0.75);
+  }
+  layDrips(s, p, m, wall, into);
+  layBubbles(s, null, p, m, wall, into, slump);
+}
+
 /** A drop gathers, thinks about it, stretches, and goes. */
-function drawDrips(s: ShapeBatch, p: SlimePatch, m: Skin, wall: number, into: number): void {
+function layDrips(s: Wet, p: SlimePatch, m: Skin, wall: number, into: number): void {
   for (let i = 0; i < 2; i++) {
     const rate = 0.3 + vary(p.id, 30 + i) * 0.22;
     const turn = m.clock * rate + vary(p.id, 34 + i);
@@ -149,8 +196,8 @@ function drawDrips(s: ShapeBatch, p: SlimePatch, m: Skin, wall: number, into: nu
   }
 }
 
-/** Something in it is still breathing out. */
-function drawBubbles(s: ShapeBatch, p: SlimePatch, m: Skin, wall: number, into: number, slump: number): void {
+/** Something in it is still breathing out. `light` is for the glint on each, and the ring when it goes. */
+function layBubbles(s: Wet, light: ShapeBatch | null, p: SlimePatch, m: Skin, wall: number, into: number, slump: number): void {
   for (let i = 0; i < BUBBLES; i++) {
     const turn = m.clock * (0.42 + 0.3 * vary(p.id, 50 + i)) + vary(p.id, 54 + i);
     const k = turn % 1;
@@ -161,10 +208,10 @@ function drawBubbles(s: ShapeBatch, p: SlimePatch, m: Skin, wall: number, into: 
     if (k < 0.86) {
       const r = full * ease(k * 1.3);
       s.ball(x, y, r, WET, 1.1, 1.5, 0.06, 0.55);
-      s.ball(x - r * 0.3, y + r * 0.4, r * 0.24, PALE, 0, 0, 0.5, 0.85);
+      light?.ball(x - r * 0.3, y + r * 0.4, r * 0.24, PALE, 0, 0, 0.5, 0.85);
     } else {
       const u = (k - 0.86) / 0.14;
-      s.ring(x, y, full * (1 + u * 0.9), 0.02, PALE, 0.35 * (1 - u));
+      light?.ring(x, y, full * (1 + u * 0.9), 0.02, PALE, 0.35 * (1 - u));
     }
   }
 }

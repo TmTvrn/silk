@@ -5,6 +5,7 @@ import type { Camera } from "../camera.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
+import { TUFT } from "../engine/shapeBatch.ts";
 import { GOLD, PALE } from "../palette.ts";
 import type { Footfall } from "../weaver/weaverRig.ts";
 import type { Particles } from "./particles.ts";
@@ -48,6 +49,18 @@ export function drawDustMotes(s: ShapeBatch, scroll: number, rush: number, reduc
     const x = ((a - Math.floor(a)) * 2 - 1) * 10.5 + Math.sin(t * 0.3 + i) * 0.7;
     const up = clamp01((y + 14) / 28);
     const alpha = 0.38 * up * up * (0.6 + 0.4 * Math.sin(t * 0.8 + i * 2.1));
-    s.glowLine(x, y, x, y + rush * depth * (reduced ? 0.4 : 2.2), 0.07 + depth * 0.05, 0.05, light, alpha);
+    const drawn = rush * depth * (reduced ? 0.4 : 2.2);
+    s.glowLine(x, y, x, y + drawn, 0.07 + depth * 0.05, 0.05, light, i % 3 === 0 ? alpha : alpha * 0.45);
+    // Two in three of them you can make out: a bit of fluff, or a hair, turning over.
+    const turn = t * (0.5 + 0.1 * (i % 4)) + i * 1.7;
+    const seen = Math.min(1, alpha * 2.6) * (1 - clamp01(rush * 1.5));
+    if (seen < 0.03) continue;
+    if (i % 3 === 1) s.scrap(TUFT, x, y, 0.05 + depth * 0.035, 0.7 * Math.sin(turn), turn * 0.6, light, i, seen, 0.3);
+    if (i % 3 === 2) {
+      const c = Math.cos(turn) * 0.17;
+      const n = Math.sin(turn) * 0.17;
+      s.cord(x - c, y - n, x + n * 0.35, y - c * 0.35, 0.008, 0.012, light, seen, 0.3, 0, 0, 0);
+      s.cord(x + n * 0.35, y - c * 0.35, x + c, y + n, 0.012, 0.006, light, seen, 0.3, 0, 0, 0);
+    }
   }
 }
