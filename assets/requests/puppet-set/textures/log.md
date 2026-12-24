@@ -23,3 +23,6 @@ Original dimensions are listed below. Repository copies are 4096 pixels wide, sR
 | 5-guests-and-lift-boy | color | NB3 | 9344x7008 | Review before tiling. Flatten folds in 2, remove shell highlight and seam in 9 and avoid the large leaf rib in 11. |
 | 5-guests-and-lift-boy | height | NB3 | 9344x7008 | Review. Reduce broad relief in 2 and 9 and remove the central rib in 11 alongside the color edits. |
 | 5-guests-and-lift-boy | roughness | NB3 | 9344x7008 | Review. The same features persist in 2, 9 and 11. Keep corrections aligned across maps. |
+| 6-minions-and-moth | color | NB3 | 9344x7008 | Review. Even out highlights in 1 and 3 and dark streaks in ember horn 4. Wing scales 9 and 10 have visible directional patterns. |
+| 6-minions-and-moth | height | NB3 | 9344x7008 | Review. Layout aligns. Check broad relief in 1 and scale patterns in 9 and 10 before tiling. |
+| 6-minions-and-moth | roughness | NB3 | 9344x7008 | Review. Slight warm tint. Match any scale edits to 9 and 10 in color and height. |
