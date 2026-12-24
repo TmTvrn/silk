@@ -41,3 +41,5 @@
 | ballroom-2-doorway | NB3 | 4992x3328 | Pass. Frame, hanging cocoons and mirrors align. |
 | garden-2-doorway | NB3 | 4992x3328 | Pass. Tree, roots, opening and dial align. |
 | nursery-2-doorway | NB3 | 4992x3328 | Pass. Cradle rows, frame and ledge match. |
+| loom-2-doorway | NB3 | 4992x3328 | Pass. Woven wing panels and loose ends align. |
+| roof-2-doorway | NB3 | 4992x3328 | Pass with caveat. Wheel and frame align. Light opening at right narrower than guide. |
