@@ -1,4 +1,4 @@
-# Puppet texture batch 1
+# Puppet texture batches 1 and 2
 
 Original dimensions are listed below. Repository copies are 4096 pixels wide, sRGB JPEG at quality 95.
 
@@ -16,3 +16,6 @@ Original dimensions are listed below. Repository copies are 4096 pixels wide, sR
 | 4-house-staff-and-spiderling | color | NB3 | 9344x7008 | Pass. Twelve materials in order. Check glove folds when tiled. |
 | 4-house-staff-and-spiderling | height | NB3 | 9344x7008 | Pass. Thread damage, leather creases and hammer marks align visually. |
 | 4-house-staff-and-spiderling | roughness | NB3 | 9344x7008 | Pass. Slight tint on copper. |
+| 2-silkworm-and-sibling-again | color | NB3 | 9344x7008 | Pass with caveat. Square 2 is flat. Pink reaches edges in 3 but is still stronger through the middle. Check on cheeks. |
+| 2-silkworm-and-sibling-again | height | NB3 | 9344x7008 | Pass. Fibers and cords align visually. |
+| 2-silkworm-and-sibling-again | roughness | NB3 | 9344x7008 | Pass. Slight warm tint in felt. |
