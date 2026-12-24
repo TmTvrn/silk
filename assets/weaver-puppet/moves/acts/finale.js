@@ -143,19 +143,21 @@ function trail(s, dt) {
 // ---------------------------------------------------------------- what she looks like
 
 const HANG = { at: [0, -1.0, .3], on: 'stage', tall: 8.6, wide: 5.2, yaw: -.3, pitch: 0 }, NEAR = { at: [0, .18, .7], on: 'stage', tall: 3.1, wide: 2.5, yaw: -.24, pitch: -.02 };
+/** Closer, and going most of the way with her as she swings. */
+const along = (shot, { at: [x] }) => ({ ...shot, at: [shot.at[0] + x * .8 - .1, shot.at[1], shot.at[2]] });
 const at = (shot, y, more) => ({ ...shot, at: [shot.at[0], shot.at[1] + y, shot.at[2]], ...more });
 /** Us, and you. */
 const US = [-.35, .1], YOU = [.02, .47];
 const { sorry, cross, startled, pleased, weary, doubt } = FACE;
 const wonder = (a, k = 1) => { both(a.browY, .13 * k); both(a.browTilt, -.32 * k); a.pupil += (.74 - a.pupil) * k; both(a.jaw, .09 * k); a.whisk += .35 * k; };
 const clench = (a, k = 1) => { both(a.lid, 1 * k); both(a.low, .34 * k); both(a.browY, -.06 * k); both(a.browTilt, .18 * k); a.browIn += .9 * k; a.whisk -= .6 * k; };
-/** The end of looking: her lids, which of them and when. Any she leaves out stays as it was. */
-const close = (a, t, list, rise = .5) => list.forEach(([i, when]) => { a.each[i] = max(a.each[i], over(t, when, when + rise)); });
+/** Eyes closing for good, one by one: which, and when. */
+const close = (a, t, list, rise = .5) => list.forEach(([i, when]) => { if (t > when) a.each[i] = max(a.each[i], over(t, when, when + rise)); });
 
 // ---------------------------------------------------------------- the last leg
 
 /** The one she has left, how far below its grip her hip hangs, and where that is on her. */
-const LEG = 7, REACH = 5.2, HIP = [.67, .49], GONE = 7.1, HELD = 7.82, FROM = 7.5, DOWN = -3.2;
+const LEG = 7, REACH = 5.2, HIP = [.67, .49], GONE = 7.15, HELD = 7.76, LEAVES = 6.72, FINDS = 7.48, FROM = 9.5, DOWN = -4;
 /** How far her foot has slid down the line, and how far over that leaves her. */
 const SLID = [[1.9, 0], [2.0, .36, 'in'], [3.85, .36], [3.97, .86, 'in'], [5.2, .86], [6.5, 1.0], [6.78, 1.0], [6.84, 1.16]];
 const OVER = [[1.9, .10], [2.0, .24], [3.85, .24], [3.95, .62], [6.78, .62], [6.84, .78]];
@@ -178,17 +180,18 @@ const last = {
       const x = long * sin(h.th) - (HIP[0] * c - HIP[1] * n), y = s.claw[1] - long * cos(h.th) - (HIP[0] * n + HIP[1] * c);
       h.x = x + n * d; h.y = y - c * d; h.vy = 0;
     } else if (t < HELD) {                                 // for a moment nothing has hold of her at all
-      s.lose(LEG); const fall = ease((t - GONE - .10) / .1); h.vy -= 34 * fall * dt; h.y += h.vy * dt; h.x += (0 - h.x) * 1.5 * dt; h.turn += (.4 + 2.2 * fall) * dt; h.bob = 0;
+      const fall = ease((t - GONE - .07) / .08); h.vy -= 40 * fall * dt; h.y += h.vy * dt; h.x += (0 - h.x) * 1.5 * dt; h.turn += (.4 + 2.2 * fall) * dt; h.bob = 0;
     } else {
-      once(s, HELD, () => { Object.assign(h, { th: h.x / 13 + .13, thV: -.34, x: 0, bob: h.y - DOWN, bobV: -13, turnV: 6.5 }); });
-      sway(s, dt, { y: DOWN, still: .13 });
+      once(s, HELD, () => { s.off = s.leave(LEG); s.pin = s.at(`leg${LEG}.thigh`, [HIP[0], 2, .6]); Object.assign(h, { th: h.x / 13 + .13, thV: -.34, x: 0, bob: h.y - DOWN, bobV: -9, turnV: 6.5 }); });
+      sway(s, dt, { y: DOWN, still: .17 });
+      const u = t - HELD, { x, y, z } = s.pin; s.off.makeTranslation(x - 3.5 * u, y - 5 * u - 17 * u * u, z + 3.5 * u).multiply(new THREE.Matrix4().makeRotationZ(-3.4 * u)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));   // the jolt has it
     }
   },
   act(a, s) {
     const t = s.time, h = s.her, foot = [.28, .66]; a.thread = false; a.blink = false;
     a.hang = t < HELD ? { at: [h.x, h.y, .3 * (1 - over(t, GONE, HELD))], roll: h.turn * .3 * (1 - over(t, GONE, HELD)), under: h.turn * (1 - .3 * (1 - over(t, GONE, HELD))), loll: h.loll } : hang(h);
-    a.hand[LEG] = { to: s.claw, point: [-.25, .9, -.2], rate: 60, damp: 1 };
-    a.shot = t < 1.95 ? { ...LAST, at: [.2, .9, .4], tall: 4.6, wide: 3.4 } : t < GONE ? (t > 5.35 ? { ...LAST, at: [.65, -.15, .5], tall: 4.2, wide: 3.2 } : LAST) : t < 9.5 ? at(HANG, DOWN) : at(NEAR, DOWN - .05, { tall: 3.5, wide: 2.7 });
+    a.hand[LEG] = t < GONE ? { to: s.claw, point: [-.25, .9, -.2], rate: 60, damp: 1 } : { to: [h.x + 1.5 + .5 * sin(t * 23), h.y + 5.6, .5], point: [-.2, .9, .1], rate: 30, damp: .8 };   // it still tries
+    a.shot = t < 1.95 ? { ...LAST, at: [.15, 2.62, .5], tall: 3.7, wide: 2.8 } : t < FINDS ? (t > 5.35 && t < LEAVES ? { ...LAST, at: [.65, 1.85, .5], tall: 4.2, wide: 3.2 } : LAST) : t < 8.9 ? at(HANG, DOWN) : along(at(NEAR, DOWN - .05, { tall: 3.5, wide: 2.7 }), a.hang);
    
     // nothing is the matter
     a.look = keys(t, [[.35, [.1, .12]], [.5, US], [1.15, US], [1.3, [.45, .3]], [2.02, [.45, .3]], [2.1, foot], [2.85, foot], [3.05, US], [3.45, US], [3.6, [.5, .35]], [3.98, [.5, .35]], [4.06, foot],
@@ -199,11 +202,12 @@ const last = {
     const prim = max(during(t, -1, 2.02, .1, .04), during(t, 3.4, 4.0, .25, .04), during(t, 6.45, GONE + .02, .3, .04) * .7);
     both(a.lid, .46 * prim); both(a.browY, .07 * prim); a.whisk += .5 * prim; a.browTilt[0] -= .1 * prim; a.browTilt[1] += .1 * prim;
     mix(a, t, [[2.02, 2.9, startled, 1, .06, .4], [2.95, 3.55, doubt, .8, .2, .2], [4.0, 5.5, startled, 1, .06, .5], [5.4, 6.75, sorry, .75, .5, .4], [6.84, 7.0, startled, .5, .05, .1], [GONE, HELD, startled, 1, .05, .04],
-      [HELD, 9.75, clench, 1, .05, .3], [9.6, 12.2, startled, .8, .2, .8], [9.7, 12.6, sorry, .7, .2, .7], [12.1, 15, wonder, 1, .9, .3]]);
+      [HELD, 10.0, clench, 1, .05, .3], [9.85, 12.2, startled, .8, .2, .8], [9.9, 12.6, sorry, .7, .2, .7], [12.1, 15, wonder, 1, .9, .3]]);
+    a.cut = abs(t - LEAVES) < .03 || abs(t - FINDS) < .03;     // she drops out of one picture and into the next
     a.pupil = lerp(a.pupil, .62, during(t, 5.6, 6.9, .6, .2)); both(a.jaw, .14 * during(t, 4.0, 4.7, .08, .4));
     a.mood = t < GONE ? ['calm', 'sorrow', .55 * over(t, 5.5, 6.2)] : t < 12 ? ['sorrow', 'fear', over(t, GONE, GONE + .1)] : ['fear', 'hope', over(t, 12.1, 13.1)]; a.glow = .10 * over(t, HELD, 9.6) + .08 * over(t, 12.2, 13);
     // she does not want to look. A small one goes first
-    if (t > HELD) [[7, 9.15], [2, 9.42], [6, 9.52]].forEach(([i, when]) => { a.each[i] -= 1.4 * over(t, when, when + .12) * (1 - over(t, 9.6, 9.9)); });
+    if (t > HELD) [[7, 9.0, 1.4], [4, 9.3, .8]].forEach(([i, when, wide]) => { a.each[i] -= wide * over(t, when, when + .12) * (1 - over(t, 9.75, 10.0)); });
     blink(a, t, [.95, 3.2, 12.75], .24); blink(a, t, [6.12], .5);
     // the little arms: one goes for the foot, as if it could; then both for the only thing there is
     if (t > 4.35 && t < 5.4) a.palp[RIGHT] = [.62 + .05 * sin(t * 17), -.22 + .06 * sin(t * 13), 1.35];
@@ -214,28 +218,29 @@ const last = {
   dress(s) {
     const t = s.time, h = s.her, foot = s.claw[1];
     if (t < GONE) {                                        // the foot slides, and the line does not
-      const x = p => .05 * sin(p * 2 + t * 1.6), low = END - .1; s.rope.lay([V(0, 14, .05), V(0, foot + 1.4, .05), V(0, foot, .07), ...(foot - low > .3 ? [V(x(1) * .4, (foot + low) / 2, .09)] : []), V(x(2) * .6, low, .10)], 14 - foot);
+      const x = p => .05 * sin(p * 2 + t * 1.6), low = END - .1; s.rope.lay([V(0, 16, .05), V(0, foot + 1.4, .05), V(0, foot, .07), ...(foot - low > .3 ? [V(x(1) * .4, (foot + low) / 2, .09)] : []), V(x(2) * .6, low, .10)], 16 - foot);
       s.torn.position.set(x(2) * .6, low, .10); s.torn.quaternion.identity();
     } else {                                               // and goes back up like something let go of
-      const u = t - GONE, y = END + u * 5 + u * u * 30; s.rope.visible = s.torn.visible = y < 13;
-      const p = Array.from({ length: 12 }, (_, i) => { const k = i / 11; return V(sin(k * 9 + u * 24) * .85 * (1 - k) * min(1, u * 7), lerp(y, 15, k), .05); }); if (s.rope.visible) { s.rope.lay(curve(p, 80)); s.torn.position.copy(p[0]); s.torn.quaternion.setFromUnitVectors(V(0, -1), p[0].clone().sub(p[1]).normalize()); }
+      const u = t - GONE, y = END + u * 5 + u * u * 30; s.rope.visible = s.torn.visible = y < 15;
+      const p = Array.from({ length: 12 }, (_, i) => { const k = i / 11; return V(sin(k * 9 + u * 24) * .85 * (1 - k) * min(1, u * 7), lerp(y, 17, k), .05); }); if (s.rope.visible) { s.rope.lay(curve(p, 80)); s.torn.position.copy(p[0]); s.torn.quaternion.setFromUnitVectors(V(0, -1), p[0].clone().sub(p[1]).normalize()); }
     }
     const you = over(t, GONE + .08, HELD - .04) * PI, far = [.9 * cos(you / 2), h.y];     // she goes past you on the way down
     if (t < HELD) {
       const lips = s.at('head', LIPS), e = V(far[0] + 13 * sin(you), h.y - 14 * cos(you), 1.1), slack = sin(you) * 2.4;
       s.thread.lay(curve(Array.from({ length: 9 }, (_, i) => { const k = i / 8; return lips.clone().lerp(e, k).add(V(sin(k * 7 + t * 9) * slack * .25 * sin(k * PI), -sin(k * PI) * slack, 0)); }), 60)); s.knots.forEach(k => { k.visible = false; });
-    } else string(s, { loop: .4 + .6 * over(t, HELD, HELD + .4) });
+    } else if (t < HELD + .2) { s.thread.lay([s.at('head', LIPS), s.at('head', [.2, -1.05, 1.6]), onThread(h, h.top)]); s.knots.forEach(k => { k.visible = false; }); }
+    else string(s, { loop: .4 + .6 * over(t, HELD + .1, HELD + .5) });
     trail(s, s.dt);
   },
 };
-const LAST = { at: [.1, 3.4, .3], on: 'stage', tall: 10.4, wide: 5.2, yaw: -.3, pitch: 0 };
+const LAST = { at: [.1, 5.4, .3], on: 'stage', tall: 10.4, wide: 5.2, yaw: -.3, pitch: 0 };
 
 // ---------------------------------------------------------------- let go
 
-const FELT = 7.9, PARTS = 10.7, FALLS = 12.5;
+const FELT = 7.9, PARTS = 10.7, FALLS = 12.9;
 
 const letGo = {
-  straight: true, over: s => s.time > 16, end: finish,
+  straight: true, over: s => s.time > 15.9, end: finish,
   start(s) { begin(s); s.her.th = .07; s.her.thV = .16; },
   run(s, dt) {
     const t = s.time, h = s.her;
@@ -245,12 +250,12 @@ const letGo = {
     // down as if through water, and then down
     once(s, PARTS, () => { h.from = onThread(h, h.y + h.bob).x; h.lean = h.th; });
     const u = t - PARTS, v = max(0, t - FALLS); h.th = 0; h.x = h.from; h.bob = 0;
-    h.y = -.62 * ease(u / 1.8) * u - 9.5 * v * v; h.z = -14 * v * v; h.yaw = .10 * u + 1.5 * v * v; h.turn += (PI + .10 * u + .9 * v * v - h.turn) * 3 * dt; spring(h, 'loll', 0, dt, 6, .3);
+    h.y = -.42 * ease(u / 1.8) * u - 14 * v * v; h.z = -34 * v * v; h.x = h.from + 10.5 * v * v; h.yaw = .03 * u + 1.9 * v * v; h.turn += (PI + .10 * u + .9 * v * v - h.turn) * 3 * dt; spring(h, 'loll', 0, dt, 6, .3);
   },
   act(a, s) {
     const t = s.time, h = s.her; a.thread = false; a.blink = false;
     a.hang = t < PARTS ? hang(h) : { at: [h.x, h.y, h.z], roll: h.lean * exp(-(t - PARTS)) + .16 * over(t, PARTS, FALLS + 1), yaw: h.yaw, under: h.turn, loll: h.loll };
-    a.shot = t < 1.2 ? HANG : t < 5.3 ? at(NEAR, -.1, { tall: 3.6, wide: 2.9 }) : t < PARTS + .5 ? at(NEAR, 0, { tall: 2.8, wide: 2.3 }) : t < FALLS - .2 ? at(NEAR, -.6, { tall: 5.4, wide: 4 }) : t < FALLS + 1.3 ? at(HANG, .3) : at(HANG, 1.7, { tall: 6.4, wide: 4 });
+    a.shot = t < 1.2 ? HANG : t < 5.3 ? at(NEAR, -.1, { tall: 3.6, wide: 2.9 }) : t < PARTS + .4 ? at(NEAR, 0, { tall: 2.8, wide: 2.3 }) : t < FALLS - .25 ? at(NEAR, -.45, { tall: 3.3, wide: 2.6 }) : t < FALLS + 1.0 ? HANG : at(HANG, 2.6, { tall: 6.4, wide: 4 });
     // please; now listen; please
     a.look = keys(t, [[1.0, YOU], [2.7, YOU], [2.9, [0, -.1]], [3.05, [0, -.1]], [3.15, YOU], [4.7, YOU], [4.95, [-.1, -.35]], [5.5, [-.1, -.35]], [5.9, [0, .5]], [FELT + .04, [0, .5]], [FELT + .1, [.05, .72]], [FELT + .85, [.05, .72]], [FELT + 1.1, YOU], [PARTS + .9, YOU], [FALLS, [0, .75]], [20, [0, .75]]]);
     a.head.pitch = keys(t, [[1.1, .24], [1.9, .32], [2.7, .30], [2.95, -.06], [3.2, .02], [3.35, .14], [4.6, .14], [5.2, -.16], [5.6, -.16], [6.1, .16], [FELT, .16], [FELT + .1, .3], [FELT + 1, .22], [9.95, .22], [10.12, .08], [10.36, .30], [PARTS, .28], [FALLS, .12], [20, .1]]);
@@ -259,7 +264,7 @@ const letGo = {
     mix(a, t, [[-1, 2.9, sorry, .95, .1, .3], [2.95, 4.95, cross, .95, .22, .5], [4.7, 5.9, weary, .55, .4, .5], [5.5, FELT, sorry, .85, .6, .05], [FELT, 9.0, startled, 1, .05, .9], [8.7, PARTS + 1.6, sorry, .34, .6, .8], [9.3, PARTS + 1.8, pleased, .85, .8, .8]]);
     // one brow gives in before the other
     a.browTilt[0] -= .42 * during(t, 4.4, 5.2, .25, .4); a.pupil = lerp(a.pupil, .70, during(t, 5.8, FELT, .8, .05)); both(a.lid, .32 * during(t, 3.0, 4.6, .2, .4)); both(a.browY, .05 * during(t, 9.4, 10.6, .5, .3));
-    a.mood = t < 2.9 ? ['calm', 'sorrow', .45 * over(t, .2, 1.2)] : t < 4.4 ? [['calm', 'sorrow', .45], ['calm', 'anger', .75], over(t, 2.95, 3.3)] : t < FELT ? [['calm', 'anger', .75], ['calm', 'sorrow', .8], over(t, 4.5, 5.7)]
+    a.mood = t < 2.9 ? ['calm', 'sorrow', .45 * over(t, .2, 1.2)] : t < 4.4 ? [['calm', 'sorrow', .45], ['calm', 'anger', .92], over(t, 2.95, 3.3)] : t < FELT ? [['calm', 'anger', .92], ['calm', 'sorrow', .8], over(t, 4.5, 5.7)]
       : t < 9 ? [['calm', 'sorrow', .8], 'fear', over(t, FELT, FELT + .1)] : ['fear', 'fond', .85 * over(t, 9.0, 10.1)]; a.glow = .14 * over(t, 9.2, 10.4) * (1 - over(t, 12, 13));
     blink(a, t, [.55, 2.05, 5.05], .24); blink(a, t, [7.0, 9.15], .5);
     both(a.jaw, .10 * during(t, FELT, 8.6, .08, .4) + .05 * max(0, sin((t - 1.3) * 9)) * during(t, 1.3, 2.2) + .07 * max(0, sin((t - 3.3) * 15)) * during(t, 3.3, 4.4));
@@ -268,9 +273,9 @@ const letGo = {
     a.each[3] -= .75 * during(t, PARTS + 1.5, PARTS + 2.05, .18, .22);
     // her free hand does the talking
     const high = h.y + HIGH, low = h.y + LOW, say = keys(t, [[.35, 0], [.36, 1], [2.75, 1], [2.76, 2], [4.75, 2], [4.76, 3], [5.6, 3], [5.61, 4], [FELT, 4]]);
-    const wag = .30 * sin((t - 3.35) * 9.5) * during(t, 3.35, 4.5, .1, .5);
-    const free = t < FELT + .06 || t > 8.8 ? [null, [-.62, -.55, 2.0 + .12 * sin(t * 3)], [-1.12 + wag, -.74 + .1 * abs(wag), 1.75], [-.82, -2.35, 1.6], [-.12, -2.08, 1.5]][t < FELT + .06 ? say : 4] : null;
-    if (t < PARTS) arms(a, s, free ?? low, high); else a.palp = t < PARTS + .55 ? [[-.12, -2.08, 1.5], [.1, lerp(-.3, -1.2, over(t, PARTS, PARTS + .55)), 1.6]] : [[.10, -2.16, 1.42], [-.10, -2.05, 1.5]];
+    const wag = .62 * sin((t - 3.35) * 9.5) * during(t, 3.35, 4.5, .1, .5);
+    const free = t < FELT + .06 || t > 8.8 ? [null, [-1.42, -1.30 + .30 * (during(t, 1.3, 1.62, .14) + during(t, 1.75, 2.1, .14)), 1.9], [-1.12 + wag, -.74 + .1 * abs(wag), 1.75], [-.82, -2.35, 1.6], [-.12, -2.08, 1.5]][t < FELT + .06 ? say : 4] : null;
+    if (t < PARTS) arms(a, s, free ?? low, high); else a.palp = t < PARTS + .6 ? [[-.12, -2.08, 1.5], keys(t, [[PARTS + .1, [.1, -.3, 1.5]], [PARTS + .5, [1.15, -.95, 1.6]]])] : [[.02, -2.14, 1.42], [.16, -2.04, 1.52]];
     a.brisk = during(t, FELT, FELT + .5, .02, .3) > .1 ? 2 : t > PARTS ? .7 : 1;
   },
   dress(s) {
@@ -278,8 +283,8 @@ const letGo = {
     const say = t > .36 && t < FELT + .06 || t > 8.8;
     if (t < PARTS) { string(s, { held: say ? [RIGHT] : [LEFT, RIGHT] }); return; }
     // what she had hold of goes with her, and what you had hold of stays
-    const hand = s.at('palp1', POINT(1)), u = t - PARTS, rush = min(1, u * .7) + max(0, t - FALLS);
-    string(s, { held: [RIGHT], loop: 1 - over(t, PARTS, PARTS + .6), up: [.22, .5, .8, 1.1].map((k, i) => hand.clone().add(V(sin(u * 5 + i * 1.4) * .10 * i + .10 * i * (1 - rush), k * (.35 + .65 * rush), .05 * cos(u * 6 + i)))) });
+    const u = t - PARTS, k = over(u, .05, .8), LET = [[.36, -2.0, 1.40], [.74, -1.80, 1.40], [.68, -1.20, 1.50], [.08, -.35, 1.50], [.12, .10, 1.50]], SIDE = [[.22, -1.92, 1.36], [.64, -1.98, 1.50], [1.02, -1.62, 1.52], [1.12, -1.0, 1.50], [1.16, -.30, 1.45]];
+    s.thread.lay(curve([LIPS, ...LET.map((p, i) => p.map((x, j) => lerp(x, SIDE[i][j], k) + (j ? 0 : .05 * i * sin(u * 4 - i) + .22 * sin(k * PI) * (i > 2))))].map(p => s.at('head', p)), 60)); s.knots.forEach(m => { m.visible = false; });
     if (!s.yours) {
       const y0 = HIGH + .22, n = 34, link = (h.top - y0) / n, places = Array.from({ length: n + 1 }, (_, i) => V(h.from, y0 + i * link, FRONT));
       s.yours = strand(places, link); s.yours.was.forEach((p, i) => { const k = max(0, 1 - i / 14); p.y -= .034 * k; p.x += .010 * k; });
@@ -300,27 +305,28 @@ const RISES = [[5.95, 0], [6.45, .60, 'out'], [7.15, .60], [7.6, 1.20, 'out'], [
 const TOP = up(2.7);
 
 const holdOn = {
-  straight: true, over: s => s.time > 16.4, end: finish,
+  straight: true, over: s => s.time > 16, end: finish,
   start(s) { begin(s); s.her.y = LOWEST; s.her.th = .07; s.her.thV = .16; s.her.top = LOWEST + 13; },
   run(s, dt) {
     const h = s.her, t = s.time;
     once(s, 1.62, () => { h.bobV = -2.0; }); once(s, 3.35, () => { h.bobV = -1.2; }); once(s, 3.75, () => { h.bobV = -1.6; });
     for (const pull of [5.95, 7.15, 9.85, 10.5, 11.25]) once(s, pull, () => { h.thV += (pull > 6 && pull < 8 || pull === 10.5 ? .10 : -.10); h.lollV = (h.lollV ?? 0) + 1.2; });
     once(s, 8.62, () => { h.bobV = -4.2; h.thV = -.30; h.turnV = (h.turnV ?? 0) + 2.4; });
+    once(s, 15.5, () => { h.bobV = 1.7; });                // and a little tug, to be sure of you
     sway(s, dt, { y: up(keys(t, RISES)), still: .2 });
   },
   act(a, s) {
     const t = s.time, h = s.her; a.thread = false; a.blink = false; a.hang = hang(h);
-    a.shot = t < .9 ? at(HANG, LOWEST + .9) : t < 5.3 ? at(NEAR, LOWEST) : t < 11.3 ? { ...HANG, at: [0, -.7, .4], tall: 7, wide: 4.6 } : at(NEAR, TOP, { tall: 2.8, wide: 2.3 });
-    a.look = keys(t, [[1.6, YOU], [1.66, [.05, .72]], [2.95, [.05, .72]], [3.0, [-.1, .1]], [3.12, [.02, .7]], [3.9, [.02, .7]], [4.15, US], [4.6, US], [4.85, YOU], [8.44, YOU], [8.52, [0, -.6]], [9.0, [0, -.5]], [9.15, [-.15, .5]], [9.5, YOU], [14.55, YOU], [15.0, US], [20, US]]);
-    a.head.pitch = keys(t, [[1.6, .24], [1.7, -.14], [2.9, -.14], [3.3, .12], [3.9, .2], [4.15, .02], [4.6, .02], [4.95, .28], [5.95, .3], [6.2, .1], [6.75, .3], [7.15, .3], [7.4, .1], [7.85, .3], [8.42, .3], [8.55, -.24], [9.0, -.2], [9.4, .26], [11.7, .30], [12.9, .36], [13.5, .24], [14.4, .10], [15.1, .02], [20, .02]]);
+    a.shot = t < .9 ? at(HANG, LOWEST + .9) : t < 5.3 ? at(NEAR, LOWEST) : t < 11.3 ? { ...HANG, at: [0, LOWEST + .35 + .62 * keys(t, RISES), .5], tall: 5.4, wide: 3.7 } : along(at(NEAR, TOP, { tall: 2.8, wide: 2.3 }), a.hang);
+    a.look = keys(t, [[1.6, YOU], [1.66, [.05, .72]], [2.95, [.05, .72]], [3.0, [-.1, .1]], [3.12, [.02, .7]], [3.9, [.02, .7]], [4.15, US], [4.6, US], [4.85, YOU], [8.44, YOU], [8.52, [0, -.6]], [9.0, [0, -.5]], [9.15, [-.15, .5]], [9.5, YOU], [14.3, YOU], [14.6, US], [20, US]]);
+    a.head.pitch = keys(t, [[1.6, .24], [1.7, -.14], [2.9, -.14], [3.3, .12], [3.9, .2], [4.15, .02], [4.6, .02], [4.95, .28], [5.95, .3], [6.2, .1], [6.75, .3], [7.15, .3], [7.4, .1], [7.85, .3], [8.42, .3], [8.55, -.24], [9.0, -.2], [9.4, .26], [11.7, .30], [12.9, .36], [13.5, .24], [14.2, .16], [14.7, -.02], [20, -.02]]);
     a.head.roll = keys(t, [[0, 0], [1.0, -.12], [1.6, -.12], [1.7, 0], [2.5, 0], [2.8, .10], [3.3, 0], [5.55, 0], [5.8, .12], [6.75, .10], [7.0, -.12], [7.85, -.10], [8.1, .12], [8.45, .1], [8.55, 0], [9.6, .10], [10.3, -.10], [11.0, .10], [11.6, 0], [13.4, 0], [14.3, -.20], [20, -.20]]);
     a.head.y = .10 * during(t, 12.0, 13.2, .8, .4);
     const pull = [[5.95, 6.5], [7.15, 7.65], [8.12, 8.4], [9.85, 10.2], [10.5, 10.85], [11.25, 11.65]].reduce((k, [p, q]) => max(k, during(t, p - .06, q, .1, .2)), 0);
     mix(a, t, [[-1, 1.62, sorry, .95, .1, .05], [1.62, 1.95, startled, 1, .05, .15], [1.85, 2.95, clench, 1, .16, .16], [2.9, 4.2, startled, .55, .12, .4], [3.5, 5.4, wonder, .9, .5, .4], [8.44, 9.15, startled, 1, .05, .3], [9.1, 9.6, cross, .8, .15, .2], [13.1, 20, pleased, 1, .9]]);
     cross(a, .5 * during(t, 5.3, 8.4, .3, .05) + .55 * during(t, 9.5, 11.7, .2, .3)); both(a.lid, .30 * pull); both(a.low, .22 * pull); a.browIn += .4 * pull; a.squash = .16 * pull; both(a.jaw, .08 * pull + .18 * during(t, 8.44, 9.0, .06, .3));
     // two of them will not wait to be told
-    if (t > 1.8) [[6, 2.42], [3, 2.62], [4, 2.76]].forEach(([i, when]) => { a.each[i] -= 1.4 * over(t, when, when + .1) * (1 - over(t, 2.9, 3.05)); });
+    if (t > 1.8) [[6, 2.3, 1.4], [0, 2.52, .85]].forEach(([i, when, wide]) => { a.each[i] -= wide * over(t, when, when + .1) * (1 - over(t, 2.9, 3.05)); });
     // so near. It looks like hunger, and it is not that
     const near = during(t, 11.8, 13.3, .7, .6); a.pupil = lerp(a.pupil, .86, near); both(a.jaw, .26 * near); a.whisk += .9 * near; both(a.browY, .05 * near);
     const amber = [0, 1, 2, 3, 4, 5, 6, 7].map(i => over(t, [13.55, 13.0, 13.85, 13.3, 12.75, 14.0, 13.15, 13.7][i], [13.55, 13.0, 13.85, 13.3, 12.75, 14.0, 13.15, 13.7][i] + .3));
@@ -328,13 +334,13 @@ const holdOn = {
     a.tints = amber.map(k => [was, 'fond', k]); a.glow = .24 * over(t, 12.9, 14.2);
     const rest = over(t, 13.9, 14.7); both(a.lid, .38 * rest); a.whisk -= .3 * rest; a.pupil = lerp(a.pupil, .6, rest);
     blink(a, t, [.55, 4.0, 4.75, 9.3], .24); blink(a, t, [13.6], .6);
-    // content. All but one of them
-    close(a, t, [[7, 15.0], [5, 15.12], [2, 15.18], [6, 15.3], [3, 15.36], [4, 15.45], [0, 15.6]], .4); a.each[1] -= .38 * over(t, 15.3, 15.8); if (t > 15.2) a.tints[1] = [a.tints[1], 'hope', .5 * over(t, 15.3, 16)];
+    // content. And then not quite asleep
+    close(a, t, [[7, 14.75], [3, 14.82], [5, 14.9], [2, 14.95], [6, 15.0], [1, 15.05], [4, 15.0], [0, 15.12]], .32); a.each[0] -= .98 * over(t, 15.45, 15.6); a.browY[0] += .07 * over(t, 15.45, 15.6); a.browY[1] -= .03 * over(t, 15.45, 15.6);
     const grip = i => { let g = REACHES[i][0][1]; for (const [when, y] of REACHES[i]) if (t >= when) g = y; return g; };
     arms(a, s, max(grip(LEFT), h.y + .44), max(grip(RIGHT), h.y + .52));   // and what she has climbed runs down through them
     [[LEFT, 5.55], [RIGHT, 6.75], [LEFT, 7.85], [LEFT, 9.55], [RIGHT, 10.25], [LEFT, 11.0], [RIGHT, 11.75]].forEach(([i, when]) => { const k = during(t, when - .02, when + .26, .06, .16); a.palp[i] = a.palp[i].map((x, j) => x + [i ? .45 : -.45, -.05, .35][j] * k); });
     // there, there
-    if (t > 13.9) { const pat = max(during(t, 14.05, 14.3, .1), during(t, 14.42, 14.67, .1)), wind = clamp((t - 14.9) / .9) * 4 * PI; a.palp[LEFT] = a.palp[LEFT].map((x, j) => x + [-.34 * pat - .16 * sin(wind), 0, .12 * pat + .16 * (1 - cos(wind)) / 2][j]); }
+    if (t > 13.9) { const pat = max(during(t, 13.95, 14.2, .1), during(t, 14.32, 14.57, .1)); a.palp[LEFT] = a.palp[LEFT].map((x, j) => x + [-.40 * pat, 0, .12 * pat][j]); }
     a.brisk = during(t, 8.42, 8.9, .02, .2) > .1 || t > 1.6 && t < 1.8 ? 2 : 1;
   },
   dress(s) { trail(s, s.dt); string(s, { loop: 1 }); },
