@@ -68,3 +68,4 @@
 | roof-5-barrier | NB3 | — | Blocked. Studio rate limit, no reset time or image. |
 | loom-5-barrier (retry) | NB3 | 6122x2624 | Pass. Eight thorns above and eight below the heddle bars, with a separate angled detail. |
 | roof-5-barrier (retry) | NB3 | 6122x2624 | Pass. Eight thorns each way, two broken chains and an open lattice. |
+| lobby-4-hanging | NB3 | — | Blocked. Studio rate limit on the lobby sheet. No image or reset time returned. |
