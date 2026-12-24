@@ -6,3 +6,5 @@
 | ui-wordmark | NB3 | 4992x3328 | Failed. Correct silk lettering but visible cast shadows below the cord and pearl. Remove shadows and shorten the tails to match the guide. |
 | ui-menu-lying | NB3 | 5440x3060 | Pass with caveat. HOTEL MORI, eight lamps with one lit. Divider and empty text field match. Dial about 1% of frame height lower than guide. Verify live alignment. |
 | ui-floor-emblems | NB3 | 4992x3328 | Pass. Eight separate emblems in the requested order and positions. |
+| ui-strands-bell-pull | NB3 | 4992x3328 | Pass. Four pearl strands, one frayed strand and one bell pull in position. |
+| ui-marks | NB3 | 4992x3328 | Failed. Cast shadows under the marks, especially both cocoons. Remove shadows. Keep all ten marks, six suns and eight beads with the fourth lit. |
