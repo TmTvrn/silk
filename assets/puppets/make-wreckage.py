@@ -77,7 +77,7 @@ def rect(x0, y0, x1, y1):
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
-def unroll(src, a, b, wide, size):
+def unroll(src, a, b, wide, size, pale=False):
     """Something long and round, from `a` to `b`, laid out flat between its own two edges: along x, and its left side on top."""
     pic, f = picture(src)
     (ax, ay), (bx, by) = a, b
@@ -86,7 +86,8 @@ def unroll(src, a, b, wide, size):
     t = np.linspace(0, 1, W)[:, None]; s = np.linspace(-wide, wide, 200)[None, :]
     X = (ax + (bx - ax) * t + n[0] * s) * f; Y = (ay + (by - ay) * t + n[1] * s) * f
     strip = np.stack([nd.map_coordinates(pic[..., k], [Y, X], order=1) for k in range(3)], axis=2)
-    on = nd.gaussian_filter(grey(strip), (2, 1)) > 18
+    # On dark, it is what is light.
+    on = nd.gaussian_filter(strip.mean(axis=2) - 62 if pale else grey(strip) - 18, (2, 1)) > 0
     lo = np.full(W, 1e9); hi = np.full(W, -1e9)
     for i in range(W):
         lab, k = nd.label(on[i])
@@ -97,7 +98,7 @@ def unroll(src, a, b, wide, size):
     good = hi > lo + 2
     idx = np.arange(W); lo = np.interp(idx, idx[good], lo[good]); hi = np.interp(idx, idx[good], hi[good])
     lo, hi = nd.gaussian_filter1d(lo, 2), nd.gaussian_filter1d(hi, 2)
-    v = np.linspace(.07, .93, H)[None, :]
+    v = np.linspace(.1, .9, H)[None, :]
     S = hi[:, None] + (lo - hi)[:, None] * v
     out = np.stack([nd.map_coordinates(strip[..., k], [np.repeat(idx[:, None], H, 1), S], order=1) for k in range(3)], axis=2).transpose(1, 0, 2)
     return np.dstack([out, np.full(out.shape[:2], 255.0)])
@@ -146,8 +147,8 @@ def piece(name, src, box, origin, scale=1.0, round_=5, bump=1.0, **how):
     return (name, cut(src, box, scale, **how), box, origin, round_, bump)
 
 
-def rolled(name, src, a, b, wide, size, bump=.6):
-    return (name, unroll(src, a, b, wide, size), (0, 0, 1, 1), (0, 0), 0, bump)
+def rolled(name, src, a, b, wide, size, bump=.6, pale=False):
+    return (name, unroll(src, a, b, wide, size, pale), (0, 0, 1, 1), (0, 0), 0, bump)
 
 
 # ---- the beams: the stretch in the middle, the broken end, and what hangs from it ----
@@ -157,7 +158,7 @@ BEAMS = {
         'hang': lambda src: [rolled('lobby.velvet', src, (437, 270), (474, 267), 13, (64, 24)), piece('lobby.ball', src, (555, 189, 580, 214), (567.5, 201.5), 2, 12)],
     },
     'linen': {
-        'top': 122, 'bottom': 196, 'mend': [(174, 191), (314, 332), (456, 474), (598, 615), (740, 758), (881, 899), (1023, 1041), (1164, 1182), (1306, 1324)],
+        'top': 122, 'bottom': 189, 'mend': [(174, 191), (314, 332), (456, 474), (598, 615), (740, 758), (881, 899), (1023, 1041), (1164, 1182), (1306, 1324)],
         'hang': lambda src: [piece('linen.towel0', src, (172, 184, 274, 300), (223, 186), 1.6, 3, 1.6), piece('linen.towel1', src, (588, 184, 692, 278), (640, 186), 1.6, 3, 1.6),
                              rolled('linen.ring', src, (464, 124), (464, 192), 11, (64, 16))],
     },
@@ -169,8 +170,8 @@ BEAMS = {
                              piece('kitchens.ladle', src, (534, 164, 596, 284), (565, 164), 1.6, 6, holes=900, wipe=[rect(530, 160, 558, 234), rect(573, 160, 600, 234)])],
     },
 }
-# Where the wire comes round: from here it is the same again every two thorns.
-START, HALF_TURN, TURNS = 198, 79.4, 14
+# The middle of the first thorn on top, and how far on the next is, underneath: there the wire is round again too.
+START, HALF_TURN, TURNS = 233.7, 79.4, 14
 AXIS = 159
 
 for floor, b in BEAMS.items():
@@ -191,7 +192,7 @@ for floor, b in BEAMS.items():
 
 T, S, W, L, D, C = 'sliding-barrier', 'sliding-shuttle', 'barbed-web', 'lift-parts', 'dumbwaiter', 'lift-car'
 sheet('wreck', 1416, [
-    rolled('thorn', 'lobby-5-barrier', (397, 137), (408, 63), 20, (160, 40), .5),
+    rolled('thorn', 'lobby-5-barrier', (399.5, 128), (408, 64), 18, (160, 40), .5),
     # The track, and what runs on it.
     piece('bracket', T, (22, 48, 174, 280), (50, 163), 1.1, 6, keep=[rect(22, 48, 76, 280), [(50, 222), (92, 217), (152, 145), (166, 145), (174, 153), (110, 239), (50, 256)]]),
     piece('track', T, (251, 136, 393, 184), (322, 168), 1.2, 5),
@@ -214,12 +215,12 @@ sheet('wreck', 1416, [
     piece('lamp', L, (1200, 98, 1360, 406), (1280, 98), .7, 12, holes=9000),
     piece('trunk', L, (66, 636, 454, 913), (260, 911), .7, 5, 1.4),
     piece('case', L, (770, 740, 1080, 912), (925, 909), .7, 5, 1.4),
-    piece('hatbox', L, (1158, 636, 1394, 914), (1276, 911), .7, 8, 1.4, holes=9000),
+    piece('hatbox', L, (1158, 636, 1394, 914), (1276, 911), .7, 8, 1.4),
     # The dumbwaiter, and the gate of the lift.
     piece('deck', D, (48, 184, 1452, 238), (750, 207), 1, 4, 1.4, opaque=True),
     piece('side', D, (56, 234, 114, 943), (85, 207), .7, 4, 1.4, opaque=True),
     piece('slats', D, (112, 238, 1390, 943), (751, 238), .7, 0, 1.6, opaque=True),
-    piece('knife', D, (593, 95, 617, 188), (601, 186), 1.6, 3, holes=900),
+    piece('knife', D, (593, 95, 617, 188), (601, 186), 1.6, 3),
     piece('bar', C, (176, 244, 189, 782), (182.5, 513), .7, 4),
     piece('foot-beam', C, (112, 788, 1388, 857), (750, 822), .7, 4, 1.4, opaque=True),
     piece('stud', C, (504, 339, 522, 357), (513, 348), 1.6, 9),
@@ -227,8 +228,8 @@ sheet('wreck', 1416, [
     piece('prow', S, (66, 236, 432, 406), (90, 322), .7, 8, 1.2,
           keep=[[(66, 317), (140, 303), (270, 274), (330, 254), (356, 238), (392, 238), (396, 243), (433, 243), (433, 401), (396, 401), (392, 406), (356, 406), (330, 388), (270, 370), (140, 341), (66, 327)]], holes=9000, blank=None),
     piece('hollow', S, (432, 241, 562, 403), (497, 322), .7, 5, 1.2, holes=99999, blank=[rect(432, 267, 562, 378)], wipe=[]),
-    rolled('bobbin', S, (464, 321), (1036, 321), 62, (384, 72), 1.4),
-    piece('string', S, (400, 221, 442, 247), (421, 243), 1, 4, 1.4),
+    rolled('bobbin', S, (464, 321), (1036, 321), 62, (384, 72), 1.4, pale=True),
+    piece('string', S, (400, 221, 442, 247), (421, 243), 1, 4, 1.4, holes=5),
 ], places)
 
 with open(os.path.join(HERE, 'wreckage-map.js'), 'w') as out:

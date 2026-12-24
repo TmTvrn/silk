@@ -1,8 +1,15 @@
 /** Finished pictures of the hotel, as they come off the shelf in public/hotel. What makes them is assets/hotel/make-layer.py. */
 import type { Relief } from "../../engine/relief.ts";
 
+/** The layers of a floor. */
+export type LayerName = "back" | "landing" | "near" | "rails";
+/** Loose pieces, which something in `life/` moves about. */
+export type PieceName = "fan" | "spokes" | "shuttle" | "bar";
+/** What is the same on every floor. */
+export type HouseName = "door" | "needle" | "foreground";
 /** What there can be a picture of. */
-export type Which = "back" | "landing" | "near";
+export type Which = LayerName | PieceName | HouseName;
+export const EVERY: readonly Which[] = ["back", "landing", "near", "rails", "fan", "spokes", "shuttle", "bar", "door", "needle", "foreground"];
 
 /** What the list says of one of them. */
 interface Entry {
@@ -26,8 +33,9 @@ export interface Picture extends Omit<Entry, "cover" | "mark"> {
   cover: ImageBitmap | null;
 }
 
-/** The floors by the names on the files, from the street up. */
-const NAMES = ["lobby", "linen", "kitchens", "ballroom", "garden", "nursery", "loom", "roof"] as const;
+/** The floors by the names on the files, from the street up; and last, what belongs to the whole house. */
+const NAMES = ["lobby", "linen", "kitchens", "ballroom", "garden", "nursery", "loom", "roof", "house"] as const;
+export const HOUSE = 8;
 
 async function get(file: string): Promise<Response> {
   const r = await fetch(`${import.meta.env.BASE_URL}hotel/${file}`);

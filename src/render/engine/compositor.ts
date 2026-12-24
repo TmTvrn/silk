@@ -10,6 +10,7 @@ import type { Relief } from "./relief.ts";
 import type { Photograph } from "../stage/stage.ts";
 import type { ShapeBatch } from "./shapeBatch.ts";
 import { FIGURE_FRAGMENT } from "./shaders/figure.ts";
+import { HANDMADE_FRAGMENT } from "./shaders/handmade.ts";
 import { BLOOM_DOWN_FRAGMENT, BLOOM_UP_FRAGMENT, GRADE_FRAGMENT, SCREEN_VERTEX } from "./shaders/post.ts";
 import { WALL_FRAGMENT } from "./shaders/wall.ts";
 
@@ -29,6 +30,15 @@ export interface LayerPlacement {
   unlit?: boolean;
   /** The only part of the world it may be drawn in: x from, x to, y from, y to. */
   clip?: readonly [number, number, number, number];
+}
+
+/** A loose piece: one picture of one thing, by its middle. */
+export interface PiecePlacement extends Omit<LayerPlacement, "left" | "scroll" | "sway" | "depth"> {
+  x: number;
+  y: number;
+  /** How far round it is, in radians, and how many times its own size. */
+  angle?: number;
+  size?: number;
 }
 
 export interface Danger {
@@ -63,7 +73,7 @@ export interface Layer {
 
 const WALL = [
   "uTone", "uView", "uMoon", "uAmb", "uFog", "uLow", "uWarm", "uDanger", "uTime", "uRays", "uLight", "uLightC",
-  "uTile", "uMirror", "uBump", "uClose", "uDepth", "uMix", "uSway", "uDraught"
+  "uTile", "uMirror", "uBump", "uClose", "uDepth", "uMix", "uSway", "uDraught", "uTurn", "uOnce"
 ] as const;
 /** How far cloth, twigs and hanging things stir in the draught, in world units. */
 const STIR = 0.2;
@@ -72,6 +82,7 @@ const UP = ["uTexel", "uK"] as const;
 const FIGURE = ["uOff", "uCast", "uAir", "uFog", "uLow"] as const;
 /** How far a modelled figure's shadow falls on the wall behind it, in world units, how blurred it is there and how dark. */
 const CAST = { x: 0.55, y: -0.9, blur: 0.3, dark: 0.55 } as const;
+const HANDMADE = ["uPx", "uFrom", "uSky"] as const;
 const GRADE = ["uBloom", "uPost", "uShade", "uTime", "uRes"] as const;
 
 export class Compositor {
@@ -81,8 +92,11 @@ export class Compositor {
   private readonly up: Program<(typeof UP)[number]>;
   private readonly grade: Program<(typeof GRADE)[number]>;
   private readonly picture: Program<(typeof FIGURE)[number]>;
+  private readonly handmade: Program<(typeof HANDMADE)[number]>;
   private readonly quad: WebGLVertexArrayObject;
   private scene: Target | null = null;
+  /** Where whatever is to be laid in as one thing is drawn first. */
+  private apart: Target | null = null;
   private chain: Target[] = [];
   private readonly hdr: boolean;
   private frame!: Frame;
@@ -97,6 +111,7 @@ export class Compositor {
     this.up = program(gl, SCREEN_VERTEX, BLOOM_UP_FRAGMENT, UP);
     this.grade = program(gl, SCREEN_VERTEX, GRADE_FRAGMENT, GRADE);
     this.picture = program(gl, SCREEN_VERTEX, FIGURE_FRAGMENT, FIGURE);
+    this.handmade = program(gl, SCREEN_VERTEX, HANDMADE_FRAGMENT, HANDMADE);
     // Every shader reads its picture from the first unit, which is the default; these are the only seconds.
     gl.useProgram(this.grade.handle);
     gl.uniform1i(this.grade.uniforms.uBloom, 1);
@@ -126,7 +141,9 @@ export class Compositor {
     const gl = this.gl;
     if (this.scene) dispose(gl, this.scene);
     for (const t of this.chain) dispose(gl, t);
+    if (this.apart) dispose(gl, this.apart);
     this.scene = target(gl, w, h, this.hdr);
+    this.apart = target(gl, w, h, this.hdr);
     this.chain = [];
     let cw = w;
     let ch = h;
@@ -168,6 +185,18 @@ export class Compositor {
   }
 
   draw(layer: Layer, o: LayerPlacement): void {
+    this.paint(layer, o, layer.width, layer.height, [0, 0, 1, 0]);
+  }
+
+  /** Draws one loose piece, turned as far as you like. */
+  piece(layer: Layer, { x, y, angle = 0, size = 1, clip, ...o }: PiecePlacement): void {
+    const [w, h] = [layer.width * size, layer.height * size];
+    const r = Math.hypot(w, h) / 2;
+    const [x0, x1, y0, y1] = clip ?? [-Infinity, Infinity, -Infinity, Infinity];
+    this.paint(layer, { ...o, left: (o.mirror ? w : -w) / 2, scroll: h / 2, clip: [Math.max(x0, x - r), Math.min(x1, x + r), Math.max(y0, y - r), Math.min(y1, y + r)] }, w, h, [x, y, Math.cos(angle), Math.sin(angle)], true);
+  }
+
+  private paint(layer: Layer, o: LayerPlacement, width: number, height: number, turn: readonly [number, number, number, number], once = false): void {
     const gl = this.gl;
     const { mood: m, lights } = this.frame;
     if (o.clip && !this.clipTo(o.clip)) return;
@@ -177,11 +206,13 @@ export class Compositor {
     gl.bindTexture(gl.TEXTURE_2D, layer.tone);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, layer.tex);
-    gl.uniform4f(u.uTile, layer.width, layer.height, o.left, o.scroll % layer.height);
+    gl.uniform4f(u.uTile, width, height, o.left, o.scroll % height);
+    gl.uniform4f(u.uTurn, ...turn);
+    gl.uniform1f(u.uOnce, once ? 1 : 0);
     gl.uniform1f(u.uMirror, o.mirror ? -1 : 1);
     gl.uniform1f(u.uBump, o.bump);
     // How many of its texels go to a world unit, how many times too fine it is for the window, and whether there is more to see in it.
-    const fine = layer.cols / layer.width;
+    const fine = layer.cols / width;
     const pixels = (this.scene as Target).height / ((this.frame.view[3] as number) * 2);
     gl.uniform3f(u.uClose, fine, Math.max(0, Math.log2(fine / pixels)), layer.real ? 1 : 0);
     gl.uniform1f(u.uDepth, o.depth ?? 0);
@@ -244,6 +275,37 @@ export class Compositor {
     this.gl.disable(this.gl.SCISSOR_TEST);
     shapes.begin();
   }
+  /**
+   * The same, for what is near enough to see how it was made: it has a nap to it, goes dark where it turns away,
+   * and keeps the light off what is behind. `from` is the height of something it goes along with, so that the nap stays on it.
+   */
+  handled(shapes: ShapeBatch, air: number, clip: NonNullable<LayerPlacement["clip"]>, from: number): void {
+    const { gl } = this;
+    const { mood, view } = this.frame;
+    if (!this.clipTo(clip)) return shapes.begin();
+    const { framebuffer, height, texture, width } = this.apart as Target;
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    this.clipTo(clip);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    this.alive(shapes, air, clip);
+    this.resume();
+    this.clipTo(clip);
+    const u = this.handmade.uniforms;
+    gl.useProgram(this.handmade.handle);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    const unit = height / ((view[3] as number) * 2);
+    gl.uniform3f(u.uPx, unit, 1 / width, 1 / height);
+    gl.uniform2f(u.uFrom, (view[0] as number) - (view[2] as number), (view[1] as number) - (view[3] as number) - from);
+    gl.uniform3f(u.uSky, ...mood.ambient);
+    gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.disable(gl.SCISSOR_TEST);
+  }
+
   /** Keeps what is drawn next to one part of the world. Returns false if none of that is in the window. */
   private clipTo([left, right, bottom, top]: NonNullable<LayerPlacement["clip"]>): boolean {
     const { gl } = this;

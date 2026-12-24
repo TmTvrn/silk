@@ -17,6 +17,8 @@ export class Rigging {
   /** How far it has been knocked down, and how hard it is ringing. */
   readonly bob = new Spring();
   hum = 0;
+  /** Whether it is a real thing, and not drawn. */
+  modelled = false;
   private taut = false;
 
   constructor(n: Barrier) {

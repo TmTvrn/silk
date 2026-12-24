@@ -138,12 +138,17 @@ export function meatRail(w: Span): void {
   w.along(2.6, (u) => at.limb(s, u, 0.28, u, -0.28, 0.1, 0.08, IRON, 1.2, 0.5));
 }
 
-/** Ballroom: an arm of the big chandelier. Its candles are out. */
-export function chandelierArm(w: Span): void {
-  const { s, at } = w;
+/** What is left of the chandelier's own. */
+export function crystals(w: Span): void {
   w.along(2.3, (u, i) => {
     for (const j of [0, 1]) drawDrops(w, u + (j ? 0.72 : -0.72), i * 2 + j);
   });
+}
+
+/** Ballroom: an arm of the big chandelier. Its candles are out. */
+export function chandelierArm(w: Span): void {
+  const { s, at } = w;
+  crystals(w);
   w.bar(0, 0.17, GILT, 0.4);
   w.along(2.3, (u) => {
     // A cup, a stub, and the wick.

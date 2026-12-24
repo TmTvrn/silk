@@ -11,17 +11,48 @@ import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { PALE, RED } from "../../palette.ts";
 import type { Senses } from "../senses.ts";
 import type { View } from "../view.ts";
-import { drawCage } from "./cage.ts";
-import { EDGE, IRON, WALL, drawBarb, quirk } from "./ironwork.ts";
-import { drawShutters } from "./shutters.ts";
+import { drawAttendant, drawCage } from "./cage.ts";
+import { deckBarbs } from "./deck.ts";
+import { EDGE, IRON, WALL, drawBarb, drawEmber } from "./ironwork.ts";
+import { drawShutters, drawSwelter } from "./shutters.ts";
 
 const ROOF = 7;
-const GEAR = 0.86;
-const TEETH = 10;
+/** The light in the lift, and in the dumbwaiter. */
+const WARM: Rgb = [1, 0.74, 0.46];
+const HOT: Rgb = [1, 0.42, 0.13];
+export const GEAR = 0.86;
+export const TEETH = 10;
 /** How far it climbs for one tooth. */
-const PITCH = (GEAR * 6.2832) / TEETH;
+export const PITCH = (GEAR * 6.2832) / TEETH;
+
+/** How it stands at this moment. */
+export interface Stance {
+  /** Its roof, and the bottom of the picture. */
+  y: number;
+  low: number;
+  /** Whether it is the lift itself. */
+  real: boolean;
+  lean: number;
+  swing: number;
+  lever: number;
+  clock: number;
+  rattle: number;
+  /** How many teeth it has climbed, a push at a time; how far the last has slipped past; and how the pawl has nodded. */
+  step: number;
+  slip: number;
+  nod: number;
+}
 
 export class LiftLife {
+  /** There is a real one for the next time it comes. */
+  modelled = false;
+  /** Told how far the shaft is from where the game has it, just before the picture is taken. */
+  follow: (lag: number) => void = () => undefined;
+  /** Whether the one who worked it has come. Until then he is drawn. */
+  manned = false;
+  /** The one that is coming now, and whether that one is real. */
+  private coming: Lift | null = null;
+  private solid = false;
   private readonly now: Senses;
   /** How far it has climbed, which is what turns the gears. */
   private climbed = 0;
@@ -45,6 +76,10 @@ export class LiftLife {
 
   update(n: Lift | null): void {
     const { dt, jolt, sway } = this.now;
+    if (n !== this.coming) {
+      this.coming = n;
+      this.solid = this.modelled;
+    }
     if (!n || dt <= 0) return;
     const was = Math.floor(this.climbed / PITCH);
     this.clock += dt;
@@ -70,23 +105,65 @@ export class LiftLife {
     this.heat += (0.55 + 0.45 * breath + 0.3 * Math.min(1, n.stallTime) - this.heat) * damp(8, dt);
   }
 
+  private stance(n: Lift, view: View): Stance {
+    const k = this.climbed / PITCH;
+    const push = ease((k - Math.floor(k)) * 1.7);
+    return {
+      y: n.y + clamp(this.heave.at, -0.2, 0.2) + Math.sin(this.clock * 47) * 0.03 * this.rattle * this.now.sway,
+      low: view.low, real: this.now.floor === ROOF, lean: clamp(this.lean.at, -0.09, 0.09), swing: clamp(this.lamp.at, -0.5, 0.5), lever: this.lever.at,
+      clock: this.clock, rattle: this.rattle * this.now.sway, step: Math.floor(k) + push, slip: wrap(this.climbed, PITCH), nod: (1 - push) * 0.12
+    };
+  }
+  /** Has it put together, if it shows and is real. */
+  pose(n: Lift, view: View, to: (stance: Stance) => void): void {
+    const stance = this.stance(n, view);
+    if (this.solid && stance.y > view.low - 1.6) to(stance);
+  }
+  unmodel(): void {
+    this.modelled = this.solid = this.manned = false;
+    this.follow = () => undefined;
+  }
+
   /** Its light comes up the shaft well before it does. */
   draw(s: ShapeBatch, n: Lift, view: View): void {
-    const real = this.now.floor === ROOF;
-    const glow: Rgb = real ? [1, 0.74, 0.46] : [1, 0.42, 0.13];
-    const { heat, rattle } = this;
-    const y = n.y + clamp(this.heave.at, -0.2, 0.2) + Math.sin(this.clock * 47) * 0.03 * rattle * this.now.sway;
+    this.follow(s.offsetY);
+    const stance = this.stance(n, view);
+    const { lean, real, swing, y } = stance;
+    const glow = real ? WARM : HOT;
+    const { heat } = this;
     s.glow(0, y + 1.5, 12, glow, real ? 0.04 + 0.03 * heat : 0.1 + 0.07 * heat);
     for (const d of [-1, 1]) s.glowLine(d * 9.3, y - 1, d * 9.3, y + 7, 1.3, 0.3, glow, 0.14 + 0.12 * heat);
     if (y < view.low - 1.6) return;
 
-    if (real) drawCage(s, y, glow, clamp(this.lamp.at, -0.5, 0.5), this.lever.at, this.clock, view.low);
+    if (this.solid) {
+      for (const d of [-1, 1]) s.shade(d * (WALL - GEAR - 0.22), y - 2.1, 1.5, 0.5);
+      s.glowLine(-9, y - 0.2, 9, y - 0.2, 0.9, 0.9, RED, 0.1);
+      if (!real) return;
+      s.shade(0, y - 4, 9, 0.6);
+      s.glow(0, y - 5, 8, glow, 0.32);
+      if (!this.manned) drawAttendant(s, 2.6, y - 8.9, swing, this.lever.at, this.clock);
+      return;
+    }
+    if (real) drawCage(s, y, glow, swing, this.lever.at, this.clock, view.low);
     else drawShutters(s, y, glow, heat, this.clock, view.low);
     this.drawRacks(s, y);
-    const lean = clamp(this.lean.at, -0.09, 0.09);
     this.drawDeck(s, y, lean, real);
-    this.drawGears(s, y);
-    if (n.stallTime > 0) s.glowLine(-9, y, 9, y, 1.4, 1.4, mix3(RED, PALE, 0.2), 0.12 * Math.min(1, n.stallTime));
+    this.drawGears(s, stance);
+    drawStall(s, n, y);
+  }
+
+  /** What shines on it, once it is in the picture. */
+  drawOver(s: ShapeBatch, n: Lift, view: View): void {
+    if (!this.solid) return;
+    const { lean, low, real, swing, y } = this.stance(n, view);
+    if (y < low - 1.6) return;
+    if (real) s.glow(Math.sin(swing) * 1.83, y - 1.5 - Math.cos(swing) * 1.83, 2.6, WARM, 0.55);
+    else drawSwelter(s, y, HOT, this.heat, this.clock, low);
+    deckBarbs(y, lean, real, (x, foot, a, len, hook, knife) => {
+      if (knife) heatKnife(s, x, foot, a);
+      else drawEmber(s, x, foot, a, len, 0.5, hook);
+    });
+    drawStall(s, n, y);
   }
 
   /** Teeth up both walls, which it climbs by. They are the shaft's, so they go down past it. */
@@ -101,10 +178,8 @@ export class LiftLife {
     }
   }
 
-  private drawGears(s: ShapeBatch, y: number): void {
-    // It goes a tooth at a time: a push, and a rest on the pawl.
-    const k = this.climbed / PITCH;
-    const step = Math.floor(k) + ease((k - Math.floor(k)) * 1.7);
+  /** It goes a tooth at a time: a push, and a rest on the pawl. */
+  private drawGears(s: ShapeBatch, { nod, step, y }: Stance): void {
     for (const d of [-1, 1]) {
       const x = d * (WALL - GEAR - 0.22);
       const gy = y - 2.1;
@@ -124,7 +199,6 @@ export class LiftLife {
       }
       s.ball(x, gy, 0.24, [0.1, 0.095, 0.105], 1.1, 1);
       // The pawl, that lets it rest and not go back.
-      const nod = (1 - ease((k - Math.floor(k)) * 1.7)) * 0.12;
       s.limb(x - d * 1.25, gy + 0.62, x - d * (0.72 - nod), gy + 0.78 + nod, 0.1, 0.05, IRON, 1.4, 0.8);
       s.ball(x - d * 1.25, gy + 0.62, 0.12, EDGE, 0.8, 1);
     }
@@ -136,14 +210,16 @@ export class LiftLife {
     s.line(-9.3, y - 0.52 - lean, 9.3, y - 0.52 + lean, 0.035, 0.035, EDGE, 0.7);
     for (let i = 0; i < 12; i++) s.ball(-8.6 + i * 1.564, y - 0.9 + lean * (i / 5.5 - 1), 0.08, IRON, 1.3, 1);
     s.glowLine(-9, y - 0.2, 9, y - 0.2, 0.9, 0.9, RED, 0.1);
-    for (let i = 0; i < 27; i++) {
-      const x = -9.2 + i * 0.708;
-      const a = 1.5708 + (quirk(7, i) - 0.5) * 1.3;
-      const foot = y - 0.55 + lean * (i / 13 - 1);
-      if (!real && i % 3 === 0) drawKnife(s, x, foot, a);
-      else drawBarb(s, x, foot, a, 0.72 + quirk(8, i) * 0.55, 0.5, (quirk(9, i) - 0.5) * 0.9);
-    }
+    deckBarbs(y, lean, real, (x, foot, a, len, hook, knife) => {
+      if (knife) drawKnife(s, x, foot, a);
+      else drawBarb(s, x, foot, a, len, 0.5, hook);
+    });
   }
+}
+
+/** It has hit you, and is getting its breath. */
+function drawStall(s: ShapeBatch, n: Lift, y: number): void {
+  if (n.stallTime > 0) s.glowLine(-9, y, 9, y, 1.4, 1.4, mix3(RED, PALE, 0.2), 0.12 * Math.min(1, n.stallTime));
 }
 
 /** Out of the kitchen drawer, point up. */
@@ -153,6 +229,11 @@ function drawKnife(s: ShapeBatch, x: number, y: number, a: number): void {
   s.limb(x, y, x + c * 0.36, y + n * 0.36, 0.1, 0.085, [0.05, 0.03, 0.024], 1.1, 0.4);
   s.limb(x + c * 0.38, y + n * 0.38, x + c * 1.12, y + n * 1.12, 0.12, 0.012, [0.17, 0.17, 0.19], 1.4, 1.6);
   s.line(x + c * 0.42 - n * 0.06, y + n * 0.42 + c * 0.06, x + c * 1.08, y + n * 1.08, 0.016, 0.012, EDGE, 1);
+  heatKnife(s, x, y, a);
+}
+function heatKnife(s: ShapeBatch, x: number, y: number, a: number): void {
+  const c = Math.cos(a);
+  const n = Math.sin(a);
   s.limb(x + c * 0.88, y + n * 0.88, x + c * 1.14, y + n * 1.14, 0.045, 0.016, RED, 0, 0, 0.9);
   s.glow(x + c * 1.14, y + n * 1.14, 0.28, RED, 0.46);
 }

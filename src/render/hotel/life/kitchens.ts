@@ -23,7 +23,7 @@ function stuck(t: number): number {
 }
 
 export const kitchens: Life = {
-  wall({ s, t, calm }, top, f, id) {
+  wall({ s, t, calm, piece }, top, f, id) {
     const fan = FANS[f];
     if (!fan) return;
     const { x, r, rate } = fan;
@@ -31,13 +31,16 @@ export const kitchens: Life = {
     // A bearing has gone: once in every turn it catches.
     const go = t * rate * (0.4 + 0.6 * calm) + id;
     const a0 = rate ? go + Math.sin(go) * 0.16 : stuck(t + id * 3) * calm + f;
-    for (let i = 0; i < 5; i++) {
-      const a = a0 + (i / 5) * TAU;
-      const [c, k] = [Math.cos(a), Math.sin(a)];
-      s.limb(x + c * r * 0.2, y + k * r * 0.2, x + c * r * 0.74, y + k * r * 0.74, r * 0.08, r * 0.23, BLADE, 0.35, 0.25);
-    }
-    s.ball(x, y, 0.5, [0.075, 0.07, 0.068], 0.6, 0.6);
-    s.ball(x, y, 0.16, [0.14, 0.12, 0.1], 0.4, 0.8);
+    // One of the finished one's blades points straight up.
+    piece("fan", { x, y, angle: a0 - TAU / 4, size: r * 0.95, light: 0.8 }, () => {
+      for (let i = 0; i < 5; i++) {
+        const a = a0 + (i / 5) * TAU;
+        const [c, k] = [Math.cos(a), Math.sin(a)];
+        s.limb(x + c * r * 0.2, y + k * r * 0.2, x + c * r * 0.74, y + k * r * 0.74, r * 0.08, r * 0.23, BLADE, 0.35, 0.25);
+      }
+      s.ball(x, y, 0.5, [0.075, 0.07, 0.068], 0.6, 0.6);
+      s.ball(x, y, 0.16, [0.14, 0.12, 0.1], 0.4, 0.8);
+    });
     // The flue has a joint that never did fit.
     for (let i = 0; i < 2; i++) {
       const u = habit(t, 7.3, 5.2, i * 0.5 + f * 0.31);

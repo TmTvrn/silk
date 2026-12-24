@@ -2,6 +2,7 @@ import { wrap } from "../../../shared/math.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import type { Mood } from "../../engine/mood.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
+import type { PieceName } from "../painted/pictures.ts";
 
 /**
  * What still moves in the Hotel Mori when nobody is looking. Every floor has two
@@ -12,6 +13,14 @@ import type { ShapeBatch } from "../../engine/shapeBatch.ts";
  * for a while and then does something. None of it keeps any memory: each is a
  * function of the time, so there is nothing to reset and nothing to go wrong.
  */
+/** Where a loose piece is, by its middle; how far round; how many times its own size; and how much light there is where it hangs. */
+export interface Placed {
+  x: number;
+  y: number;
+  angle?: number;
+  size?: number;
+  light?: number;
+}
 export interface Moment {
   s: ShapeBatch;
   t: number;
@@ -21,6 +30,8 @@ export interface Moment {
   mood: Mood;
   /** Who has been let out so far. */
   freed: readonly number[];
+  /** Puts a finished piece somewhere, behind whatever is drawn next. Until it has come, `drawn` stands in for it. */
+  piece: (which: PieceName, at: Placed, drawn: () => void) => void;
 }
 
 export interface Life {

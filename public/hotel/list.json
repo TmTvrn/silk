@@ -18,10 +18,10 @@
   "ballroom-near": {
     "cols": 1208,
     "rows": 2140,
-    "width": 22.0,
-    "height": 39.0,
+    "width": 22.003,
+    "height": 38.992,
     "cover": true,
-    "mark": "362caeec"
+    "mark": "17436e2b"
   },
   "garden-back": {
     "cols": 1536,
@@ -42,10 +42,34 @@
   "garden-near": {
     "cols": 1208,
     "rows": 2140,
-    "width": 22.0,
-    "height": 39.0,
+    "width": 22.003,
+    "height": 38.992,
     "cover": true,
-    "mark": "65303ed9"
+    "mark": "76257ba2"
+  },
+  "house-door": {
+    "cols": 272,
+    "rows": 656,
+    "width": 4.995,
+    "height": 11.995,
+    "cover": false,
+    "mark": "df1fd392"
+  },
+  "house-foreground": {
+    "cols": 428,
+    "rows": 760,
+    "width": 26,
+    "height": 46.168,
+    "cover": true,
+    "mark": "734ff150"
+  },
+  "house-needle": {
+    "cols": 56,
+    "rows": 344,
+    "width": 0.39,
+    "height": 2.397,
+    "cover": true,
+    "mark": "21a57377"
   },
   "kitchens-back": {
     "cols": 1536,
@@ -54,6 +78,14 @@
     "height": 39.0,
     "cover": false,
     "mark": "bb304911"
+  },
+  "kitchens-fan": {
+    "cols": 372,
+    "rows": 372,
+    "width": 2.196,
+    "height": 2.196,
+    "cover": true,
+    "mark": "0b47e071"
   },
   "kitchens-landing": {
     "cols": 1536,
@@ -66,10 +98,10 @@
   "kitchens-near": {
     "cols": 1208,
     "rows": 2140,
-    "width": 22.0,
-    "height": 39.0,
+    "width": 22.003,
+    "height": 38.992,
     "cover": true,
-    "mark": "6d779bf2"
+    "mark": "e701c746"
   },
   "linen-back": {
     "cols": 1536,
@@ -90,10 +122,10 @@
   "linen-near": {
     "cols": 1208,
     "rows": 2140,
-    "width": 22.0,
-    "height": 39.0,
+    "width": 22.003,
+    "height": 38.992,
     "cover": true,
-    "mark": "bc8692b3"
+    "mark": "0d1f9a2b"
   },
   "lobby-back": {
     "cols": 1536,
@@ -114,10 +146,10 @@
   "lobby-near": {
     "cols": 1208,
     "rows": 2140,
-    "width": 22.0,
-    "height": 39.0,
+    "width": 22.003,
+    "height": 38.992,
     "cover": true,
-    "mark": "742e177c"
+    "mark": "70369439"
   },
   "loom-back": {
     "cols": 1536,
@@ -126,6 +158,14 @@
     "height": 39.0,
     "cover": false,
     "mark": "7dfbf284"
+  },
+  "loom-bar": {
+    "cols": 544,
+    "rows": 60,
+    "width": 9.005,
+    "height": 0.993,
+    "cover": true,
+    "mark": "65dac00f"
   },
   "loom-landing": {
     "cols": 1536,
@@ -138,10 +178,18 @@
   "loom-near": {
     "cols": 1208,
     "rows": 2140,
-    "width": 22.0,
-    "height": 39.0,
+    "width": 22.003,
+    "height": 38.992,
     "cover": true,
-    "mark": "dfbbf102"
+    "mark": "33d60af8"
+  },
+  "loom-shuttle": {
+    "cols": 184,
+    "rows": 44,
+    "width": 1.055,
+    "height": 0.252,
+    "cover": true,
+    "mark": "9a7d77fb"
   },
   "nursery-back": {
     "cols": 1536,
@@ -162,18 +210,18 @@
   "nursery-near": {
     "cols": 1208,
     "rows": 2140,
-    "width": 22.0,
-    "height": 39.0,
+    "width": 22.003,
+    "height": 38.992,
     "cover": true,
-    "mark": "0e553c27"
+    "mark": "e7dd8802"
   },
   "roof-back": {
     "cols": 1536,
     "rows": 2140,
     "width": 28.0,
-    "height": 39.0,
+    "height": 38.992,
     "cover": false,
-    "mark": "fa971f88"
+    "mark": "56c12ff4"
   },
   "roof-landing": {
     "cols": 1536,
@@ -186,9 +234,17 @@
   "roof-near": {
     "cols": 1208,
     "rows": 2140,
-    "width": 22.0,
-    "height": 39.0,
+    "width": 22.003,
+    "height": 38.992,
     "cover": true,
-    "mark": "c2799be7"
+    "mark": "711e98c0"
+  },
+  "roof-spokes": {
+    "cols": 408,
+    "rows": 408,
+    "width": 2.187,
+    "height": 2.187,
+    "cover": true,
+    "mark": "43f1c8cb"
   }
 }

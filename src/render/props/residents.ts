@@ -48,8 +48,8 @@ const SHOCKS: EventHandlers<[now: Senses]> = {
 export class Residents {
   private readonly now = new Senses();
   readonly view = new View();
-  private readonly barriers = new BarrierLife(this.now);
-  private readonly lift = new LiftLife(this.now);
+  readonly barriers = new BarrierLife(this.now);
+  readonly lift = new LiftLife(this.now);
   readonly brood = new BroodLife(this.now);
   readonly cocoons = new CocoonLife(this.now);
   readonly lanterns = new LanternLife(this.now);
@@ -113,6 +113,8 @@ export class Residents {
   }
   /** What shines on or hangs from those who are modelled, once they are in the picture. */
   drawOverShaft(s: ShapeBatch, sim: Sim): void {
+    if (sim.lift) this.lift.drawOver(s, sim.lift, this.view);
+    this.barriers.drawOver(sim.barriers, this.view);
     this.cocoons.drawOver(s);
     this.brood.drawOver(s, sim.brood, this.view);
     this.thorns.drawOver(s, sim.thorns, this.view);

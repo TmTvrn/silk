@@ -7,9 +7,8 @@ import type { Job } from "../../../shared/job.ts";
 import type { Compositor, Layer } from "../../engine/compositor.ts";
 import type { Relief } from "../../engine/relief.ts";
 import type { Which } from "./pictures.ts";
-import { fetchRelief } from "./pictures.ts";
+import { EVERY, HOUSE, fetchRelief } from "./pictures.ts";
 
-const ALL: readonly Which[] = ["back", "landing", "near"];
 /** Seconds to come up over what was there. */
 const ARRIVES = 1.6;
 
@@ -37,11 +36,12 @@ export class Shelf {
     return this.hung.find((h) => h.floor === floor && h.which === which && h.layer && h.there > 0);
   }
 
-  /** Sends for everything on these floors, and lets go of all others. */
-  want(...floors: readonly number[]): void {
+  /** Sends for everything on these floors and for the whole house, and lets go of all others. */
+  want(...wanted: readonly number[]): void {
+    const floors = [HOUSE, ...wanted];
     for (const floor of floors) {
       if (this.hung.some((h) => h.floor === floor)) continue;
-      for (const which of ALL) {
+      for (const which of EVERY) {
         const to: Hung = { floor, which, layer: null, there: 0 };
         this.hung.push(to);
         void this.send(to);
@@ -63,7 +63,7 @@ export class Shelf {
 
   /** Brings up what is ready, and sends a little more to the card, for at most `ms`. `seen` are the floors in sight: the rest need no ceremony. */
   update(dt: number, ms: number, ...seen: readonly (number | undefined)[]): void {
-    for (const h of this.hung) if (h.layer) h.there = seen.includes(h.floor) ? Math.min(1, h.there + dt / ARRIVES) : 1;
+    for (const h of this.hung) if (h.layer) h.there = h.floor === HOUSE || seen.includes(h.floor) ? Math.min(1, h.there + dt / ARRIVES) : 1;
     const until = performance.now() + ms;
     do {
       const job = (this.job ??= this.begin());

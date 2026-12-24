@@ -17,6 +17,10 @@ for floor in "${!names[@]}"; do
     [ -n "$sheets" ] && more+=(--sheet "$sheets/$name-$layer.jpg")
     # The Linen's washing hangs across the join, and no other storey has the same.
     [ "$name-$layer" = linen-back ] && more+=(--seam ease)
+    # The Roof's wheels are for spokes to turn in, and its sky was painted too light to fight in front of.
+    [ "$name-$layer" = roof-back ] && more+=(--sky 0.72)
+    # The rooms at the sides are dim, and nobody goes there.
+    [ "$layer" = near ] && more+=(--best 72)
     python3 assets/hotel/make-layer.py --floor "$floor" --layer "$layer" --color "$color" --own "$own" "${more[@]}"
   done
 done

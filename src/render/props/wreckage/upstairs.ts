@@ -13,6 +13,12 @@ const LATH: Rgb = [0.07, 0.052, 0.04];
 /** Counting beads, the paint long since gone dull. */
 const BEADS: readonly Rgb[] = [[0.2, 0.12, 0.13], [0.11, 0.15, 0.2], [0.2, 0.17, 0.1], [0.12, 0.17, 0.14]];
 
+/** What still grows on it, for a bough that is straight. */
+export function tendrils(w: Span): void {
+  const n = Math.max(3, Math.round((w.half * 2) / 1.1));
+  for (let i = 1; i < n; i++) if (quirk(w.id, i + 20) > 0.35) drawTendril(w, -w.half + (i * w.half * 2) / n, -0.1, i);
+}
+
 /** Winter Garden: a bough. It broke off, and she wired it back. */
 export function bough(w: Span): void {
   const { s, at, half, id } = w;
@@ -58,13 +64,18 @@ function drawTendril(w: Span, u: number, v: number, i: number): void {
   if (k < 0.8) at.ball(s, pu, pv - 0.05, 0.05 * Math.min(1, k * 1.6), WET, 1, 1.8, 0.15);
 }
 
-/** Nursery: the side of a cot, beads and all, and what used to turn above it. */
-export function cotSide(w: Span): void {
-  const { s, at } = w;
+/** What turned above the cot. */
+export function mobiles(w: Span): void {
   w.along(4.6, (u, i) => {
     drawStar(w, u - 0.5, w.hang(i * 2, true), w.clock * 0.5 + i);
     drawMoon(w, u + 0.62, w.hang(i * 2 + 1, true));
   });
+}
+
+/** Nursery: the side of a cot, beads and all, and what used to turn above it. */
+export function cotSide(w: Span): void {
+  const { s, at } = w;
+  mobiles(w);
   w.along(0.62, (u, i) => {
     // Turned spindles: thin, a bulge, thin.
     at.limb(s, u, -0.3, u, 0.3, 0.05, 0.05, PAINT, 1, 0.3);
@@ -99,8 +110,8 @@ function drawMoon(w: Span, u: number, a: number): void {
   }
 }
 
-/** Loom: a shaft of heddles, still threaded, with whatever was being made. */
-export function heddles(w: Span): void {
+/** What was being made. */
+export function warp(w: Span): void {
   const { s, at } = w;
   w.along(0.46, (u, i) => {
     // The warp goes through the eyes, and most of it has snapped.
@@ -111,6 +122,12 @@ export function heddles(w: Span): void {
     at.line(s, u, 0, mu, -0.4 - l * 0.55, 0.016, 0.015, BONE, 0.5);
     at.line(s, mu, -0.4 - l * 0.55, u + Math.sin(a * 1.7) * l * 1.2, -0.4 - l, 0.015, 0.008, BONE, 0.42);
   });
+}
+
+/** Loom: a shaft of heddles, still threaded, with whatever was being made. */
+export function heddles(w: Span): void {
+  const { s, at } = w;
+  warp(w);
   at.limb(s, -w.half, 0, w.half, 0, 0.26, 0.26, [0.026, 0.022, 0.022], 0.15, 0);
   w.along(0.46, (u, i) => {
     at.line(s, u, -0.24, u, 0.24, 0.014, 0.014, EDGE, 0.5);
@@ -124,8 +141,8 @@ export function heddles(w: Span): void {
   });
 }
 
-/** Roof: girder, and the chain something hung from. */
-export function girder(w: Span): void {
+/** What something hung from. */
+export function chains(w: Span): void {
   const { s, at } = w;
   w.along(5.4, (u, i) => {
     const a = w.hang(i);
@@ -143,6 +160,12 @@ export function girder(w: Span): void {
     }
     at.limb(s, pu - 0.09, pv - 0.05, pu + 0.09, pv - 0.05, 0.05, 0.05, IRON, 1.7, 1);
   });
+}
+
+/** Roof: girder, and the chain something hung from. */
+export function girder(w: Span): void {
+  const { s, at } = w;
+  chains(w);
   w.along(0.86, (u, i) => {
     const o = i % 2 ? 1 : -1;
     at.limb(s, u - 0.42, -0.27 * o, u + 0.42, 0.27 * o, 0.065, 0.065, IRON, 1.1, 0.3);

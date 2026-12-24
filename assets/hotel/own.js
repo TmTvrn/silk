@@ -10,7 +10,10 @@ import { launch, opt } from "../../scripts/qa/browser.js";
 const LAYERS = {
   back: ["backWall.ts", "paintBackWall", 1536 / 28],
   landing: ["landing.ts", "paintLanding", 1536 / 28],
-  near: ["nearWall.ts", "paintNearWall", 1536 / 28]
+  near: ["nearWall.ts", "paintNearWall", 1536 / 28],
+  rails: ["rails.ts", "paintRails", 1536 / 28],
+  // The same on every floor, and so counted as an eighth.
+  door: ["door.ts", "paintDoor", 1536 / 28]
 };
 const out = opt("out", "own");
 fs.mkdirSync(out, { recursive: true });
@@ -26,7 +29,7 @@ for (const floor of opt("floors", "0").split(",").map(Number)) {
       async ({ root, floor, file, name, px }) => {
         const { runJob } = await import(`${root}src/shared/job.ts`);
         const paint = (await import(`${root}src/render/hotel/shaft/${file}`))[name];
-        const r = runJob(paint(floor, px));
+        const r = runJob(paint.length > 1 ? paint(floor, px) : paint(px));
         // Right way up, and three channels to a picture, because a fourth would spoil the others.
         const picture = (data, w, h, from) => {
           const c = Object.assign(document.createElement("canvas"), { width: w, height: h });

@@ -25,7 +25,9 @@ const MAPS = import.meta.glob<string>("../../../../assets/weaver-puppet/textures
 const mapAt = (name: string): string => MAPS[`../../../../assets/weaver-puppet/textures/small/${name}.jpg`] as string;
 
 /** How finely she is turned: enough for a dense desktop screen. */
-const DETAIL = 0.42;
+const DETAIL = 0.36;
+/** Too fine, or too close to what is under it, for anyone to miss its shadow; and drawing her for the shadows costs as much as drawing her. */
+const SHADOWLESS: readonly string[] = ["thimble", "brows", "bristles", "creases", "fingers"];
 /** Her head is bigger than the drawing's. She is carried this much higher, so that her mouth is where your line goes. */
 const LIFT = 0.42;
 /** Seconds to come in over the drawing. */
@@ -45,6 +47,10 @@ export class Puppet implements Figure {
     const surfaces = await materials(mapAt);
     await stage.calm();
     const root = build(surfaces, DETAIL);
+    for (const name of SHADOWLESS) {
+      const part = root.getObjectByName(name);
+      part?.traverse((o) => (o.castShadow = false));
+    }
     const body = embody(root, surfaces, { WEAVER, gapeOf, braced: true, lift: LIFT, plies: 420 });
     body.props.visible = true;
     body.still.visible = false;

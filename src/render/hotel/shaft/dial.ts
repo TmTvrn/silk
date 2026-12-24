@@ -68,16 +68,20 @@ export class Needle {
   }
 }
 
-export function drawNeedle(s: ShapeBatch, y: number, floor: number, lit: number, t: number): void {
+/** How far round it is, in radians. The pin at each end stops it. */
+export const needleAngle = (floor: number, t: number): number => Math.min(3.05, Math.max(0.09, angleOf(floor) + Math.sin(t * 9) * 0.012));
+
+/** `left` is how much of the drawn one there still is: none, once the finished one has come. */
+export function drawNeedle(s: ShapeBatch, y: number, floor: number, lit: number, t: number, left: number): void {
   if (y < -28 || y > 32) return;
-  // The pin at each end stops it.
-  const a = Math.min(3.05, Math.max(0.09, angleOf(floor) + Math.sin(t * 9) * 0.012));
+  s.glow(0, y + 0.6, 1.8, PALE, 0.03 + 0.05 * lit);
+  if (left <= 0) return;
+  const a = needleAngle(floor, t);
   const [c, k] = [Math.cos(a), Math.sin(a)];
   const [nx, ny] = [-k * 0.1, c * 0.1];
-  s.line(c * 0.16 + 0.05, y + k * 0.16 - 0.07, c * 1.1 + 0.05, y + k * 1.1 - 0.07, 0.07, 0.03, [0, 0, 0], 0.26);
-  s.limb(-c * 0.34, y - k * 0.34 + 0.06, c * 1.12, y + k * 1.12, 0.085, 0.028, [0.06, 0.04, 0.04], 0.9, 0.5);
+  s.line(c * 0.16 + 0.05, y + k * 0.16 - 0.07, c * 1.1 + 0.05, y + k * 1.1 - 0.07, 0.07, 0.03, [0, 0, 0], 0.26 * left);
+  s.limb(-c * 0.34, y - k * 0.34 + 0.06, c * 1.12, y + k * 1.12, 0.085, 0.028, [0.06, 0.04, 0.04], 0.9, 0.5, 0, left);
   // A heart, two thirds of the way along, as on the best clocks.
-  for (const o of [-1, 1]) s.ball(c * 0.74 + nx * o, y + k * 0.74 + ny * o, 0.095, [0.06, 0.04, 0.04], 0.9, 0.5);
-  s.ball(0, y + 0.06, 0.2, [0.1, 0.07, 0.06], 0.9, 0.6);
-  s.glow(0, y + 0.6, 1.8, PALE, 0.03 + 0.05 * lit);
+  for (const o of [-1, 1]) s.ball(c * 0.74 + nx * o, y + k * 0.74 + ny * o, 0.095, [0.06, 0.04, 0.04], 0.9, 0.5, 0, left);
+  s.ball(0, y + 0.06, 0.2, [0.1, 0.07, 0.06], 0.9, 0.6, 0, left);
 }

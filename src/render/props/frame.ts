@@ -10,6 +10,8 @@ import type { ShapeBatch } from "../engine/shapeBatch.ts";
 export class Frame {
   x = 0;
   y = 0;
+  /** Which way it is turned. */
+  angle = 0;
   private cos = 1;
   private sin = 0;
   private wide = 1;
@@ -18,6 +20,7 @@ export class Frame {
   set(x: number, y: number, angle: number, wide = 1, tall = wide): this {
     this.x = x;
     this.y = y;
+    this.angle = angle;
     this.cos = Math.cos(angle);
     this.sin = Math.sin(angle);
     this.wide = wide;

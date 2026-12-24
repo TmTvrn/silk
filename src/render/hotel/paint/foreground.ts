@@ -9,9 +9,10 @@ export function paintForeground(px: number): Relief {
   const p = new Pad(26, 60, px, 53, { h: 0, a: 0, e: 0 }, false);
   p.line([[1.1, -1], [2.0, 30], [1.1, 61]], 0.5, { h: 0.2, a: 0.05 }, 0.9);
   p.line([[25.2, -1], [24.2, 26], [25.2, 61]], 0.34, { h: 0.2, a: 0.05 }, 0.8);
+  // Only at the sides. Whatever went across would go across her, or you.
   p.wrap(() => {
-    p.line([[-1, 44], [27, 47.5]], 0.8, { h: 0.2, a: 0.05 }, 0.7);
-    strand(p, -1, 12, 27, 7, 4, 0.12, 0.16);
+    strand(p, -1, 12, 1.6, 15, 0.8, 0.1, 0.3);
+    strand(p, 24.4, 40, 27, 37, 0.8, 0.1, 0.3);
   });
   const r = runJob(bake(p, 0, 0));
   // Cheap separable blur on coverage: these are far inside the focal plane.

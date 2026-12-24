@@ -22,6 +22,8 @@ uniform vec3 uClose;    // texels to a world unit, mips to a pixel, whether it i
 uniform float uDepth;   // how far it slides past itself
 uniform float uSway;    // how far what hangs in the middle of the shaft swings
 uniform float uDraught; // how far cloth and twigs stir
+uniform vec4 uTurn;     // where a loose piece turns, and the cosine and sine of how far round it is
+uniform float uOnce;    // whether there is only one of it, or it goes on up the shaft for ever
 const vec3 LUMA = vec3(0.3, 0.6, 0.1);
 // The face of the wall, and all that stands on it, keeps still: she climbs by it. And how far off your eye is.
 const float FACE = 0.36; const float EYE = 34.0;
@@ -31,9 +33,12 @@ void main(){
   vec2 p = uView.xy + (uv * 2.0 - 1.0) * uView.zw;
   float loose = max(0.0, 1.0 - p.x * p.x / 66.0);
   float swing = sin(p.y * 0.21 + uTime * 0.9) + 0.5 * sin(p.y * 0.47 - uTime * 1.7 + p.x * 0.3);
-  float x = (p.x + uSway * loose * swing - uTile.z) * uMirror;
-  vec2 t = vec2(x / uTile.x, (p.y + uTile.w) / uTile.y);
-  float side = step(0.0, t.x) * step(t.x, 1.0);
+  // From the picture's own directions to the world's: multiplied from the other side, back again.
+  mat2 turn = mat2(uTurn.z, uTurn.w, -uTurn.w, uTurn.z);
+  vec2 q = (p - uTurn.xy) * turn;
+  float x = (q.x + uSway * loose * swing - uTile.z) * uMirror;
+  vec2 t = vec2(x / uTile.x, (q.y + uTile.w) / uTile.y);
+  float side = step(0.0, t.x) * step(t.x, 1.0) * max(1.0 - uOnce, step(0.0, t.y) * step(t.y, 1.0));
   if (uDepth > 0.0) {
     // Rooms and corridors go back into the wall, and show another side of themselves as you pass. Read out of focus,
     // so that a grille goes along with the dark behind it, and is not bent by every hole in it.
@@ -52,7 +57,13 @@ void main(){
 
   vec4 s = textureLod(uTex, t, uClose.y);
   float a = s.a * side * uMix.w;
-  if (a < 0.004) discard;
+  // A loose piece keeps the light off what is close behind it.
+  float shaded = 0.0;
+  if (uOnce > 0.0) {
+    vec2 off = (vec2(0.11, -0.19) * turn) * vec2(uMirror, 1.0) / uTile.xy;
+    shaded = textureLod(uTex, t - off, max(uClose.y, log2(0.16 * uClose.x))).a * 0.5 * uMix.w * (1.0 - a);
+  }
+  if (a + shaded < 0.004) discard;
   float real = uClose.z;
   vec2 unit = 1.0 / uTile.xy;
   const float STEP = 0.053;
@@ -68,10 +79,12 @@ void main(){
     // Shade: how far down a place is among what is round it, and what stands over it between it and the sky.
     float deep = max(0.0, among(t, 0.34) - s.r) + max(0.0, among(t, 0.9) - s.r) * 0.6;
     shut = 1.0 / (1.0 + deep * 3.4);
-    float over = max(max(0.0, among(t + vec2(0.0, 0.2 * unit.y), 0.1) - s.r - 0.03), (among(t + vec2(0.0, 0.62 * unit.y), 0.3) - s.r - 0.06) * 0.9);
+    vec2 up = (vec2(0.0, 1.0) * turn) * vec2(uMirror, 1.0) * unit;
+    float over = max(max(0.0, among(t + 0.2 * up, 0.1) - s.r - 0.03), (among(t + 0.62 * up, 0.3) - s.r - 0.06) * 0.9);
     open = 1.0 / (1.0 + over * 5.0);
   } else lean = vec2(textureLod(uTex, t + vec2(STEP * unit.x, 0.0), uClose.y).r, textureLod(uTex, t + vec2(0.0, STEP * unit.y), uClose.y).r) - s.r;
-  vec3 n = normalize(vec3((-lean.x * uMirror * uBump - lift * cos(along)) * 1.6, -lean.y * uBump * 1.6, 1.0));
+  lean = turn * vec2(lean.x * uMirror, lean.y);
+  vec3 n = normalize(vec3((-lean.x * uBump - lift * cos(along)) * 1.6, -lean.y * uBump * 1.6, 1.0));
 
   // The paint decides how light it is, and what it is made of decides the hue: neither can spoil the other.
   float tone = s.g * s.g;
@@ -112,7 +125,7 @@ void main(){
     float shine = g * 0.12;
     if (real > 0.0 && att > 0.01) {
       // It throws a short shadow away from the light, and what is polished has a spark in it that goes where the light goes.
-      float before = among(t + to.xy * vec2(uMirror, 1.0) * 0.22 * unit, 0.12) - s.r - 0.03;
+      float before = among(t + (to.xy * turn) * vec2(uMirror, 1.0) * 0.22 * unit, 0.12) - s.r - 0.03;
       f *= 1.0 / (1.0 + max(0.0, before) * 5.0);
       float h = max(0.0, dot(n, normalize(to + vec3(0.0, 0.0, 1.0))));
       shine = pow(h, 10.0 + 60.0 * gloss) * (0.1 + 0.5 * gloss);
@@ -130,5 +143,5 @@ void main(){
   float dx = abs(p.x - uDanger.x) / max(uDanger.y, 0.01);
   float col = exp(-pow(dx * 1.04, 3.4)) * smoothstep(uDanger.w + 1.0, uDanger.w - 5.0, p.y) * uDanger.z;
   c += (tone * 1.5 + 0.012) * vec3(1.0, 0.115, 0.045) * col * (0.55 + ndl * 1.2);
-  o = vec4(c * a, a);
+  o = vec4(c * a, a + shaded);
 }`;

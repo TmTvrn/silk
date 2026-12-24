@@ -16,10 +16,11 @@ import type { FloorLayers } from "./floorPaint.ts";
 import { FloorPaint } from "./floorPaint.ts";
 import { decorOf } from "./floors/index.ts";
 import type { Moment } from "./life/life.ts";
-import type { Which } from "./painted/pictures.ts";
+import type { HouseName, LayerName } from "./painted/pictures.ts";
+import { HOUSE } from "./painted/pictures.ts";
 import { paintForeground } from "./paint/foreground.ts";
 import { STOREY } from "./paint/sizes.ts";
-import { Needle, drawNeedle } from "./shaft/dial.ts";
+import { Needle, drawNeedle, needleAngle } from "./shaft/dial.ts";
 import { paintDoor } from "./shaft/door.ts";
 import { LANDING } from "./shaft/landing.ts";
 import { THICK } from "./shaft/nearWall.ts";
@@ -42,6 +43,8 @@ const DEEP = 5;
 const CLEARER = 0.62;
 /** The walls you climb are in more shade once they are real, and you have to see where they are. */
 const CLIMBED = 1.45;
+/** The doors are the lightest metal in the house, and are not what you are to look at. */
+const LEAVES = 0.62;
 /** Milliseconds a frame for sending finished pictures to the card. */
 const SENDING = 1.5;
 
@@ -141,11 +144,21 @@ export class Hotel {
   }
 
   /** One layer of a floor: as the game paints it, and over that as it was made by hand, once that has come. */
-  private lay(layers: FloorLayers, which: Which, o: LayerPlacement): void {
+  private lay(layers: FloorLayers, which: LayerName, o: LayerPlacement): void {
     const { compositor: c, paint } = this;
     const made = paint.shelf.of(layers.floor, which);
     if (!made || made.there < 1) c.draw(layers[which], o);
     if (made?.layer) c.draw(made.layer, { ...o, alpha: made.there, depth: which === "back" ? DEEP : 0, fog: o.fog * CLEARER, light: o.light * (which === "near" ? CLIMBED : 1) });
+  }
+
+  /** The same for what the whole house has in common. */
+  private layHouse(which: HouseName, drawn: Layer, o: LayerPlacement, light = 1): void {
+    const { compositor: c, paint } = this;
+    const made = paint.shelf.of(HOUSE, which);
+    const [there, alpha] = [made?.there ?? 0, o.alpha ?? 1];
+    // What can be seen through has to go as the other comes.
+    if (there < 1) c.draw(drawn, { ...o, alpha: o.unlit ? alpha * (1 - there) : alpha });
+    if (made?.layer) c.draw(made.layer, { ...o, alpha: alpha * there, fog: o.fog * CLEARER, light: o.light * light });
   }
 
   /** Everything behind whoever lives here: the back wall, what moves on it, and the landings. */
@@ -162,10 +175,9 @@ export class Hotel {
 
   /** Everything in front of them: the lift's rails, what hangs from those, and the near walls. */
   drawNear(sim: Sim, view: Float32Array): void {
-    const { compositor: c } = this;
-    const { still } = c.now;
-    this.eachFloor(sim, view, DEPTH.rails, ({ rails }, scroll, y0, y1) =>
-      c.draw(rails, { left: -12, scroll: wrap(scroll, rails.height), bump: 3, fog: AIR.rails, light: 0.8, lamps: 0.4, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }));
+    const { still } = this.compositor.now;
+    this.eachFloor(sim, view, DEPTH.rails, (layers, scroll, y0, y1) =>
+      this.lay(layers, "rails", { left: -12, scroll: wrap(scroll, layers.rails.height), bump: 3, fog: AIR.rails, light: 0.8, lamps: 0.4, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }));
     this.drawHungLife(sim, view);
 
     // Very wide windows see into the next rooms along.
@@ -212,48 +224,71 @@ export class Hotel {
     const foot = y + LANDING.SILL;
     const { room, behind = 0 } = decorOf(at.floor).life;
     if (room && open > 0.02) {
-      room(this.moment(sim), foot, open, at.seen);
-      c.alive(this.life, AIR.landing, [-LANDING.HALF, LANDING.HALF, foot + behind, foot + LANDING.TALL - LANDING.HEAD]);
+      const clip = [-LANDING.HALF, LANDING.HALF, foot + behind, foot + LANDING.TALL - LANDING.HEAD] as const;
+      room(this.moment(sim, at.floor, AIR.landing, clip), foot, open, at.seen);
+      c.handled(this.life, AIR.landing, clip, foot);
     }
     for (const side of [-1, 1]) {
-      c.draw(this.leaf, {
+      this.layHouse("door", this.leaf, {
         left: side * (LANDING.HALF + slide), mirror: side > 0, scroll: -foot, bump: 3, fog: AIR.landing, light: 0.8, lamps: 0,
         clip: [side < 0 ? -LANDING.HALF : 0, side < 0 ? 0 : LANDING.HALF, foot + 0.24, foot + LANDING.TALL - LANDING.HEAD]
-      });
+      }, LEAVES);
     }
+    const needle = this.paint.shelf.of(HOUSE, "needle");
+    if (needle?.layer) c.piece(needle.layer, {
+      x: 0, y: y + LANDING.DIAL + 0.06, angle: needleAngle(this.floorShown(at), c.now.time) - Math.PI / 2,
+      bump: 2, fog: AIR.landing * CLEARER, light: 0.95, lamps: 0, alpha: needle.there
+    });
   }
 
-  private moment({ freed }: Sim): Moment {
-    const { time, mood, still } = this.compositor.now;
-    return { s: this.life, t: time, calm: still ? 0.25 : 1, mood, freed };
+  /** Which floor the needle over a landing has got to. */
+  private floorShown(at: Doorway): number {
+    return at === this.here ? this.needle.at : at.floor;
+  }
+
+  /** Now, for whatever lives on one floor, at one depth and in one part of the world. */
+  private moment({ freed }: Sim, floor: number, air: number, clip: NonNullable<LayerPlacement["clip"]>): Moment {
+    const { compositor: c, life, paint } = this;
+    const { time, mood, still } = c.now;
+    return {
+      s: life, t: time, calm: still ? 0.25 : 1, mood, freed,
+      piece: (which, { light = 1, ...at }, drawn) => {
+        const made = paint.shelf.of(floor, which);
+        if (!made || made.there < 1) drawn();
+        if (!made?.layer) return;
+        // What has been drawn so far is behind it.
+        c.alive(life, air, clip);
+        c.piece(made.layer, { ...at, bump: 2.4, fog: air * CLEARER, light: light * 0.95, lamps: 0, alpha: made.there, clip });
+      }
+    };
   }
 
   /** What moves by itself on the back wall. */
   private drawWallLife(sim: Sim, view: Float32Array): void {
-    const m = this.moment(sim);
     this.eachFloor(sim, view, DEPTH.back, (layers, scroll, y0, y1) => {
       const { wall } = decorOf(layers.floor).life;
       if (!wall) return;
+      const m = this.moment(sim, layers.floor, AIR.back, [-EDGE - 1, EDGE + 1, y0, y1]);
       eachTile(-scroll, STOREY, view, y0, y1, (top, n) => wall(m, top, wrap(-1 - n, 3), n));
       this.compositor.alive(this.life, AIR.back, [-EDGE - 1, EDGE + 1, y0, y1]);
     });
   }
   /** What hangs from the rails, in the shaft with you but well behind. */
   private drawHungLife(sim: Sim, view: Float32Array): void {
-    const m = this.moment(sim);
     this.eachFloor(sim, view, DEPTH.rails, (layers, scroll, y0, y1) => {
       const { hung } = decorOf(layers.floor).life;
       if (!hung) return;
+      const m = this.moment(sim, layers.floor, AIR.rails, [-EDGE - 1, EDGE + 1, y0, y1]);
       eachTile(-scroll, layers.rails.height, view, y0, y1, (top, n) => hung(m, top, n));
-      this.compositor.alive(this.life, AIR.rails, [-EDGE - 1, EDGE + 1, y0, y1]);
+      this.compositor.handled(this.life, AIR.rails, [-EDGE - 1, EDGE + 1, y0, y1], -scroll);
     });
   }
 
   /** Whoever is in the rooms on either side. */
   private drawCompany(sim: Sim, view: Float32Array): void {
-    const m = this.moment(sim);
     this.eachFloor(sim, view, DEPTH.near, (layers, scroll, y0, y1) => {
       const { rooms } = decorOf(layers.floor);
+      const m = this.moment(sim, layers.floor, AIR.near, [-FAR, FAR, y0, y1]);
       for (const side of [-1, 1]) {
         eachTile(-scroll, STOREY, view, y0, y1, (top, n) => {
           // The left wall is the right one, two storeys up.
@@ -261,21 +296,19 @@ export class Hotel {
           rooms[wrap(side > 0 ? n : n + 2, 3)]?.stir?.({ ...m, x: (u) => side * (EDGE + THICK + u), foot, id: n * 2 + (side > 0 ? 1 : 0), above: foot - (view[1] as number) });
         });
         const [near, far] = [EDGE + THICK, EDGE + ROOM];
-        this.compositor.alive(this.life, AIR.near, side > 0 ? [near, far, y0, y1] : [-far, -near, y0, y1]);
+        this.compositor.handled(this.life, AIR.near, side > 0 ? [near, far, y0, y1] : [-far, -near, y0, y1], -scroll);
       }
     });
   }
 
   /** The needles over the doors, still finding the floor as you hang there. */
   drawNeedles(s: ShapeBatch, sim: Sim, t: number): void {
-    const { below, needle } = this;
-    const here = this.here as Doorway;
-    drawNeedle(s, this.sill(here, sim) + LANDING.DIAL, needle.at, here.open, t);
-    if (below) drawNeedle(s, this.sill(below, sim) + LANDING.DIAL, below.floor, below.open, t);
+    const left = 1 - (this.paint.shelf.of(HOUSE, "needle")?.there ?? 0);
+    for (const at of [this.here, this.below]) if (at) drawNeedle(s, this.sill(at, sim) + LANDING.DIAL, this.floorShown(at), at.open, t, left);
   }
 
   drawForeground(sim: Sim): void {
-    this.compositor.draw(this.foreground, { left: -13, scroll: sim.scroll * DEPTH.foreground, bump: 1, fog: 0.05, light: 0.3, lamps: 0, alpha: 0.5, unlit: true });
+    this.layHouse("foreground", this.foreground, { left: -13, scroll: sim.scroll * DEPTH.foreground, bump: 1, fog: 0.05, light: 0.3, lamps: 0, alpha: 0.5, unlit: true });
   }
 }
 

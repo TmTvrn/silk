@@ -35,21 +35,50 @@ export function drawBarb(s: ShapeBatch, x: number, y: number, a: number, len: nu
   s.glow(tx, ty, 0.24 + 0.08 * hot, RED, 0.3 + 0.32 * hot);
 }
 
-/** Wire wound along a stretch of something, and the thorns in it. `hot` is how much it means it. */
-export function drawWire(s: ShapeBatch, at: Frame, half: number, girth: number, id: number, hot: number): void {
-  const count = Math.max(3, Math.round((half * 2) / 0.66));
-  const step = (half * 2) / count;
+/** What shows of one over a thorn that is modelled: that it is hot, and just where. */
+export function drawEmber(s: ShapeBatch, x: number, y: number, a: number, len: number, hot: number, hook = 0): void {
+  const mx = x + Math.cos(a) * len * 0.45;
+  const my = y + Math.sin(a) * len * 0.45;
+  const tx = mx + Math.cos(a + hook) * len * 0.55;
+  const ty = my + Math.sin(a + hook) * len * 0.55;
+  s.line(mx * 0.6 + tx * 0.4, my * 0.6 + ty * 0.4, tx, ty, 0.04, 0.016, RED, 0.35 + 0.4 * hot, 0.7);
+  s.ball(tx, ty, 0.036, POINT, 0, 0, 0.9 + 0.5 * hot);
+  s.glow(tx, ty, 0.24 + 0.08 * hot, RED, 0.3 + 0.32 * hot);
+}
+
+/** Where a thorn is rooted, which way it points, how long it is and how far it bends. */
+export type Barb = (x: number, y: number, a: number, len: number, hook: number) => void;
+
+/** Every thorn in the wire along something. */
+export function wireBarbs(at: Frame, half: number, girth: number, id: number, each: Barb): void {
+  const count = wireCount(half);
   for (let i = 0; i < count; i++) {
-    const u = -half + (i + 0.5) * step;
-    // It comes over the front one way, and you do not see it go back.
-    if (i % 2) at.limb(s, u - step * 0.62, -girth, u + step * 0.62, girth, 0.036, 0.036, WIRE, 1.5, 0.6);
     const up = i % 2 ? 1 : -1;
     const lean = (quirk(id, i) - 0.5) * 0.8;
+    const u = -half + ((i + 0.5) * half * 2) / count;
     const v = up * (girth - 0.13);
-    const len = 0.86 - girth + quirk(id, i + 40) * 0.12;
-    const a = up * 1.5708 + lean;
-    drawBarb(s, at.X(u, v), at.Y(u, v), a, len, hot, lean * 0.7 + (quirk(id, i + 80) - 0.5) * 0.5);
+    each(at.X(u, v), at.Y(u, v), up * 1.5708 + lean, 0.86 - girth + quirk(id, i + 40) * 0.12, lean * 0.7 + (quirk(id, i + 80) - 0.5) * 0.5);
   }
+}
+/** How many of them there are. */
+export const wireCount = (half: number): number => Math.max(3, Math.round((half * 2) / 0.66));
+/** The last bright point, where it stops short. */
+export const breakBarb = (x: number, y: number, dir: number, each: Barb): void => {
+  each(x - dir * 0.05, y, dir > 0 ? 0.08 : Math.PI - 0.08, 0.72, 0);
+};
+
+/** Wire wound along a stretch of something, and the thorns in it. `hot` is how much it means it. */
+export function drawWire(s: ShapeBatch, at: Frame, half: number, girth: number, id: number, hot: number): void {
+  const count = wireCount(half);
+  const step = (half * 2) / count;
+  for (let i = 1; i < count; i += 2) {
+    const u = -half + (i + 0.5) * step;
+    // It comes over the front one way, and you do not see it go back.
+    at.limb(s, u - step * 0.62, -girth, u + step * 0.62, girth, 0.036, 0.036, WIRE, 1.5, 0.6);
+  }
+  wireBarbs(at, half, girth, id, (x, y, a, len, hook) => {
+    drawBarb(s, x, y, a, len, hot, hook);
+  });
 }
 
 /** Where it is held by the wall. */
@@ -76,7 +105,9 @@ export function drawBreak(s: ShapeBatch, x: number, y: number, dir: number, id: 
     const l = 0.16 + quirk(id, i + 60) * 0.36;
     s.limb(x - dir * 0.3, y + o, x + dir * l, y + o * 1.5 + (quirk(id, i + 70) - 0.5) * 0.1, 0.12, 0.012, c, 1.2, 0.4);
   }
-  drawBarb(s, x - dir * 0.05, y, dir > 0 ? 0.08 : Math.PI - 0.08, 0.72, hot);
+  breakBarb(x, y, dir, (bx, by, a, len) => {
+    drawBarb(s, bx, by, a, len, hot);
+  });
   let px = x;
   let py = y - 0.1;
   for (let i = 1; i <= 5; i++) {

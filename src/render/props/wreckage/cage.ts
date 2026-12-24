@@ -60,7 +60,7 @@ function drawCase(s: ShapeBatch, x: number, y: number, w: number, h: number, ang
 }
 
 /** Put to bed at his post, with his cap on. */
-function drawAttendant(s: ShapeBatch, x: number, y: number, swing: number, lever: number, t: number): void {
+export function drawAttendant(s: ShapeBatch, x: number, y: number, swing: number, lever: number, t: number): void {
   at.set(x, y, swing * 0.18 - 0.12 * (lever - 0.7));
   const breath = Math.sin(t * 1.1) * 0.012;
   s.wound(at.X(0, 0.3), at.Y(0, 0.3), at.X(0, 2.5), at.Y(0, 2.5), 0.42, 0.62 + breath, SHROUD, 0.7, 0.4, 0, 7);

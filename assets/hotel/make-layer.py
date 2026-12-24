@@ -7,31 +7,23 @@ Leave out --height and the height is taken from the game's own painting of that 
 See README.md in this folder.
 """
 import argparse
-import hashlib
-import io
-import json
-import os
 
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-Image.MAX_IMAGE_PIXELS = None
-FLOORS = ["lobby", "linen", "kitchens", "ballroom", "garden", "nursery", "loom", "roof"]
-LUMA = np.array([0.3, 0.6, 0.1])
-# Texels to a world unit of the shipped files. own.js paints at the same.
-PX = 1536 / 28
+from shelf import FLOORS, LUMA, PX, backing, grey, ship, smooth, to_linear
+
 # How each guide was laid out: how many world units its long side covers, where the layer sits, and whether it repeats.
 LAYERS = {
     "back": {"across": None, "tall": 39, "at": "middle", "tiles": True},
     "landing": {"across": 28, "tall": None, "at": "middle", "tiles": False},
     "near": {"across": None, "tall": 39, "at": "left", "tiles": True},
+    # One leaf of the lift doors, on the left. The other is its reflection.
+    "door": {"across": 10.29, "tall": None, "at": "left of middle", "tiles": False},
 }
 # Nothing on a wall may be lighter than this, or you could not find the silk in front of it.
 BRIGHTEST = 0.64
-
-to_linear = lambda v: np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
-smooth = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 
 
 class Maker:
@@ -70,7 +62,7 @@ class Maker:
         W, H = size
         px = H / self.spec["tall"] if self.spec["tall"] else W / self.spec["across"]
         w, h = self.units[0] * px, self.units[1] * px
-        x = 0 if self.spec["at"] == "left" else (W - w) / 2
+        x = {"left": 0, "middle": (W - w) / 2, "left of middle": W / 2 - w}[self.spec["at"]]
         y = (H - h) / 2
         k = px / PX
         return (x + shift[0] * k, y + shift[1] * k, x + shift[0] * k + w * scale[0], y + shift[1] * k + h * scale[1])
@@ -92,7 +84,7 @@ class Maker:
         edges = lambda v: ndimage.gaussian_gradient_magnitude(np.asarray(v.resize((w, h), Image.BOX), dtype=np.float32), 1.2, mode="nearest")
         there = edges(Image.fromarray((against * 255).astype(np.uint8)))
         here = edges(self.crop(im.convert("L"), ((1, 1), (0, 0))))
-        s, found = 192, []
+        s, found = min(192, min(w, h) // 3 * 2), []
         window = np.outer(np.hanning(s), np.hanning(s))
         for y in range(0, h - s + 1, s // 2):
             for x in range(0, w - s + 1, s // 2):
@@ -164,16 +156,32 @@ class Maker:
         """Trims the cover to the picture's own outline, and says for every texel off it which is the nearest one on it."""
         if self.cover.min() > 0.98:
             return None
-        backing = (np.abs(colour - 128).max(-1) < 20) & (np.ptp(colour, axis=-1) < 9)
-        backing = ndimage.binary_opening(backing, iterations=2)
-        named, n = ndimage.label(backing)
+        bare = backing(colour)
+        named, n = ndimage.label(bare)
         # Only what the game can see past as well: a grey stone is not a hole.
-        past = ndimage.sum(self.cover < 0.5, named, range(1, n + 1)) / np.maximum(ndimage.sum(backing, named, range(1, n + 1)), 1)
-        backing = np.isin(named, 1 + np.flatnonzero(past > 0.5))
-        solid = 1 - ndimage.gaussian_filter(ndimage.binary_dilation(backing, iterations=3).astype(np.float32), 0.7)
+        past = ndimage.sum(self.cover < 0.5, named, range(1, n + 1)) / np.maximum(ndimage.sum(bare, named, range(1, n + 1)), 1)
+        bare = np.isin(named, 1 + np.flatnonzero(past > 0.5))
+        solid = 1 - ndimage.gaussian_filter(ndimage.binary_dilation(bare, iterations=3).astype(np.float32), 0.7)
         self.cover = np.minimum(self.cover, solid)
         on = ndimage.binary_erosion(self.cover > 0.95, iterations=1)
         return tuple(ndimage.distance_transform_edt(~on, return_distances=False, return_indices=True))
+
+    def open_sky(self, colour, deep):
+        """Where the height picture says that there is only sky, and the colour picture has something solid all the same, puts the sky."""
+        sky = ndimage.binary_opening(deep < 0.05, iterations=2)
+        luma = colour @ LUMA
+        solid = sky & (self.blur(luma, 0.05) < np.median(luma[sky]) * 0.72)
+        named, n = ndimage.label(ndimage.binary_opening(solid, iterations=5))
+        size = ndimage.sum(solid, named, range(1, n + 1)) / PX**2
+        solid = np.isin(named, 1 + np.flatnonzero(size > 3))
+        solid = ndimage.binary_dilation(solid, iterations=8) & ndimage.binary_dilation(sky, iterations=2)
+        print(f"  {solid.mean():.1%} of it opened to the sky")
+        # Clouds from round about, and a little of the grain of some that are near.
+        good = (sky & ~ndimage.binary_dilation(solid, iterations=6)).astype(np.float32)
+        near = self.blur(good, 2.0)
+        fill = np.stack([self.blur(colour[..., i] * good, 2.0) / np.maximum(near, 1e-3) for i in range(3)], -1)
+        k = ndimage.gaussian_filter(solid.astype(np.float32), 0.8)[..., None]
+        return colour * (1 - k) + fill * k
 
     # ---- what it is, apart from the light that was on it
 
@@ -261,16 +269,6 @@ class Maker:
         return behind * (1 - smooth(a + (b - a) * 0.3, a + (b - a) * 0.8, height))
 
 
-def grey(v):
-    return Image.fromarray((np.clip(v, 0, 1) * 255 + 0.5).astype(np.uint8))
-
-
-def packed(im, quality):
-    b = io.BytesIO()
-    im.save(b, "WEBP", quality=quality, method=6)
-    return b.getvalue()
-
-
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--floor", type=int, required=True)
@@ -281,7 +279,9 @@ def main():
     p.add_argument("--out", default="public/hotel")
     p.add_argument("--sheet")
     p.add_argument("--seam", default="patch", choices=["patch", "ease"], help="ease: never cover a break with another storey's ledge")
+    p.add_argument("--sky", type=float, help="the wall has gaps with sky behind them, and how light that may be against how it was painted, 0 to 1")
     p.add_argument("--most", type=int, default=690, help="kB for all of it")
+    p.add_argument("--best", type=int, default=84, help="the quality to begin at")
     o = p.parse_args()
     name = f"{FLOORS[o.floor]}-{o.layer}"
     print(name)
@@ -300,45 +300,22 @@ def main():
         deep = m.close_seam(np.asarray(m.crop(im, m.register(im, luma))), "height") / 255
         if nearest:
             deep = deep[nearest]
+        if o.sky:
+            colour = m.open_sky(colour, deep)
+            luma = np.sqrt(to_linear(colour / 255) @ LUMA).astype(np.float32)
     height = m.height_of(deep, luma).astype(np.float32)
     tone, hue = m.albedo_of(colour, height)
+    if o.sky:
+        tone = tone * (1 - (1 - o.sky) * m.blur((deep < 0.05).astype(np.float32), 0.03))
     gloss, warm = m.gloss_of(tone, height), m.warm_of(height)
 
-    # The colour file holds the square root of the albedo. The other holds the height, and beside it, smaller, everything that is slow to change.
-    os.makedirs(o.out, exist_ok=True)
-    alb = np.sqrt(np.clip((tone**2)[..., None] * hue / (hue @ LUMA)[..., None], 0, 1))
-    half, quarter = (m.w // 2, m.h // 2), (m.w // 4, m.h // 4)
-    form = Image.new("L", (m.w + half[0], m.h))
-    form.paste(grey(height), (0, 0))
-    form.paste(grey(warm).resize(half, Image.BOX), (m.w, 0))
-    form.paste(grey(gloss).resize(quarter, Image.BOX), (m.w, half[1]))
-    form.paste(grey(m.firm).resize(quarter, Image.BOX), (m.w + quarter[0], half[1]))
-    seen = m.cover.min() < 0.98
-    pictures = {"color": Image.fromarray((alb * 255 + 0.5).astype(np.uint8)), "form": form}
-    if seen:
-        pictures["cover"] = grey(m.cover)
-    for quality in range(84, 20, -4):
-        files = {k: packed(v, quality) for k, v in pictures.items()}
-        if sum(map(len, files.values())) <= o.most * 1000:
-            break
-    for k, v in files.items():
-        with open(f"{o.out}/{name}-{k}.webp", "wb") as f:
-            f.write(v)
-    print("  " + ", ".join(f"{k} {len(v) // 1000} kB" for k, v in files.items()) + f" at quality {quality}")
-
-    # The game asks this list what there is, and the mark at the end makes a browser fetch what has changed.
-    path = f"{o.out}/list.json"
-    have = json.load(open(path)) if os.path.exists(path) else {}
-    mark = hashlib.sha1(b"".join(files.values())).hexdigest()[:8]
-    have[name] = {"cols": m.w, "rows": m.h, "width": round(m.units[0], 1), "height": round(m.units[1], 1), "cover": bool(seen), "mark": mark}
-    with open(path, "w") as f:
-        json.dump(dict(sorted(have.items())), f, indent=2)
-        f.write("\n")
+    albedo = np.clip((tone**2)[..., None] * hue / (hue @ LUMA)[..., None], 0, 1)
+    ship(name, o.out, m.units, albedo, height, gloss, warm, m.firm, m.cover if m.cover.min() < 0.98 else None, o.most, o.best)
 
     if o.sheet:
         w, h = m.w // 2, m.h // 2
         page = Image.new("RGB", (w * 5, h))
-        views = [Image.fromarray(colour.astype(np.uint8)), Image.fromarray((alb * 255).astype(np.uint8)), grey(height), grey(gloss), grey(warm)]
+        views = [Image.fromarray(colour.astype(np.uint8)), Image.fromarray((np.sqrt(albedo) * 255).astype(np.uint8)), grey(height), grey(gloss), grey(warm)]
         for i, v in enumerate(views):
             page.paste(v.convert("RGB").resize((w, h), Image.LANCZOS), (i * w, 0))
         page.save(o.sheet, quality=88)
