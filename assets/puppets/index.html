@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Silk puppet bench</title><meta name="claude:search" content="A 3D turntable for six handmade stop-motion puppets from the game Silk: a beetle gentleman, a felt silkworm, a sibling in a cocoon, a spider house servant, a spiderling and a lantern grub. Pick one, drag to spin, scroll to zoom, and set its joints moving. Plain gray background.">
+<html lang="en"><head><meta charset="utf-8"><title>Silk puppet bench</title><meta name="claude:search" content="A 3D turntable for the handmade stop-motion puppets of the game Silk: a beetle gentleman, the felt silkworm in four stages, its 24 siblings, the moth, wrapped guests, the house staff and the small creatures that hurt you. Pick one, drag to spin, scroll to zoom, and set its joints moving. Plain gray background.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light}[hidden]{display:none!important}*{box-sizing:border-box}
@@ -9,6 +9,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #bar{position:fixed;inset:auto 0 max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 nav{pointer-events:auto;display:flex;gap:2px;background:#111;border-radius:12px;padding:4px;max-width:calc(100vw - 16px);overflow-x:auto}
 button{font:inherit;font-size:15px;color:#e9e6df;background:none;border:0;border-radius:8px;min-height:44px;padding:0 13px;cursor:pointer;white-space:nowrap}
+select{font:inherit;font-size:15px;color:#111;background:#e8dfc9;border:0;border-radius:8px;min-height:44px;padding:0 10px}
+@media(min-width:900px){#who{flex-wrap:wrap;justify-content:center}}
 button:hover{background:#2b2a29}button[aria-pressed=true]{background:#e8dfc9;color:#111}button:focus-visible{outline:3px solid #fff;outline-offset:1px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
@@ -36,7 +38,14 @@ async function show(id) {
   now.at = t; now.far = Math.max(s.y * 1.22 / 2 / f, Math.hypot(s.x, s.z) * 1.05 / 2 / f / cam.aspect) * room + s.z / 2; turn(-35); wait.hidden = true; return now;
 }
 const NAMES = { asleep: 'Asleep', awake: 'Awake', gone: 'Gone' }; let STATE = NAMES;
-function states() { const n = document.getElementById('states'); n.replaceChildren(); n.hidden = !now.m.states; STATE = Object.fromEntries((now.m.states ?? []).map(s => [s, now.m.stateNames?.[s] ?? NAMES[s] ?? s[0].toUpperCase() + s.slice(1)])); for (const s of now.m.states ?? []) button('states', STATE[s], () => { if (now.rest) rest(); now.m.setState(now.group, s); now.rest = null; rest(); for (const t of now.m.states) bar[STATE[t]].ariaPressed = t === s; }); if (now.m.states) bar[STATE[now.m.states[0]]].click(); }
+function states() {
+  const n = document.getElementById('states'), all = now.m.states ?? [], who = now.m.WHO ?? [], few = all.filter(s => !who.some(w => w.id === s)); n.replaceChildren(); n.hidden = !all.length;
+  STATE = Object.fromEntries(all.map(s => [s, now.m.stateNames?.[s] ?? NAMES[s] ?? s[0].toUpperCase() + s.slice(1)]));
+  const set = s => { if (now.rest) rest(); now.m.setState(now.group, s); now.rest = null; rest(); };
+  for (const s of few) button('states', STATE[s], () => { set(s); for (const t of few) bar[STATE[t]].ariaPressed = t === s; });
+  if (who.length) { const l = document.createElement('select'); l.ariaLabel = 'Which one'; for (const w of who) l.add(new Option(w.name, w.id)); l.onchange = () => set(l.value); n.append(l); }
+  if (few.length) bar[STATE[few[0]]].click();
+}
 function rest() { now.rest ??= Object.entries(now.group.userData.bones).map(([k, b]) => [b, b.rotation.clone()]); for (const [b, r] of now.rest) b.rotation.copy(r); }
 function turn(deg, y = 0) { const a = deg * Math.PI / 180; ctl.target.copy(now.at); cam.position.set(Math.sin(a), y, Math.cos(a)).multiplyScalar(now.far).add(now.at); ctl.update(); }
 for (const id in CAST) button('who', CAST[id].name, () => show(id));
