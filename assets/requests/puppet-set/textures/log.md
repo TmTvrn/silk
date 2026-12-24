@@ -7,3 +7,6 @@ Original dimensions are listed below. Repository copies are 4096 pixels wide, sR
 | 1-gentleman | color | NB3 | 9344x7008 | Pass. Twelve materials in order. |
 | 1-gentleman | height | NB3 | 9344x7008 | Pass. Wear and grid align visually. |
 | 1-gentleman | roughness | NB3 | 9344x7008 | Pass. Slight residual tint in lacquer and leather. |
+| 2-silkworm-and-sibling | color | NB3 | 9344x7008 | Failed. Square 2 has broad shaded folds and square 3 concentrates pink in the center. Spread grime and pink fibers evenly to avoid repeating blotches. |
+| 2-silkworm-and-sibling | height | NB3 | — | Held after color failed. |
+| 2-silkworm-and-sibling | roughness | NB3 | — | Held after color failed. |
