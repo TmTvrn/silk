@@ -27,3 +27,5 @@
 | lobby-5-barrier | NB3 | 6122x2624 | Review. Main and broken beams match guide. Check downward thorn at the rope attachment. |
 | linen-5-barrier | NB3 | 6122x2624 | Review. Eight upper points. Two lower thorns overlap the laundry and are hard to see. Check collision visibility. |
 | kitchens-5-barrier | NB3 | 6122x2624 | Pass. Eight up and eight down. Hooks and pots align. |
+| barbed-web | NB3 | 6122x2624 | Pass. Barbed lines, four-point and two-point details match. |
+| sliding-shuttle | NB3 | 6122x2624 | Pass. Shuttle, bobbin and opposing spikes match. |
