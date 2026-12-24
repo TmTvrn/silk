@@ -34,8 +34,10 @@ function geo(pos, uv, idx, col, wear) {
 // A tube along points. radius, wear and shade are functions of t (0 to 1) and angle.
 function tube(pts, radius, o = {}) {
   const { seg = 24, sides = 14, wear = () => 0, shade = () => 1, tile = 1.2, straight = false, around = 1, cap = true } = o;
-  const curve = straight ? new THREE.LineCurve3(pts[0], pts[pts.length - 1]) : new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-  const len = curve.getLength(), fr = curve.computeFrenetFrames(seg, false);
+  const loop = !straight && pts.length > 5 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-3;
+  const curve = loop ? new THREE.CatmullRomCurve3(pts.slice(0, -1), true, 'centripetal') : straight ? new THREE.LineCurve3(pts[0], pts[pts.length - 1]) : new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  let len = curve.getLength(); const fr = curve.computeFrenetFrames(seg, loop);
+  if (loop) len = max(1, Math.round(len / tile)) * tile;
   const pos = [], uv = [], col = [], we = [], idx = [], off = rnd();
   for (let i = 0; i <= seg; i++) {
     const t = i / seg, p = curve.getPointAt(t), N = fr.normals[i], B = fr.binormals[i];
@@ -53,6 +55,10 @@ function tube(pts, radius, o = {}) {
   for (let i = 0; i <= seg; i++) {
     const a = i * (sides + 1), b = a + sides, q = V(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
     n.setXYZ(a, q.x, q.y, q.z); n.setXYZ(b, q.x, q.y, q.z);
+  }
+  if (loop) for (let j = 0; j <= sides; j++) {
+    const b = seg * (sides + 1) + j, q = V(n.getX(j) + n.getX(b), n.getY(j) + n.getY(b), n.getZ(j) + n.getZ(b)).normalize();
+    n.setXYZ(j, q.x, q.y, q.z); n.setXYZ(b, q.x, q.y, q.z);
   }
   return g;
 }
@@ -112,7 +118,7 @@ export function build(mats) {
   /* ---------- legs ---------- */
   // x is out to the side, z from the turn between the front and three-quarter views
   const LEGS = [
-    { hip: [.62, .50, .05], knee: [1.74, 2.18, .78], ankle: [1.11, 4.13, .45], foot: [.25, 5.02, .10], claw: [-.35, 1, .1], bow: .10 },
+    { hip: [.67, .49, .20], knee: [1.76, 2.18, .92], ankle: [1.11, 4.13, .45], foot: [.25, 5.02, .10], claw: [-.35, 1, .1], bow: .10 },
     { hip: [.86, .13, -.05], knee: [2.32, .53, .42], ankle: [2.42, 1.64, -.37], foot: [1.93, 2.34, -.78], claw: [-.12, 1, 0], bow: .08 },
     { hip: [.96, -.32, -.05], knee: [2.50, -1.07, .30], ankle: [2.43, -2.72, -.40], foot: [1.79, -3.62, -.92], claw: [-.18, -1, 0], bow: .12 },
     { hip: [.76, -.68, .12], knee: [1.92, -2.32, .97], ankle: [1.06, -4.27, .52], foot: [.17, -5.20, -.12], claw: [-.12, -1, .1], bow: .14 },
@@ -204,7 +210,7 @@ export function build(mats) {
   for (const s of [-1, 1]) {
     const brow = carve([[0, 6, .17], [180, 0, .20], [90, 0, .44], [-90, 0, .44], [0, 90, .15], [0, -90, .15], [22, 38, .19], [-30, 42, .185], [60, 10, .40], [-62, -8, .41], [10, -40, .19], [80, 40, .40], [-80, 36, .40]],
       { nu: 260, nv: 150, flat: true, tile: 1, soft: 120, rough: .005, wearEdge: 1, edge: .035 });
-    add('brows', 'hood', move(brow, M([.42 * s, -1.145 + (s > 0 ? .012 : 0), 1.055], [.10, .42 * s, -.23 * s])));
+    add('brows', 'hood', move(brow, M([.42 * s, -1.120 + (s > 0 ? .012 : 0), 1.055], [.10, .42 * s, -.23 * s])));
   }
   const lace = (a, b, r = .012) => add('stitches', 'thread', tube([V(...a), V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + (a[2] > 0 ? .02 : -.02)), V(...b)], () => r, { seg: 8, sides: 7 }));
   for (let i = 0; i < 3; i++) { const y = -.88 - i * .19, z = q => .5 - (.545 - .31 * (q + .86)) / .95 - .02; lace([-.11, y, z(y)], [.11, y - .13, z(y - .13)]); lace([.11, y, z(y)], [-.11, y - .13, z(y - .13)]); }
@@ -215,7 +221,7 @@ export function build(mats) {
   add('face', 'face', ball(F, FR, { seg: 48, rows: 32 }));
   const onFace = (x, y) => { const u = x / FR[0], v = (y - F.y) / FR[1]; return F.z + FR[2] * Math.sqrt(max(.02, 1 - u * u - v * v)); };
   // eight eyes: two great, three small on each side
-  for (const s of [-1, 1]) for (const [x, y, r] of [[.185, -1.42, s < 0 ? .152 : .145], [.405, -1.47, .064], [.430, -1.325, .048], [.525, -1.405, .052]]) {
+  for (const s of [-1, 1]) for (const [x, y, r] of [[.185, -1.42, s < 0 ? .152 : .145], [.405, -1.47, .064], [.432, -1.345, .046], [.525, -1.405, .052]]) {
     const z = onFace(x, y) - (r > .1 ? .015 : 0);
     add('eyes', 'eye', ball(V(x * s, y, z), r, { seg: 40, rows: 28, tilt: true }));
     const c = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * PI * 2; c.push(V(x * s + cos(a) * r * 1.03, y + sin(a) * r * 1.03, z + r * .18)); }
@@ -228,14 +234,14 @@ export function build(mats) {
     // mouth arm: two turned joints, a knuckle, a wooden needle
     add('jaws', 'wood', tube([V(.50 * s, -1.53, .80), V(.62 * s, -1.60, .92), V(.70 * s, -1.66, 1.0)], turn([[0, .05], [.3, .06], [.45, .045], [.6, .062], [.75, .048], [1, .055]]), { seg: 36, sides: 14, wear: () => .2 }));
     add('jaws', 'wood', tube([V(.735 * s, -1.60, 1.0), V(.665 * s, -1.755, 1.02)], turn([[0, .062], [.14, .084], [.40, .078], [.60, .078], [.86, .084], [1, .062]]), { straight: true, seg: 40, sides: 16, wear: t => .25 + .5 * abs(t - .5) }));
-    add('needles', 'peg', tube([V(.70 * s, -1.70, 1.03 + .04 * s), V(-.14 * s, -2.12, 1.10 + .04 * s)], t => .034 - t * .020, { straight: true, seg: 20, sides: 12, tile: .9 }));
+    add('needles', 'peg', tube([V(.70 * s, -1.70, .955 + .022 * s), V(-.14 * s, -2.12, .945 + .022 * s)], t => .034 - t * .020, { straight: true, seg: 20, sides: 12, tile: .9 }));
   }
   for (let i = 0; i < 13; i++) { const u = (i - 6) / 6; add('beard', 'wood', tube([V(u * .13, -1.57, 1.02), V(u * .20, -1.66, 1.07), V(u * .24 , -1.76 + .07 * abs(u) , 1.06 + rnd(-.03, .03))], t => .017 * (1 - t) + .003, { seg: 8, sides: 6, wear: () => .7 })); }
 
   /* ---------- the spool ---------- */
   const C = V(0, 1.96), S = V(1.13, 1.16, 1.12);
   add('spool core', 'mat', (() => {
-    const g = ball(C, [S.x * .975, S.y * .975, S.z * .975], { seg: 90, rows: 60 }), p = g.attributes.position, c = g.attributes.color, uv = g.attributes.uv;
+    const g = ball(C, [S.x * 1.005, S.y * 1.005, S.z * 1.005], { seg: 90, rows: 60 }), p = g.attributes.position, c = g.attributes.color, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) { const n = noise(p.getX(i) * 3, p.getY(i) * 3, p.getZ(i) * 3), k = .5 + n * .2; c.setXYZ(i, k, k, k); uv.setXY(i, uv.getX(i) * 4, uv.getY(i) * 2); }
     return g;
   })());
@@ -274,7 +280,7 @@ export function build(mats) {
   strand([[-.92, 2.62, .52], [-1.24, 2.42, .42], [-1.26, 2.24, .40], [-1.10, 2.16, .42]]);
   strand([[.86, 2.72, .5], [1.20, 2.52, .42], [1.26, 2.28, .36], [1.08, 2.18, .40]]);
   strand([[1.10, 1.70, .3], [1.24, 1.60, .28], [1.20, 1.46, .3], [1.04, 1.44, .34]]);
-  strand([[-.98, 1.42, .42], [-1.16, 1.20, .46], [-1.22, .92, .46], [-1.10, .72, .48], [-1.20, .50, .50]], .030, { fray: true });
+  strand([[-1.02, 1.46, .10], [-1.20, 1.24, .02], [-1.27, .96, -.04], [-1.15, .74, -.02], [-1.25, .50, .02]], .030, { fray: true });
   // flyaway fibres
   for (let i = 0; i < 520; i++) {
     const d = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), t = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).cross(d).normalize(), l = rnd(.06, .24);

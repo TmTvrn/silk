@@ -9,5 +9,6 @@ A turntable of the chosen puppet design. None of this ships in the game.
 - `textures/make-maps.py` cuts the sheets into repeating maps in `textures/maps/`. Rerun it with a size, such as 1024, after replacing the sheets.
 - `textures/ref-marked.png` which material goes in which square
 - `textures/prompt-1-color-v2-seamless.txt` makes the color sheet (`prompt-1-color.txt` was the first try). `prompt-2-height.txt` and `prompt-3-roughness.txt` both take the finished color sheet as Image 1
+- `blender/export.cjs` saves the model as `weaver.glb`, and `blender/render.py` renders it in Blender. Each file starts with how to run it. `blender/weaver-hero.jpg` and `blender/weaver-face.jpg` are the results.
 
 The sheets are 4 by 3 squares, 4:3. Normal maps and occlusion are computed from the height sheet, and metalness is set per square.
