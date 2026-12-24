@@ -47,3 +47,5 @@
 | ballroom-1-back-wall-height | NB3 | 3504x4672 | Pass. Drapery and broken mirrors register visually. |
 | loom-1-back-wall-height | NB3 | 3504x4672 | Pass. Cloth, horizontal beams and holes align. |
 | roof-1-back-wall-height | NB3 | 3504x4672 | Pass. Wheel interiors are correctly recessed to sky depth. Use this mask for the solid color faces. |
+| lobby-3-side-rooms | NB3 | 3060x5440 | Pass. Three furnished rooms and continuous stone column. |
+| linen-3-side-rooms | NB3 | 3060x5440 | Pass. Bedroom, shelves and laundry match. |
