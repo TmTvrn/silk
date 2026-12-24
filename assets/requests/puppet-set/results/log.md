@@ -29,3 +29,5 @@
 | kitchens-5-barrier | NB3 | 6122x2624 | Pass. Eight up and eight down. Hooks and pots align. |
 | barbed-web | NB3 | 6122x2624 | Pass. Barbed lines, four-point and two-point details match. |
 | sliding-shuttle | NB3 | 6122x2624 | Pass. Shuttle, bobbin and opposing spikes match. |
+| weaver-shroud | NB3 | 4992x3328 | Pass. Both suspended shroud views match the guide. |
+| lift-car | NB3 | 4992x3328 | Pass. Grid, posts, spikes and lower sill align. |
