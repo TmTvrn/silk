@@ -20,7 +20,8 @@ export async function materials(base = 'textures/maps/') {
   };
   // worn: blend to a second square where the model says it is rubbed, high spots first
   // glow: light passing softly through thin edges
-  const patch = (m, worn, glow = 0) => {
+  // all: how worn it is everywhere, before that
+  const patch = (m, worn, glow = 0, all = 0) => {
     m.onBeforeCompile = s => {
       let f = s.fragmentShader;
       const at = (chunk, code) => { f = f.replace(`#include <${chunk}>`, code(THREE.ShaderChunk[chunk])); };
@@ -28,7 +29,7 @@ export async function materials(base = 'textures/maps/') {
         Object.assign(s.uniforms, { wC: { value: T[worn].c }, wN: { value: T[worn].n }, wM: { value: T[worn].m } });
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float _wear;varying float vWear;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear=_wear;');
         at('common', c => c + '\nvarying float vWear;uniform sampler2D wC,wN,wM;');
-        at('map_fragment', c => c + '\nfloat wear=smoothstep(.22,.85,vWear+(texture2D(aoMap,vAoMapUv).r-.9)*1.2);diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(wC,vMapUv).rgb,wear);');
+        at('map_fragment', c => c + `\nfloat wear=smoothstep(.22,.85,vWear+(texture2D(aoMap,vAoMapUv).r-.9)*1.2);wear=mix(${all.toFixed(2)},1.,wear);diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(wC,vMapUv).rgb,wear);`);
         at('roughnessmap_fragment', c => c + '\nroughnessFactor=mix(roughnessFactor,texture2D(wM,vMapUv).g,wear);');
         at('metalnessmap_fragment', c => c + '\nmetalnessFactor=mix(metalnessFactor,texture2D(wM,vMapUv).b,wear);');
         at('normal_fragment_maps', c => c.replaceAll('texture2D( normalMap, vNormalMapUv ).xyz', 'mix(texture2D(normalMap,vNormalMapUv).xyz,texture2D(wN,vNormalMapUv).xyz,wear)'));
@@ -36,13 +37,13 @@ export async function materials(base = 'textures/maps/') {
       if (glow) at('emissivemap_fragment', c => c + `\nfloat edge=1.-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=diffuseColor.rgb*diffuseColor.rgb*(${glow.toFixed(3)}*(.35+edge*edge));`);
       s.fragmentShader = f;
     };
-    m.customProgramCacheKey = () => `${worn}|${glow}`;
+    m.customProgramCacheKey = () => `${worn}|${glow}|${all}`;
     return m;
   };
   const M = {
     wood: patch(std('legs', { clearcoat: .08, clearcoatRoughness: .5 }), 'knees'),
     hood: patch(std('hood'), 'knees'),
-    brow: std('knees', { color: new THREE.Color(1.12, 1.0, .88) }),   // rubbed down to the brown, so that they are seen to move
+    brow: patch(std('hood', { color: new THREE.Color(1.15, 1.12, 1.08) }), 'knees', 0, .5),   // half rubbed down to the brown, so that they are seen to move
     face: std('hood', { color: '#6d6664' }),
     metal: patch(std('thimble'), 'metal'),
     silk: patch(std('silk', { sheen: .5, sheenRoughness: .5, sheenColor: new THREE.Color('#d8cba9') }), null, .10),
