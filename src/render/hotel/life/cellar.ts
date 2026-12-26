@@ -1,15 +1,17 @@
 /** Cellar: the fires are never let out, and nobody upstairs has been cold in sixty years. They cannot be said to have noticed. */
 import { clamp01 } from "../../../shared/math.ts";
 import type { Rgb } from "../../engine/colour.ts";
+import type { Mood } from "../../engine/mood.ts";
+import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { KEY } from "../../engine/shapeBatch.ts";
-import { DOOR, GAUGE, PANES } from "../paint/cellarage.ts";
+import { BURROW, DOOR, GAUGE, PANES } from "../paint/cellarage.ts";
 import { FIRE } from "../doorways/cellar.ts";
 import type { Life } from "./life.ts";
 import { TAU, habit, ring } from "./life.ts";
 import { beat, blink, during, little } from "./little.ts";
 
-/** One to each painted storey: how big, how high its middle is over the ledge, and how well it burns. As in floors/cellar.ts. */
-export const BOILERS = [{ r: 4.1, y: 5.3, lit: 0.72 }, { r: 3.5, y: 4.7, lit: 0.3 }, { r: 4.3, y: 5.5, lit: 0.6 }] as const;
+/** One to each painted storey: how big, how high its middle is over the ledge, and how well it burns. The one in the middle has none. As in floors/cellar.ts. */
+export const BOILERS = [{ r: 4.1, y: 5.3, lit: 0.72 }, null, { r: 4.3, y: 5.5, lit: 0.6 }] as const;
 
 const STEAM: Rgb = [0.3, 0.29, 0.28];
 const NEEDLE: Rgb = [0.035, 0.025, 0.025];
@@ -24,10 +26,35 @@ const PIN: Rgb = [0.5, 0.5, 0.52];
 /** Seconds in which it gets up steam, and blows some of it off. */
 const HEAD = 11;
 
+/** One bulb on a flex, so that whoever came to clear it could see what they were about. That was the spring before the war. */
+function lamp(s: ShapeBatch, t: number, calm: number, top: number, mood: Mood): void {
+  const a = Math.sin(t * 0.9) * 0.09 * calm;
+  const [x, y] = [-2.2 + Math.sin(a) * 4.2, top - Math.cos(a) * 4.2];
+  s.line(-2.2, top, x, y, 0.03, 0.03, NEEDLE, 0.9);
+  s.glow(x, y - 1.8, 4.6, mood.warm, 0.2 * mood.lamps);
+  s.glow(x, y - 0.3, 1.3, mood.warm, 0.34 * mood.lamps);
+  s.limb(x - 0.5, y, x + 0.5, y, 0.12, 0.12, BRASS, 0.9, 0.9);
+  s.limb(x, y + 0.34, x, y + 0.06, 0.14, 0.42, BRASS, 0.9, 0.9);
+  s.ball(x, y - 0.18, 0.2, [mood.warm[0], mood.warm[1], mood.warm[2]], 0, 0, 1.3 * mood.lamps);
+}
+
+/** Somebody moved into the heap once, and has never been asked for the rent. Up for a look round, and down again quicker than it came. */
+function lodger(s: ShapeBatch, t: number, foot: number, id: number, duel: number): void {
+  const u = habit(t, 7.4, 5.2, id * 0.37);
+  if (u < 0) return;
+  const up = clamp01(u / 0.12) * (1 - beat(u, 0.93, 1)) * (1 - duel);
+  if (up < 0.05) return;
+  const looks = during(u, 0.2, 0.42, 0.05) - during(u, 0.5, 0.72, 0.05);
+  little(s, { x: BURROW.x, y: foot + BURROW.y - 1.35 + up * 0.62, k: 0.95, gaze: looks, dir: looks * 0.4, tilt: looks * 0.1, wide: blink(t, id) * up });
+}
+
 export const cellar: Life = {
   wall({ s, t, calm, duel, mood }, top, f, id) {
     const b = BOILERS[f];
-    if (!b) return;
+    if (!b) {
+      lamp(s, t, calm, top, mood);
+      return lodger(s, t, top - 12.3, id, duel);
+    }
     const { r } = b;
     // Banked, while she is busy: it would be right behind her face.
     const lit = b.lit * (1 - 0.45 * duel);

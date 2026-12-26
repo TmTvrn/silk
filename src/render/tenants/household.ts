@@ -81,7 +81,8 @@ const cellar: Household = (id, n, shelf) => {
   if (up === 1) return [passes("coal", 4, id, shelf)];
   // Somebody was left with the rest of the lost property, and has not been asked for either.
   const kept = up === 2 ? [new Guest(id, either(id, 3) * 5.9, 8.6, { kind: pick(KINDS, id, 4), hangs: true, how: "sleeps", size: 1.1 })] : [];
-  return n < 2 ? kept : [...kept, new Stoker(id, shelf, BOILERS[up] as (typeof BOILERS)[number])];
+  const boiler = BOILERS[up];
+  return n < 2 || !boiler ? kept : [...kept, new Stoker(id, shelf, boiler)];
 };
 
 const nursery: Household = (id, n, shelf) => {

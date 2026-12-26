@@ -155,6 +155,34 @@ export function fallen(p: Pad, x: number, y: number, w: number, h: number): void
   }
 }
 
+/** Where in the heap somebody has made themselves a hole: from its foot, and how big. The somebody is in `life/cellar.ts`. */
+export const BURROW = { x: 0.9, y: 3.3, r: 1.15 } as const;
+
+/** All of it that ever came down the middle of the shaft, up to the ceiling nearly. Nobody has had the heart. */
+export function heap(p: Pad, x: number, y: number, w: number, h: number): void {
+  const top = (u: number): number => h * Math.exp(-u * u * 2.6) * (1 - u ** 8);
+  const pile = new Path2D();
+  pile.moveTo(x - w, y);
+  for (let i = -20; i <= 20; i++) pile.lineTo(x + (i / 20) * w, y - top(i / 20));
+  pile.closePath();
+  p.wash("C", x, y - h * 0.3, w * 1.25, h * 0.9, 0, 0.6);
+  p.fill(pile, { h: 0.45, a: 0.13, e: 0, t: SILK });
+  // From the back to the front: what fell last lies on top, and is the least gray.
+  for (let i = 0; i < 230; i++) {
+    const front = i / 230;
+    const u = p.rng.range(-0.95, 0.95);
+    const v = p.rng.range(0.04, 0.95) * (1 - front * 0.25);
+    const [cx, cy, r] = [x + u * w, y - v * top(u), p.rng.range(0.35, 1.25)];
+    const q = new Path2D();
+    q.ellipse(cx, cy, r, r * p.rng.range(0.28, 0.62), p.rng.range(-0.5, 0.5) + u * 0.7, p.rng.range(0, 3), p.rng.range(3.5, 7));
+    p.at(0.05, 0.08, () => p.stroke(q, 0.13, { a: 0.04 }, 0.6, false));
+    p.stroke(q, p.rng.range(0.06, 0.12), { h: 0.6 + front * 0.4, a: 0.26 + front * 0.3 + p.rng.next() * 0.16, t: p.rng.next() < 0.12 ? SHELL : SILK }, 0.9);
+  }
+  const [bx, by, br] = [x + BURROW.x, y - BURROW.y, BURROW.r];
+  p.oval(bx, by, br, br * 0.72, { ...DARK, t: SOOT });
+  for (let i = 0; i < 9; i++) p.hoop(bx, by, br * p.rng.range(0.98, 1.2), br * p.rng.range(0.7, 0.9), 0.09, { h: 0.95, a: p.rng.range(0.28, 0.5), t: SILK });
+}
+
 /** For the doorway: the same fire, seen from a chair. */
 export const warmth = (p: Pad, x: number, y: number, r: number): void => {
   p.wash("E", x, y, r, r * 0.8, 1, 0.3);

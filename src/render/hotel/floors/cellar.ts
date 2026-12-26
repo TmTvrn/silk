@@ -1,8 +1,8 @@
-/** Cellar: the vaults it all stands on. A boiler to every one of them, coal, wine, whatever nobody came back for, and all the thread that ever fell down the shaft. */
+/** Cellar: the vaults it all stands on. A boiler to most of them, coal, wine, whatever nobody came back for, and all the thread that ever fell down the shaft. */
 import { mending as spill, stokehole as picture } from "../doorways/cellar.ts";
 import { BOILERS, cellar as life } from "../life/cellar.ts";
 import { run } from "../paint/age.ts";
-import { boiler, coals, fallen, pipe, wine } from "../paint/cellarage.ts";
+import { boiler, coals, fallen, heap, pipe, wine } from "../paint/cellarage.ts";
 import { clutch, hole, perch } from "../paint/homes.ts";
 import { horn, slipper, umbrella } from "../paint/lost.ts";
 import type { Pad } from "../paint/pad.ts";
@@ -67,13 +67,21 @@ const back: BackWall = {
   },
   storey: (p, top, foot, f) => {
     vault(p, foot);
-    const { r, y: up, lit } = BOILERS[f] as (typeof BOILERS)[number];
+    const fire = BOILERS[f];
+    // Where there is no boiler, the pipes only go by, close under the vault.
+    const { r, y: up, lit } = fire ?? { r: 3.5, y: 9.4, lit: 0 };
     const y = foot - up;
     // What comes out of the top of it goes to every room there is.
     for (const [o, w, t] of [[-1.7, 0.7, IRON], [0, 0.95, COPPER], [1.75, 0.55, VERDIGRIS]] as const) pipe(p, [[CX + o, y - r * 0.8], [CX + o, top - 0.4]], w, t, 0.25);
     pipe(p, [[CX - r + 0.4, y + 1], [CX - 6.4, y + 1], [CX - 6.4, top + 2.2], [0, top + 2.2]], 0.62, RUST, 0.26);
     pipe(p, [[CX + r - 0.4, y + 1.6], [CX + 6.6, y + 1.6], [CX + 6.6, top + 1.7], [BACK_WIDTH, top + 1.7]], 0.46, COPPER, 0.28);
-    boiler(p, CX, y, r, lit);
+    if (fire) boiler(p, CX, y, r, lit);
+    else {
+      pipe(p, [[CX - r, y + 1], [CX + r, y + 1.6]], 0.8, RUST, 0.24);
+      heap(p, CX, foot - 0.7, 7, 7.2);
+      umbrella(p, CX - 3.6, foot - 4.1, 1.7, WALNUT, 0.42);
+      slipper(p, CX + 3.9, foot - 2.6, 0.72, SHELL, 0.44, 0.5);
+    }
     ledge(p, top, SLATE);
     p.rect(0, top - 1.1, BACK_WIDTH, 2, { a: 0 }, 0.3, false);
     if (f === 0) {
@@ -99,7 +107,7 @@ const back: BackWall = {
     }
     // It has been coming down for as long as she has been up there.
     for (const s of [-1, 1]) {
-      fallen(p, CX + s * 7.4, foot - 0.7, f === 1 ? 2.4 : 1.6, 1.3);
+      fallen(p, CX + s * 7.4, foot - 0.7, 1.6, 1.3);
       for (let i = 0; i < 5; i++) strand(p, CX + s * p.rng.range(5, 11), top + 0.8, CX + s * p.rng.range(5, 11.5), top + p.rng.range(3, 7), p.rng.range(0.4, 1.2), 0.05, 0.42);
     }
   },
