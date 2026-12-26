@@ -44,7 +44,7 @@ import type { FinaleState } from "./finale.ts";
 import { createFinale, stepFinale } from "./finale.ts";
 import type { Ascent } from "./ascents.ts";
 import type { FloorPlan } from "./floors.ts";
-import { FLOORS, legAt, ROW_HEIGHT } from "./floors.ts";
+import { FLOORS, legAt, plansFor, ROW_HEIGHT } from "./floors.ts";
 import { stepGuests } from "./guests/guests.ts";
 import type { ShutState } from "./guests/shut.ts";
 import { createShut } from "./guests/shut.ts";
@@ -147,8 +147,8 @@ export class Sim {
   constructor(seed = 1, start: RunStart = {}) {
     this.rng = new Rng(seed);
     this.floor = clamp(start.floor ?? 0, 0, FLOORS.length - 1);
-    this.ascent = clamp(start.ascent ?? 0, 0, this.plan.ascents.length - 1);
     this.difficulty = start.difficulty ?? "true";
+    this.ascent = clamp(start.ascent ?? 0, 0, this.plan.ascents.length - 1);
     this.alreadyFreed = new Set(start.freed ?? []);
     this.larva = createLarva(this.floor, this.difficulty);
     this.weaver = createWeaver(this.floor);
@@ -160,7 +160,7 @@ export class Sim {
 
   /** The floor you are on. */
   get plan(): FloorPlan {
-    return FLOORS[this.floor] as FloorPlan;
+    return plansFor(this.difficulty)[this.floor] as FloorPlan;
   }
   /** The climb you are on. */
   get way(): Ascent {

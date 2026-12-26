@@ -6,15 +6,17 @@ import type { Cues } from "./cues.ts";
 const BELL = [12, 14, 15, 17, 19, 5, 20, 22, 24] as const;
 
 export const SHAFT_CUES: Cues = {
-  floor(e, band) {
+  floor(e, band, sim) {
     const { s } = band;
+    band.broken = 1 - sim.legsLeft / 8;
+    // Nobody has sent the lift down here for years. You came another way.
+    if (sim.plan.last === "truce") return;
     // The lift is here. One step higher each time.
     const n = BELL[e.floor] ?? 12;
     s.ring("bell", n, 0.62, { after: 0.25, wet: 1 });
     s.ring("bell", n - 5, 0.34, { after: 0.72, wet: 1 });
     s.tone("sine", 70, 44, 0.5, 0.5, { wet: 0.6 });
     s.hiss("bandpass", 260, 420, 2, 0.5, 0.3, { attack: 0.25, after: 0.05, wet: 0.5 });
-    band.broken = e.floor / 8;
   },
   climb(_e, { s }) {
     s.pluck(0, 0.5, 1800, { wet: 0.6 });

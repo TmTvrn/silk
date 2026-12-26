@@ -2,6 +2,7 @@
 import { liftNearness } from "../../sim/hazards/lift.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Desk } from "../desk.ts";
+import { windOf } from "./nerves.ts";
 import type { Clip } from "./clips.ts";
 import type { Sounds } from "./sounds.ts";
 
@@ -61,10 +62,11 @@ export class Ambience {
     this.rush.f.frequency.setTargetAtTime(420 + fast * 2100, now, 0.05);
 
     const near = liftNearness(sim);
-    this.winch.g.gain.setTargetAtTime(sim.lift ? 0.12 + near * near * 0.26 : 0, now, 0.12);
+    const hung = sim.lift !== null && sim.phase === "duel";
+    this.winch.g.gain.setTargetAtTime(sim.lift && !hung ? 0.12 + near * near * 0.26 : 0, now, 0.12);
     this.winch.f.frequency.setTargetAtTime(150 + near * 260, now, 0.1);
     this.winch.chain.frequency.setTargetAtTime(38 + near * 14, now, 0.2);
-    if (sim.lift && !menu && now > this.nextLink) {
+    if (sim.lift && !hung && !menu && now > this.nextLink) {
       this.nextLink = now + 0.17 - near * 0.05;
       this.sounds.hiss("bandpass", 1500 + Math.random() * 500, 900, 9, 0.05, 0.1 + near * 0.26, { attack: 0.002, wet: 0.35, pan: Math.random() - 0.5 });
     }
@@ -116,7 +118,9 @@ export class Ambience {
 }
 
 /** How fast somebody is going through the air, 0 to 1: you in flight, or her at the last. */
-function airspeed({ larva: l, weaver: w }: Sim): number {
+function airspeed(sim: Sim): number {
+  const { larva: l, weaver: w, phase } = sim;
+  if (phase === "fall") return windOf(sim);
   if (l.state === "soar" || l.state === "fling" || l.state === "zip") return Math.min(1, Math.hypot(l.vx, l.vy) / 62);
   return w.mode === "fall" ? Math.min(0.8, w.modeTime) * Math.max(0, 1 - w.modeTime / 2.6) : 0;
 }

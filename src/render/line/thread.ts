@@ -18,6 +18,8 @@ import { drawBeads, drawFibres, drawParted, drawPulse } from "./fray.ts";
 import { Ripple } from "./ripple.ts";
 import { ROPE, Rope } from "./rope.ts";
 import { LOOKS, Steps, breaking, drawBars, drawHum } from "./step.ts";
+import { Lullaby } from "./lullaby.ts";
+import { Strung } from "./strung.ts";
 import { Verdict } from "./verdict.ts";
 import { RUNNING_TWIST, Winding } from "./winding.ts";
 import { drawWord } from "./wordmark.ts";
@@ -55,6 +57,8 @@ export class Thread {
   private readonly verdict = new Verdict();
   private readonly steps = new Steps();
   private readonly winding = new Winding();
+  private readonly strung = new Strung();
+  private readonly lullaby = new Lullaby();
   /** The rope as it is drawn this frame: x and y in turn. */
   private readonly path = new Float64Array(ROPE * 2);
   private readonly along: Along = (u) => this.at(u);
@@ -108,8 +112,10 @@ export class Thread {
     this.ripple.pluck(at / (ROPE - 1), k);
   }
 
-  /** `hand` is where she holds it and `yours` where you do. */
-  update(sim: Sim, hand: Point, yours: Point, dt: number, simDt: number): void {
+  /** `hers` is where she holds it and `yours` where you do. */
+  update(sim: Sim, hers: Point, yours: Point, dt: number, simDt: number): void {
+    if (this.strung.update(sim)) this.rope.clear();
+    const hand = this.strung.on ? this.strung.hand : hers;
     const l = sim.larva;
     const held = l.state === "cling";
     if (this.pulled && this.unravelled < 1) this.unravelled = Math.min(1, this.unravelled + dt / UNRAVELS);
@@ -128,9 +134,12 @@ export class Thread {
     // Pulled taut it snaps straight: nothing of it is left lying about.
     this.slack = held && this.steps.charge > 0 ? 0 : this.slack + (slackOf(sim) - this.slack) * damp(9, simDt);
     // In the air there is always a little more of it than she can get in at once.
-    const length = Math.max(apart * (1 + this.slack), l.state === "air" && !sim.reeling && !sim.rescue ? lerp(apart, 7.8, 0.4) : 0);
+    const length = Math.max(apart * (1 + this.slack), l.state === "air" && !this.strung.on && !sim.reeling && !sim.rescue ? lerp(apart, 7.8, 0.4) : 0);
     // Whoever is taking it in takes in all of it, and leaves no heap of it by the way.
     const taken = sim.reeling || !!sim.rescue || l.state === "fling" || l.state === "soar" || l.state === "hauled" || l.state === "zip" || sim.weaver.mode === "reel" || l.slime > 0;
+    // All the way down there is nothing in it, and it goes up past you.
+    this.rope.weight = sim.phase === "fall" ? -3 : 1;
+    this.lullaby.update(sim, dt);
     this.rope.step(hand, yours, length, taken ? 0.94 : held ? 0.5 : 0.45, simDt);
     this.ripple.update(held ? 0.25 + l.tension * 0.75 : 0.3, simDt);
     this.findLead(yours);
@@ -201,6 +210,8 @@ export class Thread {
     // Her intent runs down it before she hauls, and is all along it once she does.
     const coming = mode === "yankWindup";
     this.layPath(sim, tense, fray, coming);
+    if (this.strung.on) this.strung.draw(s, sim, t);
+    this.lullaby.draw(s, this.rope.beads);
 
     const { red, path } = this;
     const anger = coming || mode === "yank" ? 1 : mode === "reel" ? 0.35 + 0.65 * red : red;
@@ -301,6 +312,7 @@ const bulge = (d: number): number => 0.3 * Math.exp(-(((d + 0.012) * 26) ** 2)) 
 /** How much is left lying about, against the distance between you. */
 function slackOf(sim: Sim): number {
   const { larva: l } = sim;
+  if (sim.phase === "fall") return 0.6;
   if (isSlack(sim) && !sim.reeling) return 0.42;
   if (l.state === "cling") return 0.085 * (1 - ease(l.tension / STRAIGHT));
   return l.state === "fling" || l.state === "hauled" ? 0.09 : l.state === "tumble" ? 0.12 : 0.025;

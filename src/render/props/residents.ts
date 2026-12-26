@@ -22,6 +22,7 @@ const SHOCKS: EventHandlers<[now: Senses]> = {
   climb: (_e, now) => now.shake(0.3),
   duel: (_e, now) => now.shake(0.7),
   lift: (_e, now) => now.shake(0.5),
+  notch: (_e, now) => now.shake(1),
   crush: (_e, now) => now.shake(0.4),
   half: (_e, now) => now.shake(0.5),
   yank: (_e, now) => now.shake(0.35),
@@ -78,6 +79,7 @@ export class Residents {
     dispatch(SHOCKS, event, this.now);
     this.guests.on(event);
     if (event.type === "burst") this.lanterns.burst(event.fed);
+    else if (event.type === "notch") this.lift.notch(event.left);
     else if (event.type === "tear") this.barriers.tear(event.x, event.y);
     else if (event.type === "tore") this.slime.tear(event.x, event.y);
   }

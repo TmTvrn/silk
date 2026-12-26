@@ -3,6 +3,8 @@ import type { Point } from "../../shared/point.ts";
 import { Spring } from "../../shared/spring.ts";
 import { wholeLeg } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
+import { ropeX } from "../../sim/cutting.ts";
+import { isLast } from "../../sim/weaver/last.ts";
 import type { WeaverMode } from "../../sim/types.ts";
 import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
@@ -10,9 +12,12 @@ import type { Mood } from "../engine/mood.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, RED } from "../palette.ts";
 import type { Pair } from "./anatomy.ts";
-import { HIPS, LEG_COUNT, isArm, isHung, isPulling, pairOf, sideOf, tiredness } from "./anatomy.ts";
+import { HIPS, LEG_COUNT, hasLine, isArm, isPulling, pairOf, sideOf, tiredness } from "./anatomy.ts";
 import { Attention } from "./attention.ts";
 import { drawCloth } from "./cloth.ts";
+import type { View } from "../props/view.ts";
+import { CUT_Y, CutRope } from "./cutRope.ts";
+import { Daylight } from "./daylight.ts";
 import { Dragline } from "./dragline.ts";
 import { drawEyes } from "./eyes.ts";
 import { drawBead, drawHips, drawHoods, drawJaws, drawShield } from "./head.ts";
@@ -34,6 +39,8 @@ import { Posture } from "./posture.ts";
 import type { Figure } from "./puppet/figure.ts";
 import { drawSpunThread } from "./spinning.ts";
 import { Spool } from "./spool.ts";
+import { NightEyes } from "./nightEyes.ts";
+import { drawStreamers, falling } from "./streamers.ts";
 import { Temper } from "./temper.ts";
 
 /**
@@ -63,6 +70,10 @@ export class WeaverRig {
   private readonly spool = new Spool();
   private readonly palps = new Palps();
   private readonly line = new Dragline();
+  private readonly cut = new CutRope();
+  /** All there is of her in the dark, and what she keeps off you. */
+  readonly night = new NightEyes();
+  private readonly day = new Daylight();
   private readonly severed = new SeveredLegs();
   private readonly stitches = new Stitches();
   /** How far the shin of a broken knee has dropped, 0 to 1. */
@@ -130,13 +141,29 @@ export class WeaverRig {
     const [x, y] = spool.tip(posture);
     const tip = { x, y };
     if (fresh) line.place(x, y);
-    if (isHung(w.mode)) line.part();
+    if (hasLine(sim)) line.tie();
+    else line.part(sim.phase === "cut" ? CUT_Y - y : undefined);
+    line.streams = sim.phase === "fall";
+    this.cut.update(sim, dt);
+    for (const it of [this.night, this.day]) it.update(sim, dt);
+    line.wear = sim.phase === "cut" ? this.cut.wear : null;
+    line.pivot = w.mode === "dangles" ? { x: ropeX(sim), h: CUT_Y - y } : null;
     line.update(dt, tip, w.mode === "drop" ? 0 : isPulling(sim) ? 0.75 + 0.25 * Math.sin(w.stride * Math.PI * 4) : 0.35);
 
     this.walk(sim, tip, dt);
     this.stitches.update(sim, dt);
     this.severed.update(dt);
     this.palps.update(sim, posture, temper.jaw(t), t);
+  }
+
+  /** On the walls, behind everybody. */
+  drawBackdrop(s: ShapeBatch, sim: Sim, view: View): void {
+    this.day.draw(s, sim, view);
+    this.night.draw(s, view.high);
+  }
+  /** Over you: what the day is doing about you. */
+  drawDay(s: ShapeBatch, sim: Sim): void {
+    this.day.drawOver(s, sim);
   }
 
   /** What changes the moment she changes her mind. */
@@ -156,12 +183,16 @@ export class WeaverRig {
     const { posture, temper, t } = this;
     const pulling = isPulling(sim);
     this.footing.update(sim);
+    // After you, up her own line: as many hands to it as it takes.
+    const after = w.mode === "dangles" && sim.cut.left > 1;
+    const was = this.lastStride;
+    const now = after ? (was + Math.max(0, posture.vy) * 0.42 * dt) % 1 : w.stride;
     const stride: Stride = {
       dt, footing: this.footing, vx: w.vx, vy: posture.vy, scroll: sim.scroll, scrollV: sim.scrollV,
-      half: pulling ? 0.5 / (0.35 + sim.scrollV * 0.095) : 9, from: this.lastStride, to: pulling ? w.stride : -1,
+      half: pulling ? 0.5 / (0.35 + sim.scrollV * 0.095) : after ? 0.8 : 9, from: was, to: pulling || after ? now : -1,
       line: this.line, tipX: tip.x, tipY: tip.y, tired: tiredness(sim), idle: w.mode === "perch" && !temper.manner
     };
-    this.lastStride = w.stride;
+    this.lastStride = now;
     const size = 0.4 + 0.6 * this.open;
     const hard = w.mode === "wake" || w.mode === "dropped";
     const k = w.modeLength > 0 ? w.modeTime / w.modeLength : 0;
@@ -215,6 +246,7 @@ export class WeaverRig {
       drawPeel(s, leg, sim.scroll);
     }
     line.draw(s, sim.scroll);
+    drawStreamers(s, posture, falling(sim), t);
     if (sim.weaver.mode === "weaveWindup") this.drawSpinning(s, sim);
     // Nothing crosses in front of the spool: it is what is doing the lifting.
     for (const i of [3, 7, 2, 6, 1, 5]) this.drawLimb(s, sim, i);
@@ -223,6 +255,8 @@ export class WeaverRig {
 
   drawFront(s: ShapeBatch, sim: Sim): void {
     const { low, posture, temper, t } = this;
+    const [tx, ty] = this.spool.tip(posture);
+    this.cut.draw(s, sim, { x: tx, y: ty }, (h) => this.line.at(h));
     s.shade(posture.x, posture.y, 2.6, 0.5);
     drawHips(s, posture, low);
     // The forelegs come out from under the shield and over everything else.
@@ -255,7 +289,8 @@ export class WeaverRig {
       drawContact(s, leg);
       drawPeel(s, leg, sim.scroll);
     });
-    if (this.line.parted >= 0) this.line.draw(s, sim.scroll, her.tip);
+    if (this.line.parted >= 0 && !(sim.lift && isLast(sim))) this.line.draw(s, sim.scroll, her.tip);
+    drawStreamers(s, this.posture, falling(sim), this.t);
   }
 
   /** What shines: where she is hurt, and what she means by it. */
@@ -273,6 +308,7 @@ export class WeaverRig {
       s.line(ankle[0], ankle[1], foot[0], foot[1], 0.05, 0.09, RED, claw * 1.6, 0.5);
     });
     drawNet(s, sim, her.limbs, t);
+    this.cut.draw(s, sim, her.tip, (h) => this.line.at(h));
     this.stitches.draw(s, sim, t);
     if (temper.menace > 0.02) s.glow(her.face.x, her.face.y, 1.7, RED, 0.15 * temper.menace);
     drawBead(s, sim, her.mouth, t);

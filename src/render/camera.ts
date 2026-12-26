@@ -5,7 +5,8 @@
  * step.
  */
 import { clamp, ease } from "../shared/math.ts";
-import { RESCUE } from "../sim/tuning.ts";
+import { isListening } from "../sim/hush.ts";
+import { FALL, RESCUE } from "../sim/tuning.ts";
 import { Spring } from "../shared/spring.ts";
 import type { Sim } from "../sim/sim.ts";
 
@@ -15,6 +16,9 @@ const HALF_WIDTH = 11.4;
 /** Rows come into being at 30: never look as high as that. */
 const CEILING = 27.4;
 const REST_Y = 1.2;
+/** On the way down it takes in this much more, and in front of the last strand of her line so much less. */
+const FALLING = 1.12;
+const LAST_STRAND = 0.9;
 /** The furthest a knock may push it: past this the walls would leave the picture. */
 const MOST = 0.6;
 
@@ -86,14 +90,16 @@ export class Camera {
     this.feelHerStep(sim);
 
     const l = sim.larva;
+    const falling = sim.falling.speed;
     const aspect = this.width / this.height;
     const portrait = aspect < 0.8;
     const rest = portrait ? REST_Y : 0;
     const finale = sim.act === "finale" || sim.act === "won";
     const climb = sim.act === "fight" && sim.phase === "climb" && l.state !== "dead";
     // It steps back to look further up. An upright phone is so tall that it has already.
-    const zoom = climb ? 1.1 + (this.reduced ? 0 : 0.05 * rush) : 1;
-    this.zoom.rate = zoom > this.zoom.at ? 3.4 : 2.1;
+    const zoom = climb ? 1.1 + (this.reduced ? 0 : 0.05 * rush) : this.elsewhere(sim);
+    // It leans in on a thing slowly: you are not to notice until you are there.
+    this.zoom.rate = zoom < 1 ? 1 : zoom > this.zoom.at ? 3.4 : 2.1;
     this.zoom.to(zoom, dt);
     const half = Math.max(HALF_HEIGHT * this.zoom.at, HALF_WIDTH / aspect);
     const flying = l.state === "fling" || l.state === "soar" || l.state === "zip";
@@ -117,7 +123,16 @@ export class Camera {
     this.close = focus * this.descent.at * 0.38;
     // A little toward where you are, and where you will be.
     this.lean.to(this.reduced || finale ? 0 : clamp(l.x * 0.022 + (flying ? l.vx * 0.008 : 0), -0.42, 0.42), dt);
-    this.calm.to(sim.act === "sleep" || (sim.act === "fight" && sim.phase === "rest") ? 1 : 0, dt);
+    this.calm.to(isListening(sim) || sim.act === "sleep" || (sim.act === "fight" && sim.phase === "rest") ? 1 : 0, dt);
+    // Air going past it, or its own weight on the end of something.
+    if (sim.phase === "fall") this.trauma = Math.max(this.trauma, 0.2 * this.jolt * (falling / FALL.SPEED));
+  }
+
+  /** Over her, and on the way down. Everywhere else it stands where it always stands. */
+  private elsewhere({ act, phase, cut, falling }: Sim): number {
+    if (act !== "fight" || this.reduced) return 1;
+    if (phase === "cut") return cut.left <= 1 ? LAST_STRAND : 1;
+    return phase === "fall" ? 1 + (FALLING - 1) * Math.min(1, falling.speed / FALL.SPEED) : 1;
   }
 
   /** Every time she takes a new hold and hauls, the whole shaft gives by a finger's width. */

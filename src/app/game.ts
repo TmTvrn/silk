@@ -7,10 +7,12 @@ import { Sim } from "../sim/sim.ts";
 import { DT } from "../sim/tuning.ts";
 import type { Dir, Hurt } from "../sim/types.ts";
 import { utter } from "../story/speech.ts";
+import { LATE_ENDINGS } from "../story/late.ts";
 import { ENDINGS, LOST } from "../story/story.ts";
 import { el } from "../ui/dom.ts";
 import { Hints, holdAgain, holdEither } from "../ui/hints/hints.ts";
 import { Lessons } from "../ui/hints/lessons.ts";
+import { whereOf } from "../ui/hud/card.ts";
 import { Hud } from "../ui/hud/hud.ts";
 import type { MenuHost } from "../ui/menu/menu.ts";
 import { Menu } from "../ui/menu/menu.ts";
@@ -90,6 +92,7 @@ export class Game {
 
   private newSim(how: { duel?: boolean; awake?: boolean } = {}): Sim {
     const { climb } = this.progress;
+    this.narrator.late = climb.ease === "late";
     return new Sim(this.seed, { floor: climb.floor, ascent: climb.ascent, difficulty: climb.ease, freed: climb.freed, ...how });
   }
 
@@ -158,8 +161,7 @@ export class Game {
     const { sim } = this;
     this.scene.on(e, sim);
     this.sound.on(e, sim);
-    this.hints.lessons.on(e, sim);
-    if (e.type === "hurt") this.hints.guests.caught(e.by);
+    this.hints.hear(e, sim);
     this.feel(e);
     this.input.latch?.on(e);
     this.progress.on(e, sim);
@@ -213,6 +215,7 @@ export class Game {
     const fade = 1 - Math.min(0.72, this.holding * 0.075);
     const word = hud.update(sim, dt, this.wanted(dt), besideYou(sim, camera), fade);
     this.narrator.meet(sim);
+    this.progress.meet(sim);
     this.narrator.update(dt, besideHer(sim, camera, word));
   }
   /** What your hands should be doing. */
@@ -232,7 +235,7 @@ export class Game {
     return {
       lost: () => {
         const line = this.nextLost();
-        card.lost(line, this.killer, input.touch);
+        card.lost(line, { by: this.killer, where: whereOf(this.sim) }, input.touch);
         this.sound.speak(utter(line));
         this.untold.delete(this.killer);
       },
@@ -242,7 +245,7 @@ export class Game {
       finish: () => {
         const { sim } = this;
         const note = progress.finish(sim);
-        card.won(sim.kept ? ENDINGS.kept : ENDINGS.let, progress.climb, note, sim.kept);
+        card.won((progress.climb.ease === "late" ? LATE_ENDINGS : ENDINGS)[sim.kept ? "kept" : "let"], progress.climb, note, sim.kept);
       },
       ask: () => card.ask(input.touch ? "tap to go on" : "any key to go on"),
       credits: () => {

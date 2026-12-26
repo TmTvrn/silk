@@ -92,12 +92,23 @@ export const WEAVER_CUES: Cues = {
     s.clip("shriek", 0.42, { rate: 0.75, wet: 0.5, dur: 2.6 });
     s.tone("sine", 52, 27, 1.8, 0.8, { wet: 0.5 });
   },
-  half(_e, band) {
+  half(_e, band, sim) {
     const { s } = band;
+    // There is nothing left in her to be angry with.
+    if (sim.plan.last) {
+      s.hiss("bandpass", 900, 380, 3, 0.5, 0.4, { attack: 0.05, wet: 0.6 });
+      return;
+    }
     band.music.turn();
     s.clip("shriek", 0.34, { rate: 0.9, wet: 0.5, dur: 1.4 });
   },
-  duel(_e, { s }) {
+  duel(_e, { s }, sim) {
+    // The last three do not begin with a shriek: a breath, and her weight going on to what is left of her.
+    if (sim.plan.last) {
+      s.hiss("bandpass", 420, 260, 2, 0.8, 0.4, { attack: 0.3, wet: 0.7 });
+      s.tone("sine", 82, 46, 0.7, 0.5, { after: 0.2, wet: 0.6 });
+      return;
+    }
     s.clip("shriek", 0.36, { rate: 0.7, wet: 0.6, dur: 2 });
     for (const n of [-12, -11]) s.bowed(n, 1.4, 0.16, 700, 0.5);
   },

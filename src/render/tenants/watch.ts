@@ -17,6 +17,10 @@ export class Watch {
   /** What has just shaken the building, this frame only, 0 to 1. */
   jolt = 0;
 
+  /** Whether the lights are out, and whether somebody is listening. */
+  dark = false;
+  hark = false;
+
   readonly ink: Rgb = INK;
   readonly silk: Rgb = [0.5, 0.465, 0.42];
   /** Silk in the shade, and where one turn of it goes under the next. */

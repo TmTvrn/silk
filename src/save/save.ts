@@ -9,7 +9,8 @@
 import type { Levels } from "../audio/levels.ts";
 import { LOUD } from "../audio/levels.ts";
 import { FLOORS, SIBLINGS } from "../sim/floors.ts";
-import type { Difficulty } from "../sim/types.ts";
+import { MARKS } from "../sim/guests/guests.ts";
+import type { Difficulty, GuestKind } from "../sim/types.ts";
 
 const VERSION = 2;
 /** Before this the hotel had no cellar, and the Nursery was the sixth floor and not the seventh. */
@@ -61,12 +62,17 @@ export interface Memory {
   best: Partial<Record<Difficulty, number>>;
   endings: Record<Ending, boolean>;
   learned: Record<Taught, boolean>;
+  /** Which of the guests you have come across, and which of them have come off worse. */
+  met: GuestKind[];
+  bested: GuestKind[];
   options: Options;
 }
 
 export const newClimb = (ease: Difficulty, from = 0, freed: readonly number[] = []): Climb => ({
   from, floor: from, ascent: 0, duel: false, time: 0, since: 0, falls: 0, ease, freed: [...freed]
 });
+
+const KINDS: readonly GuestKind[] = Object.values(MARKS);
 
 type Loose = { readonly [k: string]: unknown };
 const loose = (v: unknown): Loose => (typeof v === "object" && v !== null ? (v as Loose) : {});
@@ -76,7 +82,8 @@ const int = (v: unknown, lo: number, hi: number, or: number): number => Math.rou
 const bool = (v: unknown, or: boolean): boolean => (typeof v === "boolean" ? v : or);
 const ids = (v: unknown): number[] =>
   Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < SIBLINGS))].sort((a, b) => a - b) : [];
-const ease = (v: unknown): Difficulty => (v === "gentle" || v === "bare" ? v : "true");
+const guests = (v: unknown): GuestKind[] => (Array.isArray(v) ? KINDS.filter((k) => v.includes(k)) : []);
+const ease = (v: unknown): Difficulty => (v === "gentle" || v === "bare" || v === "late" ? v : "true");
 const LONG = 360000;
 
 /** A record from before there was a cellar: everything over it is one floor further up. */
@@ -103,7 +110,7 @@ function mend(found: unknown, calm: boolean): Memory {
   const settled = bool(o.calm, false) === calm;
   const moves = (v: unknown): boolean => (settled ? bool(v, !calm) : !calm);
   const best: Memory["best"] = {};
-  for (const way of ["gentle", "true", "bare"] as const) {
+  for (const way of ["gentle", "true", "bare", "late"] as const) {
     const t = num(b[way], 0, LONG, 0);
     if (t > 0) best[way] = t;
   }
@@ -123,6 +130,8 @@ function mend(found: unknown, calm: boolean): Memory {
     best,
     endings: { let: bool(e.let, false), kept: bool(e.kept, false) },
     learned: { bite: bool(k.bite, false), zip: bool(k.zip, false), clear: bool(k.clear, false), roll: bool(k.roll, false) },
+    met: guests(r.met),
+    bested: guests(r.bested),
     options: {
       music: int(o.music, 0, LOUD, LOUD), sound: int(o.sound, 0, LOUD, LOUD), voice: int(o.voice, 0, LOUD, LOUD),
       muted: bool(o.muted, false), shake: moves(o.shake), flashes: moves(o.flashes), hints: bool(o.hints, true), latch: bool(o.latch, false), calm

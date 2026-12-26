@@ -1,12 +1,14 @@
 /** The half-moon dial over every door of the hotel, and in its arch over the menu. Its rays are a web. */
-import { FLOORS } from "../../sim/floors.ts";
+import { FLOORS, storeyOf } from "../../sim/floors.ts";
 import type { Attrs } from "../marks/svg.ts";
 import { path, svg } from "../marks/svg.ts";
 import type { PlateShape } from "./shape.ts";
 
-const TOP = FLOORS.length - 1;
+export const TOP = FLOORS.length - 1;
+/** Which floor is on each storey. */
+const FLOOR_AT = FLOORS.map((_, i) => i).sort((a, b) => storeyOf(a) - storeyOf(b));
 /** Degrees clockwise from straight up: ground on the left, sky on the right, as they are painted over the doors. */
-const angleOf = (floor: number): number => ((floor + 0.6) / 8.2) * 180 - 90;
+const angleOf = (storey: number): number => ((storey + 0.6) / 9.2) * 180 - 90;
 
 const shade = (tag: "linearGradient" | "radialGradient", id: string, attrs: Attrs, ...stops: readonly (readonly [string, string])[]): SVGElement =>
   svg(tag, { id, ...attrs }, ...stops.map(([offset, colour]) => svg("stop", { offset, "stop-color": colour })));
@@ -58,9 +60,9 @@ export class Dial {
     this.show();
   }
 
-  /** Swings the hand to a floor, or anywhere between two. `known` is the highest there is a lamp for. */
-  point(floor: number, known = this.known): void {
-    this.at = floor;
+  /** Swings the hand to a storey, counted from the coal up, or anywhere between two. `known` is the last floor you came to: those before it have a lamp. */
+  point(storey: number, known = this.known): void {
+    this.at = storey;
     this.known = known;
     this.show();
   }
@@ -68,7 +70,7 @@ export class Dial {
   private show(): void {
     if (this.needle) this.needle.style.transform = `rotate(${angleOf(Math.max(0, Math.min(TOP, this.at))).toFixed(2)}deg)`;
     this.lamps.forEach((n, i) => {
-      n.classList.toggle("known", i <= this.known);
+      n.classList.toggle("known", FLOOR_AT[i] !== undefined && FLOOR_AT[i] <= this.known);
       n.classList.toggle("lit", i === Math.round(this.at));
     });
   }

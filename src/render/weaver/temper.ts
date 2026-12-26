@@ -6,6 +6,7 @@
 import { clamp01, damp } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { WeaverMode } from "../../sim/types.ts";
+import { isLast } from "../../sim/weaver/last.ts";
 import { onThree } from "../../sim/weaver/moves.ts";
 import { tiredness } from "./anatomy.ts";
 import type { Manner } from "./manners.ts";
@@ -75,12 +76,14 @@ export class Temper {
     const wind = sim.windingUp;
     const wideOpen = onThree(sim);
     const angry = (wind && wind !== "weave" && wind !== "waltz") || mode === "drop" || mode === "yank" || mode === "embrace" || mode === "reel" || sim.clawing || this.rake > 0;
-    const glare = this.notice > 0 && this.notice < LOOKS_AT_YOU ? 0.75 : 0;
+    // On the last floors she looks at what you have done, and there is no anger in it.
+    const spent = isLast(sim) || sim.phase === "cut" || sim.phase === "fall";
+    const glare = !spent && this.notice > 0 && this.notice < LOOKS_AT_YOU ? 0.75 : 0;
     const menace = angry ? 1 : Math.max(glare, wind === "waltz" && !wideOpen ? 0.45 : mode === "slack" ? 0.5 : mode === "wake" ? 0.7 : mode === "bitten" ? 0.35 : 0);
     this.menace += (menace - this.menace) * damp(menace > this.menace ? (sim.clawing ? 22 : 13) : 5, dt);
-    const dim = mode === "stagger" ? 0.75 : mode === "dropped" ? 0.3 : mode === "hang" || mode === "slip" ? 0.3 : 0;
+    const dim = mode === "stagger" ? 0.75 : mode === "dropped" ? 0.3 : mode === "hang" || mode === "slip" ? 0.3 : mode === "basks" ? 0.2 : 0;
     this.dim += (dim - this.dim) * damp(6, dt);
-    const gold = sim.exposed || wideOpen ? 1 : wind === "spit" ? 0.55 * (w.modeTime / w.modeLength) : wind === "weave" ? 0.8 : 0;
+    const gold = sim.exposed || wideOpen || mode === "reaches" ? 1 : mode === "braced" ? 0.45 : wind === "spit" ? 0.55 * (w.modeTime / w.modeLength) : wind === "weave" ? 0.8 : 0;
     this.gold += (gold - this.gold) * damp(wind === "waltz" ? 20 : 8, dt);
     this.talk = Math.max(0, this.talk - dt);
     this.notice = Math.max(0, this.notice - dt);

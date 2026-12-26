@@ -18,6 +18,8 @@ const ROOTS = [-12, -9, -7, -5, -4, -12, -5, -12] as const;
 const MORNING_ROOTS = [-12, -8, -7, -5, -3, -12, -5, -12] as const;
 /** The notes the freed go up by: the tune, in order. */
 export const TUNE_NOTES: readonly number[] = TUNE.flatMap((b) => b.map(([, s]) => s));
+/** The same with how many beats each is held: what somebody hums who has hummed it every night. */
+export const TUNE_LINE: readonly { semi: number; beats: number }[] = TUNE.flatMap((b) => b.map(([beat, semi], i) => ({ semi, beats: (b[i + 1]?.[0] ?? 3) - beat })));
 /** The note each bar begins on. */
 export const firstNote = (bar: number): number => TUNE[bar]?.[0]?.[1] ?? 0;
 

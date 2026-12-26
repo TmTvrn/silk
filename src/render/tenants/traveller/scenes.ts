@@ -1,3 +1,5 @@
+import type { Point } from "../../../shared/point.ts";
+import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { Guest } from "../guests/guest.ts";
 import { Husk } from "../guests/husk.ts";
@@ -13,6 +15,10 @@ import type { Watch } from "../watch.ts";
 import { Scene } from "./scene.ts";
 import { Traveller, drawCase, drawHat } from "./traveller.ts";
 
+const BOARD: Rgb = [0.09, 0.062, 0.045];
+const WAX: Rgb = [0.5, 0.45, 0.38];
+const FLAME: Rgb = [1, 0.62, 0.28];
+const SMOKE: Rgb = [0.3, 0.29, 0.28];
 const AWAY = NEAR_WALL + 1.4;
 /** Whether you are level with him, near enough to be civil to. */
 const passing = (w: Watch, me: Traveller): boolean => Math.abs(w.youY - me.y - 1) < 6;
@@ -164,6 +170,53 @@ function garden(shelf: number): Tenant {
   });
 }
 
+/** Cellar. There is a sign, and it is quite clear. He tries what it says. Then the candle goes. */
+function cellar(shelf: number): Tenant {
+  const me = new Traveller(-2.2, shelf, 1);
+  const SIGN = { x: 5.7, y: shelf + 5.4 };
+  let puff = 0;
+  let lit = 1;
+  const held = (): Point => ({ x: me.x + me.dir * 1.15, y: me.y + 1.55 });
+  return new Scene({
+    me,
+    act: (t, w) => {
+      const reads = t > 3.2 && t < 5.4;
+      // It says left. He goes right, since it says that as well; and comes back.
+      const to = t < 3.2 ? 2.6 : t < 7.4 ? 7.6 : -AWAY;
+      if (t > 8.3) puff += w.dt;
+      lit = puff > 0 ? Math.max(0, 1 - puff * 6) : 1;
+      const startled = puff > 0 && puff < 1.8;
+      me.back = reads && t > 4.4 ? 1 : 0;
+      me.hold({ low: startled ? 0.6 : reads ? 0 : 0.15 }, w.dt);
+      return !reads && !startled && !me.walkTo(to, puff > 0 ? 0.9 : 1.5, w.dt);
+    },
+    behind: (s, w) => {
+      // WAY OUT, and a hand; and WAY OUT, and a hand.
+      const swing = Math.sin(w.time * 0.9) * 0.03 * w.calm;
+      for (const o of [-0.9, 0.9]) s.line(SIGN.x + o, SIGN.y + 0.5, SIGN.x + o * 0.9, SIGN.y + 3, 0.025, 0.025, w.dusk, 0.9);
+      s.limb(SIGN.x - 1.25, SIGN.y - swing, SIGN.x + 1.25, SIGN.y + swing, 0.5, 0.5, BOARD, 0.7, 0.2);
+      for (const o of [-1, 1]) {
+        const y = SIGN.y - o * 0.2;
+        s.line(SIGN.x - 0.95, y, SIGN.x + 0.95, y, 0.05, 0.05, w.silk, 0.9);
+        for (const v of [-1, 1]) s.line(SIGN.x + o * 1.05, y, SIGN.x + o * 0.72, y + v * 0.17, 0.05, 0.04, w.silk, 0.9);
+      }
+    },
+    before: (s, w) => {
+      const { x, y } = held();
+      s.limb(x, y - 0.18, x, y + 0.2, 0.08, 0.075, WAX, 0.6, 0.1);
+      s.limb(x - 0.18, y - 0.22, x + 0.18, y - 0.22, 0.04, 0.04, w.dusk, 1, 0.8);
+      if (lit > 0.02) {
+        const f = 1 + Math.sin(w.time * 13) * 0.07 * w.calm;
+        s.limb(x, y + 0.32, x - me.dir * me.speed * 0.05, y + 0.6 * f, 0.085 * lit, 0.02, FLAME, 0, 0, 1.6);
+        s.glow(x, y + 0.4, 3.2 * f, FLAME, 0.34 * lit);
+      } else for (let i = 0; i < 3; i++) {
+        const u = puff * 0.6 - i * 0.16;
+        if (u > 0 && u < 1) s.shade(x + Math.sin(u * 6 + i) * 0.14, y + 0.4 + u * 1.7, 0.1 + u * 0.32, 0.4 * Math.sin(u * Math.PI), SMOKE);
+      }
+    }
+  });
+}
+
 /** Nursery. On tiptoe. The one that is awake will not say anything if he does not. */
 function nursery(shelf: number): Tenant {
   return new Scene({
@@ -221,6 +274,7 @@ export function travellerOn(floor: number, storey: number, shelf: number): Tenan
     case 24: return larder(shelf);
     case 32: return new PutToBed(shelf);
     case 43: return garden(shelf);
+    case 53: return cellar(shelf);
     case 63: return nursery(shelf);
     case 72: return loom(shelf);
     case 84: return roof(shelf);

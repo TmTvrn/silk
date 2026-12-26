@@ -8,7 +8,7 @@ import { clamp, clamp01, lerp } from "../../../shared/math.ts";
 import type { Script } from "../../stage/cast.ts";
 import type { Bones } from "../../props/puppet/joints.ts";
 import { bonesOf, joint } from "../../props/puppet/joints.ts";
-import type { Load } from "../staff/cargo.ts";
+import type { Modelled } from "../staff/cargo.ts";
 import type { Crawl } from "../staff/crawler.ts";
 import { footfall } from "../staff/crawler.ts";
 import type { Watch } from "../watch.ts";
@@ -53,7 +53,7 @@ export class Servant {
   private readonly neck: THREE.Vector3;
   private readonly sides: readonly Side[];
   private readonly eyes: readonly THREE.Object3D[];
-  private held: Load | "none" = "none";
+  private held: Modelled | "none" = "none";
 
   constructor(root: THREE.Group, script: Script<"staff">) {
     this.root = root;
@@ -78,7 +78,7 @@ export class Servant {
   }
 
   /** `y` is the world height that it measures from. */
-  pose(c: Crawl, w: Watch, y: number, load: Load | "none" = "none", late = 0): void {
+  pose(c: Crawl, w: Watch, y: number, load: Modelled | "none" = "none", late = 0): void {
     if (this.held !== load) this.script.grip(this.root, load);
     this.held = load;
     this.belly.position.y = this.bellyY;

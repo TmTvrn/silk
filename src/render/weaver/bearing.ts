@@ -1,8 +1,9 @@
 /** How she carries her body in each thing she does: a little of the way back before she goes forward, and past it after. */
-import { distance, ease } from "../../shared/math.ts";
+import { clamp, distance, ease } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { WALTZ } from "../../sim/tuning.ts";
 import { ringAngle, waltzBeat } from "../../sim/weaver/moves.ts";
+import { fallingOne, loomTime } from "./legs/last.ts";
 
 /** Off from where the simulation has her. Never far: what you see is what you can hit. */
 export interface Bearing {
@@ -61,6 +62,33 @@ export function bearingOf(sim: Sim, t: number): Bearing {
       return bearing(-0.3, 0.2 + 0.12 * k * Math.sin(modeTime * 44), 0.1 * k * Math.sin(modeTime * 31), 24, 0.5);
     case "stagger":
       return bearing(0, -0.25, 0.22 * Math.sin(modeTime * 4.2) * (1 - k * 0.7), 7, 0.4);
+    case "dangles": {
+      // Craning round to see you, one side and then the other; and at the last strand, not a breath.
+      const { left } = sim.cut;
+      const round = clamp((sim.larva.x - w.x) * 0.05, -0.42, 0.42);
+      return left <= 0 ? bearing(0, 0.5, round * 0.4, 3, 0.8) : left === 1 ? bearing(0, 0, 0.16, 3, 0.9) : bearing(0, -0.5 * w.flinch, round + 0.12 * Math.sin(t * 1.3), w.flinch > 0.4 ? 20 : 4, 0.5);
+    }
+    case "falls":
+      // Nearer than the rules have her, so that you can see her face. Beside you on the wall, she keeps clear of you.
+      return bearing(0, sim.larva.state === "cling" ? 2.4 : -3.3, 0.12 * Math.sin(t * 2.3), 5, 0.5);
+    case "braced":
+      return bearing(0, 0.05 * Math.sin(t * 2.1), 0, 7, 0.45);
+    case "heaves":
+      return bearing(0.04 * Math.sin(t * 43), 0.1 * Math.sin(t * 36), 0.07 * Math.sin(k * Math.PI * 2) + 0.02 * Math.sin(t * 39), 22, 0.6);
+    case "works": {
+      // Down with the beat, and across with the throw.
+      const { from, since, sense } = loomTime(sim);
+      if (!sense) return bearing(0, 0, 0.12 * Math.sin(t * 0.7), 3, 0.8);
+      return bearing(0, -0.6 * Math.exp(-since * 7), -from * 0.15 * ease((since - 0.35) * 3) * (1 - ease((since - 1) * 2)), 13, 0.5);
+    }
+    case "reaches": {
+      const one = fallingOne(sim);
+      return one ? bearing(0, -1.1, clamp((one.x - w.x) * 0.12, -0.5, 0.5), 12, 0.6) : bearing(0, -0.4, 0, 6, 0.7);
+    }
+    case "stills":
+      return bearing(0, -0.2, 0.1, 3, 0.9);
+    case "basks":
+      return bearing(0, 0.5 * w.flinch, 0.08 * Math.sin(t * 0.8), 4, 0.5);
     default:
       return bearing(0, 0, 0, 8, 0.6);
   }

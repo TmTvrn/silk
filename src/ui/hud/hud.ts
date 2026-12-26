@@ -69,7 +69,7 @@ export class Hud {
   /** Returns how far down the prompt is, if there is one. */
   update(sim: Sim, dt: number, want: string, at: PromptPlace, fade: number): number | null {
     const legs = sim.legsLeft;
-    if (legs < this.legs && legs > 0) this.sign.done(FLOORS.length - 1 - legs);
+    if (legs < this.legs && legs > 0) this.sign.done(FLOORS.reduce((m, f, i) => (f.leg !== null && (sim.weaver.legHp[f.leg] ?? 1) <= 0 ? i : m), 0));
     this.legs = legs;
     this.sign.update(dt);
     // On a landing the sign has your place, and the word goes under it.

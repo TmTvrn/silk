@@ -8,9 +8,10 @@
  * are here. They repeat until the leg is off, and have no beams in them: she
  * needs the room.
  */
+import { afterHours } from "./afterHours.ts";
 import type { Ascent } from "./ascents.ts";
 import { BALLROOM, CELLAR, KITCHENS, LINEN, LOBBY, LOOM, NURSERY, ROOF, WINTER_GARDEN } from "./ascents.ts";
-import type { Attack } from "./types.ts";
+import type { Attack, Difficulty } from "./types.ts";
 
 /** What is asked of you for one of her last three legs, once she has stopped fighting (weaver/last.ts). */
 export type Last = "truce" | "loom" | "shade";
@@ -217,6 +218,10 @@ export const FLOORS: readonly FloorPlan[] = [
   }
 ];
 
+/** The same nine, for somebody who has been to the top of them. */
+const LATE = FLOORS.map(afterHours);
+export const plansFor = (difficulty: Difficulty): readonly FloorPlan[] => (difficulty === "late" ? LATE : FLOORS);
+
 /** You shed your skin on reaching these floors, and are something more each time. */
 export const MOULT_FLOORS = [2, 4, 7] as const;
 export const instarAt = (floor: number): number => MOULT_FLOORS.filter((f) => floor >= f).length;
@@ -229,6 +234,11 @@ export const livingOn = (floor: number): readonly number[] => {
 export const floorOf = (sibling: number): number => FLOORS.findIndex((_, f) => livingOn(f).includes(sibling));
 /** All the others there are to let out. */
 export const SIBLINGS = FLOORS.reduce((n, _, f) => n + livingOn(f).length, 0);
+
+/** What is under the street. You get to it sixth, by falling. */
+const CELLAR_FLOOR = FLOORS.findIndex((f) => f.last === "truce");
+/** How far up the building a floor is, counting from the bottom of it. The rest are numbered as you come to them. */
+export const storeyOf = (floor: number): number => (floor === CELLAR_FLOOR ? 0 : floor < CELLAR_FLOOR ? floor + 1 : floor);
 
 /** Where each leg is lost. */
 export const floorOfLeg = (leg: number): number => FLOORS.findIndex((f) => f.leg === leg);

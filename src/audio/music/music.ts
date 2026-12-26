@@ -1,3 +1,4 @@
+import { passing } from "../../sim/falling.ts";
 import { liftNearness } from "../../sim/hazards/lift.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Desk } from "../desk.ts";
@@ -9,6 +10,8 @@ import { styleOf } from "./floorStyles.ts";
 import type { Part } from "./parts.ts";
 import { PARTS } from "./parts.ts";
 import { barAt } from "./tune.ts";
+import type { Turning } from "./turnings.ts";
+import { PACE, turningOf } from "./turnings.ts";
 
 /**
  * The score, played live a moment ahead of the clock. One tune, a lullaby in D
@@ -32,7 +35,11 @@ export class Music {
   private rate = 1.6;
   /** Beats of silence still to keep. */
   private hold = 0;
+  /** Until when there is to be no music, nor anything under it. */
+  private silentTo = 0;
   private heat = 0;
+  /** On the way down: the floor whose bar is being played. */
+  private going = -1;
 
   constructor(desk: Desk, voice: VoiceSynth) {
     this.desk = desk;
@@ -50,6 +57,11 @@ export class Music {
     this.band.thump(t, 0.8, 80);
   }
 
+  /** Nothing at all, for so many seconds. */
+  rest(seconds: number): void {
+    this.silentTo = this.desk.ctx.currentTime + seconds;
+  }
+
   /** Called every frame, playing or not: keeps the notes a little ahead of the clock. */
   update(sim: Sim, title: boolean, menu: boolean, company: number): void {
     const now = this.desk.ctx.currentTime;
@@ -62,7 +74,10 @@ export class Music {
     want *= 1 + liftNearness(sim) * 0.1;
     this.rate += (want - this.rate) * 0.12;
     if (part !== this.part || (part === "floor" && sim.floor !== this.floor)) this.change(part, sim.floor, style, heat, now);
-    this.drones.update(part, style, heat, now);
+    const quiet = now < this.silentTo;
+    this.drones.update(part, style, heat, quiet, now);
+    // Each floor has its bar from the beginning, however much of the last one there was.
+    if (part === "down" && this.going !== (this.going = passing(sim))) this.count = 0;
 
     // A tab that slept should not wake up with everything it missed.
     if (this.next < now - 0.25) this.next = now + 0.03;
@@ -71,7 +86,7 @@ export class Music {
         this.heat = heat;
         if (this.hold > 0) this.hold--;
       }
-      if (this.hold <= 0) this.play(sim, style, Math.max(now, this.next), title, company);
+      if (this.hold <= 0 && !quiet) this.play(sim, style, Math.max(now, this.next), title, company);
       this.next += 1 / (this.rate * 4);
       this.count++;
     }
@@ -79,6 +94,7 @@ export class Music {
 
   /** How fast a part goes when nobody is hauling. */
   private calm(part: Part, style: Style, heat: number): number {
+    if (part in PACE) return PACE[part as Turning].beat;
     if (part === "sleep") return 1.25;
     if (part === "hang") return 0.85;
     if (part === "dawn") return 1.45;
@@ -115,10 +131,10 @@ export class Music {
     const long = meter * 4;
     const bar = Math.floor(count / long) % 8;
     const tick = count % long;
-    const duel = onFloor && heat === 2;
+    const duel = heat === 2;
     PARTS[part](this.band, {
       t, six: 1 / (this.rate * 4), tick, bar, heat,
-      half: duel && sim.mind.enraged,
+      half: duel && onFloor && sim.mind.enraged,
       thin: duel ? 1 - (sim.weaver.legHp[sim.targetLeg] ?? 0) / sim.plan.legHp : 0,
       ...barAt(bar, tick, meter, part === "dawn")
     }, { sim, voice: this.voice, company, title, count, pass: Math.floor(count / (long * 8)) });
@@ -131,5 +147,7 @@ function partFor(sim: Sim): Part {
   if (sim.act === "won") return sim.kept ? "kept" : "dawn";
   if (sim.act === "finale") return mode === "kept" ? "kept" : mode === "hang" ? "hang" : "fall";
   if (sim.act === "lost" || sim.larva.state === "dead") return "none";
+  const turning = turningOf(sim);
+  if (turning) return turning;
   return mode === "wake" || mode === "shift" || mode === "enter" ? "run" : "floor";
 }

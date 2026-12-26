@@ -37,8 +37,9 @@ export class Eyes implements Tenant {
     this.shy -= w.dt;
     // Too near, or too loud.
     if (d < 2.4 || w.jolt > 0.3) this.shy = 1.1 + vary(this.id, 2) * 1.6;
-    const want = this.shy > 0 || d > 15 ? 0 : 1;
-    this.open += (want - this.open) * damp(want ? 2.4 : 26, w.dt);
+    // With the lights out they are all asleep; and when she is listening, not one of them is.
+    const want = w.dark ? (w.hark ? 1 : 0) : this.shy > 0 || d > 15 ? 0 : 1;
+    this.open += (want - this.open) * damp(want ? (w.dark ? 9 : 2.4) : 26, w.dt);
     // Its look gets to you a little after you do.
     const k = damp(3.4, w.dt);
     this.gazeX += (clamp(dx / d, -1, 1) - this.gazeX) * k;
@@ -50,7 +51,7 @@ export class Eyes implements Tenant {
     const { size: k, x, y } = this;
     if (!w.shows(x, y, 1.3 * k)) return;
     s.shade(x, y + 0.05 * k, 1.15 * k, 0.86);
-    const lid = this.open * clamp01(Math.abs(this.blink - 0.04) * 28);
+    const lid = this.open * (w.dark ? 1 : clamp01(Math.abs(this.blink - 0.04) * 28));
     if (lid < 0.03) return;
     for (let i = 0; i < FACE.length; i++) {
       const [u, v, r] = FACE[i] as Look;
@@ -61,7 +62,7 @@ export class Eyes implements Tenant {
       const o = clamp01(lid * 1.6 - (i >> 1) * 0.3);
       if (o < 0.05) break;
       const wide = r * k;
-      s.limb(ex - wide * 0.35 * (1 - o), ey, ex + wide * 0.35 * (1 - o), ey, wide * o, wide * o, w.eye, 0, 0, 0.5);
+      s.limb(ex - wide * 0.35 * (1 - o), ey, ex + wide * 0.35 * (1 - o), ey, wide * o, wide * o, w.eye, 0, 0, w.dark ? 1.5 : 0.5);
       if (i < 2) s.ball(ex + this.gazeX * wide * 0.4, ey + this.gazeY * wide * 0.4, wide * 0.46 * o, PUPIL, 0, 0.4);
     }
   }

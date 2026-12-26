@@ -11,6 +11,7 @@ import type { Sim } from "../../../sim/sim.ts";
 import { onThree } from "../../../sim/weaver/moves.ts";
 import { kindness, tiredness } from "../anatomy.ts";
 import { dozing } from "../eyes.ts";
+import { LAST_FACES } from "./lastFace.ts";
 import type { Temper } from "../temper.ts";
 
 /** Up over `rise` seconds from the start, and away again by the end. */
@@ -230,6 +231,7 @@ export function express(a: Want, sim: Sim, temper: Temper, t: number): void {
       rest(a);
       break;
     default:
+      LAST_FACES[mode]?.(a, sim, t);
   }
   const shut = Math.max(mode === "sleep" ? 0.97 : 0, dozing(sim));
   if (shut > 0) a.lid = [Math.max(a.lid[0], shut), Math.max(a.lid[1], shut)];

@@ -64,7 +64,15 @@ const GUESTS: readonly Guest[] = [
   // Found later: Linen, Kitchens, Ballroom.
   guest(0.9, 0.9, "small", "open", -0.4, 0.3, "tassel"),
   guest(1.1, 0.98, "frown", "line", 0.4, 0.5, "key"),
-  guest(0.96, 1.1, "smile", "small", -0.1, 0.2, "bow")
+  guest(0.96, 1.1, "smile", "small", -0.1, 0.2, "bow"),
+  // On their way down past you. The first has it the wrong way up.
+  guest(0.92, 1.08, "open", "smile", -0.3, 0.9, "feather"),
+  guest(1.16, 0.92, "open", "small", 0, 0.05, "bubble"),
+  guest(1, 1.02, "small", "open", -0.1, 0.4, "scarf", true),
+  // Off the loom, and still coming undone.
+  guest(0.76, 1.24, "line", "small", -0.2, 0.3, "loose"),
+  guest(0.86, 1.1, "small", "wobble", -1, 0.6, "stitches"),
+  guest(1.06, 0.94, "smile", "smile", 0.3, 0.8, "needle")
 ];
 
 export const guestOf = (id: number): Guest => GUESTS[id % GUESTS.length] as Guest;

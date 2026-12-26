@@ -6,6 +6,7 @@ import { Camera } from "./camera.ts";
 import { drawDustMotes, dustFootfalls, grindLift } from "./effects/dust.ts";
 import { FallingThorns } from "./effects/fallingThorns.ts";
 import { FreedMoths } from "./effects/freedMoths.ts";
+import { wearAway } from "./effects/hardships.ts";
 import { Impact } from "./effects/impact.ts";
 import { Particles } from "./effects/particles.ts";
 import type { Cast } from "./effects/reactions/reactions.ts";
@@ -136,6 +137,7 @@ export class Scene implements Cast {
     this.freedMoths.update(sim.larva, sim.scrollV, simDt);
     this.residents.update(sim, camera.reduced, simDt);
     grindLift(sim.lift, particles, camera.y - 17, lighting.mood.warm, dt);
+    wearAway(sim, particles, simDt);
     dustFootfalls(weaver.footfalls, particles, camera);
 
     this.hotel.update(sim, dt);
@@ -194,7 +196,7 @@ export class Scene implements Cast {
     this.drawShapes(shapes, sim, lay);
     flush();
     hotel.drawForeground(sim);
-    compositor.finish(w, h, lighting.drained * 0.85);
+    compositor.finish(w, h, lighting.drained * 0.85, lighting.closed);
   }
 
   /** Back to front. `lay` lays in whoever is modelled at a depth. */
@@ -208,6 +210,7 @@ export class Scene implements Cast {
     s.offsetY = lag;
     residents.drawSlime(s, sim);
     s.offsetY = 0;
+    if (herself) weaver.drawBackdrop(s, sim, residents.view);
     // While she is still arriving, the drawing is under her.
     const drawn = herself && (this.puppet?.there ?? 0) < 1;
     if (drawn) weaver.drawBehind(s, sim);
@@ -247,6 +250,7 @@ export class Scene implements Cast {
     if (!finale.hidesLarva(sim)) {
       lay("you");
       larva.drawOver(s, sim, time);
+      weaver.drawDay(s, sim);
     }
     this.freedMoths.draw(s);
     finale.drawMorning(s, sim, this.lighting.mood.moon);

@@ -7,6 +7,7 @@
 import { retain } from "../../shared/lists.ts";
 import type { EventHandlers, SimEvent } from "../../sim/events.ts";
 import { dispatch } from "../../sim/events.ts";
+import { isDark, isListening } from "../../sim/hush.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Compositor } from "../engine/compositor.ts";
@@ -39,7 +40,7 @@ interface Storey {
   n: number;
   /** World height of its ledge; and of the sill below it, and of the next. */
   y: number;
-  foot: number;
+  low: number;
   top: number;
   who: readonly Tenant[];
   seen: boolean;
@@ -86,12 +87,12 @@ export class Tenants {
     const low = this.low - 2;
     const high = this.high + 2;
     for (const s of storeys) s.seen = false;
-    for (const { floor, foot, top } of stretches) {
-      for (let n = Math.max(1, Math.floor((low - foot) / STOREY_HEIGHT)); foot + n * STOREY_HEIGHT < Math.min(high, top); n++) {
+    for (const { floor, foot, low: sill, top } of stretches) {
+      for (let n = Math.max(1, Math.floor((Math.max(low, sill) - foot) / STOREY_HEIGHT)); foot + n * STOREY_HEIGHT < Math.min(high, top); n++) {
         let here = storeys.find((s) => s.floor === floor && s.n === n);
-        if (!here) storeys.push((here = { floor, n, y: 0, foot, top, who: householdOf(floor, n), seen: true, modelled: this.standIns !== null }));
+        if (!here) storeys.push((here = { floor, n, y: 0, low: sill, top, who: householdOf(floor, n), seen: true, modelled: this.standIns !== null }));
         here.y = foot + n * STOREY_HEIGHT;
-        here.foot = foot;
+        here.low = sill;
         here.top = top;
         here.seen = true;
       }
@@ -103,6 +104,8 @@ export class Tenants {
     watch.calm = reduced ? 0.3 : 1;
     watch.jolt = this.jolt;
     this.jolt = 0;
+    watch.dark = isDark(sim);
+    watch.hark = watch.dark && isListening(sim);
     watch.youX = sim.larva.x;
     for (const { who, y } of this.storeys) {
       watch.youY = sim.larva.y - y;
@@ -141,7 +144,7 @@ export class Tenants {
   draw(compositor: Compositor, modelled: Photograph | null): void {
     const { shapes, watch } = this;
     let first = 0;
-    this.storeys.forEach(({ floor, foot, modelled: models, top, who, y }, i) => {
+    this.storeys.forEach(({ floor, low, modelled: models, top, who, y }, i) => {
       shapes.offsetY = y;
       this.look(y);
       for (const one of who) {
@@ -151,7 +154,7 @@ export class Tenants {
       shapes.offsetY = 0;
       // A floor at a time, and never in front of its landing.
       if (this.storeys[i + 1]?.floor !== floor) {
-        const clip = [-NEAR_WALL, NEAR_WALL, foot + LANDING.H, top] as const;
+        const clip = [-NEAR_WALL, NEAR_WALL, low + LANDING.H, top] as const;
         compositor.alive(shapes, AIR, clip);
         if (modelled) compositor.figure(modelled, { air: AIR, clip });
         if (this.drawOver(first, i)) compositor.alive(shapes, AIR, clip);

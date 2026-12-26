@@ -7,7 +7,8 @@ import { FLING, LINE, SLIME } from "../../sim/tuning.ts";
 import type { Attack, Hurt } from "../../sim/types.ts";
 import { covers, guarding } from "../../sim/weaver/guard.ts";
 
-const TIMES = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, lift: 1, hit: 4, bite: 2, zip: 2, clear: 2, roll: 1, loose: 1, guard: 3, slack: 2, waltz: 3, embrace: 3 };
+const TIMES = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, lift: 1, hit: 4, bite: 2, zip: 2, clear: 2, roll: 1, bounce: 1, guard: 3, slack: 2, waltz: 3, embrace: 3,
+  cut: 2, brake: 1, catch: 1, limp: 2, hush: 2, gently: 2, loose: 2, shake: 2, shade: 3 };
 export type Lesson = keyof typeof TIMES;
 
 /** What was missing, for each way of being hurt. */
@@ -30,6 +31,8 @@ export class Lessons {
   private bounced = false;
   /** The ring has shut, and it is about to be plain whether that was on you. */
   private ringed = false;
+  /** She has been listening, and has not heard you yet. */
+  private quiet = false;
 
   constructor(save: Save) {
     this.save = save;
@@ -114,11 +117,13 @@ export class Lessons {
     tear: (_e, me) => me.unwebbed(),
     hit(e, me, sim) {
       if (e.counter) me.done(me.wound);
-      if (e.damage === 0 && e.power < LINE.TAUT && me.needs("loose")) {
+      if (e.damage === 0 && e.power < LINE.TAUT && me.needs("bounce")) {
         me.bounced = true;
-        me.done("loose");
+        me.done("bounce");
       }
-      if (e.damage > 0 && sim.phase === "duel") me.done("hit");
+      if (e.damage > 0 && sim.plan.last === "truce") me.done("gently");
+      else if (e.damage > 0 && sim.plan.last === "shade") me.done("shade");
+      else if (e.damage > 0 && sim.phase === "duel") me.done("hit");
       if (e.power >= SLIME.OVERFULL && sim.larva.instar >= 3) me.learn("clear");
     },
     burst(e, me) {
@@ -136,10 +141,12 @@ export class Lessons {
     chew(_e, me) {
       me.bitten = true;
     },
-    soar(e, me) {
+    soar(e, me, sim) {
+      if (sim.phase === "climb" && sim.way.slack) me.done("limp");
       me.wasClear = e.power > FLING.MIN_POWER + 0.3;
     },
-    cling(_e, me) {
+    cling(_e, me, sim) {
+      if (sim.phase === "fall") me.done("brake");
       // Back on a wall, and she never got her claws in: that is a bite.
       if (me.bitten) me.learn("bite");
       me.bitten = false;
@@ -150,11 +157,36 @@ export class Lessons {
     lift(e, me) {
       if (!e.on) me.done("lift");
     },
+    saw: (_e, me) => me.done("cut"),
+    twang: (_e, me) => me.again("cut", 1),
+    freed(_e, me, sim) {
+      if (sim.phase === "fall") me.done("catch");
+    },
+    listens(_e, me) {
+      me.quiet = true;
+    },
+    heard(_e, me) {
+      me.quiet = false;
+      me.again("hush");
+    },
+    hums(_e, me) {
+      if (me.quiet) me.done("hush");
+      me.quiet = false;
+    },
+    dropsOne: (_e, me) => me.done("shake"),
+    loom(_e, me, sim) {
+      // Slack in your hands as it went by, or nowhere near it.
+      if (sim.larva.state === "cling" && sim.larva.tension < LINE.TAUT) me.done("loose");
+    },
     // She had you by the claws: it was over you, and you went anyway.
     caught: (_e, me) => me.again("guard"),
-    hurt(e, me) {
+    hurt(e, me, sim) {
       me.wasClear = false;
       me.caught = true;
+      if (e.by === "snap" && sim.plan.last === "loom") me.again("loose");
+      if (e.by === "light" && sim.phase === "duel") me.again("shade", 1);
+      // What she tried on you last, on some other floor, has nothing to do with it.
+      if (sim.plan.last || sim.phase === "cut" || sim.phase === "fall") return;
       if (me.wound === "embrace" && e.by === "claws") return me.again("embrace");
       if (me.wound === "waltz" && e.by === "yank") return me.again("waltz");
       if (e.by === "web") me.webbed = false;

@@ -5,7 +5,7 @@ import type { Tenant } from "../tenant.ts";
 import { NEAR_WALL } from "../tenant.ts";
 import type { Watch } from "../watch.ts";
 import type { Load } from "./cargo.ts";
-import { Cargo } from "./cargo.ts";
+import { Cargo, isModelled } from "./cargo.ts";
 import { Route } from "./route.ts";
 import { Walker } from "./walker.ts";
 
@@ -41,7 +41,13 @@ export class Procession implements Tenant {
   drawUnder(s: ShapeBatch, w: Watch): void {
     for (const { who } of this.line) who.drawUnder(s, w);
   }
+  drawOver(s: ShapeBatch, w: Watch): void {
+    for (const { what, who } of this.line) if (what && !isModelled(what.load)) what.draw(s, w, who);
+  }
   pose(crew: Crew, w: Watch): void {
-    for (const { what, who } of this.line) who.pose(crew, w, what?.load, what?.late(who));
+    for (const { what, who } of this.line) {
+      if (what && isModelled(what.load)) who.pose(crew, w, what.load, what.late(who));
+      else who.pose(crew, w);
+    }
   }
 }

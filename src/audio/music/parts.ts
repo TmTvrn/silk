@@ -5,9 +5,11 @@ import type { VoiceSynth } from "../voiceSynth.ts";
 import type { Moment } from "./floorStyles.ts";
 import { styleOf } from "./floorStyles.ts";
 import { firstNote } from "./tune.ts";
+import type { Turning } from "./turnings.ts";
+import { TURNINGS } from "./turnings.ts";
 
 /** What is played while what is going on. Every part is the same lullaby, with more or less left out. */
-export type Part = "none" | "sleep" | "run" | "floor" | "hang" | "fall" | "dawn" | "kept";
+export type Part = "none" | "sleep" | "run" | "floor" | "hang" | "fall" | "dawn" | "kept" | Turning;
 
 /** The piece as a whole, for parts that need more than the moment. */
 export interface Performance {
@@ -95,4 +97,4 @@ const kept: Play = (band, { t, six, tick, bar, tune, chord, root }, { voice, pas
 
 const silence: Play = () => undefined;
 
-export const PARTS: Readonly<Record<Part, Play>> = { none: silence, sleep, run, floor, hang, fall: silence, dawn, kept };
+export const PARTS: Readonly<Record<Part, Play>> = { none: silence, sleep, run, floor, hang, fall: silence, dawn, kept, ...TURNINGS };

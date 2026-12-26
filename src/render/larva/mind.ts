@@ -3,6 +3,7 @@ import { clamp, clamp01, damp, distance, ease, lerp } from "../../shared/math.ts
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA, LINE } from "../../sim/tuning.ts";
+import { singed } from "../weaver/daylight.ts";
 import { shedding } from "./anatomy.ts";
 import type { Bearing } from "./bearing.ts";
 import type { Manners } from "./manners.ts";
@@ -108,6 +109,18 @@ export class Mind implements Look {
         face.brow = near < 0.66 ? -0.9 : 1;
       }
       if (l.strainTime > LINE.GRIP_TIME * 0.6) face.wince = 1;
+    }
+    if (sim.phase === "fall" && this.pain <= 0) {
+      // All eyes; and with a wall in its hands, until that gets hot, all teeth.
+      const held = l.state === "cling";
+      face.open = held ? 0.8 : 1.4;
+      face.brow = held ? 1 : -0.9;
+      face.joy = 0;
+      face.wince = held && l.tension > 0.55 ? 1 : 0;
+    }
+    if (singed(sim) > 0.1) {
+      face.open = 0.4;
+      face.brow = -1;
     }
     if (l.slime > 0) {
       face.brow = -0.7;

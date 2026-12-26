@@ -27,14 +27,14 @@ void main(){
 
 export const GRADE_FRAGMENT = `
 in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform sampler2D uBloom;
-uniform vec3 uPost; // bloom, exposure, drain
+uniform vec4 uPost; // bloom, exposure, drain, how far in the corners have come
 uniform vec3 uShade;
 uniform float uTime; uniform vec2 uRes;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main(){
   vec3 c = texture(uTex, uv).rgb + texture(uBloom, uv).rgb * uPost.x;
   vec2 v = (uv - 0.5) * vec2(min(1.0, uRes.x / uRes.y * 1.25), 1.0);
-  float vig = 1.0 - smoothstep(0.30, 0.95, length(v) * 1.28);
+  float vig = 1.0 - smoothstep(0.30, 0.95, length(v) * (1.28 + 0.42 * uPost.w));
   c *= mix(uShade, vec3(1.0), vig); // the corners go to the colour of the shadows, not to black
   c *= uPost.y;
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);

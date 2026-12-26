@@ -58,7 +58,7 @@ export class SoundEngine {
   }
   /** Her line, in the rhythm of its words. */
   speak(u: Utterance): void {
-    this.orchestra?.voice.hers(u, this.orchestra.broken);
+    this.orchestra?.voice.hers(u, this.orchestra.broken, this.orchestra.where);
   }
   hush(): void {
     this.orchestra?.voice.hush();

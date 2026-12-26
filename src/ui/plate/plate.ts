@@ -6,7 +6,7 @@ import { clamp } from "../../shared/math.ts";
 import { picture, whenHere } from "../art.ts";
 import { node } from "../dom.ts";
 import { spiderling } from "../marks/creatures.ts";
-import { Dial } from "./dial.ts";
+import { Dial, TOP } from "./dial.ts";
 import { paintPainted, suits } from "./painted.ts";
 import { paintPlate } from "./paintPlate.ts";
 import type { PlateShape } from "./shape.ts";
@@ -103,7 +103,7 @@ export class Plate {
     this.silk.wind();
   }
 
-  /** What it says under the dial, and where the hand rests. `mark` is cut under the words. */
+  /** What it says under the dial, how far up the building the hand rests, and the last floor that has a lamp. `mark` is cut under the words. */
   head(title: string, note: string, home: number, known: number, mark?: Node): void {
     this.title.textContent = title;
     this.note.textContent = note;
@@ -119,7 +119,7 @@ export class Plate {
     this.el.style.setProperty("--long", `${seconds}s`);
     // From the bottom, wherever it was: the page is laid out once with it there.
     void this.el.offsetHeight;
-    this.home = 7;
+    this.home = TOP;
   }
 
   /** Another page: from below if it is further in, from above on the way back. */
@@ -181,6 +181,6 @@ export class Plate {
   read(item: HTMLElement): void {
     if (item !== this.on) return;
     const { reads } = item.dataset;
-    this.dial.point(reads === undefined ? this.home : Number(reads) * 7);
+    this.dial.point(reads === undefined ? this.home : Number(reads) * TOP);
   }
 }

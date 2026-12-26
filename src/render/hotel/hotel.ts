@@ -5,6 +5,7 @@
 import { runJob } from "../../shared/job.ts";
 import { clamp01, damp, wrap } from "../../shared/math.ts";
 import { FLOORS } from "../../sim/floors.ts";
+import { isDark, isListening } from "../../sim/hush.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { ARENA } from "../../sim/tuning.ts";
 import type { Compositor, Layer, LayerPlacement } from "../engine/compositor.ts";
@@ -20,11 +21,13 @@ import type { HouseName, LayerName } from "./painted/pictures.ts";
 import { HOUSE } from "./painted/pictures.ts";
 import { paintForeground } from "./paint/foreground.ts";
 import { STOREY } from "./paint/sizes.ts";
-import { Needle, drawNeedle, needleAngle } from "./shaft/dial.ts";
+import { GreatCloth } from "./shaft/cloth.ts";
+import { Needle, drawNeedle, needleAngle, placeOf } from "./shaft/dial.ts";
 import { paintDoor } from "./shaft/door.ts";
 import { LANDING } from "./shaft/landing.ts";
 import { THICK } from "./shaft/nearWall.ts";
 import { Outside } from "./shaft/outside.ts";
+import { WAY_DOWN, ahead, passing, placeAt } from "./wayDown.ts";
 
 /** How fast each depth goes by, next to the walls you climb. */
 const DEPTH = { back: 0.62, rails: 0.86, near: 1, foreground: 1.5 } as const;
@@ -52,18 +55,28 @@ const SENDING = 1.5;
 /** A piece of back wall, in world heights. */
 export interface Stretch {
   floor: number;
+  /** Where its storeys are counted from. */
   foot: number;
+  /** Its sill, and the next one's. */
+  low: number;
   top: number;
 }
 interface Doorway {
   floor: number;
-  /** World height of the landing, before any scrolling. */
+  /** Whether it is the landing half way up. */
+  half: boolean;
+  /** World height of the landing, before any scrolling; and of where its walls are measured from, which is the same but for one floor on the way down. */
   origin: number;
+  laid: number;
   /** 0 shut, 1 as far open as she lets them go. */
   open: number;
   /** Seconds that you have had to look in. */
   seen: number;
 }
+
+const doorway = (floor: number, origin: number, half: boolean): Doorway => ({ floor, half, origin, laid: origin, open: 0, seen: 0 });
+/** Units over your head at which a floor has gone by for good. */
+const GONE = 60;
 
 /** How much a doorway still matters, by where its sill is: all of it while you hang there, and less as it goes down behind you. */
 const company = (sill: number, floor: number): number => {
@@ -79,9 +92,15 @@ export class Hotel {
   private readonly leaf: Layer;
   /** What there is where some of the wall has gone. */
   private readonly outside: Outside;
-  /** The landing you were last at, and the one before while it can still be seen. */
+  /** What she is making, behind her while she makes it. */
+  private readonly cloth: GreatCloth;
+  /** The landing you were last at, or are going down past; and every landing there is just now, from the bottom up: that one, and the one before while it can still be seen. */
   private here: Doorway | null = null;
-  private below: Doorway | null = null;
+  private ways: Doorway[] = [];
+  private falling = false;
+  /** How far the lights are out, and whether she is listening. */
+  private night = 0;
+  private hark = 0;
   private readonly needle = new Needle();
   /** Whatever in the building moves by itself. */
   private readonly life: ShapeBatch;
@@ -90,6 +109,7 @@ export class Hotel {
     this.compositor = compositor;
     this.life = new ShapeBatch(gl, 700, shapes);
     this.outside = new Outside(gl);
+    this.cloth = new GreatCloth(compositor, quality);
     this.paint = new FloorPaint(compositor, quality);
     this.foreground = runJob(compositor.upload(paintForeground(9)));
     this.leaf = runJob(compositor.upload(runJob(paintDoor(Math.round(34 * quality)))));
@@ -97,43 +117,93 @@ export class Hotel {
 
   /** A new game, or the same floor again. */
   reset(sim: Sim): Doorway {
-    this.below = null;
     this.outside.clear();
-    this.needle.set(sim.floor);
-    return (this.here = { floor: sim.floor, origin: sim.landing + sim.scroll, open: 0, seen: 0 });
+    this.cloth.clear();
+    this.needle.set(placeOf(sim.floor));
+    this.falling = false;
+    this.night = this.hark = 0;
+    this.here = doorway(sim.floor, sim.landing + sim.scroll, sim.ascent > 0);
+    this.ways = [this.here];
+    return this.here;
   }
 
   update(sim: Sim, dt: number): void {
     this.outside.update(sim, dt);
+    this.cloth.update(sim, dt);
+    this.night += ((isDark(sim) ? 1 : 0) - this.night) * damp(isDark(sim) ? 1.6 : 1, dt);
+    this.hark += ((isDark(sim) && isListening(sim) ? 1 : 0) - this.hark) * damp(isListening(sim) ? 14 : 4, dt);
+    if (sim.phase === "fall") return this.goDown(sim, dt);
+    if (this.falling) this.landed(sim);
     const origin = sim.landing + sim.scroll;
     let here = this.here ?? this.reset(sim);
     // A new floor, or the next landing up on the same one. The last stays until it is out of sight.
     if (sim.floor !== here.floor || origin > here.origin + 2) {
-      this.below = here;
-      here = this.here = { floor: sim.floor, origin, open: 0, seen: 0 };
-    } else if (origin < here.origin - 2) here.origin = origin;
-    this.paint.of(here.floor);
-    const above = sim.act === "won" ? 0 : Math.min(here.floor + 1, FLOORS.length - 1);
-    this.paint.shelf.want(this.below?.floor ?? here.floor, here.floor, above);
-    this.paint.shelf.update(dt, SENDING, here.floor, this.below?.floor);
-
+      const next = doorway(sim.floor, origin, sim.ascent > 0);
+      this.ways = [here, next];
+      here = this.here = next;
+    } else if (origin < here.origin - 2) here.origin = here.laid = origin;
     const y = here.origin - sim.scroll;
-    if (this.below && y < -44) this.below = null;
-    if (this.below) this.below.open *= Math.exp(-1.4 * dt);
-    // The floor below is out of sight for good; its paint can go, once the next is wanted.
-    if (!this.below || this.below.floor === here.floor) {
-      const next = sim.act === "won" ? 0 : here.floor + 1;
-      this.paint.keepOnly(here.floor, next);
-      this.paint.prepare(next, 2.5);
-    }
+    if (y < -44) this.ways = [here];
+    const below = this.ways.length > 1 ? this.ways[0] : undefined;
+    if (below) below.open *= Math.exp(-1.4 * dt);
+    this.paint.of(here.floor);
+    this.order(sim, here, below, dt);
 
     // The doors part as you draw level, and close behind you.
     const level = sim.act !== "sleep" && sim.weaver.mode !== "wake" && y < 9 && y > -26;
     here.open += ((level ? 1 : 0) - here.open) * damp(level ? 2.6 : 1.4, dt);
     if (level && here.open > 0.7) here.seen += dt;
     else if (here.open < 0.05) here.seen = 0;
-    if (y > 24) this.needle.set(Math.max(0, here.floor - 1));
-    else this.needle.update(here.floor, dt);
+    if (y > 24) this.needle.set(placeOf(Math.max(0, here.floor - 1)));
+    else this.needle.update(placeOf(here.floor), dt);
+  }
+
+  /** Sends for what will be wanted next, and lets go of what will not. */
+  private order(sim: Sim, here: Doorway, below: Doorway | undefined, dt: number): void {
+    const { paint } = this;
+    const { floor } = here;
+    // Before you go all the way down there is a good while in which to make ready everything you will pass.
+    const down = sim.plan.falls && sim.phase !== "rest" ? ahead(0).slice(1) : [];
+    const next = sim.act === "won" ? 0 : Math.min(floor + 1, FLOORS.length - 1);
+    paint.shelf.want(below?.floor ?? floor, floor, ...(sim.phase === "cut" || (sim.phase === "duel" && down.length) ? down.slice(0, 2) : [next]));
+    paint.shelf.update(dt, SENDING, floor, below?.floor);
+    // The floor below is out of sight for good; its paint can go, once the next is wanted.
+    if (below && below.floor !== floor) return;
+    paint.keepOnly(floor, next, ...down);
+    paint.prepare(2.5, ...(down.length ? down : [next]));
+  }
+
+  /** She has let go, or you have. Everything you came up past is put back under you, with its doors open. */
+  private goDown(sim: Sim, dt: number): void {
+    const { paint } = this;
+    const { fallen } = sim.falling;
+    if (!this.falling) {
+      this.falling = true;
+      const from = sim.scroll + fallen;
+      const laid = this.here?.laid ?? from;
+      this.ways = WAY_DOWN.map(({ at, floor }, i) => ({ ...doorway(floor, from - at, false), ...(i ? {} : { laid }), open: 1 })).reverse();
+    }
+    // What has gone by overhead.
+    this.ways = this.ways.filter((w, i) => i === 0 || w.origin - sim.scroll < GONE || (this.ways[i - 1] as Doorway).origin - sim.scroll < GONE);
+    this.here = this.ways.find((w) => w.floor === passing(fallen)) ?? this.here;
+    const wanted = ahead(fallen);
+    const seen = this.ways.filter((w) => w.origin - sim.scroll > -GONE);
+    for (const w of seen) w.seen += dt;
+    paint.shelf.want(...new Set([...seen.map((w) => w.floor), ...wanted.slice(0, 3)]));
+    paint.shelf.update(dt, SENDING * 3, ...seen.map((w) => w.floor));
+    paint.keepOnly(...seen.map((w) => w.floor), ...wanted);
+    paint.prepare(4, ...wanted);
+    this.needle.set(placeAt(fallen));
+  }
+
+  /** The bottom. There is nothing over you now that you can see. */
+  private landed(sim: Sim): void {
+    this.falling = false;
+    const last = this.ways[0];
+    if (!last || last.floor !== sim.floor) return void this.reset(sim);
+    last.origin = last.laid = sim.landing + sim.scroll;
+    this.here = last;
+    this.ways = [last];
   }
 
   /** Where a landing's sill is drawn, at some depth. */
@@ -143,7 +213,9 @@ export class Hotel {
 
   /** What comes out of the lift doors. */
   light(sim: Sim, mood: Mood): Light | null {
-    const here = this.here as Doorway;
+    // On the way down it is whichever is nearest.
+    const off = (at: Doorway): number => Math.abs(this.sill(at, sim) + LANDING.SILL + 5);
+    const here = this.ways.reduce((a, b) => (this.falling && off(b) < off(a) ? b : a), this.here as Doorway);
     const y = this.sill(here, sim) + LANDING.SILL + 5;
     if (here.open < 0.02 || y < -26 || y > 24) return null;
     return { x: 0, y, radius: 6.5, strength: 1.5 * here.open * mood.lamps * company(y - LANDING.SILL - 5, here.floor), colour: [mood.warm[0] * 1.05, mood.warm[1] * 1.45, mood.warm[2] * 2.2] };
@@ -169,19 +241,18 @@ export class Hotel {
 
   /** Everything behind whoever lives here: the back wall, what moves on it, and the landings. */
   drawFar(sim: Sim, view: Float32Array): void {
-    const { below } = this;
     // No wider than the shaft: the near walls would only cover it.
     this.eachFloor(sim, view, DEPTH.back, (layers, scroll, y0, y1) =>
       this.lay(layers, "back", { left: -14, scroll: wrap(scroll, layers.back.height), bump: 3.2, fog: AIR.back, light: 0.95, lamps: 0.75, clip: [-EDGE - 1, EDGE + 1, y0, y1] }));
     this.drawWallLife(sim, view);
 
-    if (below) this.drawLanding(below, sim, view);
-    this.drawLanding(this.here as Doorway, sim, view);
+    for (const at of this.ways) this.drawLanding(at, sim, view);
   }
 
   /** Everything in front of them: the lift's rails, what hangs from those, and the near walls. */
   drawNear(sim: Sim, view: Float32Array): void {
     const { still } = this.compositor.now;
+    this.cloth.draw(this.life, still);
     this.eachFloor(sim, view, DEPTH.rails, (layers, scroll, y0, y1) =>
       this.lay(layers, "rails", { left: -12, scroll: wrap(scroll, layers.rails.height), bump: 3, fog: AIR.rails, light: 0.72, lamps: 0.4, sway: still ? 0.03 : 0.13, clip: [-FAR, FAR, y0, y1] }));
     this.drawHungLife(sim, view);
@@ -202,21 +273,22 @@ export class Hotel {
 
   /** The back wall of each floor in sight: the sill it is measured up from, and where the next floor's begins. */
   stretches(sim: Sim): readonly Stretch[] {
-    const { below } = this;
-    const here = this.here as Doorway;
-    const foot = this.sill(here, sim);
-    const up = { floor: here.floor, foot, top: FAR };
-    return below ? [{ floor: below.floor, foot: this.sill(below, sim), top: foot }, up] : [up];
+    return this.ways.map((at, i) => {
+      const next = this.ways[i + 1];
+      return { floor: at.floor, foot: this.sill(at, sim) + (at.laid - at.origin) * DEPTH.back, low: this.sill(at, sim), top: next ? this.sill(next, sim) : FAR };
+    });
   }
 
   /** Draws one depth of every floor in sight, each to its own side of the sill. */
   private eachFloor(sim: Sim, view: Float32Array, depth: number, draw: (layers: FloorLayers, scroll: number, y0: number, y1: number) => void): void {
-    const { below, paint } = this;
-    const here = this.here as Doorway;
-    const cut = this.sill(here, sim, depth);
-    const both = below !== null && cut > (view[1] as number) - (view[3] as number) - 1;
-    if (both) draw(paint.of(below.floor), -this.sill(below, sim, depth), -FAR, cut);
-    draw(paint.of(here.floor), -cut, both ? cut : -FAR, FAR);
+    const [foot, head] = [(view[1] as number) - (view[3] as number) - 1, (view[1] as number) + (view[3] as number) + 1];
+    this.ways.forEach((at, i) => {
+      const next = this.ways[i + 1];
+      const low = i ? this.sill(at, sim, depth) : -FAR;
+      const high = next ? this.sill(next, sim, depth) : FAR;
+      if (high < foot || low > head) return;
+      draw(this.paint.of(at.floor), -this.sill(at, sim, depth) - (at.laid - at.origin) * depth, low, high);
+    });
   }
 
   private drawLanding(at: Doorway, sim: Sim, view: Float32Array): void {
@@ -232,7 +304,7 @@ export class Hotel {
     const { room, behind = 0 } = decorOf(at.floor).life;
     if (room && open > 0.02) {
       const clip = [-LANDING.HALF, LANDING.HALF, foot + behind, foot + LANDING.TALL - LANDING.HEAD] as const;
-      room(this.moment(sim, at.floor, AIR.landing, clip), foot, open, at.seen);
+      room(this.moment(sim, at.floor, AIR.landing, clip), foot, open, at.seen, at.half);
       c.handled(this.life, AIR.landing, clip, foot);
     }
     for (const side of [-1, 1]) {
@@ -243,14 +315,14 @@ export class Hotel {
     }
     const needle = this.paint.shelf.of(HOUSE, "needle");
     if (needle?.layer) c.piece(needle.layer, {
-      x: 0, y: y + LANDING.DIAL + 0.06, angle: needleAngle(this.floorShown(at), c.now.time) - Math.PI / 2,
+      x: 0, y: y + LANDING.DIAL + 0.06, angle: needleAngle(this.shown(at), c.now.time) - Math.PI / 2,
       bump: 2, fog: AIR.landing * CLEARER, light: 0.95, lamps: 0, alpha: needle.there
     });
   }
 
-  /** Which floor the needle over a landing has got to. */
-  private floorShown(at: Doorway): number {
-    return at === this.here ? this.needle.at : at.floor;
+  /** Where the needle over a landing has got to. On the way down they all run backwards together. */
+  private shown(at: Doorway): number {
+    return at === this.here || this.falling ? this.needle.at : placeOf(at.floor);
   }
 
   /** Now, for whatever lives on one floor, at one depth and in one part of the world. */
@@ -258,7 +330,7 @@ export class Hotel {
     const { compositor: c, life, paint } = this;
     const { time, mood, still } = c.now;
     return {
-      s: life, t: time, calm: still ? 0.25 : 1, mood, freed,
+      s: life, t: time, calm: still ? 0.25 : 1, mood, freed, night: this.night, hark: this.hark,
       piece: (which, { light = 1, ...at }, drawn) => {
         const made = paint.shelf.of(floor, which);
         if (!made || made.there < 1) drawn();
@@ -311,7 +383,7 @@ export class Hotel {
   /** The needles over the doors, still finding the floor as you hang there. */
   drawNeedles(s: ShapeBatch, sim: Sim, t: number): void {
     const left = 1 - (this.paint.shelf.of(HOUSE, "needle")?.there ?? 0);
-    for (const at of [this.here, this.below]) if (at) drawNeedle(s, this.sill(at, sim) + LANDING.DIAL, this.floorShown(at), at.open, t, left);
+    for (const at of this.ways) drawNeedle(s, this.sill(at, sim) + LANDING.DIAL, this.shown(at), at.open, t, left);
   }
 
   drawForeground(sim: Sim): void {

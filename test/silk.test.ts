@@ -6,7 +6,7 @@ import { Progress } from "../src/app/progress.ts";
 import { Bot } from "../src/bot/bot.ts";
 import { BOT_SKILLS } from "../src/bot/skills.ts";
 import { Save } from "../src/save/save.ts";
-import { COLUMNS, FLOORS, SIBLINGS, livingOn } from "../src/sim/floors.ts";
+import { COLUMNS, FLOORS, SIBLINGS, livingOn, plansFor } from "../src/sim/floors.ts";
 import { MARKS } from "../src/sim/guests/guests.ts";
 import { Sim } from "../src/sim/sim.ts";
 import { FINALE } from "../src/sim/tuning.ts";
@@ -36,7 +36,7 @@ const finish = (start: RunStart): { sim: Sim; bot: Bot } => {
 };
 
 test("the maps are drawn right", () => {
-  for (const f of FLOORS) {
+  for (const f of [...FLOORS, ...plansFor("late")]) {
     for (const row of f.duelMap) assert.match(row, /^[.<>o*()[\]B]{10}$/, `${f.name}: she needs the room`);
     for (const { map, who } of f.ascents) {
       for (const row of map) {
@@ -49,6 +49,8 @@ test("the maps are drawn right", () => {
       assert.equal(map.join("").split("@").length - 1, who.length, `${f.name}: everyone has a number`);
     }
   }
+  // Everybody is still on their own floor after hours, wherever they have got to on it.
+  plansFor("late").forEach((f, i) => assert.deepEqual([...f.ascents.flatMap((a) => a.who), ...f.also].sort((a, b) => a - b), [...livingOn(i)].sort((a, b) => a - b), f.name));
   const all = FLOORS.flatMap((_, f) => livingOn(f));
   assert.deepEqual([...all].sort((a, b) => a - b), Array.from({ length: SIBLINGS }, (_, i) => i), "and nobody shares one");
 });

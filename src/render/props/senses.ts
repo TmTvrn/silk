@@ -1,6 +1,7 @@
 import { clamp, clamp01, distance } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { WEAVER } from "../../sim/tuning.ts";
+import { isLast } from "../../sim/weaver/last.ts";
 
 /** What anybody in the shaft can tell of what is going on, gathered once a frame for all of them. */
 export class Senses {
@@ -26,6 +27,9 @@ export class Senses {
   herY = 0;
   /** She means it: 0 or 1. */
   menace = 0;
+  /** The lift is on her back, and whether she has it: 1 while it has her. */
+  pinned = false;
+  heaving = 0;
   /** Where she is in her climbing. */
   stride = 0;
 
@@ -69,6 +73,8 @@ export class Senses {
     this.mouthY = w.y - Math.cos(w.tilt) * WEAVER.MOUTH;
     this.menace = sim.windingUp || w.mode === "drop" || w.mode === "yank" ? 1 : 0;
     this.stride = w.stride;
+    this.pinned = isLast(sim) && sim.plan.last === "truce";
+    this.heaving = this.pinned && w.mode === "heaves" ? 1 : 0;
     this.jolt = this.coming;
     this.coming = 0;
     this.tremor = Math.max(this.jolt, this.tremor * Math.exp(-3.2 * dt));

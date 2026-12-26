@@ -43,14 +43,20 @@ export function isArm(legHp: readonly number[], i: number): boolean {
 /** The last leg is gone and she hangs from you. */
 const HUNG: readonly WeaverMode[] = ["slip", "hang", "fall", "kept"];
 export const isHung = (mode: WeaverMode): boolean => HUNG.includes(mode);
+/** Whether her own line has her: not once it has been cut, nor in the cellar, where there is none to be had. */
+export function hasLine({ cut, phase, plan, weaver: { mode } }: Sim): boolean {
+  if (isHung(mode) || mode === "falls" || (mode === "dangles" && cut.left <= 0)) return false;
+  return !(plan.last === "truce" && phase === "duel");
+}
 /** Climbing under her own power. */
 export const isPulling = (sim: Sim): boolean => sim.weaver.mode !== "sleep" && !isHung(sim.weaver.mode) && sim.scrollV > 1;
 /** 0 fresh, 1 at the end of her strength. */
 export const tiredness = (sim: Sim): number => clamp01((4.5 - sim.legsLeft) / 3.5);
+const KIND: { readonly [M in WeaverMode]?: number } = { kept: 1, hang: 1, fall: 1, falls: 1, dangles: 0.8, braced: 0.8, heaves: 0.5, works: 0.4, reaches: 0.8, stills: 1, basks: 0.9 };
 /** How much of the temper has gone out of her face. */
 export function kindness(sim: Sim): number {
   const m = sim.weaver.mode;
-  return m === "kept" || m === "hang" || m === "fall" ? 1 : m === "perch" ? 0.4 + 0.6 * tiredness(sim) : 0;
+  return KIND[m] ?? (m === "perch" ? 0.4 + 0.6 * tiredness(sim) : 0);
 }
 
 /** Shortest way round from one angle to another. */

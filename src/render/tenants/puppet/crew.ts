@@ -6,7 +6,7 @@ import type { Company } from "../../stage/troupe.ts";
 import { Crowd } from "../../props/puppet/crowd.ts";
 import type { Bed, Kind } from "../guests/wrapped.ts";
 import type { LiftBoy } from "../liftBoy.ts";
-import type { Load } from "../staff/cargo.ts";
+import type { Modelled } from "../staff/cargo.ts";
 import type { Clutch } from "../staff/clutch.ts";
 import type { Crawl } from "../staff/crawler.ts";
 import type { Hatchling } from "../staff/hatchling.ts";
@@ -26,7 +26,7 @@ import { thin } from "./thin.ts";
 import { EmptyBed, WHO, Wrapped } from "./wrapped.ts";
 
 const DETAIL = 0.1;
-const LOADS: readonly Load[] = ["linen", "spoon", "wing", "leaf", "egg", "blanket", "bobbin"];
+const LOADS: readonly Modelled[] = ["linen", "spoon", "wing", "leaf", "egg", "blanket", "bobbin"];
 const KINDS: readonly Kind[] = ["beetle", "cricket", "moth", "snail", "grub"];
 /** They are dark all over, and small, and would be lost against the wall. */
 const STAFF = 4.5;
@@ -47,7 +47,7 @@ const APART = 1.1;
 /** What a tenant may ask for. Everything is measured from its own ledge, which is at `up`. */
 export interface Crew {
   up: number;
-  servant(c: Crawl, w: Watch, load?: Load, late?: number): void;
+  servant(c: Crawl, w: Watch, load?: Modelled, late?: number): void;
   /** `yaw` is how far round they are, and `bald` for one who has been given a hat. */
   guest(kind: Kind, b: Bed, w: Watch, size?: number, yaw?: number, bald?: boolean): void;
   husk(x: number, y: number, size: number, swing: number, late: number, w: Watch): void;
@@ -63,7 +63,7 @@ interface Crowds {
   gentlemen: Crowd<Gentleman>;
   guests: Record<Kind, Crowd<Wrapped>>;
   husks: Crowd<EmptyBed>;
-  loads: Record<Load, Crowd<Hauled>>;
+  loads: Record<Modelled, Crowd<Hauled>>;
   heaps: Crowd<Heap>;
   littles: Crowd<Little>;
   liftBoys: Crowd<Bellhop>;
@@ -102,7 +102,7 @@ export class TenantPuppets implements Company, Crew {
     const him = await Gentleman.hire(cast);
     const staff = await cast.hire("staff", { detail: FAR });
     await plain(staff.next(), THIN.staff, STAFF);
-    const loads: Partial<Record<Load, Crowd<Hauled>>> = {};
+    const loads: Partial<Record<Modelled, Crowd<Hauled>>> = {};
     for (const k of LOADS) {
       const { next } = await cast.hire("loads", { detail: DETAIL, who: k });
       const model = next();
@@ -126,7 +126,7 @@ export class TenantPuppets implements Company, Crew {
         dim(one.root, 1.4);
         return one;
       }),
-      staff: new Crowd(stage, "rooms", () => new Servant(staff.next(), staff.script)), guests, loads: loads as Record<Load, Crowd<Hauled>>,
+      staff: new Crowd(stage, "rooms", () => new Servant(staff.next(), staff.script)), guests, loads: loads as Record<Modelled, Crowd<Hauled>>,
       heaps: new Crowd(stage, "rooms", () => new Heap(eggs.next())), littles: new Crowd(stage, "rooms", () => new Little(little.next(), little.script)),
       liftBoys: new Crowd(stage, "rooms", () => new Bellhop(boy.next(), gate.clone(), boy.script)), husks: new Crowd(stage, "rooms", () => new EmptyBed(empty()))
     };
@@ -164,7 +164,7 @@ export class TenantPuppets implements Company, Crew {
     return (this.z += APART);
   }
 
-  servant(c: Crawl, w: Watch, load?: Load, late = 0): void {
+  servant(c: Crawl, w: Watch, load?: Modelled, late = 0): void {
     if (c.size * (c.seen ?? 1) < 0.08 || !w.shows(c.x, c.y, 2.6 * c.size)) return;
     const one = this.crowds.staff.take();
     one.pose(c, w, this.up, load, late);

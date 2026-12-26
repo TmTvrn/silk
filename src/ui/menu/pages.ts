@@ -1,18 +1,20 @@
 import type { Levels } from "../../audio/levels.ts";
+import { storeyOf } from "../../sim/floors.ts";
 import type { Difficulty } from "../../sim/types.ts";
 import { node } from "../dom.ts";
 import { emblem } from "../marks/emblems.ts";
 import { clock, floorName } from "../text.ts";
+import { book } from "./book.ts";
 import { credits } from "./credits.ts";
 import { floors } from "./floors.ts";
 import type { Menu } from "./menu.ts";
 import { group, item, leave, level, list, toggle } from "./parts.ts";
 
 /** What is on each page of the menu. */
-export type Page = "main" | "floors" | "options" | "ways" | "erase" | "credits";
-export const PARENT: Readonly<Record<Page, Page | null>> = { main: null, floors: "main", options: "main", ways: "main", credits: "main", erase: "options" };
+export type Page = "main" | "floors" | "book" | "options" | "ways" | "erase" | "credits";
+export const PARENT: Readonly<Record<Page, Page | null>> = { main: null, floors: "main", book: "main", options: "main", ways: "main", credits: "main", erase: "options" };
 /** How far in each one is. */
-export const DEPTH: Readonly<Record<Page, number>> = { main: 0, floors: 1, options: 1, ways: 1, credits: 1, erase: 2 };
+export const DEPTH: Readonly<Record<Page, number>> = { main: 0, floors: 1, book: 1, options: 1, ways: 1, credits: 1, erase: 2 };
 
 const GENTLE = "Two more strands, and she takes longer to strike.";
 
@@ -24,9 +26,10 @@ const main: Write = (to, menu) => {
   const { host } = menu;
   const playing = host.playing();
   const { floor, time } = host.climb();
-  menu.plate.head(floorName(floor), playing ? clock(time) : floor > 0 ? "where you left off" : "", floor, host.save.data.reached, emblem(floor));
+  menu.plate.head(floorName(floor), playing ? clock(time) : floor > 0 ? "where you left off" : "", storeyOf(floor), host.save.data.reached, emblem(floor));
   const rooms: HTMLElement[] = [
     item(menu, "floors", "floors", () => menu.go("floors")),
+    item(menu, "book", "guest book", () => menu.go("book")),
     item(menu, "options", "options", () => menu.go("options")),
     item(menu, "ways", "begin a new climb", () => menu.go("ways")),
     item(menu, "credits", "credits", () => menu.go("credits"))
@@ -54,7 +57,7 @@ const options: Write = (to, menu) => {
     }, note);
   const picture = group("picture", either("shake", "screen shake"), either("flashes", "flashes"));
   const help = group("help", either("hints", "hints"), either("latch", "tap to hold", LATCH));
-  if (host.ease() !== "bare") help.append(toggle(menu, "gentle", "gentle mode", () => host.ease() === "gentle", (v) => host.gentle(v), GENTLE));
+  if (host.ease() === "true" || host.ease() === "gentle") help.append(toggle(menu, "gentle", "gentle mode", () => host.ease() === "gentle", (v) => host.gentle(v), GENTLE));
   if (document.fullscreenEnabled) {
     picture.append(toggle(menu, "full", "fullscreen", () => document.fullscreenElement !== null, (v) => {
       void (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => undefined);
@@ -98,9 +101,11 @@ const ways: Write = (to, menu) => {
   intended.dataset.first = "";
   const bare = way("bare", 1, "on one strand", save.finished ? "Nothing to spare." : "For those who have been to the top.");
   bare.disabled = !save.finished;
-  const each = list(way("gentle", 5, "gently", GENTLE), intended, bare);
+  const late = way("late", 3, "after hours", save.finished ? "She has her legs back. The rooms have moved." : "For those who have been to the top.");
+  late.disabled = !save.finished;
+  const each = list(way("gentle", 5, "gently", GENTLE), intended, bare, late);
   if (save.data.climb && save.data.climb.time > 0) each.prepend(node("p", "note ask", "This gives up the climb you are on. The floors you have reached stay open."));
   to.append(each, leave(menu));
 };
 
-export const PAGES: Readonly<Record<Page, Write>> = { main, floors, options, ways, erase, credits };
+export const PAGES: Readonly<Record<Page, Write>> = { main, floors, book, options, ways, erase, credits };

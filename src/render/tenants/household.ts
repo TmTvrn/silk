@@ -2,9 +2,10 @@
  * Who lives where. The guests came for a night and were never let go; the staff
  * are her young, and look after them. It gets worse as you go up: luggage in
  * the Lobby, shapes in the Linen, a larder, a ballroom full, eggs, beds, and
- * what the Loom is for. Nobody lives on the Roof.
+ * what the Loom is for. Under it all they keep the fires in. Nobody lives on the Roof.
  */
 import { vary } from "../../shared/math.ts";
+import { BOILERS } from "../hotel/life/cellar.ts";
 import { Couple } from "./guests/couple.ts";
 import { Guest } from "./guests/guest.ts";
 import { Husk } from "./guests/husk.ts";
@@ -21,6 +22,7 @@ import { Errand } from "./staff/errand.ts";
 import { Eyes } from "./staff/eyes.ts";
 import { Gazers } from "./staff/gazers.ts";
 import { Procession } from "./staff/procession.ts";
+import { Stoker } from "./staff/stoker.ts";
 import type { Tenant } from "./tenant.ts";
 import { SHELVES } from "./tenant.ts";
 import { travellerOn } from "./traveller/scenes.ts";
@@ -73,6 +75,15 @@ const garden: Household = (id, n, shelf) => {
   return n === 3 ? [] : [new Guest(id, side * 5.2, 7.6, { kind: pick(KINDS, id, 4), how: "reaches", size: 1.3 }), passes("egg", 3, id, shelf)];
 };
 
+/** Kept in the warm. Nobody who is down here was ever put down for a room. */
+const cellar: Household = (id, n, shelf) => {
+  const up = 2 - (n % 3);
+  if (up === 1) return [passes("coal", 4, id, shelf)];
+  // Somebody was left with the rest of the lost property, and has not been asked for either.
+  const kept = up === 2 ? [new Guest(id, either(id, 3) * 5.9, 8.6, { kind: pick(KINDS, id, 4), hangs: true, how: "sleeps", size: 1.1 })] : [];
+  return n < 2 ? kept : [...kept, new Stoker(id, shelf, BOILERS[up] as (typeof BOILERS)[number])];
+};
+
 const nursery: Household = (id, n, shelf) => {
   // In whichever of the niches has no light on.
   const up = 2 - (((n % 3) + 3) % 3);
@@ -94,7 +105,7 @@ const loom: Household = (id, n, shelf) => {
 
 const roof: Household = (id, n, shelf) => (n === 3 ? [new Gazers(id, -3.6, shelf + 0.36, 5)] : n > 4 && n % 3 === 1 ? [new Gazers(id, 2, shelf + 0.36, 3)] : []);
 
-const HOUSEHOLDS: readonly Household[] = [lobby, linen, kitchens, ballroom, garden, lobby, nursery, loom, roof];
+const HOUSEHOLDS: readonly Household[] = [lobby, linen, kitchens, ballroom, garden, cellar, nursery, loom, roof];
 
 /** Out of one hole and into the next, on business of their own. */
 function errands(id: number, holes: readonly Place[]): Tenant[] {
@@ -124,9 +135,10 @@ export function householdOf(floor: number, storey: number): Tenant[] {
   if (storey === 1) return them;
   const shelf = SHELVES[floor] as number;
   const him = travellerOn(floor, storey, shelf);
-  const theirs = (HOUSEHOLDS[floor] as Household)(id, storey, shelf);
+  // Down there he has a storey to himself, and still cannot find the way out of it.
+  const theirs = floor === 5 && him ? [] : (HOUSEHOLDS[floor] as Household)(id, storey, shelf);
   // One thing at a time: nobody else is about while he is, or while something is being carried past, or somebody is trying to get them off to sleep.
-  if (!him && !theirs.some((one) => one instanceof Procession || one instanceof Creche || one instanceof LiftBoy)) {
+  if (!him && !theirs.some((one) => one instanceof Procession || one instanceof Creche || one instanceof Stoker || one instanceof LiftBoy)) {
     if (floor < 7) them.push(...rounds(id));
     them.push(...errands(id, holes));
   }

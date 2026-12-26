@@ -44,15 +44,19 @@
 @keyframes turn-in { from { opacity: 0; transform: perspective(260px) rotateY(-100deg) translateY(-0.1em); } }
 #sign[data-floor="4"] .letters i { transform-origin: 50% 84%; animation-name: grow; animation-duration: 0.66s; animation-timing-function: var(--settle); }
 @keyframes grow { from { opacity: 0; transform: scale(0.7, 0.1); } }
-#sign[data-floor="5"] .letters i { transform-origin: 50% 130%; animation-name: rock; animation-duration: 0.9s; animation-timing-function: ease-in-out; }
+/* Dropped down the chute, and lands anyhow. */
+#sign[data-floor="5"] .letters i { transform-origin: 50% 90%; animation-name: tumbled; animation-duration: 0.7s; animation-timing-function: ease-in; }
+#sign[data-floor="5"] .letters .odd { --tip: 28deg; }
+@keyframes tumbled { 0% { opacity: 0; transform: translateY(-1.5em) rotate(var(--tip, -34deg)); } 48% { opacity: 1; transform: rotate(calc(var(--tip, -34deg) * 0.3)); } 66% { transform: translateY(-0.12em) rotate(calc(var(--tip, -34deg) * -0.12)); } 84% { transform: none; } }
+#sign[data-floor="6"] .letters i { transform-origin: 50% 130%; animation-name: rock; animation-duration: 0.9s; animation-timing-function: ease-in-out; }
 @keyframes rock { 0% { opacity: 0; transform: rotate(-13deg); } 45% { opacity: 1; transform: rotate(7deg); } 75% { transform: rotate(-2.5deg); } }
 /* Over, and under. */
-#sign[data-floor="6"] .letters i { --from: 0.5em; animation-name: arrive; }
-#sign[data-floor="6"] .letters .odd { --from: -0.5em; }
-#sign[data-floor="7"] .letters i { animation-name: blown; animation-duration: 0.7s; }
+#sign[data-floor="7"] .letters i { --from: 0.5em; animation-name: arrive; }
+#sign[data-floor="7"] .letters .odd { --from: -0.5em; }
+#sign[data-floor="8"] .letters i { animation-name: blown; animation-duration: 0.7s; }
 @keyframes blown { from { opacity: 0; transform: translateX(-0.6em) skewX(-16deg); filter: blur(3px); } }
 
-/* The eight of them on a thread. */
+/* The nine of them on a thread. */
 #sign .lamps { line-height: 0; margin-top: var(--s3); }
 /* It hangs in the upper part of its own room. */
 .lamps .strung { margin-bottom: calc(var(--s3) * -1); }

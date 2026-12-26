@@ -4,7 +4,7 @@ import type { Crew } from "../puppet/crew.ts";
 import type { Watch } from "../watch.ts";
 import type { Crawl } from "./crawler.ts";
 import { drawCrawler, shadeCrawler } from "./crawler.ts";
-import type { Load } from "./cargo.ts";
+import type { Modelled } from "./cargo.ts";
 import type { Route } from "./route.ts";
 
 /** How close you come before they stop what they are doing and look. */
@@ -122,7 +122,7 @@ export class Walker implements Crawl {
     if (this.out) shadeCrawler(s, w, this);
   }
   /** With something in its arms, perhaps, which leans so far the other way. */
-  pose(crew: Crew, w: Watch, load?: Load, late?: number): void {
+  pose(crew: Crew, w: Watch, load?: Modelled, late?: number): void {
     if (this.out) crew.servant(this, w, load, late);
   }
 }

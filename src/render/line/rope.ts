@@ -12,6 +12,8 @@ const FALL = 26 / 14400;
 export class Rope {
   /** Where it is, from her to you. Its ends are always exactly where they are held. */
   readonly beads: Point[] = [];
+  /** 1 as things usually are; below nothing, it falls upward. */
+  weight = 1;
   private readonly sim: Bead[] = [];
   private readonly steps = new Steps();
   private readonly a: Point = { x: 0, y: 0 };
@@ -32,7 +34,7 @@ export class Rope {
       const bx = lerp(b0.x, b.x, at);
       const by = lerp(b0.y, b.y, at);
       this.follow(ax, ay, bx, by, drawn);
-      for (let i = 1; i < ROPE - 1; i++) coast(sim[i] as Bead, 0.975, FALL);
+      for (let i = 1; i < ROPE - 1; i++) coast(sim[i] as Bead, 0.975, FALL * this.weight);
       this.soften();
       for (let i = 0; i < 12; i++) this.tighten(ax, ay, bx, by, rest);
     });

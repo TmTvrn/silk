@@ -7,6 +7,9 @@ import type { Sim } from "../sim/sim.ts";
 import type { Difficulty } from "../sim/types.ts";
 import { clock } from "../ui/text.ts";
 
+/** How near a guest has to come to go into the book. */
+const MEETS = 13;
+
 /**
  * The climb you are on, and what of it is worth keeping. Everything the game
  * does to the save as you play happens here.
@@ -92,6 +95,23 @@ export class Progress {
     dispatch(HANDLERS, event, this, sim);
   }
 
+  /** That is a floor done with: how long it took, if it was never done faster. */
+  timed(n: number, sim: Sim): void {
+    this.bank(sim);
+    const { floors } = this.save.data;
+    const took = this.climb.time - this.climb.since;
+    const best = floors[n] ?? 0;
+    if (best === 0 || took < best) floors[n] = took;
+    this.put();
+  }
+
+  /** Anybody new, near enough to have been introduced. They are put down with whatever is put down next. */
+  meet(sim: Sim): void {
+    if (sim.act !== "fight") return;
+    const { met } = this.save.data;
+    for (const g of sim.guests) if (!met.includes(g.kind) && Math.abs(g.y - sim.larva.y) < MEETS) met.push(g.kind);
+  }
+
   /** To the top. Returns what there is to say about it. */
   finish(sim: Sim): string {
     this.bank(sim);
@@ -104,7 +124,7 @@ export class Progress {
     if (whole && fastest) save.data.best[climb.ease] = climb.time;
     if (!this.visiting) save.data.climb = null;
     this.put();
-    if (first) return "There is another way up now, on one strand.";
+    if (first) return "There are two more ways up now: on one strand, and after hours.";
     if (!whole) return "";
     return fastest ? "your fastest yet" : `best ${clock(best)}`;
   }
@@ -133,13 +153,15 @@ const HANDLERS: EventHandlers<[me: Progress, sim: Sim]> = {
     me.keep(sim);
   },
   leg(e, me, sim) {
-    me.bank(sim);
-    const { floors } = me.save.data;
-    const n = floorOfLeg(e.index);
-    const took = me.climb.time - me.climb.since;
-    const best = floors[n] ?? 0;
-    if (best === 0 || took < best) floors[n] = took;
-    me.put();
+    me.timed(floorOfLeg(e.index), sim);
+  },
+  // Nobody is fought in the Nursery. Getting by is what counts there.
+  through(e, me, sim) {
+    me.timed(e.floor, sim);
+  },
+  guest(e, me) {
+    const { bested } = me.save.data;
+    if (e.deed === "foiled" && !bested.includes(e.kind)) bested.push(e.kind);
   },
   freed(e, me, sim) {
     const { freed } = me.save.data;

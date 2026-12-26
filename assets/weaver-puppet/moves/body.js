@@ -119,7 +119,7 @@ export function embody(root, mats, { WEAVER, gapeOf, home = 0, braced = false, l
       put(`finger${i}`, m1.copy(D.tip).multiply(about(V(0, 3.9), new THREE.Quaternion().setFromEuler(new THREE.Euler(.05 * cos(b), 0, .05 * sin(b))), null, V(0, .05 * sin(b), 0))));
     }
     put('rope', D.tip);
-    rope.visible = o.line; if (rope.visible) drawRope(rope, h => (line.at(h / G).x - line.at(0).x) * G, tip, sim.scroll * G * HOLD);
+    rope.visible = o.line; if (rope.visible) drawRope(rope, h => (line.at(h / G).x - line.at(0).x) * G, tip, sim.scroll * G * HOLD, line.wear ? h => line.wear(h / G) : null);
 
     // the thread she holds you by, as something a hand can be put to
     const mouth = LIPS.clone().applyMatrix4(D.head), held = MOUTH.clone().applyMatrix4(D.head), L = sim.larva, end = V(held.x + G * (L.x - mx), held.y + G * (L.y - my), held.z);
@@ -311,12 +311,12 @@ function ropeOf(mat, SEG) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData = { rows, across: SIDES + 1 }; return m;
 }
-/** It runs down on to her spool as she climbs: `gone` is how much has. `aside(h)` is how far it is pulled at that height. */
-function drawRope(m, aside, tip, gone) {
+/** It runs down on to her spool as she climbs: `gone` is how much has. `aside(h)` is how far it is pulled at that height, and `wear(h)` how much of it is still there. */
+function drawRope(m, aside, tip, gone, wear) {
   const { rows, across } = m.userData, p = m.geometry.attributes.position, shift = ((gone % LAY) + LAY) % LAY;
   for (let i = 0; i < p.count; i += across) {
-    const h = max(0, rows[i * 3 + 1] - shift), x = tip.x + aside(h);
-    for (let j = i; j < i + across; j++) p.setXYZ(j, x + rows[j * 3], tip.y + h + rows[j * 3 + 2], tip.z + (m.geometry.attributes.normal.getZ(j) * .056 + sin(rows[i * 3 + 1] / LAY * TURNS * 2 * PI + (j >= p.count / 2 ? PI : 0)) * .046));
+    const h = max(0, rows[i * 3 + 1] - shift), x = tip.x + aside(h), k = wear ? wear(h) : 1;
+    for (let j = i; j < i + across; j++) p.setXYZ(j, x + rows[j * 3] * k, tip.y + h + rows[j * 3 + 2] * k, tip.z + k * (m.geometry.attributes.normal.getZ(j) * .056 + sin(rows[i * 3 + 1] / LAY * TURNS * 2 * PI + (j >= p.count / 2 ? PI : 0)) * .046));
   }
   p.needsUpdate = true;
 }

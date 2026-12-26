@@ -17,6 +17,7 @@ import type { Particles } from "../particles.ts";
 import type { Streaks } from "../streaks.ts";
 import type { Trail } from "../trail.ts";
 import { LARVA_REACTIONS } from "./larva.ts";
+import { LAST_REACTIONS } from "./last.ts";
 import { SHAFT_REACTIONS } from "./shaft.ts";
 import { WEAVER_REACTIONS } from "./weaver.ts";
 
@@ -37,4 +38,4 @@ export interface Cast {
 
 export type Reactions = EventHandlers<[cast: Cast, sim: Sim]>;
 
-export const REACTIONS: Reactions = { ...LARVA_REACTIONS, ...WEAVER_REACTIONS, ...SHAFT_REACTIONS };
+export const REACTIONS: Reactions = { ...LARVA_REACTIONS, ...WEAVER_REACTIONS, ...SHAFT_REACTIONS, ...LAST_REACTIONS };

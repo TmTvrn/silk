@@ -1,5 +1,6 @@
 import type { SimEvent } from "../sim/events.ts";
 import { dispatch } from "../sim/events.ts";
+import { isDark } from "../sim/hush.ts";
 import type { Sim } from "../sim/sim.ts";
 import type { Band } from "./cues/cues.ts";
 import { CUES } from "./cues/cues.ts";
@@ -12,9 +13,12 @@ import { Ambience } from "./sounds/ambience.ts";
 import { Walls } from "./sounds/walls.ts";
 import { loadClips } from "./sounds/clips.ts";
 import { LineBow } from "./sounds/lineBow.ts";
+import { LoomBeat } from "./sounds/loomBeat.ts";
+import { Nerves, holdsBreath } from "./sounds/nerves.ts";
 import { LineCreaks } from "./sounds/catches.ts";
 import { ShuttleRush } from "./sounds/shuttle.ts";
 import { Sounds } from "./sounds/sounds.ts";
+import type { Whereabouts } from "./voiceSynth.ts";
 import { VoiceSynth } from "./voiceSynth.ts";
 
 /**
@@ -49,6 +53,10 @@ export class Orchestra implements Band {
   private readonly bow: LineBow;
   private readonly creaks: LineCreaks;
   private readonly rush: ShuttleRush;
+  private readonly nerves: Nerves;
+  private readonly loom: LoomBeat;
+  /** Where her voice is coming from. */
+  where: Whereabouts = "here";
 
   constructor(ctx: AudioContext, muted: boolean, levels: Levels) {
     this.ctx = ctx;
@@ -69,6 +77,8 @@ export class Orchestra implements Band {
     this.bow = new LineBow(this.desk);
     this.creaks = new LineCreaks(this.s);
     this.rush = new ShuttleRush(this.desk, this.s);
+    this.nerves = new Nerves(this.desk, this.s);
+    this.loom = new LoomBeat(this.s);
     this.ambience.start();
     loadClips(ctx, (name, sound) => {
       this.s.clips.set(name, sound);
@@ -97,18 +107,32 @@ export class Orchestra implements Band {
     if (this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     const { speaking } = this.voice;
-    this.ambience.hush(menu, now);
+    // She has stopped, and so does the whole house: the pipes, the wind and the band.
+    const breathless = !menu && holdsBreath(sim);
+    this.where = whereabouts(sim);
+    if (menu) this.voice.breakOff();
+    this.ambience.hush(menu || breathless, now);
     this.door.frequency.setTargetAtTime(menu ? 520 : lastStrand(sim) ? FAINT : OPEN, now, menu ? 0.08 : 0.25);
     const warning = sim.windingUp !== null && !menu;
     this.creaks.update(sim.larva, !menu && sim.act !== "lost", now);
     this.rush.update(sim, !menu && sim.act === "fight", now);
     const room = now - this.caught < 0.22;
-    this.duck.gain.setTargetAtTime(speaking ? 0.55 : warning ? 0.63 : room ? 0.6 : 1, now, room ? 0.02 : speaking || warning ? 0.08 : 0.35);
+    if (breathless) this.duck.gain.setTargetAtTime(0, now, 0.015);
+    else this.duck.gain.setTargetAtTime(speaking ? 0.55 : warning ? 0.63 : room ? 0.6 : 1, now, room ? 0.02 : speaking || warning ? 0.08 : 0.35);
 
     const held = sim.larva.state === "cling" && sim.act !== "lost" && !menu;
     this.bow.update(sim.larva, held, now);
     this.ambience.update(sim, held, menu, now);
-    this.walls.update(sim, !menu && !speaking && !sim.lift, now);
+    this.walls.update(sim, !menu && !speaking && !sim.lift && !breathless && sim.phase !== "fall" && sim.phase !== "cut", now);
+    this.nerves.update(sim, !menu && sim.act === "fight", now);
+    this.loom.update(sim, !menu && sim.act === "fight");
     this.music.update(sim, title, menu, company);
   }
+}
+
+/** With the lights out she is right behind you, whispering; in the Cellar she could be anywhere, until you find her. */
+function whereabouts(sim: Sim): Whereabouts {
+  if (sim.act !== "fight") return "here";
+  if (isDark(sim)) return "close";
+  return sim.plan.last === "truce" && sim.phase !== "duel" ? "far" : "here";
 }

@@ -40,7 +40,7 @@ export class Prompt {
   /** `fade` dims the word the longer you go against it. Returns how far down it is, if there is one. */
   update(dt: number, want: string, urgent: boolean, at: PromptPlace, fade: number): number | null {
     this.age += dt;
-    const hot = want === "let go" || (urgent && want !== "");
+    const hot = want === "let go" || want.endsWith("!") || (urgent && want !== "");
     // Anything else is left up for long enough to be read.
     if (want !== this.word && (this.age > READ || !this.word || hot || (this.pressing && want !== ""))) {
       this.word = want;

@@ -12,6 +12,7 @@ import { eachEnd, giveWay } from "../barriers.ts";
 import type { Stance } from "../lift.ts";
 import { layBeam, layBracket, layBreak, laySlide, layWeb } from "./layBarriers.ts";
 import { layLift } from "./layLift.ts";
+import { layPinned } from "./layPinned.ts";
 import { layShuttles } from "./layShuttle.ts";
 import { Stock } from "./stock.ts";
 
@@ -101,6 +102,8 @@ export class Wreckage implements Company {
       residents.lift.pose(sim.lift, residents.view, (stance) => {
         layLift(stock, stance);
         if (stance.real) this.stand(stance);
+      }, (weight) => {
+        layPinned(stock, weight, residents.view.high);
       });
     }
     layShuttles(stock, residents.shuttles, residents.view);

@@ -15,7 +15,7 @@ import type { Point } from "../../../shared/point.ts";
 import type { Sim } from "../../../sim/sim.ts";
 import { WEAVER } from "../../../sim/tuning.ts";
 import type { Stage } from "../../stage/stage.ts";
-import { LEG_COUNT, isHung } from "../anatomy.ts";
+import { LEG_COUNT, hasLine } from "../anatomy.ts";
 import { gapeOf } from "../head.ts";
 import type { WeaverRig } from "../weaverRig.ts";
 import { express } from "./face.ts";
@@ -74,7 +74,7 @@ export class Puppet implements Figure {
     if (fresh) body.forget();
     else if (simDt <= 0) return;
     this.countLegs(sim, rig, fresh);
-    body.pose(sim, rig, { dt: Math.max(simDt, 1e-3), line: !isHung(sim.weaver.mode), cut: fresh, act: (want) => express(want, sim, rig.temper, sim.time) });
+    body.pose(sim, rig, { dt: Math.max(simDt, 1e-3), line: hasLine(sim), cut: fresh, act: (want) => express(want, sim, rig.temper, sim.time) });
     place(this.mouth, body.mouth);
     place(this.tip, body.tip);
     this.face.x = this.mouth.x;

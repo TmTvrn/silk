@@ -15,7 +15,9 @@ export const SHAFT_REACTIONS: Reactions = {
     particles.spray("dust", 6, e.x, e.y, -e.side, 0, { spread: 1, speed: [1, 6], life: 0.7, size: 1, colour: MORTAR, gravity: 0 });
     particles.spray("shard", 5, e.x, e.y, -e.side, 0.3, { spread: 1, speed: [3, 10], life: 0.9, size: 0.1, colour: INK, gravity: -30, drag: 0.5 });
   },
-  floor(_e, { camera, particles, lighting }) {
+  floor(_e, { camera, particles, lighting }, sim) {
+    // You did not come down to the Cellar by the lift. The laundry has had its say.
+    if (sim.plan.last === "truce") return;
     camera.shake(0.45);
     // The doors have not been opened for a long time.
     for (const o of [-1, 1]) particles.spray("dust", 14, o * 4.6, 1.4, -o, -0.5, { spread: 1, speed: [0.6, 5], life: 2, size: 1.5, colour: [0.62, 0.6, 0.56], gravity: -3, drag: 1.4 });
@@ -26,7 +28,9 @@ export const SHAFT_REACTIONS: Reactions = {
     for (const o of [-1, 1]) particles.spray("dust", 9, o * 9.4, 11, -o, -1, { spread: 0.9, speed: [1, 6], life: 1.6, size: 1.4, colour: MORTAR, gravity: -6, drag: 1 });
     particles.spray("shard", 9, sim.weaver.x, 14, 0, -1, { spread: 1.2, speed: [1, 7], life: 1.7, size: 0.1, colour: INK, gravity: -24, drag: 0.4 });
   },
-  duel(_e, { camera, lighting, particles }) {
+  duel(_e, { camera, lighting, particles }, sim) {
+    // She is there already, and has her back to you, or has not. Nothing is coming down on anybody.
+    if (sim.plan.last) return camera.shake(0.2);
     // First her weight on the cables, then the dust she knocks loose, then her.
     camera.shake(0.7);
     lighting.flash(0, 15, 16, 1.3, mix3(PALE, RED, 0.25));

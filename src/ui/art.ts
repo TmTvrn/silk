@@ -52,3 +52,13 @@ export function paint(host: SVGElement, names: readonly string[], add: () => voi
     if (late) host.classList.add("late");
   });
 }
+
+/** One of the guests, in a frame. These are photographs of the puppets, taken by scripts/qa/portraits.js. */
+export function portrait(kind: string): HTMLImageElement {
+  const img = new Image();
+  img.className = "portrait";
+  img.alt = "";
+  img.loading = "lazy";
+  img.src = url(`guests/${kind}`);
+  return img;
+}

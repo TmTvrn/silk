@@ -6,6 +6,7 @@
 import type { Taught } from "../../save/save.ts";
 import { instarAt } from "../../sim/floors.ts";
 import { slideSpan } from "../../sim/hazards/barriers.ts";
+import type { SimEvent } from "../../sim/events.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Hand } from "../../sim/larva/flight.ts";
 import { wouldGetAcross, wouldGetThrough } from "../../sim/larva/flight.ts";
@@ -17,6 +18,7 @@ import { MOULT } from "../../story/story.ts";
 import type { Moult } from "../hud/sign.ts";
 import { Acquaintance, shutAbove } from "./guests.ts";
 import type { Lessons } from "./lessons.ts";
+import { Turns } from "./turns.ts";
 
 /** What to do about each attack: [on a wall, in the air]. */
 const ANSWER: Readonly<Record<Exclude<Attack, "drop" | "waltz" | "embrace">, readonly [string, string]>> = {
@@ -54,6 +56,8 @@ export class Hints {
   readonly lessons: Lessons;
   /** The guests, and how well you know them. */
   readonly guests = new Acquaintance();
+  /** Her line, the way down, the dark and the last three. */
+  private readonly turns = new Turns();
   private pulled = false;
   /** Seconds you have been doing nothing in particular. */
   private idle = 0;
@@ -81,6 +85,13 @@ export class Hints {
     return skill && this.on && !this.lessons.knows(skill) ? MOULT[n] ?? null : null;
   }
 
+  /** What has just happened, and so what there may be to say about it. */
+  hear(event: SimEvent, sim: Sim): void {
+    this.lessons.on(event, sim);
+    this.turns.on(event, sim);
+    if (event.type === "hurt") this.guests.caught(event.by);
+  }
+
   /** The words for now, or none. */
   update(sim: Sim, dt: number, touch: boolean, speaking: boolean): string {
     const { larva: l } = sim;
@@ -96,6 +107,8 @@ export class Hints {
     // Slime comes first: nothing else you know how to do works until it is off.
     if (l.slime > 0) return touch ? "wriggle:  left, right" : "wriggle  ←  →";
     if (sim.rescue) return "";
+    const turn = this.turns.update(sim, dt, { lessons: this.lessons, idle: this.idle, clear: l.state === "cling" && sim.phase === "climb" && clearAbove(sim), hold: holdEither(touch, this.taps) });
+    if (turn !== null) return turn;
     // A wire at your height: the one thing to know is the way over it.
     if (this.wired(sim)) return rollUp(touch);
     if (sim.reeling) return "";

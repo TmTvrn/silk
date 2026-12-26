@@ -4,6 +4,7 @@ import { RED } from "../../palette.ts";
 import { chandelierArm, curtainPole, joist, meatRail } from "./downstairs.ts";
 import { IRON, drawWire } from "./ironwork.ts";
 import type { Span } from "./span.ts";
+import { steamPipe } from "./basement.ts";
 import { bough, cotSide, girder, heddles } from "./upstairs.ts";
 
 interface Kind {
@@ -22,7 +23,7 @@ const BEAMS: readonly Kind[] = [
   { draw: meatRail, girth: 0.28, grain: IRON },
   { draw: chandelierArm, girth: 0.24, grain: [0.1, 0.066, 0.036] },
   { draw: bough, girth: 0.28, grain: WOOD },
-  { draw: joist, girth: 0.32, grain: WOOD },
+  { draw: steamPipe, girth: 0.34, grain: [0.13, 0.06, 0.035] },
   { draw: cotSide, girth: 0.38, grain: [0.075, 0.073, 0.115] },
   { draw: heddles, girth: 0.38, grain: WOOD },
   { draw: girder, girth: 0.38, grain: IRON }

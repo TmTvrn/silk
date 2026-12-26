@@ -35,6 +35,9 @@ const WAY_DOWN: readonly Passing[] = [
   { at: 246, who: 2, x: -7 },
   { at: 284, gap: 3 }
 ];
+/** Which of the floors you have been on is going by, by the doors in hotel/wayDown.ts: the first is a little further off than the rest are apart. */
+export const passing = ({ falling: f, floor }: Sim): number => clamp(floor - Math.ceil((f.fallen - 57) / 60), 0, floor);
+
 const GAP = 3.4;
 const EDGE = ARENA.HALF_WIDTH - LARVA.RADIUS;
 

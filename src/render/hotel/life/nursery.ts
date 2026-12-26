@@ -4,7 +4,7 @@ import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import { MOON, STAR } from "../../engine/shapeBatch.ts";
 import { CRADLES } from "../doorways/nursery.ts";
-import type { Life } from "./life.ts";
+import type { Life, Moment } from "./life.ts";
 import { flame, habit } from "./life.ts";
 import { beat, blink, during, little } from "./little.ts";
 
@@ -13,6 +13,9 @@ const BLUSH: Rgb = [0.54, 0.42, 0.44];
 const THREAD: Rgb = [0.5, 0.52, 0.62];
 const WOOD: Rgb = [0.085, 0.06, 0.066];
 
+const QUILT: Rgb = [0.3, 0.28, 0.36];
+const LINEN: Rgb = [0.6, 0.57, 0.54];
+const GLINT: Rgb = [0.6, 0.66, 0.62];
 const BUNDLE: Rgb = [0.5, 0.47, 0.46];
 const WAX: Rgb = [0.5, 0.45, 0.4];
 const HOLLOW: Rgb = [0.02, 0.018, 0.028];
@@ -42,8 +45,71 @@ function rocker(s: ShapeBatch, x: number, y: number, a: number): void {
   s.limb(ux, uy, lx - k * 0.6, ly, 0.14, 0.2, [0.4, 0.32, 0.35], 0.4, 0.05);
 }
 
+/** Under every blanket, somebody: breathing, all of them together; and then, when she stops to listen, not breathing at all. */
+function brood(s: ShapeBatch, t: number, calm: number, top: number, f: number, id: number, night: number, hark: number): void {
+  for (let k = -1; k <= 1; k++) {
+    if ((k + f + 4) % 3 === 0 && hark < 0.02) continue;
+    const [x, y] = [k * 5.6, top - 7.75];
+    const b = Math.sin(t * 1.3 + (id + k) * 0.35) * 0.07 * calm * (1 - hark);
+    s.limb(x - 0.5, y, x + 0.42, y, (0.3 + b) * night, (0.24 + b) * night, QUILT, 0.6, 0.05);
+    if (hark < 0.03) continue;
+    // They sit up a little to do it. There is always one who is late.
+    for (let i = 0; i < 3; i++) {
+      const late = (((i * 5 + id * 3 + k) % 4) + 4) % 4;
+      const o = clamp01(hark * 2.2 - late * 0.3);
+      if (o <= 0) continue;
+      const [ex, ey] = [x - 0.58 + i * 0.58, y + 0.34 + late * 0.12 + 0.14 * o];
+      const r = 0.08 + (3 - late) * 0.016;
+      s.ball(ex, ey - 0.03, r * 2.9, HOLLOW, 0.4, 0.1);
+      for (const u of [-1, 1]) s.limb(ex + u * r * 1.15 - r * 0.2, ey, ex + u * r * 1.15 + r * 0.2, ey, r * (0.3 + 0.6 * o), r * (0.3 + 0.6 * o) * o, GLINT, 0, 0, 1.5 * o);
+    }
+  }
+}
+
+/** Half way up. She said one of them was yours, and it is: turned down at the corner, and warmed. */
+function madeUp(m: Moment, foot: number, open: number, seen: number): void {
+  const { s, t, calm, mood } = m;
+  const OUT = 5.2;
+  const [x0, x1, y] = [-4.6, -1.5, foot + 0.95];
+  const lit = 1 - beat(seen, OUT, OUT + 0.2);
+  s.glow(-3.2, foot + 2.2, 3.4, mood.warm, 0.3 * lit * open);
+  s.shade(-3, foot + 0.5, 2.1, 0.55);
+  // A cot, and nobody has ever been in it.
+  for (const x of [x0, x1]) {
+    s.limb(x, foot + 0.12, x, y + (x === x0 ? 1.5 : 0.95), 0.085, 0.075, WOOD, 0.9, 0.5);
+    s.ball(x, y + (x === x0 ? 1.6 : 1.05), 0.13, WOOD, 1, 0.8);
+  }
+  s.limb(x0, y + 1.25, x0 + 0.02, y + 0.3, 0.07, 0.07, WOOD, 0.8, 0.4);
+  s.limb(x0, y - 0.1, x1, y - 0.1, 0.13, 0.13, WOOD, 0.9, 0.4);
+  s.limb(x0 + 0.25, y + 0.18, x1 - 0.2, y + 0.18, 0.2, 0.2, LINEN, 0.5, 0.05);
+  // The pillow, plumped, and plumped again.
+  const pats = seen > 1.4 && seen < 3.6 ? Math.max(0, Math.sin((seen - 1.4) * 8.5)) : 0;
+  s.limb(x0 + 0.42, y + 0.52, x0 + 0.98, y + 0.5, 0.25 - pats * 0.07, 0.23 - pats * 0.05, LINEN, 0.7, 0.05);
+  s.limb(x0 + 1.55, y + 0.36, x1 - 0.22, y + 0.32, 0.25, 0.23, QUILT, 0.6, 0.05);
+  s.limb(x1 - 0.2, y + 0.3, x1 - 0.12, y - 0.42, 0.2, 0.13, QUILT, 0.6, 0.05);
+  // The corner of it, folded back for you to get in by.
+  s.limb(x0 + 1.32, y + 0.56, x0 + 1.72, y + 0.24, 0.12, 0.17, BLUSH, 0.6, 0.05);
+  for (let i = 0; i < 3; i++) s.cutout(STAR, x0 + 1.9 + i * 0.42, y + 0.36, 0.13, 0, i, TINSEL, 0.8, 0.5);
+  // A candle at the foot of it, until lights out.
+  const [cx, cy] = [-1.02, foot + 1.5];
+  s.limb(cx, foot + 0.2, cx, cy - 0.3, 0.05, 0.05, WOOD, 0.8, 0.4);
+  s.limb(cx - 0.24, cy - 0.28, cx + 0.24, cy - 0.28, 0.05, 0.05, WOOD, 0.9, 0.6);
+  s.limb(cx, cy - 0.2, cx, cy + 0.24, 0.09, 0.08, WAX, 0.6, 0.1);
+  if (lit > 0) flame(m, cx, cy + 0.36, 0.13, 6, lit * open);
+  // She pats it; looks round at you; pats the place beside it. Then she comes along and sees to the light.
+  const along = beat(seen, 3.9, 4.9);
+  const looks = Math.max(during(seen, 2.4, 3, 0.15), beat(seen, OUT + 0.4, OUT + 0.7));
+  const nx = x0 + 1.55 + along * 1.3;
+  little(s, {
+    x: nx, y: foot + 0.42, k: 1.25, dir: looks > 0.5 ? 0 : along > 0 ? 0.85 : -0.8, walk: along * 1.3, low: -0.2 - during(seen, OUT - 0.3, OUT + 0.1) * 0.3,
+    wide: blink(t, 5) * (1 + looks * 0.2), tilt: Math.sin(t * 1.1) * 0.02 * calm,
+    ...(along > 0 ? {} : { hands: [x0 + 0.62, y + 0.82 - pats * 0.18, x0 + 0.98, y + 0.8 - pats * 0.12] as const })
+  });
+}
+
 export const nursery: Life = {
-  wall({ s, t, calm, mood }, top, f, id) {
+  wall({ s, t, calm, mood, night, hark }, top, f, id) {
+    if (night > 0.02) brood(s, t, calm, top, f, id, night, hark);
     // Whoever they were left on for sleeps slowly.
     for (let k = -1; k <= 1; k++) if ((k + f + 4) % 3 === 0) {
       const b = Math.sin(t * 0.8 + id * 2.3);
@@ -78,7 +144,8 @@ export const nursery: Life = {
   },
 
   /** The night nurse: twenty-four asleep, and here is somebody at the door with a light. She sees to the light. */
-  room(m, foot, open, seen) {
+  room(m, foot, open, seen, half) {
+    if (half) return madeUp(m, foot, open, seen);
     const { s, t, calm } = m;
     const OUT = 3.7;
     // Somebody asleep in each, breathing; or nobody, and the blanket thrown over the side.

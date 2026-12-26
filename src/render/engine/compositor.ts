@@ -333,8 +333,8 @@ export class Compositor {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  /** Blooms and grades it on to the window. `drain` is how much of the colour has gone. */
-  finish(w: number, h: number, drain: number): void {
+  /** Blooms and grades it on to the window. `drain` is how much of the colour has gone, and `closed` how far in the corners have come. */
+  finish(w: number, h: number, drain: number, closed: number): void {
     const gl = this.gl;
     const { mood: m, time } = this.frame;
     const scene = this.scene as Target;
@@ -361,7 +361,7 @@ export class Compositor {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, (this.chain[0] as Target).texture);
     this.pass(this.grade, scene, null, w, h, (u) => {
-      gl.uniform3f(u.uPost, 0.34, m.exposure, drain);
+      gl.uniform4f(u.uPost, 0.34, m.exposure, drain, closed);
       const [r, g, b] = m.ambient;
       const k = 0.24 / (r * 0.3 + g * 0.6 + b * 0.1);
       gl.uniform3f(u.uShade, 0.18 + r * k, 0.18 + g * k, 0.18 + b * k);

@@ -90,7 +90,8 @@ export type Act = "sleep" | "fight" | "finale" | "won" | "lost";
 
 /** rest: a landing between floors. climb: the way up to her. duel: her. cut: her line. fall: what comes of that. */
 export type Phase = "rest" | "climb" | "duel" | "cut" | "fall";
-export type Difficulty = "gentle" | "true" | "bare";
+/** How kind it is. `late` is as intended, but after hours: another way up altogether (afterHours.ts). */
+export type Difficulty = "gentle" | "true" | "bare" | "late";
 export interface RunStart {
   floor?: number;
   difficulty?: Difficulty;

@@ -7,6 +7,7 @@ import { dispatch } from "../sim/events.ts";
 import { floorOf, floorOfLeg } from "../sim/floors.ts";
 import type { Sim } from "../sim/sim.ts";
 import { INTRODUCTIONS, REMARKS } from "../story/guests.ts";
+import { LATE_HANGING, LATE_STORY, LATE_WAKE } from "../story/late.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory } from "../story/story.ts";
 import { FLOOR_STORY, FREED, HANGING, KEPT, MOMENTS, RETIED, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
@@ -26,6 +27,8 @@ export class Narrator {
   private readonly camera: Camera;
   /** Whether the two of you have been to the top before. */
   private readonly met: () => boolean;
+  /** After hours she has other things to say. */
+  late = false;
   /** What she has already said this climb. */
   private readonly said = new Set<string>();
   /** Seconds before she has something to say about anybody else. */
@@ -62,7 +65,7 @@ export class Narrator {
 
   /** She says her piece as you reach a landing. */
   arrive(floor: number, first: number): void {
-    this.once(`arrive${floor}`, storyOf(floor).arrive, first, 0.5);
+    this.once(`arrive${floor}`, this.storyOf(floor).arrive, first, 0.5);
   }
 
   on(event: SimEvent, sim: Sim): void {
@@ -85,6 +88,9 @@ export class Narrator {
     this.once(`meet${g.kind}`, [INTRODUCTIONS[g.kind]]);
   }
 
+  private storyOf(floor: number): Omit<FloorStory, "door"> {
+    return (this.late ? LATE_STORY : FLOOR_STORY)[floor] as Omit<FloorStory, "door">;
+  }
   private once(key: string, lines: readonly string[], first = 0, wait?: number): void {
     if (this.said.has(key)) return;
     this.said.add(key);
@@ -104,15 +110,15 @@ export class Narrator {
   }
 
   private static readonly HANDLERS: EventHandlers<[me: Narrator, sim: Sim]> = {
-    wake: (_e, me) => me.once("wake", me.met() ? WAKE_AGAIN : WAKE, 0.5, 0.3),
+    wake: (_e, me) => me.once("wake", me.late ? LATE_WAKE : me.met() ? WAKE_AGAIN : WAKE, 0.5, 0.3),
     ledge(e, me) {
-      const { ledge } = storyOf(e.floor);
+      const { ledge } = me.storyOf(e.floor);
       if (ledge) me.once(`ledge${e.floor}`, ledge, 0.6, 0.5);
     },
     climb: (_e, me) => me.hers.trail(),
     duel(e, me) {
       me.hers.hush();
-      const { duel } = storyOf(e.floor);
+      const { duel } = me.storyOf(e.floor);
       if (duel) me.once(`duel${e.floor}`, [duel], 0.5);
     },
     windup(e, me) {
@@ -128,16 +134,16 @@ export class Narrator {
     swallow: (_e, me) => me.tricked(0, "swallow"),
     boom: (_e, me) => me.tricked(1, "swallow"),
     half(_e, me, { floor }) {
-      const { half } = storyOf(floor);
+      const { half } = me.storyOf(floor);
       if (half) me.once(`half${floor}`, [half], 0.5);
     },
     lift(e, me, { floor }) {
-      const { lift } = storyOf(floor);
+      const { lift } = me.storyOf(floor);
       if (e.on && lift) me.once(`lift${floor}`, [lift], 0.8);
     },
     leg(e, me, { stats }) {
       const floor = floorOfLeg(e.index);
-      const { leg, unbitten } = storyOf(floor);
+      const { leg, unbitten } = me.storyOf(floor);
       me.hers.hush(false);
       if (leg) me.once(`leg${floor}`, [stats.chews ? leg : unbitten ?? leg], 0.45);
     },
@@ -164,7 +170,7 @@ export class Narrator {
     hanging(_e, me) {
       // Nothing else is asked of you here. She goes first.
       me.hers.hush(false);
-      me.hers.say(HANGING, 1.1, 4);
+      me.hers.say(me.late ? LATE_HANGING : HANGING, 1.1, 4);
       me.hers.setForEnding();
     },
     letgo: (_e, me) => me.hers.hush(false),
@@ -190,5 +196,3 @@ export class Narrator {
     dead: (_e, me) => me.hers.hush(false)
   };
 }
-
-const storyOf = (floor: number): FloorStory => FLOOR_STORY[floor] as FloorStory;

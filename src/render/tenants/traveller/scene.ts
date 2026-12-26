@@ -18,6 +18,8 @@ export interface Script {
   cast?: readonly Tenant[];
   /** What else there is behind him. */
   behind?: (s: ShapeBatch, w: Watch, me: Traveller) => void;
+  /** And in front: what he has in his hand. */
+  before?: (s: ShapeBatch, w: Watch) => void;
   /** Where his case is, if he has not got it; and whether it goes by in front of him. */
   luggage?: (w: Watch, me: Traveller) => Thing;
   nearer?: boolean;
@@ -52,6 +54,7 @@ export class Scene implements Tenant {
     if (cast) for (const one of cast) one.draw(s, w);
     me.draw(s, w);
     if (nearer) this.drawLuggage(s, w);
+    this.drawOver(s, w);
   }
   private drawLuggage(s: ShapeBatch, w: Watch): void {
     const at = this.script.luggage?.(w, this.script.me);
@@ -63,6 +66,9 @@ export class Scene implements Tenant {
     behind?.(s, w, me);
     if (cast) for (const one of cast) (one.pose ? one.drawUnder : one.draw)?.call(one, s, w);
     s.shade(me.x, me.y + 0.75 * me.size, 1.05 * me.size, 0.32);
+  }
+  drawOver(s: ShapeBatch, w: Watch): void {
+    this.script.before?.(s, w);
   }
   pose(crew: Crew, w: Watch): void {
     const { cast, luggage, me } = this.script;

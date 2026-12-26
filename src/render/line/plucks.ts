@@ -62,6 +62,21 @@ export const PLUCKS: EventHandlers<[thread: Thread, sim: Sim]> = {
   wriggle({ left }, thread) {
     thread.pluck(0.95, left % 2 ? 0.14 : -0.14);
   },
+  twang(_e, thread) {
+    thread.pluck(0.5, 0.4);
+  },
+  saw(_e, thread) {
+    thread.pluck(0.6, 0.34);
+  },
+  notch(_e, thread) {
+    thread.pluck(0.1, 0.3);
+  },
+  loom({ y, long }, thread, { larva: l }) {
+    thread.pluckAt(l.x, y, long ? 0.2 : 0.1);
+  },
+  heard(_e, thread) {
+    thread.pluck(0.9, 0.35);
+  },
   hanging(_e, thread) {
     thread.pluck(0.1, 0.24);
   }

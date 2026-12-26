@@ -5,6 +5,7 @@
  * cut it with assets/puppets/make-wreckage.py, give it its bars in wreckage.js,
  * and name it here.
  */
+import { lostProperty } from "../basement.ts";
 import { quirk } from "../ironwork.ts";
 import type { Span } from "../span.ts";
 import { chains, warp } from "../upstairs.ts";
@@ -24,7 +25,7 @@ const LOOKS: readonly Look[] = [
   { beam: "kitchens", hang: pans },
   { beam: "ballroom", hang: lustres },
   { beam: "garden", hang: twigs },
-  { beam: "kitchens", drawn: chains },
+  { beam: "kitchens", drawn: lostProperty },
   { beam: "nursery", hang: charms },
   { beam: "linen", drawn: warp },
   { beam: "lobby", drawn: chains }

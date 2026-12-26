@@ -48,9 +48,10 @@ export class FloorPaint {
     return made;
   }
 
-  /** Paints a little of what comes next, for at most `ms`. */
-  prepare(floor: number, ms: number): void {
-    if (this.done.has(floor) || floor >= FLOORS.length) return;
+  /** Paints a little of the first of these that there is not, for at most `ms`. */
+  prepare(ms: number, ...floors: readonly number[]): void {
+    const floor = floors.find((f) => f < FLOORS.length && !this.done.has(f));
+    if (floor === undefined) return;
     this.job ??= { floor, run: this.paint(floor) };
     const until = performance.now() + ms;
     do {

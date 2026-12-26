@@ -21,11 +21,27 @@ interface Mouth {
   breath: number;
   /** 0 whole, 1 in pieces. */
   broken: number;
+  /** How much of it the room hears, and how much of it is voice and not breath. */
+  wet?: number;
+  voiced?: number;
 }
+
+/** Where she is as she says it: here; somewhere over you in the dark; or right behind you, so as not to wake them. */
+export type Whereabouts = "here" | "far" | "close";
+const FROM: Readonly<Record<Whereabouts, Pick<Mouth, "gain" | "breath" | "wet" | "voiced">>> = {
+  here: { gain: 1, breath: 0, wet: 0.35, voiced: 1 },
+  far: { gain: 0.34, breath: 0, wet: 1.5, voiced: 1 },
+  close: { gain: 1.15, breath: 0.5, wet: 0.04, voiced: 0.22 }
+};
+/** Seconds to a beat of her humming. */
+const HUMMED = 0.42;
 
 export class VoiceSynth {
   private readonly desk: Desk;
   private now: { g: GainNode; ends: number } | null = null;
+  /** What she is humming, and how far through the tune she had got. */
+  private hummed: GainNode[] = [];
+  private place = 0;
 
   constructor(desk: Desk) {
     this.desk = desk;
@@ -35,9 +51,12 @@ export class VoiceSynth {
     return this.now !== null && this.desk.ctx.currentTime < this.now.ends;
   }
 
-  hers(u: Utterance, broken: number): void {
+  hers(u: Utterance, broken: number, where: Whereabouts = "here"): void {
     this.hush();
-    const g = this.say(u, this.desk.ctx.currentTime + 0.03, { pitch: 124, size: 0.9, gain: 1.55 - broken * 0.55, breath: 0.1 + broken * 0.2, broken });
+    const from = FROM[where];
+    const g = this.say(u, this.desk.ctx.currentTime + 0.03, {
+      ...from, pitch: where === "close" ? 112 : 124, size: 0.9, gain: (1.55 - broken * 0.55) * from.gain, breath: 0.1 + broken * 0.2 + from.breath, broken
+    });
     this.now = { g, ends: this.desk.ctx.currentTime + u.dur };
   }
   /** One of the freed. Each has a voice of its own. */
@@ -49,6 +68,28 @@ export class VoiceSynth {
     this.now?.g.gain.cancelScheduledValues(t);
     this.now?.g.gain.setTargetAtTime(0, t, 0.05);
     this.now = null;
+  }
+
+  /** Hums the tune to them for so long, from wherever she had got to. She has more of it ready than that: she never stops at the end of a line. */
+  hum(tune: readonly { semi: number; beats: number }[], seconds: number): void {
+    this.breakOff(0.2);
+    const t = this.desk.ctx.currentTime + 0.25;
+    for (let at = 0; at < seconds + 1; this.place++) {
+      const n = tune[this.place % tune.length];
+      if (!n) return;
+      const dur = n.beats * HUMMED;
+      this.hummed.push(this.sing(n.semi, t + at, dur, 0.55, 0.9, 0.12));
+      at += dur;
+    }
+  }
+  /** In the middle of a note. The shaft goes on with it for a moment, and then that stops as well. */
+  breakOff(over = 0.012): void {
+    if (this.hummed.length === 0) return;
+    const t = this.desk.ctx.currentTime;
+    for (const g of this.hummed) g.gain.setTargetAtTime(0, t, over);
+    this.hummed = [];
+    // She goes back a little way when she takes it up again.
+    this.place = Math.max(0, this.place - 4);
   }
 
   private say(u: Utterance, t: number, m: Mouth): GainNode {
@@ -75,7 +116,7 @@ export class VoiceSynth {
   }
 
   /** One held note of a tune, on an open "oo". */
-  sing(semi: number, t: number, dur: number, gain: number, size = 0.88, broken = 0): void {
+  sing(semi: number, t: number, dur: number, gain: number, size = 0.88, broken = 0): GainNode {
     const v = this.body(t, dur + 0.5, { pitch: hz(semi), size, gain, breath: 0.12, broken });
     v.pitch(hz(semi) * 0.97, t, 0.001);
     v.pitch(hz(semi), t + 0.03, 0.05);
@@ -84,6 +125,7 @@ export class VoiceSynth {
     v.shape(FORMANTS.u, t + dur * 0.6, 0.2);
     v.gate.setTargetAtTime(1, t, 0.07);
     v.gate.setTargetAtTime(0, t + dur * 0.86, 0.09);
+    return v.out;
   }
 
   private body(t: number, dur: number, m: Mouth): {
@@ -110,7 +152,7 @@ export class VoiceSynth {
     const low = c.createGain();
     low.gain.value = 0.13;
     gate.connect(chest).connect(low).connect(out);
-    this.desk.send(out, "voice", 0.35);
+    this.desk.send(out, "voice", m.wet ?? 0.35);
 
     const wander = c.createOscillator();
     wander.frequency.value = 5.2;
@@ -124,7 +166,7 @@ export class VoiceSynth {
       o.detune.value = cents as number;
       depth.connect(o.detune);
       const g = c.createGain();
-      g.gain.value = k as number;
+      g.gain.value = (k as number) * (m.voiced ?? 1);
       o.connect(g).connect(gate);
       return { o, ratio: ratio as number };
     });

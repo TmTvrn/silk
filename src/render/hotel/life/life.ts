@@ -30,6 +30,9 @@ export interface Moment {
   mood: Mood;
   /** Who has been let out so far. */
   freed: readonly number[];
+  /** How far the lights are out, and how hard somebody is listening, 0 to 1. */
+  night: number;
+  hark: number;
   /** Puts a finished piece somewhere, behind whatever is drawn next. Until it has come, `drawn` stands in for it. */
   piece: (which: PieceName, at: Placed, drawn: () => void) => void;
 }
@@ -37,8 +40,8 @@ export interface Moment {
 export interface Life {
   /** On one storey of back wall. `top` is the height of its ledge, `f` which of the three painted ones it is, `id` which of all of them. */
   wall?: (m: Moment, top: number, f: number, id: number) => void;
-  /** In the room behind the doors. `foot` is the sill, `open` how far they have parted, `seen` seconds since they did. */
-  room?: (m: Moment, foot: number, open: number, seen: number) => void;
+  /** In the room behind the doors. `foot` is the sill, `open` how far they have parted, `seen` seconds since they did, `half` whether this is the landing half way up. */
+  room?: (m: Moment, foot: number, open: number, seen: number, half: boolean) => void;
   /** They are on the far side of something this high, and nothing of them shows below it. */
   behind?: number;
   /** In the shaft, from the rails. `top` is the top of one tile of them. */

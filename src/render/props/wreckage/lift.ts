@@ -14,9 +14,13 @@ import type { View } from "../view.ts";
 import { drawAttendant, drawCage } from "./cage.ts";
 import { deckBarbs } from "./deck.ts";
 import { EDGE, IRON, WALL, drawBarb, drawEmber } from "./ironwork.ts";
+import type { Weight } from "./pinned.ts";
+import { UNDERSIDE, drawPinned, drawPress } from "./pinned.ts";
 import { drawShutters, drawSwelter } from "./shutters.ts";
 
 const ROOF = 8;
+/** How far over her it is when its cable goes. */
+const FROM = 7;
 /** The light in the lift, and in the dumbwaiter. */
 const WARM: Rgb = [1, 0.74, 0.46];
 const HOT: Rgb = [1, 0.42, 0.13];
@@ -58,6 +62,10 @@ export class LiftLife {
   private climbed = 0;
   private clock = 0;
   private rattle = 0;
+  private slipping = 0;
+  /** How far over her it still is, and how fast that is going. */
+  private over = FROM;
+  private falls = 0;
   /** How hot it is inside. It breathes. */
   private heat = 0.7;
   private readonly lean = new Spring();
@@ -70,7 +78,8 @@ export class LiftLife {
     this.now = now;
   }
   clear(): void {
-    this.climbed = this.clock = this.rattle = 0;
+    this.climbed = this.clock = this.rattle = this.slipping = this.falls = 0;
+    this.over = FROM;
     for (const p of [this.lean, this.heave, this.lamp, this.lever]) p.at = p.speed = 0;
   }
 
@@ -89,6 +98,8 @@ export class LiftLife {
       this.heave.speed += 0.5 * sway;
       this.lamp.speed += o * 0.7;
     }
+    this.comeDown(dt);
+    this.slipping += (this.now.heaving - this.slipping) * damp(9, dt);
     this.heave.speed -= jolt * 2;
     this.lamp.speed += jolt * 3;
     // Hurt, it sits down on its own springs and gets its breath.
@@ -99,6 +110,33 @@ export class LiftLife {
     this.lever.to(n.stallTime > 0.45 ? 0 : 1, dt, 7.75, 0.581);
     const breath = 0.5 + 0.5 * Math.sin(this.clock * (n.stallTime > 0 ? 7 : 1.9));
     this.heat += (0.55 + 0.45 * breath + 0.3 * Math.min(1, n.stallTime) - this.heat) * damp(8, dt);
+  }
+
+  /** Coming down: another notch of it, all at once, on one side and then the other. */
+  notch(left: number): void {
+    this.lean.speed += left % 2 ? 1.9 : -1.9;
+    this.lamp.speed += left % 2 ? 2.4 : -2.4;
+    this.rattle = 1;
+  }
+  /** The first of it: from out of the picture, and on to her. */
+  private comeDown(dt: number): void {
+    if (!this.now.pinned) this.over = FROM;
+    else if (this.over > 0) {
+      this.falls += 90 * dt;
+      this.over = Math.max(0, this.over - this.falls * dt);
+      if (this.over > 0) return;
+      this.now.shake(1);
+      this.notch(0);
+    } else this.falls = 0;
+  }
+  /** On her back, where she has it. */
+  private weight(n: Lift): Weight {
+    const shudder = this.slipping * this.now.sway;
+    return {
+      y: n.y - UNDERSIDE + this.over + clamp(this.heave.at, -0.3, 0.3) + 0.06 * shudder * Math.sin(this.clock * 37),
+      lean: clamp(this.lean.at, -0.4, 0.4) + 0.12 * shudder * Math.sin(this.clock * 6.6) + 0.05 * shudder * Math.sin(this.clock * 41),
+      swing: clamp(this.lamp.at, -0.9, 0.9) + 0.06 * Math.sin(this.clock * 1.1), slipping: this.slipping, t: this.clock
+    };
   }
 
   /** It is real or drawn from the moment it comes, and does not change on the way. */
@@ -116,9 +154,13 @@ export class LiftLife {
       clock: this.clock, rattle: this.rattle * this.now.sway, step: Math.floor(k) + push, slip: wrap(this.climbed, PITCH), nod: (1 - push) * 0.12
     };
   }
-  /** Has it put together, if it shows and is real. */
-  pose(n: Lift, view: View, to: (stance: Stance) => void): void {
+  /** Has it put together, if it shows and is real: coming up, or lying on her. */
+  pose(n: Lift, view: View, to: (stance: Stance) => void, rest: (w: Weight) => void): void {
     this.meet(n);
+    if (this.now.pinned) {
+      if (this.solid) rest(this.weight(n));
+      return;
+    }
     const stance = this.stance(n, view);
     if (this.solid && stance.y > view.low - 1.6) to(stance);
   }
@@ -131,6 +173,10 @@ export class LiftLife {
   draw(s: ShapeBatch, n: Lift, view: View): void {
     this.meet(n);
     this.follow(s.offsetY);
+    if (this.now.pinned) {
+      if (!this.solid) drawPinned(s, this.weight(n), view.high);
+      return;
+    }
     const stance = this.stance(n, view);
     const { lean, real, swing, y } = stance;
     const glow = real ? WARM : HOT;
@@ -158,6 +204,10 @@ export class LiftLife {
 
   /** What shines on it, once it is in the picture. */
   drawOver(s: ShapeBatch, n: Lift, view: View): void {
+    if (this.now.pinned) {
+      drawPress(s, this.weight(n));
+      return;
+    }
     if (!this.solid) return;
     const { lean, low, real, swing, y } = this.stance(n, view);
     if (y < low - 1.6) return;

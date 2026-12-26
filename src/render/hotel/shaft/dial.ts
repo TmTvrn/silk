@@ -9,11 +9,15 @@ import { tendril } from "../paint/surfaces.ts";
 const RADIUS = 1.62;
 const FLOORS = 9;
 
-/** Where on the dial a floor is: ground on the left, sky on the right. */
-const angleOf = (floor: number): number => Math.PI * (1 - (floor + 0.6) / 9.2);
+/** You come to the cellar late, but in the building it is under everything: where each floor has its mark, from the left. */
+const PLACES = [1, 2, 3, 4, 5, 0, 6, 7, 8] as const;
+export const placeOf = (floor: number): number => PLACES[floor] ?? 0;
+/** How far round the dial a mark is: coal on the left, sky on the right. */
+const angleOf = (place: number): number => Math.PI * (1 - (place + 0.6) / 9.2);
 
 /** Face, rim and shelf, on the landing of one floor. `y` is where the needle turns. */
 export function paintDial(p: Pad, x: number, y: number, floor: number, body: Pigment, trim: Pigment): void {
+  const place = placeOf(floor);
   const half = (r: number, ink: Ink): void => {
     const q = new Path2D();
     q.arc(x, y, r, Math.PI, 0);
@@ -42,8 +46,8 @@ export function paintDial(p: Pad, x: number, y: number, floor: number, body: Pig
   for (let i = 0; i < FLOORS; i++) {
     const [c, s] = [Math.cos(angleOf(i)), -Math.sin(angleOf(i))];
     const ink = { h: 0.2, a: 0.1, e: 0, t: SOOT };
-    p.line([[x + c * 1.17, y + s * 1.17], [x + c * 1.44, y + s * 1.44]], i === floor ? 0.17 : 0.085, ink);
-    if (i === floor) p.oval(x + c * 0.98, y + s * 0.98, 0.06, 0.06, ink);
+    p.line([[x + c * 1.17, y + s * 1.17], [x + c * 1.44, y + s * 1.44]], i === place ? 0.17 : 0.085, ink);
+    if (i === place) p.oval(x + c * 0.98, y + s * 0.98, 0.06, 0.06, ink);
     // Half floors, for the staff.
     if (i < FLOORS - 1) p.oval(x + Math.cos(angleOf(i + 0.5)) * 1.38, y - Math.sin(angleOf(i + 0.5)) * 1.38, 0.035, 0.035, ink);
   }
@@ -56,27 +60,27 @@ export function paintDial(p: Pad, x: number, y: number, floor: number, body: Pig
 export class Needle {
   at = 0;
   private v = 0;
-  /** `floor` where it ought to be. */
-  update(floor: number, dt: number): void {
+  /** `place` is the mark it ought to be at. */
+  update(place: number, dt: number): void {
     const step = Math.min(dt, 0.05);
-    this.v += ((floor - this.at) * 21 - this.v * 3.4) * step;
+    this.v += ((place - this.at) * 21 - this.v * 3.4) * step;
     this.at += this.v * step;
   }
-  set(floor: number): void {
-    this.at = floor;
+  set(place: number): void {
+    this.at = place;
     this.v = 0;
   }
 }
 
 /** How far round it is, in radians. The pin at each end stops it. */
-export const needleAngle = (floor: number, t: number): number => Math.min(3.05, Math.max(0.09, angleOf(floor) + Math.sin(t * 9) * 0.012));
+export const needleAngle = (place: number, t: number): number => Math.min(3.05, Math.max(0.09, angleOf(place) + Math.sin(t * 9) * 0.012));
 
 /** `left` is how much of the drawn one there still is: none, once the finished one has come. */
-export function drawNeedle(s: ShapeBatch, y: number, floor: number, lit: number, t: number, left: number): void {
+export function drawNeedle(s: ShapeBatch, y: number, place: number, lit: number, t: number, left: number): void {
   if (y < -28 || y > 32) return;
   s.glow(0, y + 0.6, 1.8, PALE, 0.03 + 0.05 * lit);
   if (left <= 0) return;
-  const a = needleAngle(floor, t);
+  const a = needleAngle(place, t);
   const [c, k] = [Math.cos(a), Math.sin(a)];
   const [nx, ny] = [-k * 0.1, c * 0.1];
   s.line(c * 0.16 + 0.05, y + k * 0.16 - 0.07, c * 1.1 + 0.05, y + k * 1.1 - 0.07, 0.07, 0.03, [0, 0, 0], 0.26 * left);

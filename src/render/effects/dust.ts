@@ -30,7 +30,7 @@ export function dustFootfalls(footfalls: Footfall[], particles: Particles, camer
 
 /** The lift grinds its way up, and the shaft fills with what it knocks loose, well ahead of it. */
 export function grindLift(lift: Lift | null, particles: Particles, floor: number, warm: Rgb, dt: number): void {
-  if (!lift || Math.random() >= dt * (lift.speed > 0.5 ? 26 : 5)) return;
+  if (!lift || lift.speed === 0 && lift.age === 0 || Math.random() >= dt * (lift.speed > 0.5 ? 26 : 5)) return;
   const o = Math.random() < 0.5 ? -1 : 1;
   // Lit by the floor, but never so warm that it could be a lamp.
   const dust = mix3([0, 0, 0], mix3(warm, MORTAR, 0.7), 0.6);

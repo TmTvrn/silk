@@ -1,12 +1,12 @@
 /**
  * Looks for a way up each climb without a scratch, by trying many players at once
  * and keeping the most promising. If it cannot find one, neither can anyone.
- *   node scripts/routes.ts [floor] [players kept, 60]        (Node 22.18 or newer)
+ *   node scripts/routes.ts [floor] [players kept, 60] [late]        (Node 22.18 or newer)
  */
-import { FLOORS } from "../src/sim/floors.ts";
+import { plansFor } from "../src/sim/floors.ts";
 import { fork } from "../src/sim/fork.ts";
 import { Sim } from "../src/sim/sim.ts";
-import type { Dir } from "../src/sim/types.ts";
+import type { Difficulty, Dir } from "../src/sim/types.ts";
 
 /** Steps between decisions: 18 is nimble, 40 is a third of a second, a slow hand. */
 const CHOICE = Number(process.env["CHOICE"] ?? 18);
@@ -23,8 +23,8 @@ export interface Route {
 }
 
 /** `greedy` players go out of their way for the wrapped. */
-export function route(floor: number, ascent: number, seed: number, keep: number, greedy: boolean): Route {
-  const first = new Sim(seed, { floor, ascent });
+export function route(floor: number, ascent: number, seed: number, keep: number, greedy: boolean, difficulty: Difficulty = "true"): Route {
+  const first = new Sim(seed, { floor, ascent, difficulty });
   first.begin("climb");
   let crowd = [first];
   let reached = 0;
@@ -64,11 +64,12 @@ export function route(floor: number, ascent: number, seed: number, keep: number,
 if (import.meta.main ?? process.argv[1]?.endsWith("routes.ts")) {
   const only = process.argv[2] === undefined ? -1 : Number(process.argv[2]);
   const keep = Number(process.argv[3] ?? 60);
-  FLOORS.forEach((floor, f) => {
+  const when = process.argv[4] === "late" ? "late" : "true";
+  plansFor(when).forEach((floor, f) => {
     if (only >= 0 && only !== f) return;
     floor.ascents.forEach((way, a) => {
-      const fast = route(f, a, 5, keep, false);
-      const kind = route(f, a, 5, keep * 2, true);
+      const fast = route(f, a, 5, keep, false, when);
+      const kind = route(f, a, 5, keep * 2, true, when);
       const say = (r: Route): string => (r.clean ? `clean in ${r.seconds.toFixed(0)}s` : `NO WAY FOUND past ${(100 * r.reached).toFixed(0)}%`);
       console.log(`${`${floor.name} ${a + 1}`.padEnd(16)} ${say(fast)}; taking everyone: ${say(kind)}, ${kind.freed} of ${way.who.length}`);
     });

@@ -83,10 +83,14 @@ export function airOf(state: LarvaState): { readonly keep: number; readonly fall
 
 export function bear(s: Bead, i: number, b: Bearing, head: Point, sim: Sim): void {
   const { l } = b;
+  if (sim.phase === "fall" && l.state === "air") {
+    fallFlat(s, i, b, head);
+    return;
+  }
   switch (l.state) {
     case "cling":
       if (l.lanternId) hug(s, i, b, head);
-      else clingTo(s, i, b, head);
+      else clingTo(s, i, b, head, sim.phase === "fall");
       return;
     case "fling":
     case "soar":
@@ -109,7 +113,7 @@ export function bear(s: Bead, i: number, b: Bearing, head: Point, sim: Sim): voi
 }
 
 /** Flat on the wall, stomach to it, from the tail up as far as the line lets it; and from there up and away in one bow. */
-function clingTo(s: Bead, i: number, { l, t, gap, grip, solid }: Bearing, head: Point): void {
+function clingTo(s: Bead, i: number, { l, t, gap, grip, solid }: Bearing, head: Point, falling: boolean): void {
   const off = standsOff(i, WALL - l.side * head.x, grip, solid);
   // A wave down the body from the first foothold, for as long as it is only walking.
   const walking = grip.charge === 0 ? Math.max(0, Math.sin(t * 13 - i * 0.95)) * 0.05 : 0;
@@ -117,6 +121,8 @@ function clingTo(s: Bead, i: number, { l, t, gap, grip, solid }: Bearing, head: 
   s.x += (l.side * (WALL - off - walking) - s.x) * k;
   s.y += (head.y - i * gap - s.y) * 0.17;
   tremble(s, i, t, grip);
+  // Sliding, it rattles over every brick there is.
+  if (falling) s.x -= l.side * Math.abs(Math.sin(t * 57 - i * 1.3)) * 0.035;
 }
 
 /** How far off what it is on the middle of a bead is, when the head is `from` off it. */
@@ -167,6 +173,16 @@ function beThrownAbout(s: Bead, i: number, { larva: l, weaver: w }: Sim, t: numb
   const whip = Math.sin(t * 17 - i * 0.75) * 0.022 * i;
   s.x += (dx / d) * 0.012 * i + (-dy / d) * whip;
   s.y += (dy / d) * 0.012 * i + (dx / d) * whip;
+}
+
+/** Stomach down, with both ends blown up behind it, like something dropped from a window that is hoping for the best. */
+function fallFlat(s: Bead, i: number, { l, t, gap }: Bearing, head: Point): void {
+  const u = i / (SEGMENTS - 1);
+  const way = -(l.side || 1);
+  const x = head.x + way * i * gap * 0.94;
+  const y = head.y - 0.34 * Math.sin(u * Math.PI) + 0.62 * u * u * u + 0.05 * i * Math.sin(t * 23 - i * 1.1) * u;
+  s.x += (x - s.x) * 0.2;
+  s.y += (y - s.y) * 0.24;
 }
 
 /** At the end of the line, with nothing under it. */

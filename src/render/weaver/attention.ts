@@ -3,11 +3,12 @@
  * comes round after them. Mostly it is you. Now and then it is something else,
  * for a moment: a foot of hers, a thread, a door she thought she had shut.
  */
-import { clamp, damp } from "../../shared/math.ts";
+import { clamp, damp, ease } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { waltzBeat } from "../../sim/weaver/moves.ts";
 import { sideOf, turnBetween } from "./anatomy.ts";
+import { fallingOne, loomTime } from "./legs/last.ts";
 import type { Leg } from "./legs/leg.ts";
 import type { Posture } from "./posture.ts";
 import type { Temper } from "./temper.ts";
@@ -29,11 +30,12 @@ export class Attention {
   update(sim: Sim, posture: Posture, temper: Temper, legs: readonly Leg[], t: number, dt: number): void {
     this.wander(sim, dt);
     const { larva: l, weaver: w } = sim;
-    let to: Point = l;
+    let to: Point;
     const { watches } = temper.manner ?? {};
     if (temper.staringAt !== null) to = kneeOf(legs, temper.staringAt);
     else if (watches && temper.mannerTime > watches.from && temper.mannerTime < watches.to) to = legs[watches.leg] ?? l;
     else if (this.away > 0) to = { x: posture.x + this.there.x, y: posture.y + this.there.y };
+    else to = busyWith(sim, legs) ?? l;
     // One jump, and then still.
     const k = damp(w.mode === "stagger" ? 4 : 32, dt);
     this.on.x += (to.x - this.on.x) * k;
@@ -84,12 +86,32 @@ export class Attention {
         return 0.5 * Math.sin(w.modeTime * 3.4 + 0.6);
       case "dropped":
         return at * 0.5 + 0.16 * Math.sin(w.modeTime * 2.6);
+      case "dangles":
+        // As far round as her neck goes, to see what you are doing up there.
+        return at * 1.5;
+      case "heaves":
+        return 0.14 * Math.sin(t * 31);
+      case "stills":
+        // On one side, the way you would look at a word you had forgotten.
+        return at + 0.3 * ease(w.modeTime);
+      case "basks":
+        return at * 0.7 + 0.16 * Math.sin(t * 0.6);
       case "kept":
         return this.cock * 0.6;
       default:
         return at;
     }
   }
+}
+
+/** Something that matters more to her than you do. */
+function busyWith(sim: Sim, legs: readonly Leg[]): Point | null {
+  const { mode, modeTime } = sim.weaver;
+  if (mode === "reaches") return fallingOne(sim);
+  if (mode !== "works") return null;
+  // Her work, whichever hand it is in; and what became of the last one, for a moment.
+  const { from, since, sense } = loomTime(sim);
+  return !sense || modeTime < 0.3 ? null : legs[(from < 0) === (since < 1.1) ? 3 : 7] ?? null;
 }
 
 function kneeOf(legs: readonly Leg[], i: number): Point {

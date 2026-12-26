@@ -11,6 +11,7 @@ import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import type { Bead } from "../engine/verlet.ts";
 import { beadAt, coast } from "../engine/verlet.ts";
 import { BONE, NIB, PALE } from "../palette.ts";
+import { HEMP } from "./cutRope.ts";
 
 /** Above the top of the tallest window. */
 const TOP = 31;
@@ -19,6 +20,8 @@ const STEP = 0.85;
 const TWIST = 3.1;
 const KNOT = 5.2;
 const R = 0.115;
+/** The same, of the one the puppet has. */
+const HERS = 0.19;
 /** How far up it she is drawn with a pen. Past that it is only a line. */
 const NEAR = 11;
 const HISTORY = 96;
@@ -37,6 +40,12 @@ export class Dragline {
   ring = 0;
   /** Where each of her last feet has hold of it, and how far aside it draws it. */
   readonly pinches: readonly [Pinch, Pinch] = [{ h: 0, aside: 0 }, { h: 0, aside: 0 }];
+  /** Where you are leaning on it, over her: it bends there, and swings from there. */
+  pivot: { x: number; h: number } | null = null;
+  /** Falling, what is left of it goes up instead of down. */
+  streams = false;
+  /** How much of it is left at each height above her: one where it is whole, none where it has gone (cutRope.ts). */
+  wear: ((h: number) => number) | null = null;
   /** Seconds since it parted, or -1 while it holds. */
   parted = -1;
   private t = 0;
@@ -47,6 +56,8 @@ export class Dragline {
   private was = new Float32Array(HISTORY);
   private head = 0;
   private acc = 0;
+  /** How long each piece is of what is left on her. */
+  private link = LINK;
   private from: Point = { x: 0, y: 0 };
   private tail: Bead[] = [];
 
@@ -57,15 +68,22 @@ export class Dragline {
     this.was.fill(x);
   }
 
-  /** It lets go of her. */
-  part(): void {
+  /** It lets go of her, and leaves her this much of it. */
+  part(long = TAIL * LINK): void {
     if (this.parted >= 0) return;
+    this.link = Math.max(0.06, long / TAIL);
     this.tail = Array.from({ length: TAIL }, (_, i) => {
-      const { x, y } = this.at(i * LINK);
+      const { x, y } = this.at(i * this.link);
       return beadAt(x, y);
     });
-    this.from = this.at(TAIL * LINK);
+    this.from = this.at(TAIL * this.link);
     this.parted = 0;
+  }
+  /** A new one, or the same one mended. Nobody sees her do it. */
+  tie(): void {
+    if (this.parted < 0) return;
+    this.parted = -1;
+    this.place(this.x, this.y);
   }
 
   update(dt: number, tip: Point, load: number): void {
@@ -86,7 +104,10 @@ export class Dragline {
   }
 
   private stepTail(tip: Point): void {
-    for (const b of this.tail) coast(b, 0.985, 30 / 14400);
+    this.tail.forEach((b, i) => {
+      if (this.streams) b.px -= Math.sin(this.t * 13 - i * 0.7) * 0.004;
+      coast(b, this.streams ? 0.95 : 0.985, (this.streams ? -60 : 30) / 14400);
+    });
     for (let k = 0; k < 8; k++) {
       const a = this.tail[0] as Bead;
       a.x = tip.x;
@@ -97,7 +118,7 @@ export class Dragline {
         const dx = q.x - p.x;
         const dy = q.y - p.y;
         const d = distance(dx, dy) || 1e-3;
-        const e = (d - LINK) / d;
+        const e = (d - this.link) / d;
         const mine = i === 1 ? 1 : 0.5;
         q.x -= dx * e * mine;
         q.y -= dy * e * mine;
@@ -123,13 +144,21 @@ export class Dragline {
     const loose = s > 0.01 ? (Math.sin(up * 0.62 + this.t * 11) * 1.45 + Math.sin(up * 1.45 - this.t * 17) * 0.55) * s * free : 0;
     let held = 0;
     for (const p of this.pinches) if (p.aside !== 0) held += p.aside * free * Math.exp(-Math.abs(up - p.h) * 1.1);
+    if (this.pivot) return { x: this.bent(up, this.pivot) + hum + ring + held, y: this.y + h };
     return { x: this.x + (this.top - this.x) * (up / 48) + bow + hum + ring + loose + held, y: this.y + h };
+  }
+
+  /** From her, by way of where you have it, to somewhere over the middle of the shaft. */
+  private bent(up: number, { x, h }: { x: number; h: number }): number {
+    const near = Math.max(1.6, h);
+    const k = Math.min(1, up / near);
+    return up < near ? this.x + (x - this.x) * k * (2 - k) : x * Math.exp((near - up) * 0.07);
   }
 
   /** `end` is where what is left of it leaves her, if that is not where it left the drawing. */
   draw(s: ShapeBatch, scroll: number, end: Point | null = null): void {
     if (this.parted >= 0) {
-      this.drawParted(s, end ? end.x - this.x : 0, end ? end.y - this.y : 0, !end);
+      this.drawParted(s, end ? end.x - this.x : 0, end ? end.y - this.y : 0, end ? HERS : R, !end);
       return;
     }
     const h1 = TOP - this.y;
@@ -176,12 +205,14 @@ export class Dragline {
     }
   }
 
-  private drawParted(s: ShapeBatch, dx: number, dy: number, inked: boolean): void {
+  /** `inked` when it is the drawing's; the puppet's is thicker, and older. */
+  private drawParted(s: ShapeBatch, dx: number, dy: number, thick: number, inked: boolean): void {
     // The rest of it goes back up the shaft like something let go of.
     const t = this.parted;
+    const colour = inked ? BONE : HEMP;
     const y0 = this.from.y + t * 9 + t * t * 34;
     if (y0 < TOP) {
-      const r = R * 0.8;
+      const r = thick * 0.8;
       let px = this.from.x;
       let py = y0;
       let far = 0;
@@ -190,7 +221,7 @@ export class Dragline {
         const x = this.from.x + Math.sin(u * 9 + t * 22) * 1.5 * (1 - u) * Math.min(1, t * 6);
         const y = y0 + (TOP - y0) * u;
         if (inked) s.line(px, py, x, y, r + 0.05, r + 0.05, NIB, 0.6);
-        s.cord(px, py, x, y, r, r, BONE, 1, 0, far, TWIST);
+        s.cord(px, py, x, y, r, r, colour, 1, 0, far, inked ? TWIST : 3);
         far += distance(x - px, y - py);
         px = x;
         py = y;
@@ -200,9 +231,9 @@ export class Dragline {
     for (const ink of inked ? [true, false] : [false]) {
       for (let i = 1; i < this.tail.length; i++) {
         const [p, q] = [this.tail[i - 1], this.tail[i]].map((b) => ({ x: (b as Bead).x + dx, y: (b as Bead).y + dy })) as [Point, Point];
-        const r = R * (1 - (i / TAIL) * 0.4);
+        const r = thick * (1 - (i / TAIL) * 0.4);
         if (ink) s.line(p.x, p.y, q.x, q.y, r + 0.05, r + 0.045, NIB, 0.95);
-        else s.cord(p.x, p.y, q.x, q.y, r, r * 0.97, BONE, 1, 0, i * LINK, TWIST, 1 + i / TAIL);
+        else s.cord(p.x, p.y, q.x, q.y, r, r * 0.97, colour, 1, 0, i * this.link, inked ? TWIST : 3, 1 + i / TAIL);
       }
     }
     const [p, q] = this.tail.slice(-2) as [Bead, Bead];

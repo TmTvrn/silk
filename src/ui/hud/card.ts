@@ -1,6 +1,8 @@
 /** What is said when it is over, one way or the other. */
 import type { Climb } from "../../save/save.ts";
 import { SIBLINGS } from "../../sim/floors.ts";
+import { isDark } from "../../sim/hush.ts";
+import type { Sim } from "../../sim/sim.ts";
 import type { Hurt } from "../../sim/types.ts";
 import { utter } from "../../story/speech.ts";
 import { el, fill, node } from "../dom.ts";
@@ -36,13 +38,26 @@ const LESSON: Readonly<Record<Hurt, string>> = {
   shut: "She will not wait for ever. Pull tight, and open the way."
 };
 
+/** In some places the same thing goes wrong for another reason. */
+export type Where = "truce" | "loom" | "shade" | "dark" | "falling";
+const LOCAL: Readonly<Record<Where, { readonly [H in Hurt]?: string }>> = {
+  truce: { lift: "You are holding it up between you. Pull till it is gold, no more, while she has the weight." },
+  loom: { snap: "A shuttle cuts a tight thread. Let yours go slack as it comes by.", shuttle: "Long, short, short. Be off its wire when the beam comes down." },
+  shade: { light: "The day burns, and she is all the shade there is. Swing with her shadow." },
+  dark: { claws: "When the humming stops, she can hear a tight thread. Let it go slack, and wait." },
+  falling: { barrier: "Hold a wall on the way down. It slows you, until it gets too hot." }
+};
+
+export const whereOf = (sim: Sim): Where | null =>
+  sim.phase === "fall" ? "falling" : isDark(sim) ? "dark" : sim.phase === "duel" ? sim.plan.last : null;
+
 export class Card {
   private readonly box = el("card");
   private readonly part = (cls: string): HTMLElement => this.box.querySelector(`.${cls}`) as HTMLElement;
 
-  lost(hers: string, by: Hurt, touch: boolean): void {
+  lost(hers: string, { by, where }: { by: Hurt; where: Where | null }, touch: boolean): void {
     this.box.classList.remove("end", "low");
-    fill(this.box, { hers, big: "", line: LESSON[by], small: "", note: "", act: touch ? "tap to go again" : "any key to go again" });
+    fill(this.box, { hers, big: "", line: (where && LOCAL[where][by]) ?? LESSON[by], small: "", note: "", act: touch ? "tap to go again" : "any key to go again" });
     // Her words come as she says them. What went wrong does not wait for her.
     const said = utter(hers).words.map(({ text, at }) => {
       const n = node("span", "breath", text);
@@ -60,7 +75,7 @@ export class Card {
     spell(this.part("big"), end.big);
     this.part("mark").replaceChildren(low ? wound() : sixDays());
     const falls = climb.falls === 0 ? "without a fall" : climb.falls === 1 ? "one fall" : `${climb.falls} falls`;
-    const way = { gentle: ["gently"], true: [], bare: ["on one strand"] }[climb.ease];
+    const way = { gentle: ["gently"], true: [], bare: ["on one strand"], late: ["after hours"] }[climb.ease];
     const facts = [clock(climb.time), ...way, falls, `${climb.freed.length} of ${SIBLINGS} checked out`];
     this.part("small").replaceChildren(...facts.map((text) => node("span", "", text)));
   }

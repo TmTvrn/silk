@@ -9,12 +9,15 @@ import type { Rgb } from "../engine/colour.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BONE, GOLD, NIB } from "../palette.ts";
+import { UNDERSIDE } from "../props/wreckage/pinned.ts";
 import { LEG_COUNT, SPOOL_LENGTH, isHung, isPulling, tiredness, turnBetween } from "./anatomy.ts";
 import type { Dragline } from "./dragline.ts";
 import { LooseEnd } from "./looseEnd.ts";
 import type { Posture } from "./posture.ts";
 
 const RADIUS = 2.3;
+/** How far over her waist the silk on it comes, with nothing pressing on it. */
+const STANDS = 5.9;
 const NEEDLE: Rgb = [0.42, 0.42, 0.4];
 const SILK = mix3([0, 0, 0], BONE, 0.8);
 /** Her fingers, across the end of it: where each begins, how long it is, and how thick. No two are a pair. */
@@ -58,9 +61,9 @@ export class Spool {
     this.angleV += (turnBetween(this.angle, target) * (hung ? 40 : 60) + push * 0.06 + pump * 0.2 - this.angleV * (hung ? 3 : 7)) * dt;
     this.angle += this.angleV * dt;
     const press = wind === "spit" ? 0.28 : mode === "dropWindup" ? 0.42 : mode === "dropped" ? 0.22 * Math.exp(-w.modeTime * 5)
-      : mode === "drop" ? -0.3 : pulling ? -0.05 + 0.07 * Math.sin(w.stride * Math.PI * 4) : 0;
+      : mode === "drop" ? -0.3 : mode === "braced" || mode === "heaves" ? pressed(sim, posture) : pulling ? -0.05 + 0.07 * Math.sin(w.stride * Math.PI * 4) : 0;
     this.loose.update(posture.moved.x, posture.vy, dt);
-    this.thrown += (clamp(-posture.vy / 24, 0, 1) - this.thrown) * damp(12, dt);
+    this.thrown += ((sim.phase === "fall" ? 1 : clamp(-posture.vy / 24, 0, 1)) - this.thrown) * damp(12, dt);
     this.squash += (press - this.squash) * damp(mode === "drop" ? 20 : 9, dt);
   }
 
@@ -124,6 +127,13 @@ export class Spool {
       s.plate(...knuckle, ...wrist, thick * 0.95, thick * 0.5, low, 0, 0, 0.55);
     });
   }
+}
+
+/** What the lift leaves room for, between her waist and the underside of it. */
+function pressed({ lift }: Sim, posture: Posture): number {
+  if (!lift) return 0;
+  const [, waist] = posture.onBody(0, -0.9);
+  return clamp((1 - (lift.y - UNDERSIDE - waist) / STANDS) / 0.4, 0, 0.95);
 }
 
 /** A thread with an ink edge to it, heavier underneath. Each point has how much of it is on this side. */
