@@ -128,6 +128,10 @@ Where to look first:
 
   sim/floors.ts           what is asked of you on each floor, and its pace
   sim/ascents.ts          every climb, drawn as text
+  sim/afterHours.ts       the same hotel for whoever has been to the top: every
+                          climb turned round, some with the lift behind you, and
+                          one more on each floor (difficulty "late"). What she
+                          says there is in story/late.ts
   sim/tuning.ts           every other number that shapes the feel
   sim/sim.ts              class Sim: step(dir), drain() -> events
   sim/events.ts           everything that can happen, and dispatch()

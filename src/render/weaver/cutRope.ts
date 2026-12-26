@@ -17,8 +17,8 @@ export const CUT_Y = 2.4;
 const APART = 1.7;
 /** Which of them goes first: from the outside in. */
 const ORDER = [0, 3, 1, 2] as const;
-export const HEMP: Rgb = [0.29, 0.22, 0.125];
-const FRESH: Rgb = [0.5, 0.41, 0.27];
+export const HEMP: Rgb = [0.3, 0.26, 0.18];
+const FRESH: Rgb = [0.5, 0.45, 0.34];
 const PIECES = 7;
 
 export class CutRope {
@@ -30,6 +30,8 @@ export class CutRope {
   private bound = 9;
   /** How far apart it has come, 0 to 1. */
   private open = 0;
+  /** What it is made of: the puppet's is older than the drawing's. */
+  private colour = HEMP;
   /** Where on the screen her line begins. */
   private base = 0;
   private t = 0;
@@ -63,7 +65,8 @@ export class CutRope {
   readonly wear = (h: number): number => this.open === 0 ? 1 : 1 - this.open * (1 - ease((Math.abs(this.base + h - CUT_Y) - APART + 0.35) / 0.35));
 
   /** `rope` is where it is at any height above `tip`, where it leaves her. */
-  draw(s: ShapeBatch, sim: Sim, tip: Point, rope: (h: number) => Point): void {
+  draw(s: ShapeBatch, sim: Sim, tip: Point, rope: (h: number) => Point, colour: Rgb): void {
+    this.colour = colour;
     this.base = tip.y;
     if (sim.phase !== "cut" || sim.cut.left <= 0 || this.open === 0) return;
     const shift = tip.x - rope(0).x;
@@ -91,7 +94,7 @@ export class CutRope {
       const belly = Math.sin(u * Math.PI);
       const x = at(y) + o * (0.5 + 1.9 * belly) + hum * belly;
       if (ink) s.line(px, py, x, y, r + 0.06, r + 0.06, NIB, 0.85);
-      else s.cord(px, py, x, y, r, r, HEMP, 1, 0, y + i, 3, last ? 1.6 : 1);
+      else s.cord(px, py, x, y, r, r, this.colour, 1, 0, y + i, 3, last ? 1.6 : 1);
       [px, py] = [x, y];
     }
   }
@@ -111,7 +114,7 @@ export class CutRope {
       const [qx, qy] = [px + Math.sin(a) * step, py + Math.cos(a) * step];
       const r = 0.1 * (1 - (k / pieces) * 0.45);
       if (ink) s.line(px, py, qx, qy, r + 0.055, r + 0.05, NIB, 0.85);
-      else s.cord(px, py, qx, qy, r, r * 0.94, HEMP, 1, 0, k * step, 3, 1.8);
+      else s.cord(px, py, qx, qy, r, r * 0.94, this.colour, 1, 0, k * step, 3, 1.8);
       [px, py] = [qx, qy];
     }
     if (ink) return;

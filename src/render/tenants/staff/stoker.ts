@@ -10,7 +10,7 @@ import { Route } from "./route.ts";
 import { Walker } from "./walker.ts";
 
 /** Where the heap is, where one stands to throw, and seconds the coal is in the air. */
-const [HEAP, STANDS, FLIES] = [8.6, 2.5, 0.42];
+const [HEAP, STANDS, FLIES] = [7.4, 2.5, 0.42];
 const COAL: Rgb = [0.05, 0.05, 0.06];
 const FLARE: Rgb = [1, 0.5, 0.2];
 

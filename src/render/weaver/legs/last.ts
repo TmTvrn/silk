@@ -12,7 +12,7 @@
  */
 import { ease, lerp } from "../../../shared/math.ts";
 import type { Sim } from "../../../sim/sim.ts";
-import { LOOMING } from "../../../sim/tuning.ts";
+import { LOOMING, TRUCE } from "../../../sim/tuning.ts";
 import { beatLength } from "../../../sim/weaver/last.ts";
 import type { Goal } from "./gait.ts";
 import type { Reach } from "./reach.ts";
@@ -45,11 +45,17 @@ export function falls(r: Reach): Goal | null {
   return at(l.x + side * (0.5 + 0.5 * grasp), l.y + 1.7 + 0.8 * grasp, 9, 0.6);
 }
 
+/** How much of it is still going through her, since the last notch: 1 to 0. */
+export const buckling = ({ last }: Sim): number => last.notches < TRUCE.NOTCHES ? Math.exp(-last.since * 3) : 0;
+
 /** Up against either wall and a little over her, with the knees under what they are holding up. */
 const PROP = { OUT: 8.9, UP: 3.4 } as const;
 
 export function braced(r: Reach): Goal | null {
-  if (r.pair === 3) return hold(r, PROP.OUT, PROP.UP, 9);
+  // A notch, and one knee goes from under her, and she has it back before you can have seen.
+  const { notches, since } = r.sim.last;
+  const buckles = buckling(r.sim) * (r.side === (notches % 2 ? 1 : -1) ? 1 : 0.2);
+  if (r.pair === 3) return buckles > 0.3 ? free(r, PROP.OUT - 1.4, PROP.UP - 2.6 * buckles + 0.2 * Math.sin(since * 50), 24, 0.55) : hold(r, PROP.OUT, PROP.UP, 9);
   // Not needed for this. It hangs down by you, and it is you who have to take it.
   return free(r, 3.2, -5.6 + 0.12 * Math.sin(r.t * 2.1), 7, 0.7);
 }

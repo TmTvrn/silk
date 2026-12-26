@@ -33,7 +33,7 @@ export function drawEyes(s: ShapeBatch, sim: Sim, posture: Posture, temper: Temp
   for (let i = 0; i < EYES.length; i++) {
     const [ex, ey, r] = EYES[i] as (typeof EYES)[number];
     for (const o of [-1, 1]) {
-      const shut = w.mode === "sleep" ? 0.93 : Math.max(temper.lid(i * 2 + (o > 0 ? 1 : 0)), heavy);
+      const shut = w.mode === "sleep" || w.mode === "heaves" ? 0.93 : w.mode === "basks" && o > 0 === sim.larva.x < w.x ? 0.7 : Math.max(temper.lid(i * 2 + (o > 0 ? 1 : 0)), heavy);
       const open = shut > 0.9 ? 0 : 1 - shut;
       // No two the same.
       const big = r * (o > 0 ? 0.93 : 1.04) * 1.35;

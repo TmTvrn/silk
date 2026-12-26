@@ -3,7 +3,7 @@ import { clamp, distance, ease } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { WALTZ } from "../../sim/tuning.ts";
 import { ringAngle, waltzBeat } from "../../sim/weaver/moves.ts";
-import { fallingOne, loomTime } from "./legs/last.ts";
+import { buckling, fallingOne, loomTime } from "./legs/last.ts";
 
 /** Off from where the simulation has her. Never far: what you see is what you can hit. */
 export interface Bearing {
@@ -72,7 +72,7 @@ export function bearingOf(sim: Sim, t: number): Bearing {
       // Nearer than the rules have her, so that you can see her face. Beside you on the wall, she keeps clear of you.
       return bearing(0, sim.larva.state === "cling" ? 2.4 : -3.3, 0.12 * Math.sin(t * 2.3), 5, 0.5);
     case "braced":
-      return bearing(0, 0.05 * Math.sin(t * 2.1), 0, 7, 0.45);
+      return bearing(0, 0.05 * Math.sin(t * 2.1) - 1.1 * buckling(sim), (sim.last.notches % 2 ? 0.2 : -0.2) * buckling(sim), 13, 0.4);
     case "heaves":
       return bearing(0.04 * Math.sin(t * 43), 0.1 * Math.sin(t * 36), 0.07 * Math.sin(k * Math.PI * 2) + 0.02 * Math.sin(t * 39), 22, 0.6);
     case "works": {

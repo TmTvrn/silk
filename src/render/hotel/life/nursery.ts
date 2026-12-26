@@ -13,7 +13,7 @@ const BLUSH: Rgb = [0.54, 0.42, 0.44];
 const THREAD: Rgb = [0.5, 0.52, 0.62];
 const WOOD: Rgb = [0.085, 0.06, 0.066];
 
-const QUILT: Rgb = [0.3, 0.28, 0.36];
+const QUILT: Rgb = [0.36, 0.35, 0.48];
 const LINEN: Rgb = [0.6, 0.57, 0.54];
 const GLINT: Rgb = [0.6, 0.66, 0.62];
 const BUNDLE: Rgb = [0.5, 0.47, 0.46];
@@ -70,10 +70,20 @@ function brood(s: ShapeBatch, t: number, calm: number, top: number, f: number, i
 function madeUp(m: Moment, foot: number, open: number, seen: number): void {
   const { s, t, calm, mood } = m;
   const OUT = 5.2;
-  const [x0, x1, y] = [-4.6, -1.5, foot + 0.95];
+  const [x0, x1, y] = [-4.05, -1.05, foot + 1.3];
   const lit = 1 - beat(seen, OUT, OUT + 0.2);
-  s.glow(-3.2, foot + 2.2, 3.4, mood.warm, 0.3 * lit * open);
+  s.glow(-3.2, foot + 2.2, 3.4, mood.warm, 0.42 * lit * open);
   s.shade(-3, foot + 0.5, 2.1, 0.55);
+  const pats = seen > 1.4 && seen < 3.6 ? Math.max(0, Math.sin((seen - 1.4) * 8.5)) : 0;
+  // Behind it, she pats the pillow; looks round at you; and goes on patting. Then she comes along and sees to the light.
+  const along = beat(seen, 3.9, 4.9);
+  const looks = Math.max(during(seen, 2.4, 3, 0.15), beat(seen, OUT + 0.4, OUT + 0.7));
+  const nx = x0 + 1.5 + along * 0.95;
+  little(s, {
+    x: nx, y: y + 0.12, k: 1.35, dir: looks > 0.5 ? 0 : along > 0 ? 0.85 : -0.8, walk: along * 1.3, low: -0.2 - during(seen, OUT - 0.3, OUT + 0.1) * 0.3,
+    wide: blink(t, 5) * (1 + looks * 0.2), tilt: Math.sin(t * 1.1) * 0.02 * calm,
+    ...(along > 0 ? {} : { hands: [x0 + 0.62, y + 0.82 - pats * 0.18, x0 + 0.98, y + 0.8 - pats * 0.12] as const })
+  });
   // A cot, and nobody has ever been in it.
   for (const x of [x0, x1]) {
     s.limb(x, foot + 0.12, x, y + (x === x0 ? 1.5 : 0.95), 0.085, 0.075, WOOD, 0.9, 0.5);
@@ -81,30 +91,20 @@ function madeUp(m: Moment, foot: number, open: number, seen: number): void {
   }
   s.limb(x0, y + 1.25, x0 + 0.02, y + 0.3, 0.07, 0.07, WOOD, 0.8, 0.4);
   s.limb(x0, y - 0.1, x1, y - 0.1, 0.13, 0.13, WOOD, 0.9, 0.4);
-  s.limb(x0 + 0.25, y + 0.18, x1 - 0.2, y + 0.18, 0.2, 0.2, LINEN, 0.5, 0.05);
+  s.limb(x0 + 0.25, y + 0.18, x1 - 0.2, y + 0.18, 0.22, 0.22, LINEN, 0.7, 0.05, 0.12);
   // The pillow, plumped, and plumped again.
-  const pats = seen > 1.4 && seen < 3.6 ? Math.max(0, Math.sin((seen - 1.4) * 8.5)) : 0;
-  s.limb(x0 + 0.42, y + 0.52, x0 + 0.98, y + 0.5, 0.25 - pats * 0.07, 0.23 - pats * 0.05, LINEN, 0.7, 0.05);
-  s.limb(x0 + 1.55, y + 0.36, x1 - 0.22, y + 0.32, 0.25, 0.23, QUILT, 0.6, 0.05);
+  s.limb(x0 + 0.42, y + 0.52, x0 + 0.98, y + 0.5, 0.25 - pats * 0.07, 0.23 - pats * 0.05, LINEN, 0.8, 0.05, 0.2);
+  s.limb(x0 + 1.55, y + 0.36, x1 - 0.22, y + 0.32, 0.27, 0.25, QUILT, 0.8, 0.05, 0.1);
   s.limb(x1 - 0.2, y + 0.3, x1 - 0.12, y - 0.42, 0.2, 0.13, QUILT, 0.6, 0.05);
   // The corner of it, folded back for you to get in by.
-  s.limb(x0 + 1.32, y + 0.56, x0 + 1.72, y + 0.24, 0.12, 0.17, BLUSH, 0.6, 0.05);
+  s.limb(x0 + 1.32, y + 0.56, x0 + 1.72, y + 0.24, 0.12, 0.17, BLUSH, 0.8, 0.05, 0.12);
   for (let i = 0; i < 3; i++) s.cutout(STAR, x0 + 1.9 + i * 0.42, y + 0.36, 0.13, 0, i, TINSEL, 0.8, 0.5);
   // A candle at the foot of it, until lights out.
-  const [cx, cy] = [-1.02, foot + 1.5];
+  const [cx, cy] = [-0.78, foot + 2.5];
   s.limb(cx, foot + 0.2, cx, cy - 0.3, 0.05, 0.05, WOOD, 0.8, 0.4);
   s.limb(cx - 0.24, cy - 0.28, cx + 0.24, cy - 0.28, 0.05, 0.05, WOOD, 0.9, 0.6);
   s.limb(cx, cy - 0.2, cx, cy + 0.24, 0.09, 0.08, WAX, 0.6, 0.1);
   if (lit > 0) flame(m, cx, cy + 0.36, 0.13, 6, lit * open);
-  // She pats it; looks round at you; pats the place beside it. Then she comes along and sees to the light.
-  const along = beat(seen, 3.9, 4.9);
-  const looks = Math.max(during(seen, 2.4, 3, 0.15), beat(seen, OUT + 0.4, OUT + 0.7));
-  const nx = x0 + 1.55 + along * 1.3;
-  little(s, {
-    x: nx, y: foot + 0.42, k: 1.25, dir: looks > 0.5 ? 0 : along > 0 ? 0.85 : -0.8, walk: along * 1.3, low: -0.2 - during(seen, OUT - 0.3, OUT + 0.1) * 0.3,
-    wide: blink(t, 5) * (1 + looks * 0.2), tilt: Math.sin(t * 1.1) * 0.02 * calm,
-    ...(along > 0 ? {} : { hands: [x0 + 0.62, y + 0.82 - pats * 0.18, x0 + 0.98, y + 0.8 - pats * 0.12] as const })
-  });
 }
 
 export const nursery: Life = {

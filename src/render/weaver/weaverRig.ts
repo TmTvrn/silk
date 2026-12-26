@@ -16,7 +16,7 @@ import { HIPS, LEG_COUNT, hasLine, isArm, isPulling, pairOf, sideOf, tiredness }
 import { Attention } from "./attention.ts";
 import { drawCloth } from "./cloth.ts";
 import type { View } from "../props/view.ts";
-import { CUT_Y, CutRope } from "./cutRope.ts";
+import { CUT_Y, CutRope, HEMP } from "./cutRope.ts";
 import { Daylight } from "./daylight.ts";
 import { Dragline } from "./dragline.ts";
 import { drawEyes } from "./eyes.ts";
@@ -256,7 +256,7 @@ export class WeaverRig {
   drawFront(s: ShapeBatch, sim: Sim): void {
     const { low, posture, temper, t } = this;
     const [tx, ty] = this.spool.tip(posture);
-    this.cut.draw(s, sim, { x: tx, y: ty }, (h) => this.line.at(h));
+    this.cut.draw(s, sim, { x: tx, y: ty }, (h) => this.line.at(h), BONE);
     s.shade(posture.x, posture.y, 2.6, 0.5);
     drawHips(s, posture, low);
     // The forelegs come out from under the shield and over everything else.
@@ -308,7 +308,7 @@ export class WeaverRig {
       s.line(ankle[0], ankle[1], foot[0], foot[1], 0.05, 0.09, RED, claw * 1.6, 0.5);
     });
     drawNet(s, sim, her.limbs, t);
-    this.cut.draw(s, sim, her.tip, (h) => this.line.at(h));
+    this.cut.draw(s, sim, her.tip, (h) => this.line.at(h), HEMP);
     this.stitches.draw(s, sim, t);
     if (temper.menace > 0.02) s.glow(her.face.x, her.face.y, 1.7, RED, 0.15 * temper.menace);
     drawBead(s, sim, her.mouth, t);

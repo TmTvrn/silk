@@ -55,10 +55,10 @@ export class Nerves {
     const k = l.state === "cling" ? Math.min(1, l.tension / LINE.TAUT) : 0;
     if (now > this.nextBeat) {
       this.nextBeat = now + 0.86 - 0.42 * k;
-      this.s.tone("sine", 86, 40, 0.13, 0.75, { wet: 0 });
-      this.s.tone("sine", 74, 36, 0.12, 0.5, { after: 0.17, wet: 0 });
+      this.s.tone("sine", 86, 40, 0.13, 0.55, { wet: 0 });
+      this.s.tone("sine", 74, 36, 0.12, 0.36, { after: 0.17, wet: 0 });
       // The part of it that a small speaker can say.
-      this.s.hiss("lowpass", 420, 160, 1, 0.06, 0.3, { attack: 0.004, wet: 0 });
+      this.s.hiss("lowpass", 420, 160, 1, 0.06, 0.22, { attack: 0.004, wet: 0 });
     }
     if (k > 0.12 && now > this.nextCreak) {
       this.nextCreak = now + 0.36 - 0.28 * k;

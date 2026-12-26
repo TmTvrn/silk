@@ -34,7 +34,7 @@ export class Daylight {
   update(sim: Sim, dt: number): void {
     this.t += dt;
     const on = isLast(sim) && sim.plan.last === "shade";
-    this.there += ((on ? 1 : 0) - this.there) * damp(on ? 2.2 : 3, dt);
+    this.there += ((on ? 1 : 0) - this.there) * damp(on ? 5 : 3, dt);
     if (!on) return;
     const half = shadeHalf(sim);
     this.half = this.half === 0 ? half : this.half + (half - this.half) * damp(8, dt);
@@ -85,14 +85,13 @@ export class Daylight {
     if (this.there < 0.01) return;
     if (k > 0.02) {
       s.glow(l.x, l.y - 0.4, 1.3 + 0.6 * k, DAY, 0.1 + 0.16 * k);
-      s.line(l.x - 0.42, l.y + 0.62, l.x + 0.42, l.y + 0.62, 0.05 + 0.05 * k, 0.05 + 0.05 * k, WHITE, 0.9 * k, 0.8);
     }
     const n = Math.min(CROWD, kin(sim));
     if (this.wings < 0.03) return;
     for (let i = 0; i < n; i++) {
       const u = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
       const a = u * 1.15;
-      const far = 1.75 + 0.3 * (i % 2) + (1 - this.wings) * 2.6;
+      const far = 2.05 + 0.3 * (i % 2) + (1 - this.wings) * 2.6;
       const flap = this.t * (13 + 3 * hash(i)) + i * 2;
       drawMoth(s, l.x + Math.sin(a) * far * 1.15, l.y + Math.cos(a) * far + 0.06 * Math.sin(flap * 0.5), 0.36, 0.95, 0.5 * Math.sin(flap), this.wings, -a * 0.5, SUNLIT);
     }

@@ -1,5 +1,4 @@
 /** What nobody has heard in this house before: her line going, the way down, and the three times she does not fight you. */
-import { TUNE_LINE } from "../music/tune.ts";
 import type { Sounds } from "../sounds/sounds.ts";
 import type { Cues } from "./cues.ts";
 
@@ -101,9 +100,6 @@ export const LAST_CUES: Cues = {
     s.pluck(-9, 0.5, 700, { after: 0.7, wet: 1 });
   },
 
-  hums(e, { voice }) {
-    voice.hum(TUNE_LINE, e.time);
-  },
   stops(_e, { voice }) {
     // In the middle of a note. There is no sound for it. That is the sound.
     voice.breakOff();

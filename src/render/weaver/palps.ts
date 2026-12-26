@@ -80,8 +80,12 @@ function holdFor(w: Weaver, o: -1 | 1, rest: number, d: number, t: number): Hold
     case "slackWindup":
       return [rest + o * Math.sin(t * 17) * 0.45, 0.1 * o];
     case "slack":
+    case "dangles":
+    case "falls":
+    case "reaches":
       // Both hands open.
       return [rest + 0.3, o * 0.55];
+    case "heaves":
     case "swallow":
       return [0.05, o * 0.22];
     case "spitWindup":

@@ -12,6 +12,7 @@ import { lastStrand } from "./music/parts.ts";
 import { Ambience } from "./sounds/ambience.ts";
 import { Walls } from "./sounds/walls.ts";
 import { loadClips } from "./sounds/clips.ts";
+import { TUNE_LINE } from "./music/tune.ts";
 import { LineBow } from "./sounds/lineBow.ts";
 import { LoomBeat } from "./sounds/loomBeat.ts";
 import { Nerves, holdsBreath } from "./sounds/nerves.ts";
@@ -111,6 +112,7 @@ export class Orchestra implements Band {
     const breathless = !menu && holdsBreath(sim);
     this.where = whereabouts(sim);
     if (menu) this.voice.breakOff();
+    else if (sim.act === "fight" && isDark(sim) && sim.weaver.mode === "hums") this.voice.hum(TUNE_LINE);
     this.ambience.hush(menu || breathless, now);
     this.door.frequency.setTargetAtTime(menu ? 520 : lastStrand(sim) ? FAINT : OPEN, now, menu ? 0.08 : 0.25);
     const warning = sim.windingUp !== null && !menu;

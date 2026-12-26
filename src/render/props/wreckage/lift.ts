@@ -19,6 +19,8 @@ import { UNDERSIDE, drawPinned, drawPress } from "./pinned.ts";
 import { drawShutters, drawSwelter } from "./shutters.ts";
 
 const ROOF = 8;
+/** Drawn, she does not stand as tall under it. */
+const LOWER = UNDERSIDE + 1.1;
 /** How far over her it is when its cable goes. */
 const FROM = 7;
 /** The light in the lift, and in the dumbwaiter. */
@@ -133,7 +135,7 @@ export class LiftLife {
   private weight(n: Lift): Weight {
     const shudder = this.slipping * this.now.sway;
     return {
-      y: n.y - UNDERSIDE + this.over + clamp(this.heave.at, -0.3, 0.3) + 0.06 * shudder * Math.sin(this.clock * 37),
+      y: n.y - (this.solid ? UNDERSIDE : LOWER) + this.over + clamp(this.heave.at, -0.3, 0.3) + 0.06 * shudder * Math.sin(this.clock * 37),
       lean: clamp(this.lean.at, -0.4, 0.4) + 0.12 * shudder * Math.sin(this.clock * 6.6) + 0.05 * shudder * Math.sin(this.clock * 41),
       swing: clamp(this.lamp.at, -0.9, 0.9) + 0.06 * Math.sin(this.clock * 1.1), slipping: this.slipping, t: this.clock
     };

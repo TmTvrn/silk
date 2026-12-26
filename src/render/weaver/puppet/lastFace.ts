@@ -39,7 +39,8 @@ export const LAST_FACES: { readonly [M in WeaverMode]?: Face } = {
     FACE.startled(a, clamp01(w.flinch * 1.6));
     FACE.sorry(a, 0.35);
     FACE.pleased(a, 0.7 * ease((cut.near - 0.4) * 2) * (1 - w.flinch));
-    a.mood = ["calm", "fond", 0.7];
+    a.mood = ["calm", "fond", 0.85];
+    a.glow = 0.12;
     a.pupil = 0.62 - 0.36 * w.flinch;
     a.head.roll += 0.08 * Math.sin(t * 1.6);
   },

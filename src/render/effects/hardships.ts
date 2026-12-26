@@ -36,7 +36,7 @@ export function wearAway(sim: Sim, particles: Particles, dt: number): void {
 function brake({ larva: l }: Sim, particles: Particles, dt: number): void {
   const x = l.side * (ARENA.HALF_WIDTH - 0.15);
   const hot = l.tension;
-  if (now(70, dt)) particles.spray("spark", 1 + Math.round(hot * 2), x, l.y - Math.random() * 1.5, -l.side * 0.35, 1, { spread: 0.35, speed: [9, 24], life: 0.55, size: 0.055 + 0.03 * hot, colour: mix3(GOLD, mix3(RED, PALE, 0.3), hot * 0.7), gravity: -6, drag: 1.2 });
+  if (now(42, dt)) particles.spray("spark", 1 + Math.round(hot * 2), x, l.y - Math.random() * 1.5, -l.side * 0.35, 1, { spread: 0.35, speed: [9, 24], life: 0.55, size: 0.055 + 0.03 * hot, colour: mix3(GOLD, mix3(RED, PALE, 0.3), hot * 0.7), gravity: -6, drag: 1.2 });
   if (now(26, dt)) particles.spray("tuft", 1, x, l.y, -l.side * 0.4, 1, { spread: 0.5, speed: [5, 12], life: 0.9, size: 0.15, colour: PALE, gravity: 3, drag: 1.2 });
   if (now(20 + 30 * hot, dt)) particles.spray("dust", 1, x, l.y, -l.side * 0.2, 1, { spread: 0.25, speed: [5, 12], life: 0.8, size: 0.7 + 0.6 * hot, colour: SCORCHED, gravity: 3, drag: 1.4 });
 }

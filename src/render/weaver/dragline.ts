@@ -172,18 +172,20 @@ export class Dragline {
     for (let i = 1; i <= n; i++) {
       const p = pts[i - 1] as Point;
       const q = pts[i] as Point;
+      if (this.wear && this.wear((h1 * (i - 0.5)) / n) < 0.5) continue;
       const k = Math.min(1, Math.max(0, (NEAR - (h1 * i) / n) / 4));
       s.line(p.x, p.y, q.x, q.y, r + 0.05, r + 0.05, NIB, 0.5 + 0.45 * k);
     }
     for (let i = 1; i <= n; i++) {
       const p = pts[i - 1] as Point;
       const q = pts[i] as Point;
+      if (this.wear && this.wear((h1 * (i - 0.5)) / n) < 0.5) continue;
       s.cord(p.x, p.y, q.x, q.y, r, r, body, 1, 0, base + (h1 * (i - 1)) / n, TWIST);
     }
     // Where it has frayed and she has tied it off.
     for (let k = Math.floor(base / KNOT); k * KNOT < base + h1; k++) {
       const h = (k + hash(k * 127.1 + 3.7) * 0.6) * KNOT - base;
-      if (h < 0.05 || h > h1) continue;
+      if (h < 0.05 || h > h1 || (this.wear && this.wear(h) < 0.5)) continue;
       this.drawKnot(s, this.at(h), r, k, body);
     }
   }

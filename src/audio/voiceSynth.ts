@@ -42,6 +42,7 @@ export class VoiceSynth {
   /** What she is humming, and how far through the tune she had got. */
   private hummed: GainNode[] = [];
   private place = 0;
+  private hummedTo = 0;
 
   constructor(desk: Desk) {
     this.desk = desk;
@@ -70,16 +71,17 @@ export class VoiceSynth {
     this.now = null;
   }
 
-  /** Hums the tune to them for so long, from wherever she had got to. She has more of it ready than that: she never stops at the end of a line. */
-  hum(tune: readonly { semi: number; beats: number }[], seconds: number): void {
-    this.breakOff(0.2);
-    const t = this.desk.ctx.currentTime + 0.25;
-    for (let at = 0; at < seconds + 1; this.place++) {
-      const n = tune[this.place % tune.length];
+  /** Hums the tune to them, for as long as this goes on being called: a note or two is always on its way, so that she can stop in the middle of one. */
+  hum(tune: readonly { semi: number; beats: number }[]): void {
+    const now = this.desk.ctx.currentTime;
+    if (this.hummedTo < now) this.hummedTo = now + 0.25;
+    while (this.hummedTo < now + 0.5) {
+      const n = tune[this.place++ % tune.length];
       if (!n) return;
       const dur = n.beats * HUMMED;
-      this.hummed.push(this.sing(n.semi, t + at, dur, 0.55, 0.9, 0.12));
-      at += dur;
+      this.hummed.push(this.sing(n.semi, this.hummedTo, dur, 0.55, 0.9, 0.12));
+      if (this.hummed.length > 4) this.hummed.shift();
+      this.hummedTo += dur;
     }
   }
   /** In the middle of a note. The shaft goes on with it for a moment, and then that stops as well. */
@@ -88,6 +90,7 @@ export class VoiceSynth {
     const t = this.desk.ctx.currentTime;
     for (const g of this.hummed) g.gain.setTargetAtTime(0, t, over);
     this.hummed = [];
+    this.hummedTo = 0;
     // She goes back a little way when she takes it up again.
     this.place = Math.max(0, this.place - 4);
   }
