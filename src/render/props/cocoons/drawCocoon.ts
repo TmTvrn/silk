@@ -22,7 +22,7 @@ const at = new Frame();
 /** It turns about the knot it hangs from, but no further than the game would have it. */
 const stand = (m: Sleeper, x: number, y: number): Frame => at.set(x + Math.sin(m.swing.at) * 0.35, y, m.swing.at, 1);
 
-/** One of the other twenty-four, put away. A small face, and something warm still going on inside. */
+/** One of the others, put away. A small face, and something warm still going on inside. */
 export function drawCocoon(s: ShapeBatch, m: Sleeper, x: number, y: number, top: number): void {
   stand(m, x, y);
   s.line(at.X(0, 0.92), at.Y(0, 0.92), x, top, 0.032, 0.02, BONE, 0.75, 0.05, 0.6);

@@ -12,7 +12,7 @@ She holds your thread and climbs.
 You are a silkworm on the end of a giant spider's line, being hauled up the lift shaft of the Hotel Mori.
 Hold on to a wall and her own climb stretches the thread. Let go, and it takes you with it.
 
-Eight floors. Eight legs. Twenty-four others who never woke up. She says it is for your own good, and she means it.
+Nine floors. Eight legs. Thirty-three others who never woke up. She says it is for your own good, and she means it.
 
 ---
 

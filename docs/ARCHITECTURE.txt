@@ -15,9 +15,24 @@ whether you will let go of her.
     full and over mark the moments. Any letting go is a throw.
   - The line is short: she and you are two people on one thread. A grip runs from
     about y -5 to -12, taut in half a second, full in a little over one.
-  - Eight floors, eight legs. Each floor is a landing (rest), a climb and a duel
-    (Sim.phase). The legs are the only progress bar there is. A leg gives twice,
-    knee and then hip, 6 stitches each on the first floor and 12 on the last.
+  - Nine floors and eight legs. A floor is a landing (rest), a climb or two with a
+    ledge between them, and a duel (Sim.phase). The legs are the only progress bar
+    there is. A leg gives twice, knee and then hip.
+
+  THE SHAPE OF IT
+        1 Lobby          a duel      she is dry, and never at a loss
+        2 Linen          a duel      her leg begins to follow you: throw where it is not
+        3 Kitchens       a duel      the Bellhop, whom she may swallow
+        4 Ballroom       a duel      the waltz: let go on three
+        5 Winter Garden  a duel      then THE CUT: you are over her, and saw through
+                                     her line with yours; and THE FALL, past
+                                     everywhere you have been (sim/cutting.ts, falling.ts)
+        6 Cellar         a truce     no pull in your line. She holds the lift off you both
+        7 Nursery        no duel     THE HUSH: she hums, stops, and listens (sim/hush.ts)
+        8 Loom           not a fight she only works, and it mends her, on a beat
+        9 Roof           not a fight her shadow is all there is of the night
+  The first five legs are taken from her. The last three are sim/weaver/last.ts, and
+  she never raises one of them against you. She speaks less as she loses them.
 
   CLIMB. She is out of sight above, so a release carries you up the shaft
   (state "soar"). Your screen height is capped and the shaft takes the rest of
@@ -25,18 +40,28 @@ whether you will let go of her.
   way; the skill is waiting until it is clear.
         beam     fixed, with a gap of three columns or more
         slide    the same on a runner, from wall to wall
-        cocoon   one of twenty-four siblings; touch to free, mends a strand
+        cocoon   one of thirty-three siblings; touch to free, mends a strand
         shuttle  shot across at the height you hang at, after its wire has come
                  tight. It has no gap: roll up over it, or be on a wall below it.
                  The Linen floor teaches it, the Ballroom is built of it.
 
-  DUEL. Her attacks are four answers to "do I let go now?"
+        guest    nineteen kinds of people and furniture (sim/guests/), each a new way
+                 of asking when to pull and when to let go. A gate opens as you
+                 pull, a sheet is cut by a tight line, a bellhop comes when rung for.
+                 What is shut stops you, and she does not wait for ever (shut.ts).
+
+  DUEL. Her attacks are answers to "do I let go now?"
         spit   yes, first      (a taut hit while she aims staggers her;
                                 too late and you are wrapped and reeled in)
         drop   not here        (leap clear, then punish her at the bottom)
         yank   no              (hold on, and her own pull staggers her)
         weave  yes, or wait    (she is open while she strings the shaft; after
                                 that there is one gap, or tear through at a cost)
+        slack    roll up         (she pays out line until yours goes limp)
+        waltz    on three        (any other beat, and her leg is there)
+        embrace  through the gap (a ring of legs shuts, and has two ways out)
+  Between them a leg follows you from wall to wall (weaver/guard.ts): thrown into
+  it you are caught, thrown where it is not you land.
   Each floor has an opening deck and a second one from when the leg is half gone.
 
   WHAT LIVES THERE asks the same question in smaller ways:
@@ -78,8 +103,8 @@ to be hauled on is thicker and barred as well as red, and spikes have pale point
 THE STORY (src/story/story.ts holds every word)
   She was small once and somebody held her thread. Silk moths live about six
   days and never come back from the light, so she stopped letting anyone go.
-  Two voices speak: hers, and the plain gold words that teach the game. For
-  seven floors they agree. At the top they do not.
+  Two voices speak: hers, and the plain gold words that teach the game. Most
+  of the way up they agree. At the top they do not.
   What is in each doorway tells the rest without words.
 
 
@@ -101,13 +126,17 @@ shared. eslint.config.js holds the same list and refuses anything else.
 
 Where to look first:
 
-  sim/floors.ts           the eight floors, drawn as text, and the pace of each
+  sim/floors.ts           what is asked of you on each floor, and its pace
+  sim/ascents.ts          every climb, drawn as text
   sim/tuning.ts           every other number that shapes the feel
   sim/sim.ts              class Sim: step(dir), drain() -> events
   sim/events.ts           everything that can happen, and dispatch()
   sim/larva/              you: a file for each thing you can be doing
   sim/weaver/             her: attacks, behaviours, what hurting her does
   sim/hazards/            a file for each thing in the way
+  sim/guests/             the people and the furniture
+  sim/fork.ts             the same moment again, to be played some other way
+  bot/foresight.ts        how a test player deals with whatever there is no rule for
 
   render/scene.ts         what moves before what, and what is drawn over what
   render/palette.ts       every colour, and the mood of every floor
@@ -181,7 +210,9 @@ To add an event, add it to sim/events.ts; the compiler checks every handler.
 
 To add a floor: its map and pace in sim/floors.ts, its stone in
 render/hotel/floors/, its mood in render/palette.ts, its music in
-audio/music/floorStyles.ts and its lines in story/story.ts.
+audio/music/floorStyles.ts and its lines in story/story.ts. Some tables go by floor
+number, so one put in the middle moves those above it: grep for `[floor]`, and see
+that old saves are brought along (save/save.ts, dugOut).
 
 
 4. RENDERING
@@ -324,9 +355,10 @@ Redraw a map or change a pace in sim/floors.ts, or a number in tuning.ts, then:
 After touching a shader, also run npm run qa:capture: the type checker and the
 linter cannot see inside one, and a broken shader stops the game from starting.
 
-Healthy numbers: a novice bot falls about three times over the whole hotel, a
-practised one less than once, an expert hardly ever. (People fall more: a bot
-never misreads.) Climbs take 12 to 36 seconds, duels 14 to 32. The floors should get harder in order, more or less.
+Healthy numbers: from the street to the roof without a fall is about 16 minutes. An
+expert bot hardly ever falls, a novice falls a few times on most floors and still gets
+up every one. Climbs take 20 to 55 seconds, duels 20 to 60. The floors should get
+harder in order, more or less, with a breath in the Cellar.
 
 
 8. DEPLOYMENT

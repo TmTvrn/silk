@@ -2,7 +2,7 @@
  * The whole game, with no rendering, audio or DOM in it.
  *
  * One rule drives everything: she holds your line and climbs, so holding a wall
- * stretches it and letting go sends you along it. Eight floors ask what that is
+ * stretches it and letting go sends you along it. Nine floors ask what that is
  * good for. On the climb she is out of sight, and letting go carries you up the
  * shaft: the line shows the way, and the question is whether it is clear. In the
  * duel it carries you into her, and each of her attacks asks "do I let go now?":

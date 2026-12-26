@@ -1,4 +1,4 @@
-/** Eight floors, eight bands. Each plays the same tune, and has its own way of getting it wrong. */
+/** Nine floors, nine bands. Each plays the same tune, and has its own way of getting it wrong. */
 import type { Instruments } from "../instruments.ts";
 import type { Chord } from "./tune.ts";
 import { firstNote } from "./tune.ts";

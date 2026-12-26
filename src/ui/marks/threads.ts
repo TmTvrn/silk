@@ -18,7 +18,7 @@ export function plies(x: number, from: number, to: number, wide = 1.1, turn = 3.
 }
 
 const [W, DIP] = [236, 7];
-/** The eight floors on a thread. The light goes from the last one you were on to the one you are at. */
+/** The nine floors on a thread. The light goes from the last one you were on to the one you are at. */
 export function strung(count: number, here: number): SVGSVGElement {
   const beads = Array.from({ length: count }, (_, i) => {
     const u = (i + 1) / (count + 1);
