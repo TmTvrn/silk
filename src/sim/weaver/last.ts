@@ -8,6 +8,7 @@
  * The shade: she hangs in the day, and her shadow is all there is of the night.
  */
 import { approach, clamp } from "../../shared/math.ts";
+import { SIBLINGS } from "../floors.ts";
 import { hurt } from "../larva/harm.ts";
 import type { Charge } from "../larva/charge.ts";
 import { snap } from "../larva/rescue.ts";
@@ -165,6 +166,11 @@ function watchThemFall(sim: Sim): void {
   sim.emit({ type: "caughtOne" });
 }
 
+/** Everyone who is out, on this climb or another: they are all up here already. */
+export const kin = (sim: Sim): number => new Set([...sim.alreadyFreed, ...sim.freed]).size;
+/** Seconds of day you can bear. They crowd over you with their wings open, as many as there are. */
+export const sunBears = (sim: Sim): number => SHADE.BURNS * sim.patience * (1 + kin(sim) / SIBLINGS);
+
 /** Hung from the roof, she swings, and never quite stops; and her shadow goes with her. */
 export function sway(sim: Sim, dt: number): void {
   const { weaver: w, larva: l, last } = sim;
@@ -179,7 +185,7 @@ export function sway(sim: Sim, dt: number): void {
   w.vy = 0;
   w.tilt = approach(w.tilt, clamp(w.x * 0.05, -0.35, 0.35), dt);
   if (l.state === "dead" || inShade(sim) || sim.rescue) last.sun = Math.max(0, last.sun - dt * SHADE.COOLS);
-  else if ((last.sun += dt) > SHADE.BURNS * sim.patience) {
+  else if ((last.sun += dt) > sunBears(sim)) {
     last.sun = 0;
     hurt(sim, "light");
   }

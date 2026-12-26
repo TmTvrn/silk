@@ -20,8 +20,23 @@ export function brighten(root: THREE.Object3D, k: number, only?: string, sheen?:
     if (!(m instanceof THREE.MeshPhysicalMaterial) || !m.map || done.has(m) || (only && m.name !== only)) return;
     done.add(m);
     m.color.multiplyScalar(k);
+    if (k > 1) noWhiterThanWhite(m);
     if (sheen) m.emissive.setRGB(...sheen);
   });
+}
+
+/** Paint that throws back more light than falls on it comes out green and pink where it shines, so nothing is let. */
+function noWhiterThanWhite(m: THREE.Material): void {
+  if (m.userData["capped"]) return;
+  m.userData["capped"] = true;
+  const was = m.onBeforeCompile;
+  const key = m.customProgramCacheKey;
+  m.onBeforeCompile = (s, r): void => {
+    was.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = min(diffuseColor.rgb, vec3(1.0));");
+  };
+  m.customProgramCacheKey = (): string => `${key.call(m)},white`;
+  m.needsUpdate = true;
 }
 
 /** One of a crowd throws no shadow on itself: nobody can see it at that size, and it would be drawn twice for it. */

@@ -60,7 +60,7 @@ export function stepShears(sim: Sim, g: Shears, dt: number): void {
     if (Math.abs(at - g.x) >= REACH) g.blades = Math.max(0, g.blades - dt * 3.6);
   } else g.blades = Math.max(0, g.blades - dt * 3.6);
   if (atSpeed(l) && near(sim, g, 1.6)) foil(sim, g);
-  else if (l.state !== "soar" && near(sim, g, 1.15)) hurt(sim, "shears");
+  else if (l.state !== "soar" && near(sim, g, 1.4)) hurt(sim, "shears");
 }
 /** They close on a tight line. Cloth in the way of the blades is cut first: it is what they are for. Returns true if the line went. */
 export function trim(sim: Sim, g: Shears, dt: number): boolean {
@@ -132,6 +132,9 @@ export function stepMaitre(sim: Sim, g: Maitre, dt: number): void {
   const { FOLD, STRIKE } = GUESTS.MAITRE;
   const off = l.y - g.y;
   const seen = moving(l) && l.invulnerable <= 0;
+  // A tight line under him is somebody about to go by, and he can see it coming as well as you can.
+  const eager = g.mood === "still" && l.state === "cling" && l.tension >= LINE.TAUT && off < 1 && off > -16;
+  g.watches = approach(g.watches, eager ? 1 : 0, dt * 4);
   const caught = (): void => {
     if (hurt(sim, "maitre")) stopThrow(sim, -20);
   };
@@ -202,7 +205,7 @@ export function stepGrabber(sim: Sim, g: Grabber, dt: number): void {
     const off = g.y - l.y;
     if (sim.way.slack && l.state === "cling" && off > 0 && off < REACH) g.home += clamp(lineX(sim, g.y) - g.home, -SPEED * dt, SPEED * dt);
     g.x = g.home + Math.sin(g.age * 1.4 + g.id) * 0.5;
-    g.clock = lineNear(sim, g.x, g.y, 1.9) ? g.clock + dt : Math.min(0, g.clock + dt);
+    g.clock = g.y - l.y < REACH && lineNear(sim, g.x, g.y, 1.9) ? g.clock + dt : Math.min(0, g.clock + dt);
     if (g.clock > TAKES) {
       g.on = true;
       tell(sim, g, "acts");

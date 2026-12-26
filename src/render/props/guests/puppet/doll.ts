@@ -1,8 +1,7 @@
 /** What every one of the hotel's puppets needs of its joints: to have them back where they were made, and to look at you. */
 import * as THREE from "three";
-import type { Rgb } from "../../../engine/colour.ts";
 import type { Bones } from "../../puppet/joints.ts";
-import { bonesOf, brighten, joint } from "../../puppet/joints.ts";
+import { bonesOf, joint } from "../../puppet/joints.ts";
 
 /** The models are cut 100 to a unit of the shaft, and finish() makes 117.65 of them one of its own. */
 export const LIFE = 1.1765;
@@ -62,23 +61,3 @@ const e2 = new THREE.Vector3();
 
 /** Shut for a moment now and then, for somebody with this clock. */
 export const blink = (clock: number, every = 3.7): number => Math.max(0, 1 - Math.abs((clock % every) - 0.09) / 0.09);
-
-/** Brightened, but never past white: something that gives back more light than it gets turns magenta, and the glow spreads it. */
-export function lighten(root: THREE.Object3D, k: number, sheen?: Rgb): void {
-  brighten(root, k, undefined, sheen);
-  const done = new Set<THREE.Material>();
-  root.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const m = (o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>).material;
-    if (!(m instanceof THREE.MeshPhysicalMaterial) || done.has(m)) return;
-    done.add(m);
-    const was = m.onBeforeCompile;
-    const key = m.customProgramCacheKey;
-    m.onBeforeCompile = (s, r): void => {
-      was.call(m, s, r);
-      s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = min(diffuseColor.rgb, vec3(1.0));");
-    };
-    m.customProgramCacheKey = (): string => `${key.call(m)},white`;
-    m.needsUpdate = true;
-  });
-}

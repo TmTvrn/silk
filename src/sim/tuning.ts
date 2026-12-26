@@ -318,4 +318,4 @@ export const TRUCE = { NOTCHES: 5, BRACED: 1.7, HEAVES: 0.9, NOTCH_TIME: 8, LIFT
 /** Long, short, short. Seconds between beats, what each mends, how long she reaches for one she has dropped, how long she is still if you catch it, and what it costs if nobody does. */
 export const LOOMING = { BEATS: [3.2, 2.1, 2.1], WIRE: 0.9, MENDS: 1, MENDS_LONG: 2, REACHES: 1.5, STILL: 2.4, GRIEF: 4, FALLS: 9, FROM: [0, 6, -6], CATCH: 2.2 } as const;
 /** Half the width of her shadow, and how much of that is left by the end, seconds of day that cost a strand, how she swings, and what a throw adds to that for each step of strength. */
-export const SHADE = { HALF: 5.8, NOON: 0.75, BURNS: 1.2, COOLS: 1, SWING: 1.6, KNOCK: 7, FURTHEST: 6.4, MOST: 16, LEAST: 7 } as const;
+export const SHADE = { HALF: 5.4, NOON: 0.7, BURNS: 0.8, COOLS: 1, SWING: 1.6, KNOCK: 10, FURTHEST: 6.4, MOST: 16, LEAST: 7 } as const;

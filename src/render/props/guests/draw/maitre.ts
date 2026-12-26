@@ -94,8 +94,10 @@ export function drawMaitre(s: ShapeBatch, g: Maitre, m: GuestMind, now: Senses):
 /** His eyes, and then his hands. Afterwards his buttons, which go out one by one as he does himself up. */
 export function shineMaitre(s: ShapeBatch, g: Maitre, m: GuestMind, now: Senses): void {
   if (m.left > 0) return;
-  const { aim, far, folded, out, winds } = mannersOf(g, m, now);
+  const { aim, far, folded, out, winds: hands } = mannersOf(g, m, now);
   const o = -g.side;
+  // His eyes are on you before his hands are: go by him now, and he has you.
+  const winds = Math.max(hands, 0.55 * g.watches);
   if (winds > 0) {
     // He rears back as he makes up his mind.
     const [ex, ey] = [g.x + o * ((m.modelled ? 0.1 : 0.35) - 0.2 * winds), g.y + 1.76 + 0.12 * winds];

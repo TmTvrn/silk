@@ -6,7 +6,6 @@ import { ChandelierPuppet } from "./chandelierPuppet.ts";
 import { ClothPuppet } from "./clothPuppet.ts";
 import { SheetPuppet } from "./sheetPuppet.ts";
 import { GatePuppet } from "./gatePuppet.ts";
-import { lighten } from "./doll.ts";
 import { played } from "./guestPuppets.ts";
 import { GrabberPuppet } from "./grabberPuppet.ts";
 import { LodgerPuppet } from "./lodgerPuppet.ts";
@@ -23,12 +22,12 @@ import { RiserPuppet } from "./riserPuppet.ts";
 import { CradlesPuppet } from "./cradlesPuppet.ts";
 
 export const PARTS: readonly Booking[] = [
-  played({ kind: "silverfish", role: "silverfish", detail: 0.1, dress: (m) => { lighten(m, 2.7, [0.012, 0.014, 0.02]); }, make: (root) => new SilverfishPuppet(root) }),
-  played({ kind: "shears", role: "shears", detail: 0.1, dress: (m) => { lighten(m, 1.6, [0.012, 0.012, 0.016]); }, make: (root) => new ShearsPuppet(root) }),
-  played({ kind: "lodger", role: "lodger", detail: 0.08, dress: (m) => { lighten(m, 1.6, [0.012, 0.012, 0.016]); }, make: (root) => new LodgerPuppet(root) }),
-  played({ kind: "maitre", role: "maitre", detail: 0.08, dress: (m) => { lighten(m, 1.6, [0.014, 0.016, 0.024]); }, make: (root) => new MaitrePuppet(root) }),
-  played({ kind: "longGuest", role: "longguest", detail: 0.065, dress: (m) => { lighten(m, 1.5, [0.012, 0.012, 0.016]); }, make: (root, script) => new LongGuestPuppet(root, script.LENGTHS, script.APART) }),
-  played({ kind: "grabber", role: "grabber", detail: 0.04, dress: (m) => { lighten(m, 1.6); brighten(m, 2.6, "legs", [0.04, 0.052, 0.078]); }, make: (root, script) => new GrabberPuppet(root, script.setState) }),
+  played({ kind: "silverfish", role: "silverfish", detail: 0.1, dress: (m) => { brighten(m, 2.7, undefined, [0.012, 0.014, 0.02]); }, make: (root) => new SilverfishPuppet(root) }),
+  played({ kind: "shears", role: "shears", detail: 0.1, dress: (m) => { brighten(m, 1.6, undefined, [0.012, 0.012, 0.016]); }, make: (root) => new ShearsPuppet(root) }),
+  played({ kind: "lodger", role: "lodger", detail: 0.08, dress: (m) => { brighten(m, 1.6, undefined, [0.012, 0.012, 0.016]); }, make: (root) => new LodgerPuppet(root) }),
+  played({ kind: "maitre", role: "maitre", detail: 0.08, dress: (m) => { brighten(m, 1.6, undefined, [0.014, 0.016, 0.024]); }, make: (root) => new MaitrePuppet(root) }),
+  played({ kind: "longGuest", role: "longguest", detail: 0.065, dress: (m) => { brighten(m, 1.5, undefined, [0.012, 0.012, 0.016]); }, make: (root, script) => new LongGuestPuppet(root, script.LENGTHS, script.APART) }),
+  played({ kind: "grabber", role: "grabber", detail: 0.04, dress: (m) => { brighten(m, 1.6); brighten(m, 2.6, "legs", [0.04, 0.052, 0.078]); }, make: (root, script) => new GrabberPuppet(root, script.setState) }),
   played({ kind: "gate", role: "gate", detail: 0.1, dress: (m) => { brighten(m, 2.2, undefined, [0.012, 0.013, 0.018]); }, make: (root) => new GatePuppet(root) }),
   played({ kind: "bellhop", role: "bellhop", detail: 0.27, dress: (m) => { brighten(m, 1.15, undefined, [0.02, 0.014, 0.01]); }, make: (root) => new BellhopPuppet(root) }),
   played({ kind: "sheet", role: "sheet", detail: 0.12, loose: (o) => o.name === "scrap.linen", dress: (m) => { brighten(m, 1.1, undefined, [0.012, 0.016, 0.028]); }, make: (root) => new SheetPuppet(root) }),

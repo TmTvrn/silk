@@ -3,8 +3,8 @@ import { gapNear } from "../sim/hazards/barriers.ts";
 import { chargeOf } from "../sim/larva/charge.ts";
 import { toward } from "../sim/larva/flight.ts";
 import type { Sim } from "../sim/sim.ts";
-import { ARENA, LINE, SHADE, SHUTTLE } from "../sim/tuning.ts";
-import { shadeHalf } from "../sim/weaver/last.ts";
+import { ARENA, LINE, SHUTTLE } from "../sim/tuning.ts";
+import { shadeHalf, sunBears } from "../sim/weaver/last.ts";
 import type { Dir, WeaverMode } from "../sim/types.ts";
 import type { BotMind } from "./mind.ts";
 import { FAR } from "./mind.ts";
@@ -61,7 +61,7 @@ function offBeat(sim: Sim, mind: BotMind): Dir {
 function inHerShade(sim: Sim, mind: BotMind, wx: number): Dir {
   const { larva: l, last, weaver: w } = sim;
   const comes = wx + w.vx * 0.45;
-  const burnt = last.sun / (SHADE.BURNS * sim.patience);
+  const burnt = last.sun / sunBears(sim);
   if (l.state !== "cling") {
     const to = Math.abs(comes) > 1.8 && burnt < 0.6 ? Math.sign(comes) * ARENA.HALF_WIDTH : comes;
     return toward(to - l.x - l.vx * 0.1, 0.8);
