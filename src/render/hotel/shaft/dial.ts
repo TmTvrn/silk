@@ -7,10 +7,10 @@ import { LINEN, SOOT } from "../paint/pigments.ts";
 import { tendril } from "../paint/surfaces.ts";
 
 const RADIUS = 1.62;
-const FLOORS = 8;
+const FLOORS = 9;
 
 /** Where on the dial a floor is: ground on the left, sky on the right. */
-const angleOf = (floor: number): number => Math.PI * (1 - (floor + 0.6) / 8.2);
+const angleOf = (floor: number): number => Math.PI * (1 - (floor + 0.6) / 9.2);
 
 /** Face, rim and shelf, on the landing of one floor. `y` is where the needle turns. */
 export function paintDial(p: Pad, x: number, y: number, floor: number, body: Pigment, trim: Pigment): void {

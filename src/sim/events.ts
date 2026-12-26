@@ -55,6 +55,28 @@ export type SimEvent =
   /** The Bellhop goes down, and then goes off. */
   | { type: "swallow"; x: number; y: number }
   | { type: "boom"; x: number; y: number }
+  /** You are above her, with her line between your hands; it sings, or a strand of it goes, or she puts one back; and then you both fall. */
+  | { type: "above" }
+  | { type: "twang"; x: number; y: number }
+  | { type: "saw"; x: number; y: number; left: number }
+  | { type: "mended"; left: number }
+  | { type: "falling" }
+  | { type: "landed" }
+  /** The lift comes down a notch. */
+  | { type: "notch"; left: number }
+  /** The loom keeps time, and sends its shuttle across at this height. */
+  | { type: "loom"; y: number; long: boolean }
+  /** One of the others comes off it; and you catch them, or nobody does. */
+  | { type: "dropsOne"; x: number }
+  | { type: "caughtOne" }
+  | { type: "lostOne"; x: number }
+  /** The lullaby, for so long; the breath in which it breaks off; and then she is listening, and hears you. */
+  | { type: "hums"; time: number }
+  | { type: "stops" }
+  | { type: "listens" }
+  | { type: "heard"; x: number; y: number }
+  /** The top of a floor on which she has not been met. */
+  | { type: "through"; floor: number }
   | { type: "crack"; index: number; hp: number }
   /** The leg is half gone, and she changes her mind about you. */
   | { type: "half"; index: number }

@@ -10,6 +10,7 @@ import type { Dir, Larva, WeaverMode } from "../sim/types.ts";
 import { chargeOf } from "../sim/larva/charge.ts";
 import { covers, reaches } from "../sim/weaver/guard.ts";
 import { climb } from "./climbing.ts";
+import { endgame } from "./endgame.ts";
 import { Foresight } from "./foresight.ts";
 import { toward } from "../sim/larva/flight.ts";
 import { BotMind, FAR } from "./mind.ts";
@@ -77,8 +78,10 @@ export class Bot {
       this.beatOff = undefined;
       this.misread = mind.rng.next() < mind.skill.slip;
     }
+    const end = sim.act === "fight" ? endgame(sim, mind, this.misread ? "braced" : seen.mode, seen.wx, seen.frac) : null;
+    if (end !== null) return end;
     // Company: it has to think.
-    if (sim.act === "fight" && sim.phase === "climb" && (sim.way.open || sim.guests.some((g) => g.y > l.y - 6 && g.y < l.y + SEES))) {
+    if (sim.act === "fight" && sim.phase === "climb" && (sim.way.open || sim.way.hush || sim.way.slack || sim.guests.some((g) => g.y > l.y - 6 && g.y < l.y + SEES))) {
       const [dir, up] = this.foresight.decide(sim);
       mind.up = up;
       return dir;
@@ -125,7 +128,7 @@ export class Bot {
   /** On a landing: look about, then take hold of a wall. */
   private wait({ larva: l, weaver: w }: Sim): Dir {
     this.rested += DT;
-    if (w.mode !== "perch" || l.moult > 0) this.rested = 0;
+    if (w.mode === "shift" || l.moult > 0) this.rested = 0;
     return this.rested > 0.6 ? 1 : 0;
   }
 

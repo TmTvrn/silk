@@ -6,10 +6,12 @@ import { svg } from "./marks/svg.ts";
 
 const url = (name: string): string => `${import.meta.env.BASE_URL}ui/${name}.webp`;
 
-const EIGHT = Array.from({ length: 8 }, (_, i) => `emblem-${i}`);
+/** The Cellar's has not been painted: nobody has been down there to do it. */
+export const UNPAINTED = 5;
+const EMBLEMS = Array.from({ length: 9 }, (_, i) => i).filter((i) => i !== UNPAINTED).map((i) => `emblem-${i}`);
 /** All of them are small, so they are all asked for at once and are mostly here before they are wanted. */
 const ALL = [
-  "plate-upright", "plate-lying", "dial-upright", "dial-lying", ...EIGHT,
+  "plate-upright", "plate-lying", "dial-upright", "dial-lying", ...EMBLEMS,
   "strand-cord", "strand-bead", "strand-stub", "strand-fray", "bell-pull", "wordmark",
   "cocoon", "cocoon-left", "cocoon-right", "cocoon-orb", "moth-left", "moth-right", "moth-body",
   "moth-badge", "cocoon-badge", "ring", "bead-lit", "bead-past", "bead-dark", "knot", "sun-bar",

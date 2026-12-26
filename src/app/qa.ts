@@ -54,7 +54,7 @@ export function attach(game: Game): () => void {
     go(floor: number, phase: Phase = "rest", ascent = 0): void {
       restart(false, { ...newClimb(game.progress.climb.ease, floor), ascent });
       if (phase === "rest") game.arrive(0.2);
-      else game.sim.begin(phase);
+      else game.sim.begin(phase === "duel" ? "duel" : "climb");
     },
     /** Lets time pass on screen (cards, mood, the moth) without drawing it. */
     wait(seconds: number): void {

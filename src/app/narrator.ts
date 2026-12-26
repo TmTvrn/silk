@@ -9,7 +9,7 @@ import type { Sim } from "../sim/sim.ts";
 import { INTRODUCTIONS, REMARKS } from "../story/guests.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory } from "../story/story.ts";
-import { FLOOR_STORY, FREED, HANGING, KEPT, RETIED, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
+import { FLOOR_STORY, FREED, HANGING, KEPT, MOMENTS, RETIED, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
 import { Murmurs } from "../ui/subtitles/murmurs.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
 import { Subtitles } from "../ui/subtitles/subtitles.ts";
@@ -96,6 +96,13 @@ export class Narrator {
     if (trick) this.once(`${trick}${seen}`, [TRICKS[trick][seen]], 0.1, 0.1);
   }
 
+  /** One of the turns of the story, the first time it comes. She breaks off whatever she was saying. */
+  private moment(which: keyof typeof MOMENTS, wait = 0.4): void {
+    if (this.said.has(which)) return;
+    this.hers.hush(false);
+    this.once(which, MOMENTS[which], wait, wait);
+  }
+
   private static readonly HANDLERS: EventHandlers<[me: Narrator, sim: Sim]> = {
     wake: (_e, me) => me.once("wake", me.met() ? WAKE_AGAIN : WAKE, 0.5, 0.3),
     ledge(e, me) {
@@ -105,7 +112,8 @@ export class Narrator {
     climb: (_e, me) => me.hers.trail(),
     duel(e, me) {
       me.hers.hush();
-      me.once(`duel${e.floor}`, [storyOf(e.floor).duel], 0.5);
+      const { duel } = storyOf(e.floor);
+      if (duel) me.once(`duel${e.floor}`, [duel], 0.5);
     },
     windup(e, me) {
       me.trick = e.attack === "slack" || e.attack === "waltz" || e.attack === "embrace" ? e.attack : null;
@@ -119,16 +127,19 @@ export class Narrator {
     },
     swallow: (_e, me) => me.tricked(0, "swallow"),
     boom: (_e, me) => me.tricked(1, "swallow"),
-    half: (_e, me, { floor }) => me.once(`half${floor}`, [storyOf(floor).half], 0.5),
+    half(_e, me, { floor }) {
+      const { half } = storyOf(floor);
+      if (half) me.once(`half${floor}`, [half], 0.5);
+    },
     lift(e, me, { floor }) {
       const { lift } = storyOf(floor);
       if (e.on && lift) me.once(`lift${floor}`, [lift], 0.8);
     },
     leg(e, me, { stats }) {
-      const floor = floorOfLeg(e.left);
+      const floor = floorOfLeg(e.index);
       const { leg, unbitten } = storyOf(floor);
       me.hers.hush(false);
-      me.once(`leg${floor}`, [stats.chews ? leg : unbitten ?? leg], 0.45);
+      if (leg) me.once(`leg${floor}`, [stats.chews ? leg : unbitten ?? leg], 0.45);
     },
     freed(e, me) {
       const line = FREED[e.id] ?? "";
@@ -145,6 +156,7 @@ export class Narrator {
       me.once(`beat${e.kind}`, [remark], 0.7);
     },
     hurt(e, me, sim) {
+      if (e.by === "light" && sim.phase === "duel") me.moment("burns", 0.3);
       if (e.by !== "snap" || !e.hp || me.hers.speaking) return;
       const line = RETIED[sim.stats.slips - 1];
       if (line) me.once("retied" + sim.stats.slips, [line], 0.18);
@@ -156,6 +168,21 @@ export class Narrator {
       me.hers.setForEnding();
     },
     letgo: (_e, me) => me.hers.hush(false),
+    above(_e, me) {
+      // She has still to say goodbye to that leg.
+      me.once("above", MOMENTS.above, 1.6, 0.6);
+    },
+    twang: (_e, me) => me.moment("twang"),
+    saw: (e, me) => me.moment(e.left === 1 ? "thread" : "saw", 0.2),
+    mended: (_e, me) => me.moment("mended"),
+    falling: (_e, me) => me.moment("falling", 1.6),
+    notch: (e, me) => me.moment(e.left === 1 ? "lastNotch" : "notch"),
+    stops: (_e, me) => me.moment("stops", 0.5),
+    heard: (_e, me) => me.moment("heard", 0.3),
+    through: (_e, me) => me.moment("through", 0.8),
+    dropsOne: (_e, me) => me.moment("dropsOne", 0.2),
+    caughtOne: (_e, me) => me.moment("caughtOne", 0.9),
+    lostOne: (_e, me) => me.moment("lostOne", 0.5),
     kept(_e, me) {
       me.hers.hush(false);
       me.hers.say(KEPT, 1.4, 1.8);

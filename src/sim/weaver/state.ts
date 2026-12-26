@@ -1,7 +1,11 @@
 /** Changes of mode that several of the rules make: what she is doing, and where she goes next. */
+import type { Last } from "../floors.ts";
 import type { Sim } from "../sim.ts";
-import { DROP, WEAVER } from "../tuning.ts";
+import { DROP, TRUCE, WEAVER } from "../tuning.ts";
 import type { WeaverMode } from "../types.ts";
+
+/** What she does on the last floors when she is doing nothing else. */
+const AT_WORK = { truce: "braced", loom: "works", shade: "basks" } as const satisfies Record<Last, WeaverMode>;
 
 export function setWeaverMode(sim: Sim, mode: WeaverMode, length = 0): void {
   const { weaver: w } = sim;
@@ -16,6 +20,10 @@ export function setWeaverMode(sim: Sim, mode: WeaverMode, length = 0): void {
 export function goProwl(sim: Sim, atLeast = 0): void {
   if (sim.phase === "climb") {
     setWeaverMode(sim, "away");
+    return;
+  }
+  if (sim.plan.last) {
+    setWeaverMode(sim, AT_WORK[sim.plan.last], sim.plan.last === "truce" ? TRUCE.BRACED * sim.patience : 0);
     return;
   }
   const { weaver, mind, rng } = sim;

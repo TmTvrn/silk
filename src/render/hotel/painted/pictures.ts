@@ -34,8 +34,8 @@ export interface Picture extends Omit<Entry, "cover" | "mark"> {
 }
 
 /** The floors by the names on the files, from the street up; and last, what belongs to the whole house. */
-const NAMES = ["lobby", "linen", "kitchens", "ballroom", "garden", "nursery", "loom", "roof", "house"] as const;
-export const HOUSE = 8;
+const NAMES = ["lobby", "linen", "kitchens", "ballroom", "garden", "cellar", "nursery", "loom", "roof", "house"] as const;
+export const HOUSE = 9;
 
 async function get(file: string): Promise<Response> {
   const r = await fetch(`${import.meta.env.BASE_URL}hotel/${file}`);

@@ -6,6 +6,7 @@ import { ARENA, FLING, GUARD, LARVA, WEAVER } from "../tuning.ts";
 import type { Dir } from "../types.ts";
 import { damageLeg } from "../weaver/damage.ts";
 import { wouldCatch } from "../weaver/guard.ts";
+import { isLast, lastDamage, lastHit } from "../weaver/last.ts";
 import { onThree } from "../weaver/moves.ts";
 import { sinkTeeth } from "./bite.ts";
 import { chargeOf } from "./charge.ts";
@@ -59,6 +60,8 @@ function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
   const open = sim.exposed || counter;
   const damage = damageOf(sim, power, l.stateTime);
   sim.emit({ type: "hit", x: w.x - nx * 1.4, y: w.y - ny * 1.4, dx: nx, dy: ny, power, damage, counter, open });
+  if (isLast(sim)) lastHit(sim, chargeOf(power));
+  if (l.state === "dead") return;
   const caught = damage === 0 && !open && sim.guard.had;
   bounceOff(l, nx, ny, power);
   l.invulnerable = Math.max(l.invulnerable, 0.7);
@@ -80,7 +83,7 @@ function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
   damageLeg(sim, damage, counter);
   // Bite only what is still there to be bitten.
   const stillThere = sim.phase === "duel" && sim.act === "fight" && sim.weaver.mode !== "shift";
-  if (l.instar >= 1 && dir !== 0 && stillThere) sinkTeeth(sim, dir, nx, ny, open);
+  if (l.instar >= 1 && dir !== 0 && stillThere && !sim.plan.last) sinkTeeth(sim, dir, nx, ny, open);
 }
 
 /** She has you by the claws, and sends you across to the other wall. */
@@ -116,6 +119,7 @@ export function damageOf(sim: Sim, power: number, ago = 0): number {
   const charge = chargeOf(power);
   if (charge === 0 || sim.phase === "climb" || mode === "shift" || mode === "wake" || mode === "enter" || mode === "perch" || mode === "drop") return 0;
   if ((mode === "dropWindup" || mode === "yankWindup") && couldTell(sim, ago)) return 0;
+  if (isLast(sim)) return lastDamage(sim, charge);
   if (sim.exposed || countering(sim, power, ago)) return charge + 1;
   const caught = sim.larva.state === "fling" ? sim.guard.had : wouldCatch(sim, sim.larva.side, power);
   return caught ? 0 : charge;

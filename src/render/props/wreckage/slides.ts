@@ -11,7 +11,7 @@ import { EDGE, IRON, WALL, drawBarb, drawBracket, drawBreak } from "./ironwork.t
 import type { Rigging } from "./rigging.ts";
 import type { Span } from "./span.ts";
 
-export const LOOM = 6;
+export const LOOM = 7;
 /** How far above it the track is, and the cable above that. */
 export const TRACK = 0.62;
 export const CABLE = 0.42;

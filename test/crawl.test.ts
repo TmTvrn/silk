@@ -52,7 +52,7 @@ test("either wall takes you down it at once, and fills the line", () => {
 });
 
 test("no grip goes far: the line fills and you both stay in sight, and a leap does not drop you", () => {
-  for (const [phase, floor] of [["climb", 0], ["climb", 7], ["duel", 0], ["duel", 7]] as const) {
+  for (const [phase, floor] of [["climb", 0], ["climb", 8], ["duel", 0], ["duel", 4]] as const) {
     const sim = ready(phase, floor);
     hold(sim, 1, clinging);
     assert.ok(sim.larva.y > -8);

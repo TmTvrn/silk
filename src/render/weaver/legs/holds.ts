@@ -71,6 +71,11 @@ export const HOLDS: readonly Holds[] = [
     back: wall([across(-0.13), across(3.25), across(6.5), across(9.75), up(0), ...[2, 4, 6].flatMap((x) => both(up(x)))]),
     rails: [...RAILS, CABLE]
   },
+  // Cellar: the arches the whole hotel stands on.
+  {
+    back: wall([LEDGE, ...both(up(5.85, 1, 12)), ...both(up(4.5, 4.6, 12.2)), across(2.5, 2.6)]),
+    rails: [...RAILS, CABLE, [-8.6, 5, 8.6, 5.5], [-8.6, 15, -3.1, 17.4]]
+  },
   // Nursery: round the niches, not in them.
   {
     back: wall([LEDGE, across(9.45), ...both(up(3.45, 4.4, 9.4)), ...both(up(7.75, 4.4, 9.4)), ...[-5.6, 0, 5.6].flatMap((x) => arch(x, 4.4, 2.15))]),

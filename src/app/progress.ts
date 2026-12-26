@@ -135,7 +135,7 @@ const HANDLERS: EventHandlers<[me: Progress, sim: Sim]> = {
   leg(e, me, sim) {
     me.bank(sim);
     const { floors } = me.save.data;
-    const n = floorOfLeg(e.left);
+    const n = floorOfLeg(e.index);
     const took = me.climb.time - me.climb.since;
     const best = floors[n] ?? 0;
     if (best === 0 || took < best) floors[n] = took;

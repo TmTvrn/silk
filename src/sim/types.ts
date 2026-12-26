@@ -45,6 +45,22 @@ export type WeaverMode =
   | "embrace"
   /** With the Bellhop in her. */
   | "swallow"
+  /** The truce: she has the weight of the lift, or it has her. */
+  | "braced"
+  | "heaves"
+  /** The loom: at her work; after one she has dropped; and quite still, because you caught them. */
+  | "works"
+  | "reaches"
+  | "stills"
+  /** The roof: hung in the day. */
+  | "basks"
+  /** Under you, on the end of her own line; and then with none. */
+  | "dangles"
+  | "falls"
+  /** In the dark, over the cradles. */
+  | "hums"
+  | "stops"
+  | "listens"
   /** Winding in a larva she has gummed. */
   | "reel"
   | "stagger"
@@ -72,8 +88,8 @@ export type Hurt = "snap" | "drop" | "yank" | "reel" | "claws" | "bite" | "brood
   | "bellhop" | "shears" | "lodger" | "maitre" | "slippers" | "woken" | "steam" | "chandelier" | "sign" | "light" | "shut";
 export type Act = "sleep" | "fight" | "finale" | "won" | "lost";
 
-/** rest: a landing between floors. climb: the way up to her. duel: her. */
-export type Phase = "rest" | "climb" | "duel";
+/** rest: a landing between floors. climb: the way up to her. duel: her. cut: her line. fall: what comes of that. */
+export type Phase = "rest" | "climb" | "duel" | "cut" | "fall";
 export type Difficulty = "gentle" | "true" | "bare";
 export interface RunStart {
   floor?: number;
@@ -242,6 +258,8 @@ export interface Cocoon {
   y: number;
   /** Freed on an earlier climb. */
   open: boolean;
+  /** Units a second, if nothing is holding them up. */
+  falls?: number;
 }
 
 /** What every guest and every piece of furniture has. */

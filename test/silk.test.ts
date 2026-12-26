@@ -63,7 +63,7 @@ test("there is a way up every climb without a scratch, taking everyone with you"
 
 test("two endings: let go, or do not", () => {
   const hang = (): Sim => {
-    const { sim } = finish({ floor: 7 });
+    const { sim } = finish({ floor: FLOORS.length - 1 });
     play(sim, () => 1, (s) => s.weaver.mode === "hang" && s.weaver.modeTime > 0.5, 30);
     return sim;
   };
@@ -100,7 +100,7 @@ test("nobody gets stuck, and practice pays", () => {
     };
     FLOORS.forEach((f, floor) => {
       f.ascents.forEach((_, ascent) => go({ floor, ascent }, 1));
-      for (let seed = 1; seed <= 4; seed++) go({ floor, ascent: f.ascents.length - 1, duel: true }, seed);
+      if (f.leg !== null) for (let seed = 1; seed <= 4; seed++) go({ floor, ascent: f.ascents.length - 1, duel: true }, seed);
     });
     return all;
   };

@@ -19,7 +19,7 @@ const NEEDS_IT: ReadonlySet<WeaverMode> = new Set([
   "spitWindup", "weaveWindup", "dropWindup", "yankWindup", "drop", "dropped", "stagger", "bitten", "enter",
   "slackWindup", "slack", "waltz", "embraceWindup", "embrace", "swallow"
 ]);
-export const guarding = (sim: Sim): boolean => sim.phase === "duel" && sim.act === "fight" && !NEEDS_IT.has(sim.weaver.mode);
+export const guarding = (sim: Sim): boolean => sim.phase === "duel" && sim.act === "fight" && !sim.plan.last && !NEEDS_IT.has(sim.weaver.mode);
 
 /** Whether the leg is over this wall. */
 export const covers = ({ guard }: Sim, side: Dir): boolean => side !== 0 && guard.at * side >= GUARD.COVERS;

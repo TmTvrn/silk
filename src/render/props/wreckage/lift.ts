@@ -16,7 +16,7 @@ import { deckBarbs } from "./deck.ts";
 import { EDGE, IRON, WALL, drawBarb, drawEmber } from "./ironwork.ts";
 import { drawShutters, drawSwelter } from "./shutters.ts";
 
-const ROOF = 7;
+const ROOF = 8;
 /** The light in the lift, and in the dumbwaiter. */
 const WARM: Rgb = [1, 0.74, 0.46];
 const HOT: Rgb = [1, 0.42, 0.13];

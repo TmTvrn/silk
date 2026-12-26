@@ -20,6 +20,7 @@ const WHERE: readonly (readonly Temper[])[] = [
   ["nosy", "mimic", "climber", "nosy", "topsy"],
   ["dancer", "dancer", "topsy", "dancer", "shy"],
   ["climber", "nosy", "shy", "sleeper"],
+  ["shy", "nosy"],
   ["sleeper", "shy", "nosy", "topsy", "sleeper", "climber", "mimic"],
   ["spinner", "mimic", "spinner", "shy", "climber"],
   ["mimic", "shy", "nosy", "topsy", "mimic"]

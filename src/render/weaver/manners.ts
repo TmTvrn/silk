@@ -127,7 +127,7 @@ const days: Manner = {
   }
 };
 
-export const MANNERS: readonly Manner[] = [pats, folds, measures, waltz, strokes, counts, plucks, days];
+export const MANNERS: readonly Manner[] = [pats, folds, measures, waltz, strokes, pats, counts, plucks, days];
 
 /** On any of them, washing her face: with whichever foreleg she has left. */
 export const washes: Manner = {

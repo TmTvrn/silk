@@ -1,13 +1,15 @@
 /** The shaft going by: how fast she climbs it, and the order of a floor (landing, climb, perhaps another of each, duel, and the run to the next). */
 import { approach, clamp } from "../shared/math.ts";
 import { instarAt } from "./floors.ts";
+import { sweepShaft } from "./hazards/clearing.ts";
 import type { Loaded } from "./hazards/shuttles.ts";
 import { givingWay } from "./larva/line.ts";
-import { growTo } from "./larva/state.ts";
+import { growTo, setLarvaState } from "./larva/state.ts";
 import type { Sim } from "./sim.ts";
 import { layRows } from "./spawner.ts";
 import { LARVA, SHAFT, SLACK, WEAVER } from "./tuning.ts";
 import type { WeaverMode } from "./types.ts";
+import { createLast } from "./weaver/last.ts";
 import { setWeaverMode } from "./weaver/state.ts";
 
 export interface ShaftState {
@@ -29,7 +31,7 @@ export interface ShaftState {
 export const createShaft = (): ShaftState => ({ pace: 0, momentum: 0, lead: 0, nextRow: 0, duelScroll: 0, restTime: 0, loaded: [], sinceWire: 9 });
 
 /** Modes in which she has better things to do than climb. */
-const HALTED: ReadonlySet<WeaverMode> = new Set(["dropped", "drop", "stagger", "bitten", "slack", "waltz", "embraceWindup", "embrace", "swallow"]);
+const HALTED: ReadonlySet<WeaverMode> = new Set(["dropped", "drop", "stagger", "bitten", "slack", "waltz", "embraceWindup", "embrace", "swallow", "braced", "heaves", "works", "reaches", "stills", "basks"]);
 
 export function stepShaft(sim: Sim, dt: number): void {
   const { shaft, larva, weaver } = sim;
@@ -88,11 +90,42 @@ function setOff(sim: Sim): void {
 /** The top of a climb: her, or another landing and another climb. */
 function endAscent(sim: Sim): void {
   if (sim.ascent >= sim.plan.ascents.length - 1) {
-    beginPhase(sim, "duel");
+    if (sim.plan.leg === null) goThrough(sim);
+    else beginPhase(sim, "duel");
     return;
   }
   sim.ascent++;
   run(sim, SHAFT.LEDGE_HEIGHT);
+}
+
+/** She has not turned round. She has not even heard you. */
+function goThrough(sim: Sim): void {
+  sim.emit({ type: "through", floor: sim.floor });
+  sim.floor++;
+  sweepShaft(sim);
+  runToNextLanding(sim);
+}
+
+/** The bottom, by the shortest way there is. */
+export function landInCellar(sim: Sim): void {
+  const { larva: l, weaver: w } = sim;
+  sweepShaft(sim);
+  sim.floor++;
+  sim.ascent = 0;
+  sim.shaft.nextRow = 0;
+  sim.shaft.loaded = [];
+  sim.scrollV = sim.shaft.pace = sim.shaft.momentum = 0;
+  w.x = w.vx = w.vy = w.tilt = 0;
+  w.y = WEAVER.AWAY_Y;
+  settle(sim);
+  sim.shaft.lead = heightAbove(sim);
+  l.vx = l.vy = l.tension = l.slack = 0;
+  l.hp = l.maxHp;
+  setLarvaState(l, "tumble");
+  sim.slow = 0.3;
+  sim.slowTime = 0.5;
+  sim.emit({ type: "landed" });
+  sim.emit({ type: "floor", floor: sim.floor });
 }
 
 /** Skips to a phase of this floor: the climb you are on, or the duel at the end of them all. */
@@ -124,6 +157,7 @@ function beginDuel(sim: Sim): void {
   sim.shaft.duelScroll = sim.scroll;
   mind.chain = 0;
   mind.enraged = false;
+  Object.assign(sim.last, createLast());
   mind.queue = [...sim.plan.openingMoves];
   sim.bolts = [];
   weaver.y = Math.min(weaver.y, WEAVER.HOME_Y + 14);
@@ -174,5 +208,6 @@ function settle(sim: Sim): void {
   sim.phase = "rest";
   sim.landing = 0;
   sim.shaft.restTime = 0;
-  setWeaverMode(sim, "perch");
+  // In the dark she is only a voice.
+  setWeaverMode(sim, sim.plan.last === "truce" ? "away" : "perch");
 }

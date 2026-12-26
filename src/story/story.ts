@@ -3,7 +3,7 @@
  *
  * Two voices. Hers, the Weaver's: patient, dry, tired, fond. She believes every
  * word. And the thread's: the plain gold words that tell you what to do (ui.ts).
- * For seven floors they say the same things and mean different ones. At the top
+ * Most of the way up they say the same things and mean different ones. At the top
  * they disagree, and you choose.
  *
  * What is true: you hatched here, one of a brood of silkworms, with some thirty
@@ -11,6 +11,10 @@
  * from the light. The Weaver has seen that happen to everyone she raised, and
  * decided that nobody else would be let go. She was very small once, and
  * somebody was holding her thread.
+ *
+ * How she talks goes with her legs. With eight she is dry and never at a loss.
+ * With five she shows off. With three she asks you things. With one she has
+ * three words to a sentence, and by the end of it one.
  *
  * Who else is here: the Hotel Mori was for small creatures. Moths on their six
  * days, beetles on business, a cricket band, a snail who had taken a room for
@@ -32,14 +36,14 @@ export interface FloorStory {
   arrive: readonly string[];
   /** On the landing half way up, on the floors that have one. */
   ledge?: readonly string[];
-  /** As she turns round to face you. */
-  duel: string;
+  /** As she turns round to face you, on the floors where she does. */
+  duel?: string;
   /** When the leg is half gone and she stops being patient. */
-  half: string;
+  half?: string;
   /** As something starts up the shaft after you, on the floors where it does. */
   lift?: string;
   /** As the leg goes. */
-  leg: string;
+  leg?: string;
   /** The same, from somebody you never got your teeth into. */
   unbitten?: string;
   /** What to paint in the doorway behind the landing. */
@@ -92,26 +96,31 @@ export const FLOOR_STORY: readonly FloorStory[] = [
     door: "A glasshouse with one dead mulberry tree, every twig tied up with silk to keep it standing."
   },
   {
-    arrive: ["Quiet, now. I count them every night.", "They're sleeping."],
-    duel: "Tonight I'm short.",
-    half: "You'll wake them.",
+    arrive: ["Little one. Are you there?", "I can't feel my line."],
+    duel: "Don't fuss. I've got it.",
+    half: "You were never this heavy.",
     leg: "Two. People manage on two.",
+    door: "The boiler, banked and glowing, and in front of it one small chair and a basket of mending."
+  },
+  {
+    arrive: ["Quiet, now. I count them every night.", "They're sleeping."],
+    ledge: ["That one's yours. I kept it made up.", "Lights out, now."],
     door: "Twenty-five tiny cradles made of thread. One is turned over, and its blanket trails out of the door."
   },
   {
-    arrive: ["You're going clear. I can see the wings in you.", "This is what I made of them. It never frayed. Not one of them ever frayed."],
-    ledge: ["Mind the cloth. It's nearly big enough."],
-    duel: "Do you know what's up there? I do. I've swept it up.",
+    arrive: ["You're going clear. I can see the wings in you.", "Would you like to see what I made of them?"],
+    ledge: ["Do you like it? It's nearly big enough."],
+    duel: "Would you let me finish this row?",
     half: "Do you know how long this takes?",
-    leg: "Please stop.",
+    leg: "Will you stop? Please?",
     door: "A loom the height of the room, and on it, half finished, a picture of a moth."
   },
   {
-    arrive: ["Six days. That's how long wings last.", "I've counted that, too."],
-    ledge: ["There's no wall on that side.", "I've asked them to see to it."],
-    duel: "I could keep you for ever.",
-    half: "It's cold out there, little one.",
-    lift: "That's only the lift. It misses them.",
+    arrive: ["Six days.", "I counted."],
+    ledge: ["No wall there."],
+    duel: "Too bright.",
+    half: "Stay close.",
+    lift: "Only the lift.",
     leg: "Oh.",
     door: "The lift's winding wheel, stopped, and past it a crack of real daylight."
   }
@@ -123,6 +132,31 @@ export const TRICKS = {
   waltz: ["I'll lead.", "You were counting."],
   embrace: ["Come here.", "No. Only me, then."],
   swallow: ["Hm. I seem to have eaten something.", "He rang."]
+} as const;
+
+/** What she says at the turns of the story that are not tied to a floor, the first time each of them happens. */
+export const MOMENTS = {
+  // You are over her, with your hands on her line.
+  above: ["Little one.", "What are you doing?"],
+  twang: ["That tickles."],
+  saw: ["That's mine."],
+  thread: ["Don't."],
+  mended: ["There. Good as new."],
+  // All the way down she has hold of you, or thinks she has.
+  falling: ["I've got you.", "I've got you.", "I've got you."],
+  // Holding up the lift.
+  notch: ["Gently, please. That's my back."],
+  lastNotch: ["Little one. I can't hold this and you."],
+  // Lights out.
+  stops: ["Who's up?"],
+  heard: ["Back to bed."],
+  through: ["Thirty-one. Thirty-two.", "I'll count again."],
+  // Off the loom, one at a time.
+  dropsOne: ["Oh. No. I had them."],
+  caughtOne: ["You caught them."],
+  lostOne: ["They won't have felt it."],
+  // On the roof.
+  burns: ["In here. By me."]
 } as const;
 
 /** After the last leg, hanging from you. The gold word on screen here is "let go". */
@@ -162,7 +196,7 @@ export const MOULT = [
   { name: "Clear skin", how: "Your silk holds longer now. Let go before it breaks." }
 ] as const;
 
-/** The others, as they go, by number: three to a floor from the bottom up, and then those who were found later. */
+/** The others, as they go, by number: in the order they were found. */
 export const FREED = [
   "Is it morning?",
   "I dreamed I was a curtain.",
@@ -190,7 +224,15 @@ export const FREED = [
   "Let go, when it's time. It's nice.",
   "I was at the back of the drawer.",
   "Somebody kept ringing. I didn't like to say.",
-  "One, two, three. Then I must have dropped off."
+  "One, two, three. Then I must have dropped off.",
+  // Going down past you.
+  "Are we flying? Is this flying?",
+  "I was asleep. I may still be.",
+  "I always wondered what was under us.",
+  // Off the loom.
+  "I was most of the left wing.",
+  "She let go of me. She's never let go of me.",
+  "Good catch. Who taught you?"
 ] as const;
 
 export const ENDINGS = {

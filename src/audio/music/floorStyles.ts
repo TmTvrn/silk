@@ -142,6 +142,25 @@ const garden: Style = {
   }
 };
 
+/** Cellar. A long way down: the boiler breathing, a pipe that knocks, and what is left of the tune. */
+const cellar: Style = {
+  meter: 4, beat: 2.05, drone: 0.085, wind: 0.01,
+  play: (band, { t, six, tick, bar, heat, thin, tune, chord, root }) => {
+    if (tune !== null) band.pluck(tune, heat === 0 ? 0.4 : 0.3, t, 900, 1.1);
+    // In, and out.
+    if (tick === 0) band.bowed(root - 12, t, six * 7, 0.07, 260, 0.25);
+    if (tick === 8) band.bowed(root - 5, t, six * 7, 0.05, 200, 0.25);
+    if (bar % 2 === 1 && (tick === 6 || tick === 7 || tick === 10)) clack(band, t, 0.09, 620, tick === 10 ? 0.6 : -0.5, 22);
+    if (heat === 0) return;
+    if (tick === 0 || tick === 10) band.bass(root, t, 0.32, six * 5);
+    if (tick % 8 === 0) band.thump(t, heat === 2 ? 0.44 : 0.26, 62);
+    if (heat < 2) return;
+    // Both of you, holding up the same thing.
+    if (thin < 0.8 && tick % 4 === 2) band.pluck((chord[(tick >> 2) % 3] as number) + 12, 0.26, t, 1100, 0.6);
+    if (tick === 4) band.bowed(chord[2], t, six * 11, 0.05, 600, 0.2);
+  }
+};
+
 /** Nursery. A music box, someone winding it, and a heart. */
 const nursery: Style = {
   meter: 3, beat: 1.9, drone: 0.045, wind: 0.015,
@@ -218,6 +237,6 @@ const roof: Style = {
   }
 };
 
-const STYLES: readonly Style[] = [lobby, linen, kitchens, ballroom, garden, nursery, loom, roof];
+const STYLES: readonly Style[] = [lobby, linen, kitchens, ballroom, garden, cellar, nursery, loom, roof];
 
 export const styleOf = (floor: number): Style => STYLES[floor] as Style;

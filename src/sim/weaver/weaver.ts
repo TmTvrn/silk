@@ -1,11 +1,12 @@
 /** Her: what she remembers, and how she moves. What she is trying to do is in behaviours.ts. */
 import { approach, clamp, damp } from "../../shared/math.ts";
-import { FLOORS, LEG_ORDER } from "../floors.ts";
+import { FLOORS } from "../floors.ts";
 import type { Sim } from "../sim.ts";
 import { DROP, WEAVER } from "../tuning.ts";
 import type { Attack, Weaver } from "../types.ts";
 import type { Steering } from "./behaviours.ts";
 import { BEHAVIOURS, LUNGES } from "./behaviours.ts";
+import { sway } from "./last.ts";
 
 /** What she has in mind. Nobody draws any of this. */
 export interface WeaverMind {
@@ -36,7 +37,9 @@ export const createMind = (): WeaverMind => ({
 
 export function createWeaver(floor: number): Weaver {
   const legHp = new Array<number>(WEAVER.LEGS).fill(0);
-  FLOORS.forEach((plan, f) => (legHp[LEG_ORDER[f] as number] = f < floor ? 0 : plan.legHp));
+  FLOORS.forEach((plan, f) => {
+    if (plan.leg !== null) legHp[plan.leg] = f < floor ? 0 : plan.legHp;
+  });
   return {
     x: 0, y: WEAVER.HOME_Y, vx: 0, vy: 0, tilt: 0, mode: "sleep", modeTime: 0, modeLength: 0,
     legHp, stride: 0, aimX: 0, aimY: 0, aimLocked: false, fromY: WEAVER.HOME_Y, flinch: 0
@@ -60,7 +63,8 @@ export function stepWeaver(sim: Sim, dt: number): void {
     lean: clamp((l.x - w.x) * 0.045, -0.4, 0.4)
   };
   BEHAVIOURS[w.mode]?.(sim, to, dt, done);
-  steer(sim, to, dt);
+  if (w.mode === "basks") sway(sim, dt);
+  else steer(sim, to, dt);
 }
 
 function steer(sim: Sim, to: Steering, dt: number): void {

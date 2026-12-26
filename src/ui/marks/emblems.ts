@@ -1,4 +1,4 @@
-import { paint, print } from "../art.ts";
+import { paint, print, UNPAINTED } from "../art.ts";
 import { drawing, engraved } from "./svg.ts";
 
 /** What each floor is known by, cut into its button: on a grid of 24, from the bottom up. */
@@ -13,6 +13,8 @@ const EMBLEMS: readonly string[] = [
   "M12 3v6M12 9c-.5 5-7.5 5-8 .5M12 9c.5 5 7.5 5 8 .5M4 9.5V6.8M20 9.5V6.8M12 9c-.2 3-3.8 3-4 .3M12 9c.2 3 3.8 3 4 .3M8 9.3V7M16 9.3V7M12 12.8v3.2M12 16l-1.5 2.6L12 21l1.5-2.4zM6.2 13.6v2.2M17.8 13.6v2.2",
   // Winter Garden: a mulberry leaf.
   "M12 19c-5.5-1-8.2-5-7-10.5 1.5 1 2.5.8 3.5 0C9.8 7.4 11.2 5.5 12 3c.8 2.5 2.2 4.4 3.5 5.5 1 .8 2 1 3.5 0C20.2 14 17.5 18 12 19zM12 22V8M12 12.2 8.5 10M12 12.2l3.5-2.2M12 16l-4.2-2.4M12 16l4.2-2.4",
+  // Cellar: the boiler, and its little door.
+  "M6 20.5V9.5a6 5.5 0 0 1 12 0v11M4 20.5h16M9 20.5v-6.2a3 3 0 0 1 6 0v6.2M9 17h6M12 4V2.2M12 2.2h6.2v3.6M8.6 9.4h6.8M11 11.3v3M13 11.3v3",
   // Nursery: a cradle.
   "M4 10h16l-2 6.5H6zM4 10c0-4 2.5-6.5 6.5-6.5V10M3.5 18c3.5 3.2 13.5 3.2 17 0M7.5 16.5 6.2 19.6M16.5 16.5l1.3 3.1M9.2 10v6.5M14.8 10v6.5",
   // Loom: the frame, the warp and the shuttle.
@@ -23,6 +25,6 @@ const EMBLEMS: readonly string[] = [
 
 export function emblem(floor: number): SVGSVGElement {
   const n = drawing("emblem", 24, 24, ...engraved(EMBLEMS[floor] ?? ""));
-  if (EMBLEMS[floor]) paint(n, [`emblem-${floor}`], () => n.append(print(`emblem-${floor}`, 0.5, 0.5, 23, 23)));
+  if (EMBLEMS[floor] && floor !== UNPAINTED) paint(n, [`emblem-${floor}`], () => n.append(print(`emblem-${floor}`, 0.5, 0.5, 23, 23)));
   return n;
 }

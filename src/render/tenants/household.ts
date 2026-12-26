@@ -94,7 +94,7 @@ const loom: Household = (id, n, shelf) => {
 
 const roof: Household = (id, n, shelf) => (n === 3 ? [new Gazers(id, -3.6, shelf + 0.36, 5)] : n > 4 && n % 3 === 1 ? [new Gazers(id, 2, shelf + 0.36, 3)] : []);
 
-const HOUSEHOLDS: readonly Household[] = [lobby, linen, kitchens, ballroom, garden, nursery, loom, roof];
+const HOUSEHOLDS: readonly Household[] = [lobby, linen, kitchens, ballroom, garden, lobby, nursery, loom, roof];
 
 /** Out of one hole and into the next, on business of their own. */
 function errands(id: number, holes: readonly Place[]): Tenant[] {
@@ -120,7 +120,7 @@ export function householdOf(floor: number, storey: number): Tenant[] {
   const holes = placesOn(floor, storey, "hole").filter(clear);
   const them = holes.flatMap((h, i): Tenant[] => (vary(id, i + 20) < 0.8 ? [new Eyes(id + i, h.x, h.y, h.r * 1.1)] : []));
   // Never on the last floor: that one is old, and nothing came of it.
-  if (floor < 7) them.push(...placesOn(floor, storey, "clutch").filter(clear).map((c, i) => new Clutch(id + i, c)));
+  if (floor < 8) them.push(...placesOn(floor, storey, "clutch").filter(clear).map((c, i) => new Clutch(id + i, c)));
   if (storey === 1) return them;
   const shelf = SHELVES[floor] as number;
   const him = travellerOn(floor, storey, shelf);

@@ -5,7 +5,7 @@
  * drawn up gold and loose; when you hit, they fly off as torn thread.
  */
 import { clamp01, damp, vary } from "../../../shared/math.ts";
-import { FLOORS, LEG_ORDER } from "../../../sim/floors.ts";
+import { wholeLeg } from "../../../sim/floors.ts";
 import { chargeOf } from "../../../sim/larva/charge.ts";
 import { damageOf } from "../../../sim/larva/fling.ts";
 import type { Sim } from "../../../sim/sim.ts";
@@ -43,7 +43,7 @@ interface Seat {
 }
 
 /** Stitches in one row on this leg: half of what it can take. */
-const rowOf = (leg: number): number => (FLOORS[LEG_ORDER.findIndex((n) => n === leg)]?.legHp ?? 2) / 2;
+const rowOf = (leg: number): number => wholeLeg(leg) / 2;
 
 export class Stitches {
   private leg = -1;

@@ -22,6 +22,7 @@ const BEAMS: readonly Kind[] = [
   { draw: meatRail, girth: 0.28, grain: IRON },
   { draw: chandelierArm, girth: 0.24, grain: [0.1, 0.066, 0.036] },
   { draw: bough, girth: 0.28, grain: WOOD },
+  { draw: joist, girth: 0.32, grain: WOOD },
   { draw: cotSide, girth: 0.38, grain: [0.075, 0.073, 0.115] },
   { draw: heddles, girth: 0.38, grain: WOOD },
   { draw: girder, girth: 0.38, grain: IRON }

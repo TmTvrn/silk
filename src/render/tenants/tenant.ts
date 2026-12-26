@@ -23,6 +23,6 @@ export interface Tenant {
 /** A storey of wall, from one ledge to the next. */
 export const STOREY_HEIGHT = 13;
 /** Where the top of the ledge is, floor by floor. In the Loom it is a beam, and hangs lower. */
-export const SHELVES = [0.95, 0.5, 0.6, 0.95, 0.3, 0.95, -1.15, 0.45] as const;
+export const SHELVES = [0.95, 0.5, 0.6, 0.95, 0.3, 0.95, 0.95, -1.15, 0.45] as const;
 /** How far out from the middle they live. Past this is the near wall. */
 export const NEAR_WALL = 9.6;

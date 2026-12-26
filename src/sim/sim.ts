@@ -35,15 +35,20 @@
  * the same seed and the same hands always give the same game.
  */
 import { clamp } from "../shared/math.ts";
+import type { CutState } from "./cutting.ts";
+import { createCut, stepCut } from "./cutting.ts";
 import type { SimEvent } from "./events.ts";
+import type { FallState } from "./falling.ts";
+import { createFallState, stepFall } from "./falling.ts";
 import type { FinaleState } from "./finale.ts";
 import { createFinale, stepFinale } from "./finale.ts";
 import type { Ascent } from "./ascents.ts";
 import type { FloorPlan } from "./floors.ts";
-import { FLOORS, LEG_ORDER, ROW_HEIGHT } from "./floors.ts";
+import { FLOORS, legAt, ROW_HEIGHT } from "./floors.ts";
 import { stepGuests } from "./guests/guests.ts";
 import type { ShutState } from "./guests/shut.ts";
 import { createShut } from "./guests/shut.ts";
+import { stepHush } from "./hush.ts";
 import { stepBarriers } from "./hazards/barriers.ts";
 import { stepBolts } from "./hazards/bolts.ts";
 import { stepBrood } from "./hazards/brood.ts";
@@ -65,6 +70,8 @@ import { BITE, DT, SHAFT, WEAVER } from "./tuning.ts";
 import type { Act, Attack, Barrier, Bolt, Brood, Cocoon, Difficulty, Dir, Guest, Lantern, Larva, Lift, Phase, RunStart, Shuttle, SlimePatch, Stats, Thorn, Weaver } from "./types.ts";
 import type { Guard } from "./weaver/guard.ts";
 import { createGuard, stepGuard } from "./weaver/guard.ts";
+import type { LastLeg } from "./weaver/last.ts";
+import { createLast } from "./weaver/last.ts";
 import type { WeaverMind } from "./weaver/weaver.ts";
 import { createMind, createWeaver, stepWeaver } from "./weaver/weaver.ts";
 
@@ -131,6 +138,9 @@ export class Sim {
   readonly shaft: ShaftState = createShaft();
   readonly control: LarvaControl = createControl();
   readonly mind: WeaverMind = createMind();
+  readonly last: LastLeg = createLast();
+  readonly cut: CutState = createCut();
+  readonly falling: FallState = createFallState();
   readonly finale: FinaleState = createFinale();
   private lastId = 0;
 
@@ -143,7 +153,7 @@ export class Sim {
     this.larva = createLarva(this.floor, this.difficulty);
     this.weaver = createWeaver(this.floor);
     if (this.floor > 0 || start.awake) startOnLanding(this);
-    if (start.duel) this.begin("duel");
+    if (start.duel && this.plan.leg !== null) this.begin("duel");
   }
 
   // ── Reading it ──────────────────────────────────────────────────────────
@@ -158,7 +168,7 @@ export class Sim {
   }
   /** The leg you are here for. */
   get targetLeg(): number {
-    return LEG_ORDER[this.floor] as number;
+    return legAt(this.floor);
   }
   get legsLeft(): number {
     return this.weaver.legHp.reduce((n, hp) => n + (hp > 0 ? 1 : 0), 0);
@@ -228,12 +238,21 @@ export class Sim {
     up = catchBreath(this.control, up, dt);
     // Slimed, or thrown, you have other things on your hands.
     this.reeling = up && this.act === "fight" && l.slime <= 0 && (l.state === "air" || l.state === "cling");
+    if (this.act === "fight" && this.phase === "cut") {
+      stepCut(this, dir, dt);
+      return;
+    }
+    if (this.act === "fight" && this.phase === "fall") {
+      stepFall(this, dir, dt);
+      return;
+    }
     stepShaft(this, dt);
     if (this.act === "finale" || this.act === "won") {
       stepFinale(this, dir, dt);
       return;
     }
     stepWeaver(this, dt);
+    stepHush(this);
     stepGuard(this, dt);
     stepLarva(this, dir, dt);
     if (this.rescue) return;

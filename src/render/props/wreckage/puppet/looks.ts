@@ -24,6 +24,7 @@ const LOOKS: readonly Look[] = [
   { beam: "kitchens", hang: pans },
   { beam: "ballroom", hang: lustres },
   { beam: "garden", hang: twigs },
+  { beam: "kitchens", drawn: chains },
   { beam: "nursery", hang: charms },
   { beam: "linen", drawn: warp },
   { beam: "lobby", drawn: chains }

@@ -11,7 +11,9 @@ import { LOUD } from "../audio/levels.ts";
 import { FLOORS, SIBLINGS } from "../sim/floors.ts";
 import type { Difficulty } from "../sim/types.ts";
 
-const VERSION = 1;
+const VERSION = 2;
+/** Before this the hotel had no cellar, and the Nursery was the sixth floor and not the seventh. */
+const CELLAR = 5;
 const KEY = "silk.save";
 
 export type Ending = "let" | "kept";
@@ -77,6 +79,18 @@ const ids = (v: unknown): number[] =>
 const ease = (v: unknown): Difficulty => (v === "gentle" || v === "bare" ? v : "true");
 const LONG = 360000;
 
+/** A record from before there was a cellar: everything over it is one floor further up. */
+function dugOut(found: unknown): unknown {
+  const r = loose(found);
+  const up = (v: unknown): unknown => (typeof v === "number" && v >= CELLAR ? v + 1 : v);
+  const climb = typeof r.climb === "object" && r.climb !== null ? loose(r.climb) : null;
+  const floors = Array.isArray(r.floors) ? (r.floors as unknown[]) : [];
+  return {
+    ...r, reached: up(r.reached), floors: [...floors.slice(0, CELLAR), 0, 0, ...floors.slice(CELLAR + 1)],
+    climb: climb && { ...climb, from: up(climb.from), floor: up(climb.floor), duel: climb.floor === CELLAR ? false : climb.duel }
+  };
+}
+
 /** Makes a whole record out of whatever was found. */
 function mend(found: unknown, calm: boolean): Memory {
   const r = loose(found);
@@ -135,6 +149,7 @@ export class Save {
         const text = this.store.getItem(KEY);
         const box = loose(text ? JSON.parse(text) : null);
         if (box.v === VERSION) found = box.d;
+        else if (box.v === 1) found = dugOut(box.d);
         else if (this.store.getItem("silk.muted") === "1") found = { options: { muted: true } };
       } catch {
         // A private window, or not JSON: play on without a past.

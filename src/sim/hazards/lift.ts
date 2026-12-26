@@ -8,6 +8,8 @@ import { LARVA, LIFT, LINE } from "../tuning.ts";
 import type { Lift } from "../types.ts";
 
 export function stepLift(sim: Sim, dt: number): void {
+  // This one is on her back.
+  if (sim.plan.last === "truce" && sim.phase === "duel") return;
   const climbed = -sim.landing;
   if (sim.phase === "climb" && sim.way.liftSpeed > 0 && !sim.lift && climbed > 6 && climbed < sim.climbHeight * 0.8) {
     sim.lift = { y: LIFT.START_Y, speed: 0, stallTime: 0, age: 0 };

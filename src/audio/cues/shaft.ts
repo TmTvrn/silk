@@ -3,7 +3,7 @@ import { TUNE_NOTES } from "../music/tune.ts";
 import type { Cues } from "./cues.ts";
 
 /** Where the lift bell is struck, floor by floor: up the scale she sings in. */
-const BELL = [12, 14, 15, 17, 19, 20, 22, 24] as const;
+const BELL = [12, 14, 15, 17, 19, 5, 20, 22, 24] as const;
 
 export const SHAFT_CUES: Cues = {
   floor(e, band) {

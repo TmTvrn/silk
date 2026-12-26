@@ -142,7 +142,7 @@ export function goWithGuest(sim: Sim, g: Guest, dt: number): boolean {
 /** Called every step of a grip, once it has filled. Returns false if that was the end of the grip. */
 export function tuneLine(sim: Sim, dt: number): boolean {
   const { larva: l } = sim;
-  if (sim.way.slack) pulledByOthers(sim, dt);
+  if (sim.way.slack && sim.phase !== "duel") pulledByOthers(sim, dt);
   for (const g of sim.guests) {
     if (g.gone) continue;
     if (g.kind === "silverfish" && runDownLine(sim, g, dt)) return false;

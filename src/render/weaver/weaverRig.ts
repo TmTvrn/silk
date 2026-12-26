@@ -1,7 +1,7 @@
 import { damp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import { Spring } from "../../shared/spring.ts";
-import { FLOORS, LEG_ORDER } from "../../sim/floors.ts";
+import { wholeLeg } from "../../sim/floors.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { WeaverMode } from "../../sim/types.ts";
 import type { Rgb } from "../engine/colour.ts";
@@ -311,7 +311,7 @@ export class WeaverRig {
 
 /** How worn a leg is: 0 whole, 1 all but gone. */
 function hurtOf(sim: Sim, i: number): number {
-  const full = FLOORS[LEG_ORDER.findIndex((n) => n === i)]?.legHp ?? 1;
+  const full = wholeLeg(i);
   return Math.max(0, 1 - (sim.weaver.legHp[i] as number) / full);
 }
 

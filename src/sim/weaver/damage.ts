@@ -1,4 +1,5 @@
 /** What a blow does to her: a crack, a change of mind, or a leg. */
+import { beginCut } from "../cutting.ts";
 import { beginFinale } from "../finale.ts";
 import { FLOORS } from "../floors.ts";
 import { sweepShaft } from "../hazards/clearing.ts";
@@ -39,6 +40,11 @@ function loseLeg(sim: Sim, index: number): void {
     beginFinale(sim);
     return;
   }
+  if (sim.plan.falls) {
+    sweepShaft(sim);
+    beginCut(sim);
+    return;
+  }
   sim.floor++;
   sweepShaft(sim);
   runToNextLanding(sim);
@@ -46,6 +52,7 @@ function loseLeg(sim: Sim, index: number): void {
 
 function flinchFrom(sim: Sim, counter: boolean): void {
   const { weaver: w } = sim;
+  if (sim.plan.last) return;
   sim.mind.chain = 0;
   if (counter) setWeaverMode(sim, "stagger", STAGGER_TIME);
   else if (w.mode === "dropped") setWeaverMode(sim, "climbBack", DROP.RETURN_TIME);

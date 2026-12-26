@@ -221,9 +221,9 @@ export function travellerOn(floor: number, storey: number, shelf: number): Tenan
     case 24: return larder(shelf);
     case 32: return new PutToBed(shelf);
     case 43: return garden(shelf);
-    case 53: return nursery(shelf);
-    case 62: return loom(shelf);
-    case 74: return roof(shelf);
+    case 63: return nursery(shelf);
+    case 72: return loom(shelf);
+    case 84: return roof(shelf);
     default: return null;
   }
 }

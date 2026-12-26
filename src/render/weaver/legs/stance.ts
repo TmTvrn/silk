@@ -24,12 +24,14 @@ const STANCES: readonly Stance[] = [
   [[[2.9, -8.8], [6.6, -5]], even(8, -3), even(4.2, 7.4)],
   // Winter Garden: two to brace with where there were six, so they go out wide.
   [[[6.6, -4.4], [7.2, -5]], even(8, -3), even(5, 6.6)],
+  // Cellar: one under her that she cannot use, and the other on the wall.
+  [[[5.4, -4.6], [6.6, -5]], even(8, -3), even(5.4, 6)],
   // Nursery: one, and careful where she puts it.
   [even(6.2, -5.6), even(8, -3), even(5, 6.6)]
 ];
 
 /** How far up her line the last pair reaches: farther as there is less to help it. */
-const REACHES_UP = [1.55, 1.55, 1.6, 1.7, 2, 2.2, 2.7, 2.9] as const;
+const REACHES_UP = [1.55, 1.55, 1.6, 1.7, 2, 2.1, 2.2, 2.7, 2.9] as const;
 
 export function stand(r: Reach): Goal {
   const { floor } = r.sim;

@@ -61,7 +61,7 @@ const loom: Noise = (s, pan) => {
 
 /** What each floor is up to, likeliest first. Nothing lives on the Roof. */
 const FLOORS: readonly (readonly Noise[])[] = [
-  [feet, drag], [feet, knocks, feet], [knocks, pans, feet], [waltz, feet, knocks], [scratch, feet], [breaths, feet], [loom, loom, feet], []
+  [feet, drag], [feet, knocks, feet], [knocks, pans, feet], [waltz, feet, knocks], [scratch, feet], [drag, scratch, knocks], [breaths, feet], [loom, loom, feet], []
 ];
 
 export class Walls {

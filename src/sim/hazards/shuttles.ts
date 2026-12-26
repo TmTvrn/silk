@@ -4,6 +4,7 @@ import { struckBy } from "../larva/harm.ts";
 import { setLarvaState } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
 import { ARENA, LARVA, LINE, SHUTTLE, WEAVER, WIND } from "../tuning.ts";
+import { cutsLine } from "../weaver/last.ts";
 import type { Shuttle } from "../types.ts";
 
 /** Drawn on the map, but not on its wire yet. */
@@ -24,7 +25,9 @@ export function stepShuttles(sim: Sim, dt: number): void {
     n.wait -= dt;
     if (n.wait > 0) return true;
     if (before > 0) sim.emit({ type: "shuttle", y: n.y, dir: n.dir, off: true });
+    const was = n.x;
     n.x += n.dir * SHUTTLE.SPEED * dt;
+    if (cutsLine(sim, n, was)) return false;
     meetLarva(sim, n);
     return n.x * n.dir < FAR_SIDE;
   });

@@ -110,7 +110,7 @@ export class BroodMind {
     const vx = clamp((b.x - this.x) / dt, -12, 12);
     const lean = this.temper === "nosy" ? clamp((now.youX - b.x) * 0.1, -0.4, 0.4) * near : 0;
     const dance = this.temper === "dancer" ? Math.sin(now.stride * Math.PI * 2 + (b.sway > 3.1 ? Math.PI : 0)) * 0.34 : 0;
-    const wind = now.floor === 7 ? Math.sin(this.clock * 1.1 + b.x * 0.3) * 0.16 : 0;
+    const wind = now.floor === 8 ? Math.sin(this.clock * 1.1 + b.x * 0.3) * 0.16 : 0;
     // The rush of you going by, and whatever shook the building.
     const rush = clamp01(1 - now.toYou(b.x, b.y) / 5) * clamp(now.youVx * 0.05, -1, 1);
     this.swing.speed += now.jolt * (vary(this.id, 7) - 0.5) * 9 + rush * 22 * dt;

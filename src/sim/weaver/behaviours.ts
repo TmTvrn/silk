@@ -13,6 +13,7 @@ import type { Sim } from "../sim.ts";
 import { ARENA, DROP, SHAFT, SPIT, WEAVER, YANK } from "../tuning.ts";
 import type { WeaverMode } from "../types.ts";
 import { chooseAttack, spitVolley, startReel, stringWebs, windUp } from "./attacks.ts";
+import { LAST } from "./last.ts";
 import { MOVES } from "./moves.ts";
 import { goProwl, recover, setWeaverMode } from "./state.ts";
 
@@ -29,6 +30,7 @@ type Lunge = (sim: Sim, dt: number, done: boolean) => void;
 
 export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
   ...MOVES,
+  ...LAST,
 
   sleep(sim, to) {
     to.x = 0;
@@ -53,6 +55,11 @@ export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
     to.y = WEAVER.PERCH_Y;
     to.lean *= 1.6;
   },
+
+  // Somewhere above, over the cradles, with her back to you.
+  hums: overhead,
+  stops: overhead,
+  listens: overhead,
 
   away(sim, to, dt) {
     const { larva: l, mind, plan } = sim;
@@ -241,3 +248,9 @@ export const LUNGES: Partial<Record<WeaverMode, Lunge>> = {
     } else goProwl(sim);
   }
 };
+
+function overhead(sim: Sim, to: Steering): void {
+  to.x = Math.sin(sim.time * 0.5) * 2.5;
+  to.speed = 4;
+  to.lean = 0;
+}
