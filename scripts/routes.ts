@@ -4,7 +4,7 @@
  *   node scripts/routes.ts [floor] [players kept, 60]        (Node 22.18 or newer)
  */
 import { FLOORS } from "../src/sim/floors.ts";
-import { Rng } from "../src/sim/rng.ts";
+import { fork } from "../src/sim/fork.ts";
 import { Sim } from "../src/sim/sim.ts";
 import type { Dir } from "../src/sim/types.ts";
 
@@ -13,13 +13,6 @@ const CHOICE = Number(process.env["CHOICE"] ?? 18);
 
 /** What hands can ask for: either wall, neither, or up; and up the wall you are on. */
 const HANDS: readonly (readonly [Dir, boolean])[] = [[-1, false], [0, false], [1, false], [0, true]];
-
-const clone = (s: Sim): Sim => {
-  s.events = [];
-  const n = Object.setPrototypeOf(structuredClone(s), Sim.prototype) as Sim;
-  Object.setPrototypeOf(n.rng, Rng.prototype);
-  return n;
-};
 
 export interface Route {
   clean: boolean;
@@ -39,7 +32,7 @@ export function route(floor: number, ascent: number, seed: number, keep: number,
     const next: { s: Sim; score: number; key: string }[] = [];
     for (const s of crowd) {
       for (const [dir, up] of HANDS) {
-        const n = clone(s);
+        const n = fork(s);
         for (let i = 0; i < CHOICE; i++) n.step(dir, up);
         if (n.stats.hurts > 0 || n.larva.state === "dead") continue;
         if (n.phase !== "climb") return { clean: true, seconds: n.time, freed: n.freed.length, reached: 1 };

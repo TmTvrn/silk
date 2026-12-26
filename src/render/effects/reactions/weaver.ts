@@ -1,4 +1,5 @@
-import { BONE, GOLD, PALE, WET } from "../../palette.ts";
+import { mix3 } from "../../engine/colour.ts";
+import { BONE, GOLD, PALE, RED, WET } from "../../palette.ts";
 import { setOf } from "../../weaver/anatomy.ts";
 import { MORTAR } from "../dust.ts";
 import type { Reactions } from "./reactions.ts";
@@ -16,6 +17,19 @@ export const WEAVER_REACTIONS: Reactions = {
     }
     weaver.sever(e.index, Math.sign(sim.larva.x - sim.weaver.x) * -0.2);
     camera.shake(0.35);
+  },
+  // Its claw comes down on the wall over you. It is meant to be heard, and to be seen out of the corner of an eye.
+  guard(e, { particles }, { larva: l }) {
+    particles.spray("spark", 5, e.side * 9.7, l.y + 2.6, -e.side, 0.3, { spread: 0.9, speed: [3, 9], life: 0.3, size: 0.045, colour: mix3(PALE, RED, 0.6), gravity: -14, drag: 2 });
+    particles.spray("dust", 2, e.side * 9.6, l.y + 2.4, -e.side, -0.4, { spread: 0.6, speed: [1, 3], life: 0.6, size: 0.6, colour: MORTAR, gravity: -4, drag: 3 });
+  },
+  caught(e, { weaver, particles, camera, larva }) {
+    weaver.temper.snatch = 1;
+    larva.jolt(-e.side * 9, 3);
+    camera.shake(0.28);
+    camera.nudge(-e.side * 0.3, -0.05);
+    particles.spray("silk", 7, e.x, e.y + 0.4, -e.side, 0.4, { spread: 0.8, speed: [5, 15], life: 0.8, size: 0.12, colour: BONE, gravity: -8, drag: 2.2 });
+    particles.spray("dust", 4, e.x, e.y, -e.side, 0, { spread: 0.7, speed: [4, 12], life: 0.5, size: 0.8, colour: MORTAR, gravity: 0, drag: 4 });
   },
   wake(_e, { lighting, camera }) {
     lighting.flash(0, 7, 14, 1.5, PALE);

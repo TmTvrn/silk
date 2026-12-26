@@ -7,6 +7,7 @@ import { clamp01, damp, distance, ease, lerp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Charge } from "../../sim/larva/charge.ts";
+import { covers, guarding } from "../../sim/weaver/guard.ts";
 import { LINE, RESCUE, SLIME } from "../../sim/tuning.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -115,7 +116,9 @@ export class Thread {
 
     this.steps.update(sim, dt);
     this.winding.update(sim, dt);
-    this.gold += ((held ? GLEAM[this.steps.charge] : 0) - this.gold) * damp(30, dt);
+    // With her claw over you there is nothing good in letting go, however tight it is.
+    const gleam = held ? GLEAM[this.steps.charge] * (sim.phase === "duel" && covers(sim, l.side) && guarding(sim) ? 0.3 : 1) : 0;
+    this.gold += (gleam - this.gold) * damp(30, dt);
     this.redden(sim, dt);
     this.hum += simDt * (26 + 70 * (l.tension + l.overfill));
     this.verdict.update(sim, dt);

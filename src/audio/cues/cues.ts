@@ -3,6 +3,7 @@ import type { EventHandlers } from "../../sim/events.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Music } from "../music/music.ts";
 import type { Sounds } from "../sounds/sounds.ts";
+import { GUEST_CUES } from "./guests.ts";
 import { LARVA_CUES } from "./larva.ts";
 import { SHAFT_CUES } from "./shaft.ts";
 import { WEAVER_CUES } from "./weaver.ts";
@@ -28,4 +29,4 @@ export interface Band {
 
 export type Cues = EventHandlers<[band: Band, sim: Sim]>;
 
-export const CUES: Cues = { ...LARVA_CUES, ...WEAVER_CUES, ...SHAFT_CUES };
+export const CUES: Cues = { ...LARVA_CUES, ...WEAVER_CUES, ...SHAFT_CUES, ...GUEST_CUES };

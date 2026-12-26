@@ -28,6 +28,8 @@ export class Temper {
   mannerTime = 0;
   /** Raking you off her, 1 to 0. */
   rake = 0;
+  /** Having you by the claws, 1 to 0. */
+  snatch = 0;
   private notice = 0;
   private noticed = 0;
   private nextManner = 1;
@@ -77,6 +79,7 @@ export class Temper {
     this.talk = Math.max(0, this.talk - dt);
     this.notice = Math.max(0, this.notice - dt);
     this.rake = Math.max(0, this.rake - dt * 3.6);
+    this.snatch = Math.max(0, this.snatch - dt * 2.4);
     this.keepBusy(sim, dt);
     this.blink(tiredness(sim), mode === "perch", dt);
   }

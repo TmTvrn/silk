@@ -6,6 +6,7 @@ import { isArm, pairOf } from "../anatomy.ts";
 import { perched } from "../manners.ts";
 import type { Temper } from "../temper.ts";
 import type { Goal } from "./gait.ts";
+import { guardClaw, guardGoal, guardLeg } from "./guard.ts";
 import { bitten, climbBack, drop, dropWindup, dropped, rake, reel, spit, spitWindup, stagger, weave, weaveWindup, yank, yankWindup } from "./menace.ts";
 import type { Reach } from "./reach.ts";
 import { free, rope } from "./reach.ts";
@@ -15,6 +16,7 @@ export function goalOf(r: Reach): Goal {
   if (r.temper.rake > 0 && r.arm) return rake(r);
   // Snatched away from whatever it was that bit it, and put back when she has looked at it: unless she is about to hurt you, and then nothing stops her.
   if (r.sting > 0.5 && !r.sim.windingUp && !r.sim.clawing && r.sim.weaver.mode !== "drop") return free(r, 3.1, r.pair < 2 ? -1.6 : 3.4, 24, 0.5);
+  if (r.i === guardLeg(r.sim)) return guardGoal(r);
   return GOALS[r.sim.weaver.mode]?.(r) ?? stand(r);
 }
 
@@ -51,5 +53,6 @@ export function clawOf(sim: Sim, temper: Temper, i: number): number {
   const arm = isArm(legHp, i);
   if (temper.rake > 0) return arm ? ease(temper.rake * 3) : 0;
   if (mode === "dropWindup" || mode === "drop") return arm ? temper.menace : 0;
+  if (!sim.clawing && i === guardLeg(sim)) return guardClaw(sim);
   return sim.clawing && (arm || pairOf(i) === 1) ? temper.menace : 0;
 }

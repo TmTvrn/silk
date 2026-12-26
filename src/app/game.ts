@@ -159,6 +159,7 @@ export class Game {
     this.scene.on(e, sim);
     this.sound.on(e, sim);
     this.hints.lessons.on(e, sim);
+    if (e.type === "hurt") this.hints.guests.caught(e.by);
     this.feel(e);
     this.input.latch?.on(e);
     this.progress.on(e, sim);
@@ -211,6 +212,7 @@ export class Game {
     hud.strands.hang(wallEdge(camera));
     const fade = 1 - Math.min(0.72, this.holding * 0.075);
     const word = hud.update(sim, dt, this.wanted(dt), besideYou(sim, camera), fade);
+    this.narrator.meet(sim);
     this.narrator.update(dt, besideHer(sim, camera, word));
   }
   /** What your hands should be doing. */

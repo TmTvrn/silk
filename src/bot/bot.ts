@@ -7,7 +7,10 @@ import { gapNear } from "../sim/hazards/barriers.ts";
 import type { Sim } from "../sim/sim.ts";
 import { ARENA, DROP, DT, LANTERN, LINE, SLIME, THORN } from "../sim/tuning.ts";
 import type { Dir, Larva, WeaverMode } from "../sim/types.ts";
+import { chargeOf } from "../sim/larva/charge.ts";
+import { covers, reaches } from "../sim/weaver/guard.ts";
 import { climb } from "./climbing.ts";
+import { Foresight } from "./foresight.ts";
 import { toward } from "../sim/larva/flight.ts";
 import { BotMind, FAR } from "./mind.ts";
 import type { BotSkill } from "./skills.ts";
@@ -23,12 +26,18 @@ interface Seen {
   lantern: { x: number; y: number; armour: Dir; shyTime: number } | null;
 }
 
+/** How far over it a guest is worth thinking about. */
+const SEES = 24;
+
 const isDrop = (mode: WeaverMode): boolean => mode === "dropWindup" || mode === "drop";
+/** For how much of the time a line will last it stays, to draw her leg after it, before it crosses. */
+const STAY = 0.6;
 /** She is busy with something that cannot hurt whoever is stuck to a wall. */
 const CALM: readonly WeaverMode[] = ["prowl", "spit", "stagger", "yankWindup"];
 
 export class Bot {
   private readonly mind: BotMind;
+  private readonly foresight: Foresight;
   private readonly log: Seen[] = [];
   private lastMode: WeaverMode = "sleep";
   /** It has taken what she is doing now for something else. */
@@ -48,6 +57,7 @@ export class Bot {
 
   constructor(skill: BotSkill, seed: number) {
     this.mind = new BotMind(skill, seed);
+    this.foresight = new Foresight(this.mind);
   }
 
   decide(sim: Sim): Dir {
@@ -62,6 +72,12 @@ export class Bot {
     if (seen.mode !== this.lastMode) {
       this.lastMode = seen.mode;
       this.misread = mind.rng.next() < mind.skill.slip;
+    }
+    // Company: it has to think.
+    if (sim.act === "fight" && sim.phase === "climb" && (sim.way.open || sim.guests.some((g) => g.y > l.y - 6 && g.y < l.y + SEES))) {
+      const [dir, up] = this.foresight.decide(sim);
+      mind.up = up;
+      return dir;
     }
     // Your own body is felt at once; only she is seen late.
     if (sim.phase === "duel" && l.slime === 0 && l.state !== "bite" && l.state !== "fling") {
@@ -163,9 +179,30 @@ export class Bot {
       case "stagger":
         return l.tension >= LINE.TAUT + 0.03 ? 0 : side;
       default:
+        if (sim.act === "fight" && !l.lanternId) return this.pastHerGuard(sim, side);
         if (l.strainTime > LINE.GRIP_TIME * 0.75 || l.overfill > 0.15) return 0;
         return this.held > (sim.act === "sleep" ? 0 : mind.skill.patience) ? 0 : side;
     }
+  }
+
+  /** She is not busy: throw where her leg is not. Those who have not worked it out throw as they always did. */
+  private pastHerGuard(sim: Sim, side: Dir): Dir {
+    const { larva: l } = sim;
+    const { skill } = this.mind;
+    const power = l.tension + l.overfill;
+    const charge = chargeOf(power);
+    const spent = l.strainTime > LINE.GRIP_TIME * 0.8;
+    if (this.misread || skill.delay >= 0.32) return l.strainTime > LINE.GRIP_TIME * 0.75 || l.overfill > 0.15 || this.held > skill.patience ? 0 : side;
+    // Seconds before it is here.
+    const here = reaches(sim, side);
+    if (charge > 0 && !covers(sim, side)) {
+      // As long as she might still show something, wait for it; go before the leg is there.
+      return here < 0.05 + skill.delay * 0.6 || spent ? 0 : side;
+    }
+    if (here > 0) return side;
+    // It has come all the way over: whoever leaps now has the whole of its way back.
+    if (charge < 2) return side;
+    return l.strainTime < LINE.GRIP_TIME * STAY * skill.patience ? side : this.mind.go(-side);
   }
 
   /** Picks a wall, preferring the far one for a longer line. */

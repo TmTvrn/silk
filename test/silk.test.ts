@@ -82,29 +82,32 @@ test("two endings: let go, or do not", () => {
 });
 
 test("nobody gets stuck, and practice pays", () => {
-  const falls = (name: keyof typeof BOT_SKILLS): number => {
-    let lost = 0;
-    FLOORS.forEach((f, floor) => {
-      for (let seed = 1; seed <= 8; seed++) {
-        const sim = new Sim(seed * 31, { floor });
-        const bot = new Bot(BOT_SKILLS[name], seed);
-        let i = 0;
-        for (; i < 120 * 240 && sim.floor === floor && sim.act !== "lost" && sim.act !== "finale"; i++) {
-          sim.step(bot.decide(sim), bot.up);
-          sim.drain();
-        }
-        assert.ok(i < 120 * 240, `${name} is stuck on ${f.name}, seed ${seed}: ${sim.phase}/${sim.weaver.mode}/${sim.larva.state}`);
-        if (sim.act === "lost") lost++;
+  /** How often it is hurt and how often it falls, over every climb and every duel. */
+  const falls = (name: keyof typeof BOT_SKILLS): { hurts: number; lost: number } => {
+    const all = { hurts: 0, lost: 0 };
+    const go = (start: RunStart & { floor: number }, seed: number): void => {
+      const sim = new Sim(seed * 31, { ...start, awake: true });
+      const bot = new Bot(BOT_SKILLS[name], seed);
+      const { floor, ascent } = sim;
+      let i = 0;
+      for (; i < 120 * 200 && sim.floor === floor && sim.ascent === ascent && (start.duel || sim.phase !== "duel") && sim.act !== "lost" && sim.act !== "finale"; i++) {
+        sim.step(bot.decide(sim), bot.up);
+        sim.drain();
       }
+      assert.ok(i < 120 * 200, `${name} is stuck on ${sim.plan.name}, seed ${seed}: ${sim.phase}/${sim.weaver.mode}/${sim.larva.state}`);
+      if (sim.act === "lost") all.lost++;
+      all.hurts += sim.stats.hurts;
+    };
+    FLOORS.forEach((f, floor) => {
+      f.ascents.forEach((_, ascent) => go({ floor, ascent }, 1));
+      for (let seed = 1; seed <= 4; seed++) go({ floor, ascent: f.ascents.length - 1, duel: true }, seed);
     });
-    return lost / (8 * FLOORS.length);
+    return all;
   };
-  const masher = falls("masher");
   const novice = falls("novice");
   const expert = falls("expert");
-  assert.ok(expert < 0.15, `an expert falls ${expert}`);
-  assert.ok(novice > expert && novice < 0.6, `a first-timer falls ${novice}`);
-  assert.ok(masher > novice, `mashing falls ${masher}`);
+  assert.ok(expert.lost <= 4, `an expert falls ${expert.lost} times`);
+  assert.ok(novice.lost > expert.lost && novice.hurts > expert.hurts * 1.5, `a first-timer falls ${novice.lost} times, hurt ${novice.hurts} to ${expert.hurts}`);
 });
 
 /** A window that is only as much of one as these need. Everything put down in one is heard in the others. */

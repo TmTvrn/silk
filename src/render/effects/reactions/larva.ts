@@ -162,6 +162,11 @@ export const LARVA_REACTIONS: Reactions = {
       particles.spray("spark", Math.round(8 * k), e.x, e.y, 0, -1, { spread: 0.7, speed: [6, 22], life: 0.4, size: 0.05, colour: mix3(PALE, GOLD, 0.6), gravity: 0, drag: 2 });
     }
     camera.nudge(0, 0.3 * k);
+    if (k < LINE.FULL) return;
+    // The whole wall feels that one go.
+    camera.shake(0.18 + 0.5 * (k - LINE.FULL));
+    camera.kick(e.x, e.y - 1, 0.35 * k);
+    for (const o of [-1, 1]) particles.spray("dust", 5, e.x, e.y - 1.2, o, -0.25, { spread: 0.35, speed: [6, 18], life: 0.6, size: 1, colour: CHALK, gravity: 0, drag: 4 });
   },
   sink(e, { larva, lighting, camera, particles }) {
     larva.jolt(0, 5);

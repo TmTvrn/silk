@@ -6,12 +6,17 @@ import type { EventHandlers, SimEvent } from "../sim/events.ts";
 import { dispatch } from "../sim/events.ts";
 import { floorOf, floorOfLeg } from "../sim/floors.ts";
 import type { Sim } from "../sim/sim.ts";
+import { INTRODUCTIONS, REMARKS } from "../story/guests.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory } from "../story/story.ts";
 import { FLOOR_STORY, FREED, HANGING, KEPT, RETIED, TAKEN, WAKE, WAKE_AGAIN } from "../story/story.ts";
 import { Murmurs } from "../ui/subtitles/murmurs.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
 import { Subtitles } from "../ui/subtitles/subtitles.ts";
+
+/** How near a guest has to be for her to mention them, and how long she leaves it before she mentions another. */
+const INTRODUCES = 15;
+const BREATH = 7;
 
 /** Who says what, and when. She does not repeat herself after a fall. */
 export class Narrator {
@@ -23,6 +28,8 @@ export class Narrator {
   private readonly met: () => boolean;
   /** What she has already said this climb. */
   private readonly said = new Set<string>();
+  /** Seconds before she has something to say about anybody else. */
+  private rest = 0;
   private readonly nextTaken = shuffled(TAKEN);
 
   constructor(box: HTMLElement, sound: SoundEngine, scene: Scene, met: () => boolean) {
@@ -61,8 +68,19 @@ export class Narrator {
   }
 
   update(dt: number, staging: Staging): void {
+    this.rest = Math.max(0, this.rest - dt);
     this.theirs.update(dt, staging.top);
     this.hers.update(dt, staging);
+  }
+
+  /** Anybody new. She introduces them, once, if she is not in the middle of something. */
+  meet(sim: Sim): void {
+    if (sim.phase !== "climb" || sim.act !== "fight" || this.rest > 0 || this.hers.speaking) return;
+    const { larva: l } = sim;
+    const g = sim.guests.find((n) => !this.said.has(`meet${n.kind}`) && n.y > l.y - 2 && n.y - l.y < INTRODUCES);
+    if (!g) return;
+    this.rest = BREATH;
+    this.once(`meet${g.kind}`, [INTRODUCTIONS[g.kind]]);
   }
 
   private once(key: string, lines: readonly string[], first = 0, wait?: number): void {
@@ -100,6 +118,12 @@ export class Narrator {
       // She has noticed, after they have had their say.
       const key = `taken${floorOf(e.id)}`;
       if (!me.said.has(key) && !me.hers.speaking) me.once(key, [me.nextTaken()], 2.4);
+    },
+    guest(e, me) {
+      const remark = e.deed === "foiled" ? REMARKS[e.kind] : undefined;
+      if (!remark || me.rest > 0 || me.hers.speaking) return;
+      me.rest = BREATH;
+      me.once(`beat${e.kind}`, [remark], 0.7);
     },
     hurt(e, me, sim) {
       if (e.by !== "snap" || !e.hp || me.hers.speaking) return;

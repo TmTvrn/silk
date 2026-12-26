@@ -9,10 +9,12 @@ import { slideSpan } from "../../sim/hazards/barriers.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Hand } from "../../sim/larva/flight.ts";
 import { wouldGetAcross, wouldGetThrough } from "../../sim/larva/flight.ts";
+import { covers, guarding } from "../../sim/weaver/guard.ts";
 import { ARENA, DROP, LINE, SLIME } from "../../sim/tuning.ts";
 import type { Attack } from "../../sim/types.ts";
 import { MOULT } from "../../story/story.ts";
 import type { Moult } from "../hud/sign.ts";
+import { Acquaintance, shutAbove } from "./guests.ts";
 import type { Lessons } from "./lessons.ts";
 
 /** What to do about each attack: [on a wall, in the air]. */
@@ -49,6 +51,8 @@ export class Hints {
   /** A tap is enough to hold on. */
   taps = false;
   readonly lessons: Lessons;
+  /** The guests, and how well you know them. */
+  readonly guests = new Acquaintance();
   private pulled = false;
   /** Seconds you have been doing nothing in particular. */
   private idle = 0;
@@ -154,6 +158,9 @@ export class Hints {
     const { larva: l, lift } = sim;
     const { lessons } = this;
     const full = l.tension >= LINE.FULL;
+    // The guest first: that is what is in front of you.
+    const guest = sim.phase === "climb" ? this.guests.about(sim) : "";
+    if (guest) return guest;
     if (l.lanternId) return lessons.needs("lantern") ? (full ? "let go" : "it sinks: hold on") : "";
     if (lift && lessons.needs("lift") && lift.y > l.y - 14 && l.tension >= LINE.TAUT && clearAbove(sim)) return "let go";
     const thorn = sim.thorns.some((n) => n.side === l.side && n.y > l.y - 1 && n.y < l.y + 7);
@@ -176,9 +183,11 @@ export class Hints {
     return l.tension > LINE.TAUT * 0.7 ? "hold on" : "keep holding";
   }
 
-  private duelling({ larva: l }: Sim, full: boolean): string {
+  private duelling(sim: Sim, full: boolean): string {
+    const { larva: l } = sim;
     const { lessons } = this;
     if (l.instar >= 3 && !lessons.knows("clear") && l.tension >= LINE.TAUT) return l.tension + l.overfill >= SLIME.OVERFULL ? "let go" : "keep holding";
+    if (guarding(sim) && covers(sim, l.side) && lessons.needs("guard") && full) return leap(l.side);
     if (lessons.needs("hit")) return full ? "let go" : "keep holding";
     return l.instar >= 1 && !lessons.knows("bite") && full ? "let go, then hold" : "";
   }
@@ -211,6 +220,7 @@ const beamOver = ({ barriers, larva: l }: Sim, x: number): boolean =>
 
 /** Whether letting go now, or as soon as you have read as much, would carry you past the beams. */
 function clearAbove(sim: Sim): boolean {
+  if (shutAbove(sim)) return false;
   if (!wouldGetThrough(sim, sim.barriers, READER)) return false;
   return wouldGetThrough(sim, sim.barriers.map((n) => {
     const later = { ...n, y: n.y - sim.plan.haulSpeed * HEED, age: n.age + HEED };

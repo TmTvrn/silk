@@ -5,8 +5,9 @@ import { dispatch } from "../../sim/events.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { FLING, LINE, SLIME } from "../../sim/tuning.ts";
 import type { Attack, Hurt } from "../../sim/types.ts";
+import { covers, guarding } from "../../sim/weaver/guard.ts";
 
-const TIMES = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, lift: 1, hit: 4, bite: 2, zip: 2, clear: 2, roll: 1, loose: 1 };
+const TIMES = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, lift: 1, hit: 4, bite: 2, zip: 2, clear: 2, roll: 1, loose: 1, guard: 3 };
 export type Lesson = keyof typeof TIMES;
 
 /** What was missing, for each way of being hurt. */
@@ -113,6 +114,7 @@ export class Lessons {
       if (e.fed) me.done("lantern");
     },
     leap(e, me, sim) {
+      if (guarding(sim) && covers(sim, e.side)) me.done("guard");
       if (sim.thorns.some((n) => n.side === e.side && Math.abs(n.y - e.y) < 9)) me.done("thorn");
     },
     zip: (_e, me) => me.learn("zip"),
@@ -137,6 +139,8 @@ export class Lessons {
     lift(e, me) {
       if (!e.on) me.done("lift");
     },
+    // She had you by the claws: it was over you, and you went anyway.
+    caught: (_e, me) => me.again("guard"),
     hurt(e, me) {
       me.wasClear = false;
       me.caught = true;

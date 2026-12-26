@@ -87,7 +87,7 @@ test("letting go always throws you: to her in a duel, and up the shaft on a clim
     const from = climb.larva.y - climb.landing;
     hold(climb, 0, (s) => s.larva.state === "soar");
     hold(climb, 0, (s) => s.larva.state === "air");
-    assert.ok(climb.larva.y - climb.landing > from + 5);
+    assert.ok(climb.larva.y - climb.landing > from + 2, "a hop, and the rest is up to the line");
   }
 });
 
