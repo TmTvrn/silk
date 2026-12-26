@@ -38,10 +38,10 @@ How it works:
 
 One line, one verb: *let go*.
 
-Every floor has three parts.
+Most floors have three parts.
 
   - A landing. She hangs above you and talks. Nothing starts until you take hold of a wall.
-  - A climb. She is out of sight, so letting go carries you up the shaft along your own thread. She goes through the gaps
+  - A climb or two. She is out of sight, so letting go carries you up the shaft along your own thread. She goes through the gaps
     in the wreckage, so your line shows you the way. Wait until it is clear. Some of it moves.
   - A duel. She turns round. Take the leg off, and she runs for the next floor.
 
@@ -62,9 +62,17 @@ What lives in the shaft asks, too.
     stretches further than your grip ever could, so tearing loose hits hardest of all.
   - The wrapped are the ones who came before you. Touch one to free it. It leaves you its thread, which mends a strand,
     and it will be waiting outside.
+  - The hotel never stopped taking guests. There are nineteen kinds, and each has one odd habit: a bellhop who comes when
+    your line rings, a silverfish who eats it, a mantis who strikes at whatever moves, a snail who can be hurried. They do
+    not get on with each other, which is the best thing about them. She keeps a book.
+  - Gates open as far as your line is tight. Go through one and it mends a strand.
+
+Half way up she runs out of legs she can spare, and it stops being that kind of game.
 
 If you fall you go on from the same landing, or from the duel if she beat you there. There is a gentler way to climb for
-anyone who wants one, and an unkind one for afterwards. There are two ways it can end.
+anyone who wants one, and two for afterwards: one on a single strand,
+and one after hours, when everybody has changed rooms. Fall often enough in one place and somebody will tie you on by
+another strand. There is more than one way it can end.
 
 ---
 
@@ -89,7 +97,7 @@ Custom Tooling:
 
   - `npm run routes` searches for the best way up each floor.
 
-  - Floors are drawn as text in `src/sim/floors.ts`. What you see there is what you climb.
+  - Climbs are drawn as text in `src/sim/ascents.ts`. What you see there is what you climb.
 
   - `docs/ARCHITECTURE.txt` is the map: what each folder is for, and what it may know about. ESLint holds it to that.
   - `docs/DESIGN.md` is the ruler: where things go on the screen, how large, and with how much room. `npm run qa:measure` holds the page up against it.
