@@ -25,10 +25,12 @@ const PIN: Rgb = [0.5, 0.5, 0.52];
 const HEAD = 11;
 
 export const cellar: Life = {
-  wall({ s, t, calm, mood }, top, f, id) {
+  wall({ s, t, calm, duel, mood }, top, f, id) {
     const b = BOILERS[f];
     if (!b) return;
-    const { r, lit } = b;
+    const { r } = b;
+    // Banked, while she is busy: it would be right behind her face.
+    const lit = b.lit * (1 - 0.45 * duel);
     const y = top - 13 + b.y;
     // It breathes: the whole of the fire, slowly, and here and there in it something quicker.
     const breath = Math.sin(t * 0.8 + id * 1.9) * 0.6 + Math.sin(t * 2.1 + id) * 0.4;
@@ -36,22 +38,22 @@ export const cellar: Life = {
     s.glow(0, fire - 0.3, r * 0.75, mood.warm, lit * (0.34 + 0.12 * breath * calm) * mood.lamps);
     for (let i = 0; i < 5; i++) {
       const u = habit(t, 3.1 + i * 0.7, 1.7, i * 0.37 + id * 0.21);
-      if (u >= 0) s.ball(Math.sin(i * 2.4) * r * 0.27, fire - r * (0.2 - 0.05 * Math.cos(i * 1.7)), 0.13, [mood.warm[0], mood.warm[1] * 1.2, mood.warm[2]], 0, 0, 1.1 * lit * Math.sin(u * Math.PI) * mood.lamps, lit);
+      if (u >= 0) s.ball(Math.sin(i * 2.4) * r * 0.17, fire - r * (0.13 - 0.03 * Math.cos(i * 1.7)), 0.1, [mood.warm[0], mood.warm[1] * 0.75, mood.warm[2] * 0.6], 0, 0, 0.9 * lit * Math.sin(u * Math.PI) * mood.lamps, lit);
     }
     // Up, by jerks, toward the end of the scale; and then something gives, and it thinks better of it.
     const head = habit(t, HEAD, HEAD, id * 0.41 + f * 0.3);
     const up = head < 0.8 ? head / 0.8 + Math.sin(head * 60) * 0.012 : 1 - beat(head, 0.8, 0.93);
     const [gy, gr] = [y + GAUGE.up * r, GAUGE.r * r];
-    const a = Math.PI * (1.2 - 0.16 - up * 0.98 * (0.5 + lit * 0.7));
+    const a = Math.PI * (1.2 - 0.16 - up * 0.98 * (0.5 + b.lit * 0.7));
     s.limb(-Math.cos(a) * gr * 0.2, gy - Math.sin(a) * gr * 0.2, Math.cos(a) * gr * 0.78, gy + Math.sin(a) * gr * 0.78, 0.06, 0.022, NEEDLE, 0.8, 0.5);
     s.ball(0, gy, 0.1, BRASS, 0.8, 1);
     if (head > 0.79) for (let i = 0; i < 4; i++) {
       const u = clamp01((head - 0.79 - i * 0.02) / 0.15);
       if (u > 0 && u < 1) s.shade(-1.7 - u * (2 + i * 0.5), y + r * 0.92 + u * (0.6 + i * 0.35), 0.3 + u * 1.1, 0.3 * Math.sin(u * Math.PI) * (0.4 + 0.6 * calm), STEAM);
     }
-    // Both its lids, for a moment. It has been up since five.
+    // Both its lids, for a moment. It has been up since five. And it does not look on at a quarrel.
     const doze = habit(t, 8.3, 0.5, id * 0.57);
-    const shut = doze < 0 ? 0 : Math.sin(doze * Math.PI);
+    const shut = Math.max(doze < 0 ? 0 : Math.sin(doze * Math.PI), duel * 0.96);
     if (shut > 0.05) for (const o of [-1, 1]) {
       const [ex, ey, er] = [o * PANES.out * r, y + PANES.up * r, PANES.r * r];
       s.limb(ex - er * 0.35, ey + er * (1 - shut * 0.9), ex + er * 0.35, ey + er * (1 - shut * 0.9), er * shut, er * shut, LID, 0.8, 0.4);
@@ -106,9 +108,9 @@ export const cellar: Life = {
       const x = Math.sin(id * 3.3 + i * 2.6) * 5.6;
       const y = top + 3 - u * 44;
       let [px, py] = [x, y];
-      for (let k = 1; k <= 6; k++) {
-        const nx = x + Math.sin(u * TAU * 2 + k * 0.8) * 0.5 * calm + Math.sin(k * 1.9 + i) * 0.22;
-        const ny = y - k * 0.42;
+      for (let k = 1; k <= 14; k++) {
+        const nx = x + Math.sin(u * TAU * 2 + k * 0.34) * 0.5 * calm + Math.sin(k * 0.7 + i) * 0.16;
+        const ny = y - k * 0.18;
         s.line(px, py, nx, ny, 0.026, 0.026, THREAD, 0.42 * Math.min(1, u * 8, (1 - u) * 8));
         [px, py] = [nx, ny];
       }

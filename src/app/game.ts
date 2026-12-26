@@ -9,7 +9,7 @@ import { DT } from "../sim/tuning.ts";
 import type { Dir, Hurt } from "../sim/types.ts";
 import { utter } from "../story/speech.ts";
 import { LATE_ENDINGS } from "../story/late.ts";
-import { ENDINGS, LOST, LOST_LAST, LOST_TO } from "../story/story.ts";
+import { ENDINGS, LOST, LOST_AT, LOST_LAST, LOST_TO } from "../story/story.ts";
 import { el } from "../ui/dom.ts";
 import { Hints, holdAgain, holdEither } from "../ui/hints/hints.ts";
 import { Lessons } from "../ui/hints/lessons.ts";
@@ -57,7 +57,7 @@ export class Game {
   private readonly nextLost = shuffled(LOST);
   private readonly nextLast = shuffled(LOST_LAST);
   /** What has already had the better of you, and been remarked on. */
-  private readonly fellTo = new Set<Hurt>();
+  private readonly fellTo = new Set<string>();
   private seed: number;
   /** Waiting at the title for the first pull. */
   private title = true;
@@ -221,7 +221,7 @@ export class Game {
     this.narrator.meet(sim);
     if (!this.title && !this.menu.open) this.narrator.dawdle(sim);
     this.progress.meet(sim);
-    this.narrator.update(dt, besideHer(sim, camera, word));
+    this.narrator.update(dt, besideHer(sim, camera, word, hud.company));
   }
   /** What your hands should be doing. */
   private wanted(dt: number): string {
@@ -235,9 +235,10 @@ export class Game {
   /** What she says over you. */
   private condolence(): string {
     if (this.sim.legsLeft <= 1) return this.nextLast();
-    const told = this.fellTo.has(this.killer);
-    this.fellTo.add(this.killer);
-    return (told ? undefined : LOST_TO[this.killer]) ?? this.nextLost();
+    const line = LOST_AT[whereOf(this.sim) ?? ""]?.[this.killer] ?? LOST_TO[this.killer];
+    if (!line || this.fellTo.has(line)) return this.nextLost();
+    this.fellTo.add(line);
+    return line;
   }
 
   // ── When it is over ─────────────────────────────────────────────────────

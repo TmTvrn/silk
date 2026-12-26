@@ -27,7 +27,7 @@ function hang(p: Pad, cx: number): void {
   p.rect(cx - 7.2, 11.3, 2, 0.2, { h: 1, a: 0.42, t: RUST });
   coals(p, cx - 6.2, 11.36, 0.78, 0.5, 9);
   pipe(p, [[cx - 8.8, 5.2], [cx + 8.8, 6]], 0.5, IRON, 0.27);
-  for (const [i, x] of [2.9, 4.1, 6.6].entries()) umbrella(p, cx + x, 5.7 + i * 0.12, 1.5 + (i % 2) * 0.24, [WALNUT, SLATE, SHELL][i] ?? SOOT, 0.3);
+  for (const [i, x] of [2.9, 4.1, 6.6].entries()) umbrella(p, cx + x, 5.7 + i * 0.12, 1.5 + (i % 2) * 0.24, [WALNUT, SLATE, SHELL][i] ?? SOOT, 0.42);
   p.line([[cx + 5.4, 5.9], [cx + 5.4, 7.2]], 0.03, { h: 1, a: 0.6, t: SILK });
   slipper(p, cx + 5.4, 7.9, 0.62, SHELL, 0.42, 1.3);
 }
@@ -93,7 +93,7 @@ const back: BackWall = {
       suitcase(p, 4.2, foot - 5, 1.8, 1.1, WALNUT, 0.34);
       hatbox(p, 6.2, foot - 5, 0.6, SHELL, 0.36);
       horn(p, 5, foot - 0.7, 1.7);
-      for (let i = 0; i < 4; i++) umbrella(p, 21 + i * 0.95, foot - 5.4, 1.7 + (i % 2) * 0.3, [SLATE, WALNUT, SHELL, SOOT][i] ?? SOOT, 0.3);
+      for (let i = 0; i < 4; i++) umbrella(p, 21 + i * 0.95, foot - 5.4, 1.7 + (i % 2) * 0.3, [SLATE, WALNUT, SHELL, SOOT][i] ?? SOOT, 0.4);
       p.rect(20.4, foot - 5.5, 4.2, 0.16, { h: 0.95, a: 0.4, t: BRASS });
       slipper(p, 22.4, foot - 0.72, 0.8, SHELL, 0.42);
     }

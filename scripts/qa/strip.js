@@ -1,7 +1,7 @@
 /**
  * A strip of consecutive moments from the real page, for judging motion.
  *   node scripts/qa/strip.js --floor 3 --phase climb --out strip.png
- * Options: --floor 0..7  --phase rest|climb|duel  --skip <steps before the first frame>
+ * Options: --floor 0..8  --phase rest|climb|duel  --skip <steps before the first frame>
  *   --every <120 Hz steps between frames, 24>  --frames <16>  --until "<condition on g, the sim>"
  *   --look her|you|"<expression of g giving {x, y}>" (follows it)  --zoom <3>  --scale <pixels per point, 1>  --gray yes (values only)
  *   --keys "<expression of g giving -1, 0 or 1>" (instead of the bot)  --size 420x560  --seed 3  --port 4173  --eval "<code run once on s, the api>"

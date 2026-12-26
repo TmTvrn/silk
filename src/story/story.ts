@@ -209,6 +209,12 @@ export const LOST_TO: Readonly<Record<string, string>> = {
   shut: "It does say pull."
 };
 
+/** The same things, in places where they come of something else. */
+export const LOST_AT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  truce: { lift: "I had it. I nearly had it." },
+  dark: { claws: "You twanged, little one." }
+};
+
 /** With one leg left she has no breath for any of that. */
 export const LOST_LAST = ["Shh.", "Still here.", "Again.", "Stay down here. With me."] as const;
 

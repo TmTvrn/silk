@@ -44,6 +44,8 @@ export interface Staging {
   top: number;
   word: number | null;
   wall: number;
+  /** How far across it whoever is with you reaches, under the strands, in pixels. */
+  kin: number;
   /** Where you are. */
   you: Point;
 }
@@ -151,6 +153,12 @@ export class Subtitles {
       const under = stage.below * H + gap + n.h / 2;
       // It may have begun as she was on her way somewhere, and she may not leave it room.
       n.over &&= over - n.h / 2 > top - gap;
+      // They have only a moment up there. She stands clear of them, or under herself.
+      if (n.over && stage.kin > 0 && over - n.h / 2 < top + rem(KIN)) {
+        x = Math.max(x, stage.kin + gap / 2 + n.w / 2);
+        n.over = x + n.w / 2 < W - right;
+        if (!n.over) x = her.x * W;
+      }
       y = n.over ? over : Math.max(top + rem(KIN) + n.h / 2, under);
       // Whatever she is saying, what your hands need to know comes first, and nobody writes on you either. She goes on past it, not back up over herself.
       const room = n.h / 2 + rem(APART);

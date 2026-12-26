@@ -40,9 +40,11 @@
 .ending .let { fill: var(--gold); stroke: none; }
 
 /* Asleep, or gone home. */
-.guests { min-width: 4rem; display: grid; grid-template-columns: repeat(3, auto); gap: 0.125rem var(--s3); }
+.guests { min-width: 4rem; display: grid; grid-template-columns: repeat(3, auto); justify-content: end; gap: 0.125rem var(--s3); }
 /* Six to a floor sleep in two rows, and a little closer. */
 .guests:has(> :nth-child(4)) .cocoon { width: 0.6875rem; height: 1rem; }
+/* Four go two and two, so that nobody is left on a row alone. */
+.guests:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, auto); }
 .cocoon { width: 0.8125rem; height: 1.1875rem; overflow: visible; stroke-linejoin: round; }
 .cocoon path { fill: #1c2226; stroke: #a59c8c; stroke-width: 1; }
 .cocoon .wraps { fill: none; stroke-width: 0.8; }

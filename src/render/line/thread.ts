@@ -47,6 +47,8 @@ export class Thread {
   /** How far down it her intent has come, 0 to 1. */
   private red = 0;
   private hum = 0;
+  /** How much of it can be seen at each height. In the dark she has hold of the end you cannot (weaver/nightEyes.ts). */
+  shows: (y: number) => number = () => 1;
   /** How much more of it there is than there is between you. */
   private slack = 0;
   /** Seconds since it parted. */
@@ -211,13 +213,13 @@ export class Thread {
     const coming = mode === "yankWindup";
     this.layPath(sim, tense, fray, coming);
     if (this.strung.on) this.strung.draw(s, sim, t);
-    this.lullaby.draw(s, this.rope.beads);
+    this.lullaby.draw(s, this.along, this.shows);
 
     const { red, path } = this;
     const anger = coming || mode === "yank" ? 1 : mode === "reel" ? 0.35 + 0.65 * red : red;
     const swell = steps.swell;
     for (let i = 0; i < ROPE - 2; i += 2) {
-      s.cast((path[i * 2] as number) + CAST_X, (path[i * 2 + 1] as number) + CAST_Y, (path[i * 2 + 4] ?? l.x) + CAST_X, (path[i * 2 + 5] ?? l.y) + CAST_Y, 0.15, 0.15, 0.36);
+      s.cast((path[i * 2] as number) + CAST_X, (path[i * 2 + 1] as number) + CAST_Y, (path[i * 2 + 4] ?? l.x) + CAST_X, (path[i * 2 + 5] ?? l.y) + CAST_Y, 0.15, 0.15, 0.36 * this.shows(path[i * 2 + 1] as number));
     }
     let far = -this.winding.run;
     const twist = this.winding.moving > 0.3 ? RUNNING_TWIST : TWIST;
@@ -227,17 +229,18 @@ export class Thread {
       const x1 = path[i * 2 + 2] as number;
       const y1 = path[i * 2 + 3] as number;
       const u = i / (ROPE - 1);
+      const seen = this.shows(y1);
       const charge = steps.at(u);
       const look = LOOKS[charge] as (typeof LOOKS)[number];
       const k = red > 0.01 && (!coming || u <= red) ? anger : 0;
       // Too much light would burn her red out to gold, which says the opposite.
       const clear = 1 - k;
-      if (look.glow > 0) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, look.colour, (look.glow + 0.12 * swell) * clear);
+      if (look.glow > 0) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, look.colour, (look.glow + 0.12 * swell) * clear * seen);
       const dark = k > 0.5 && Math.floor(i / BAND) % 2 === 0;
       const width = look.width * (1 + 0.7 * swell);
       const thick = k > 0.5 ? width * (dark ? 1.65 : 1.3) : width;
       const colour = dark ? INK : k > 0 ? mix3(look.colour, RED, k) : look.colour;
-      s.cord(x0, y0, x1, y1, thick, thick, colour, 1, dark ? 0 : look.self * clear + k * 0.3, far, twist, look.fuzz + 0.9 * fray);
+      s.cord(x0, y0, x1, y1, thick, thick, colour, seen, dark ? 0 : look.self * clear + k * 0.3, far, twist, look.fuzz + 0.9 * fray);
       if (k > 0 && !dark) s.glowLine(x0, y0, x1, y1, 0.3, 0.3, RED, 0.17 * k);
       far += distance(x1 - x0, y1 - y0);
     }
@@ -245,8 +248,8 @@ export class Thread {
     const charge = steps.charge;
     const look = LOOKS[charge] as (typeof LOOKS)[number];
 
-    // Dew is for a slack line.
-    if (charge === 0) drawBeads(s, this.along, tense, 0, false, look.colour, t);
+    // Dew is for a slack line, and for a light to be seen in.
+    if (charge === 0 && this.shows(Infinity) > 0.5) drawBeads(s, this.along, tense, 0, false, look.colour, t);
     if (anger < 0.5) {
       if (charge === 2) drawHum(s, this.along, look.colour, t);
       if (charge === 3) drawBars(s, this.along, breaking(sim), t);

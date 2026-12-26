@@ -7,8 +7,9 @@ import type { Sim } from "../../sim/sim.ts";
 import { beatLength, isLast } from "../../sim/weaver/last.ts";
 import type { Sounds } from "./sounds.ts";
 
-/** Seconds before each beat at which something is heard of it. */
-const PULSE = 0.525;
+/** Seconds from one tread to the next. The band keeps to it as well. */
+export const PULSE = 0.525;
+/** Seconds before each beat at which something is heard of it coming. */
 const GATHERS = [0.6, 0.38, 0.19] as const;
 /** The warp, as the treadles lift it. D minor, and never the same end up. */
 const WARP = [0, 7, 3, 12, 7, 10] as const;

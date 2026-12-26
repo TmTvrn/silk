@@ -212,15 +212,16 @@ export class Dragline {
     // The rest of it goes back up the shaft like something let go of.
     const t = this.parted;
     const colour = inked ? BONE : HEMP;
-    const y0 = this.from.y + t * 9 + t * t * 34;
+    const y0 = this.from.y + dy + t * 9 + t * t * 34;
     if (y0 < TOP) {
-      const r = thick * 0.8;
-      let px = this.from.x;
+      const r = thick * 0.94;
+      const x0 = this.from.x + dx;
+      let px = x0;
       let py = y0;
       let far = 0;
       for (let i = 1; i <= 18; i++) {
         const u = i / 18;
-        const x = this.from.x + Math.sin(u * 9 + t * 22) * 1.5 * (1 - u) * Math.min(1, t * 6);
+        const x = x0 + Math.sin(u * 9 + t * 22) * 1.5 * (1 - u) * Math.min(1, t * 6);
         const y = y0 + (TOP - y0) * u;
         if (inked) s.line(px, py, x, y, r + 0.05, r + 0.05, NIB, 0.6);
         s.cord(px, py, x, y, r, r, colour, 1, 0, far, inked ? TWIST : 3);
@@ -228,7 +229,7 @@ export class Dragline {
         px = x;
         py = y;
       }
-      this.fray(s, this.from.x, y0, -1);
+      this.fray(s, x0, y0, -1);
     }
     for (const ink of inked ? [true, false] : [false]) {
       for (let i = 1; i < this.tail.length; i++) {

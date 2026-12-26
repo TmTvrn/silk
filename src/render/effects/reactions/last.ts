@@ -28,8 +28,8 @@ export const LAST_REACTIONS: Reactions = {
     camera.kick(e.x, e.y, 0.25 + 0.12 * gone);
     camera.shake(0.2 + 0.08 * gone);
     // Sawdust, but of rope: some goes with you, and the ends spring back up and down.
-    particles.spray("silk", 8 + 3 * gone, e.x, e.y, way, 0.1, { spread: 0.6, speed: [4, 15], life: 1.1, size: 0.15, colour: HEMP, gravity: -9, drag: 1.8 });
-    for (const o of [-1, 1]) particles.spray("silk", 4, e.x, e.y + o * 0.5, 0, o, { spread: 0.4, speed: [3, 10], life: 0.9, size: 0.22, colour: PALE, gravity: -8, drag: 2 });
+    particles.spray("silk", 5 + gone, e.x, e.y, way, 0.1, { spread: 0.6, speed: [4, 15], life: 1.1, size: 0.15, colour: HEMP, gravity: -9, drag: 1.8 });
+    for (const o of [-1, 1]) particles.spray("silk", 1, e.x, e.y + o * 0.5, 0, o, { spread: 0.4, speed: [3, 10], life: 0.9, size: 0.22, colour: PALE, gravity: -8, drag: 2 });
     particles.spray("mote", 7, e.x, e.y, way, 0.2, { spread: 1.4, speed: [1, 6], life: 1.4, size: 0.12, colour: HEMP, gravity: -2 });
     if (e.left > 0) return;
     camera.shake(0.5);

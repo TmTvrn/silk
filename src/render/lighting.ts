@@ -98,7 +98,7 @@ export class Lighting {
   }
 
   private closeIn(sim: Sim, dt: number): void {
-    const dark = isDark(sim);
+    const dark = isDark(sim) && sim.larva.state !== "dead";
     const last = sim.phase === "cut" && sim.cut.left === 1;
     const closed = dark ? (isListening(sim) ? 1 : sim.weaver.mode === "stops" ? 0.7 : 0.12) : last ? 0.45 : 0;
     this.closed += (closed - this.closed) * damp(closed > this.closed ? 7 : 2.4, dt);

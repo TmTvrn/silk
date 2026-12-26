@@ -112,7 +112,7 @@ export class Orchestra implements Band {
     const breathless = !menu && holdsBreath(sim);
     this.where = whereabouts(sim);
     if (menu) this.voice.breakOff();
-    else if (sim.act === "fight" && isDark(sim) && sim.weaver.mode === "hums") this.voice.hum(TUNE_LINE);
+    else if (sim.act === "fight" && !speaking && isDark(sim) && sim.weaver.mode === "hums") this.voice.hum(TUNE_LINE);
     this.ambience.hush(menu || breathless, now);
     this.door.frequency.setTargetAtTime(menu ? 520 : lastStrand(sim) ? FAINT : OPEN, now, menu ? 0.08 : 0.25);
     const warning = sim.windingUp !== null && !menu;

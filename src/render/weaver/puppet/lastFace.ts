@@ -8,7 +8,7 @@ import { FACE } from "../../../../assets/weaver-puppet/moves/acting.js";
 import { clamp01, ease } from "../../../shared/math.ts";
 import type { Sim } from "../../../sim/sim.ts";
 import type { WeaverMode } from "../../../sim/types.ts";
-import { loomTime } from "../legs/last.ts";
+import { failing, loomTime } from "../legs/last.ts";
 
 type Face = (a: Want, sim: Sim, t: number) => void;
 
@@ -56,16 +56,19 @@ export const LAST_FACES: { readonly [M in WeaverMode]?: Face } = {
     a.whisk = -1.2;
     a.squash = -0.16;
   },
-  braced(a, { weaver: w }, t) {
+  braced(a, sim, t) {
     // Her breath held. She has it, and there is time to look at you.
-    const settle = ease(w.modeTime * 3);
+    const settle = ease(sim.weaver.modeTime * 3);
+    const goes = failing(sim);
     a.low = [0.2, 0.2];
-    a.lid = [0.12, 0.12];
-    a.browTilt = [-0.24, -0.24];
+    // It shows round her eyes first.
+    a.lid = [0.12 + 0.55 * goes, 0.12 + 0.55 * goes];
+    a.browIn = goes;
+    a.browTilt = [-0.24 + 0.5 * goes, -0.24 + 0.5 * goes];
     a.mood = ["calm", "fond", settle];
     a.glow = 0.12;
     a.pupil = 0.6;
-    a.head.pitch -= 0.06;
+    a.head.pitch -= 0.06 - 0.16 * goes;
     a.head.roll += 0.05 * Math.sin(t * 1.4);
   },
   heaves(a, _sim, t) {

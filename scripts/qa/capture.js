@@ -20,14 +20,15 @@ const VIEWS = {
 };
 const views = opt("views", "desktop,portrait").split(",");
 
+const FLOORS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 /** Each moment starts from a fresh game. Conditions run in the page. */
 const SHOTS = {
   title: (s) => { for (let i = 0; i < 24; i++) { s.wait(0.15); s.draw(); } },
   charge: (s) => { s.run(1, 1); until(s, 1, () => s.sim.larva.tension > 0.93); },
   wake: (s) => { s.play((g) => g.weaver.mode === "wake"); s.run(26, 0); },
-  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((f) => [`landing${f}`, `(s) => { s.go(${f}); s.live(3.4, 0); }`])),
-  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((f) => [`climb${f}`, `(s) => { find(s, ${f}, "climb", (g) => g.barriers.some((n) => n.y > -2 && n.y < 8) && g.larva.state === "cling" && g.larva.tension > 0.7); }`])),
-  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((f) => [`duel${f}`, `(s) => { find(s, ${f}, "duel", (g) => g.weaver.mode === "prowl" && g.larva.state === "cling" && g.larva.tension > 0.6); }`])),
+  ...Object.fromEntries(FLOORS.map((f) => [`landing${f}`, `(s) => { s.go(${f}); s.live(3.4, 0); }`])),
+  ...Object.fromEntries(FLOORS.map((f) => [`climb${f}`, `(s) => { find(s, ${f}, "climb", (g) => g.barriers.some((n) => n.y > -2 && n.y < 8) && g.larva.state === "cling" && g.larva.tension > 0.7); }`])),
+  ...Object.fromEntries(FLOORS.filter((f) => f !== 6).map((f) => [`duel${f}`, `(s) => { find(s, ${f}, "duel", (g) => g.weaver.mode === "prowl" && g.larva.state === "cling" && g.larva.tension > 0.6); }`])),
   soar: (s) => { find(s, 2, "climb", (g) => g.larva.state === "soar" && g.larva.stateTime > 0.25 && g.larva.power > 0.8); },
   free: (s) => { find(s, 1, "climb", (g) => g.freed.length > 0 && g.larva.state === "air"); s.live(0.5, 0); },
   slide: (s) => { find(s, 6, "climb", (g) => g.barriers.some((n) => n.kind === "slide" && Math.abs(n.y) < 5)); },
@@ -39,8 +40,8 @@ const SHOTS = {
   yank: (s) => { find(s, 2, "duel", (g) => g.weaver.mode === "yankWindup" && g.larva.state === "cling"); until(s, "side", () => s.sim.weaver.modeTime > 0.62); },
   hit: (s) => { find(s, 1, "duel", (g) => g.larva.state === "fling" && g.larva.power > 0.8); until(s, 0, () => s.sim.freeze > 0); s.run(3, 0); },
   bite: (s) => { find(s, 3, "duel", (g) => g.larva.state === "bite" && g.weaver.modeTime > 0.6); },
-  weave: (s) => { find(s, 6, "duel", (g) => g.weaver.mode === "weaveWindup" && g.weaver.modeTime > 0.6); },
-  web: (s) => { find(s, 6, "duel", (g) => g.barriers.some((n) => n.y < 1 && n.y > -5)); },
+  weave: (s) => { find(s, 4, "duel", (g) => g.weaver.mode === "weaveWindup" && g.weaver.modeTime > 0.6); },
+  web: (s) => { find(s, 4, "duel", (g) => g.barriers.some((n) => n.y < 1 && n.y > -5)); },
   thorn: (s) => { find(s, 3, "duel", (g) => g.weaver.mode === "prowl" && g.larva.state === "cling" && g.larva.tension > 0.5 && g.thorns.some((n) => n.side === g.larva.side && n.y < g.larva.y + 7)); s.sim.weaver.modeLength = 99; until(s, "side", () => s.sim.thorns.some((n) => n.y < s.sim.larva.y + 3.2)); },
   lantern: (s) => { find(s, 2, "climb", (g) => g.larva.lanternId > 0 && g.larva.tension > 0.6); },
   wrapped: (s) => { find(s, 2, "duel", (g) => g.weaver.mode === "prowl" && g.larva.state === "air" && g.larva.stateTime > 0.4); const l = s.sim.larva; s.sim.bolts.push({ id: 9999, x: l.x - 0.5, y: l.y, vx: 5, vy: 0, age: 0 }); until(s, 0, () => s.sim.weaver.mode === "reel" && s.sim.weaver.modeTime > 0.7); },
@@ -53,7 +54,7 @@ const SHOTS = {
 };
 /** The last leg, about to go. */
 const last = (s) => {
-  s.go(7, "duel");
+  s.go(8, "duel");
   s.sim.weaver.legHp[s.sim.targetLeg] = 1;
   s.sim.freed = Array.from({ length: 24 }, (_, i) => i);
 };

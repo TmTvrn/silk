@@ -11,8 +11,8 @@ import type { Desk } from "../desk.ts";
 import { creak } from "./catches.ts";
 import type { Sounds } from "./sounds.ts";
 
-/** Everything has stopped, and she is about to listen, or is. */
-export const holdsBreath = (sim: Sim): boolean => isDark(sim) && (sim.weaver.mode === "stops" || isListening(sim));
+/** Everything has stopped, and she is about to listen, or is. If a beam has had you meanwhile, there is nobody left to be quiet for. */
+export const holdsBreath = (sim: Sim): boolean => sim.act === "fight" && sim.larva.state !== "dead" && isDark(sim) && (sim.weaver.mode === "stops" || isListening(sim));
 
 export class Nerves {
   private readonly s: Sounds;

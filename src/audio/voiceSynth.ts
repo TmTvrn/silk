@@ -54,6 +54,8 @@ export class VoiceSynth {
 
   hers(u: Utterance, broken: number, where: Whereabouts = "here"): void {
     this.hush();
+    // One throat: she cannot hum and talk.
+    this.breakOff(0.1);
     const from = FROM[where];
     const g = this.say(u, this.desk.ctx.currentTime + 0.03, {
       ...from, pitch: where === "close" ? 112 : 124, size: 0.9, gain: (1.55 - broken * 0.55) * from.gain, breath: 0.1 + broken * 0.2 + from.breath, broken

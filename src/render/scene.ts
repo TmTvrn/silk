@@ -144,6 +144,7 @@ export class Scene implements Cast {
     lighting.update(sim, dt);
     this.finale.update(sim, camera.reduced, dt);
     camera.update(sim, streaks.rush, dt);
+    this.thread.shows = weaver.night.shows;
     this.thread.update(sim, this.mouthHand, this.larva.hold, dt, simDt);
     this.tenants.update(sim, this.hotel.stretches(sim), camera.view, camera.reduced, dt);
     const met = this.tenants.greeting();

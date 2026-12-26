@@ -1,8 +1,10 @@
 import { passing } from "../../sim/falling.ts";
+import { beatLength } from "../../sim/weaver/last.ts";
 import { liftNearness } from "../../sim/hazards/lift.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Desk } from "../desk.ts";
 import { Instruments } from "../instruments.ts";
+import { PULSE } from "../sounds/loomBeat.ts";
 import type { VoiceSynth } from "../voiceSynth.ts";
 import { Drones } from "./drones.ts";
 import type { Style } from "./floorStyles.ts";
@@ -70,7 +72,7 @@ export class Music {
     const heat = sim.phase === "duel" ? 2 : sim.phase === "climb" ? 1 : 0;
 
     const calm = this.calm(part, style, heat);
-    let want = !menu && part === "floor" && heat > 0 && sim.scrollV > 1 ? this.inStep(sim, style, now) : calm;
+    let want = !menu && part === "floor" && heat > 0 && sim.scrollV > 1 ? this.inStep(sim, style, now) : !menu && part === "loom" && sim.weaver.mode !== "stills" ? this.atTheLoom(sim, now) : calm;
     want *= 1 + liftNearness(sim) * 0.1;
     this.rate += (want - this.rate) * 0.12;
     if (part !== this.part || (part === "floor" && sim.floor !== this.floor)) this.change(part, sim.floor, style, heat, now);
@@ -107,9 +109,16 @@ export class Music {
   private inStep(sim: Sim, style: Style, now: number): number {
     const heaves = (0.35 + sim.scrollV * 0.095) * 2;
     const want = Math.max(style.beat * 0.84, Math.min(style.beat * 1.16, heaves));
+    return want * (1 + this.behind(sim.weaver.stride * 2, now) * 0.22);
+  }
+  /** The loom does not wait for a band. They come round to its treadles. */
+  private atTheLoom(sim: Sim, now: number): number {
+    return (1 + this.behind((sim.last.since - beatLength(sim)) / PULSE, now) * 0.22) / PULSE;
+  }
+  /** How far this is behind somebody who has counted so many beats, at most half of one either way. */
+  private behind(theirs: number, now: number): number {
     const mine = this.count / 4 - (this.next - now) * this.rate;
-    const off = ((((sim.weaver.stride * 2 - mine) % 1) + 1.5) % 1) - 0.5;
-    return want * (1 + off * 0.22);
+    return ((((theirs - mine) % 1) + 1.5) % 1) - 0.5;
   }
 
   private change(part: Part, floor: number, style: Style, heat: number, now: number): void {

@@ -101,6 +101,8 @@ export class Hotel {
   /** How far the lights are out, and whether she is listening. */
   private night = 0;
   private hark = 0;
+  /** Whether she has turned round. */
+  private duel = 0;
   private readonly needle = new Needle();
   /** Whatever in the building moves by itself. */
   private readonly life: ShapeBatch;
@@ -121,7 +123,7 @@ export class Hotel {
     this.cloth.clear();
     this.needle.set(placeOf(sim.floor));
     this.falling = false;
-    this.night = this.hark = 0;
+    this.night = this.hark = this.duel = 0;
     this.here = doorway(sim.floor, sim.landing + sim.scroll, sim.ascent > 0);
     this.ways = [this.here];
     return this.here;
@@ -132,6 +134,7 @@ export class Hotel {
     this.cloth.update(sim, dt);
     this.night += ((isDark(sim) ? 1 : 0) - this.night) * damp(isDark(sim) ? 1.6 : 1, dt);
     this.hark += ((isDark(sim) && isListening(sim) ? 1 : 0) - this.hark) * damp(isListening(sim) ? 14 : 4, dt);
+    this.duel += ((sim.phase === "duel" ? 1 : 0) - this.duel) * damp(1.8, dt);
     if (sim.phase === "fall") return this.goDown(sim, dt);
     if (this.falling) this.landed(sim);
     const origin = sim.landing + sim.scroll;
@@ -330,7 +333,7 @@ export class Hotel {
     const { compositor: c, life, paint } = this;
     const { time, mood, still } = c.now;
     return {
-      s: life, t: time, calm: still ? 0.25 : 1, mood, freed, night: this.night, hark: this.hark,
+      s: life, t: time, calm: still ? 0.25 : 1, mood, freed, night: this.night, hark: this.hark, duel: this.duel,
       piece: (which, { light = 1, ...at }, drawn) => {
         const made = paint.shelf.of(floor, which);
         if (!made || made.there < 1) drawn();

@@ -78,6 +78,8 @@ export class WeaverRig {
   private readonly stitches = new Stitches();
   /** How far the shin of a broken knee has dropped, 0 to 1. */
   private readonly limp = new Spring();
+  /** How much further up her line begins on the puppet than in the drawing. */
+  private higher = 0;
   /** 0 curled and asleep, 1 fully braced. */
   private open = 0;
   private t = 0;
@@ -142,12 +144,12 @@ export class WeaverRig {
     const tip = { x, y };
     if (fresh) line.place(x, y);
     if (hasLine(sim)) line.tie();
-    else line.part(sim.phase === "cut" ? CUT_Y - y : undefined);
+    else line.part(sim.phase === "cut" ? CUT_Y - y - this.higher : undefined);
     line.streams = sim.phase === "fall";
     this.cut.update(sim, dt);
     for (const it of [this.night, this.day]) it.update(sim, dt);
     line.wear = sim.phase === "cut" ? this.cut.wear : null;
-    line.pivot = w.mode === "dangles" ? { x: ropeX(sim), h: CUT_Y - y } : null;
+    line.pivot = w.mode === "dangles" ? { x: ropeX(sim), h: CUT_Y - y - this.higher } : null;
     line.update(dt, tip, w.mode === "drop" ? 0 : isPulling(sim) ? 0.75 + 0.25 * Math.sin(w.stride * Math.PI * 4) : 0.35);
 
     this.walk(sim, tip, dt);
@@ -186,7 +188,7 @@ export class WeaverRig {
     // After you, up her own line: as many hands to it as it takes.
     const after = w.mode === "dangles" && sim.cut.left > 1;
     const was = this.lastStride;
-    const now = after ? (was + Math.max(0, posture.vy) * 0.42 * dt) % 1 : w.stride;
+    const now = after ? (was + Math.max(0, posture.vy) * 0.24 * dt) % 1 : w.stride;
     const stride: Stride = {
       dt, footing: this.footing, vx: w.vx, vy: posture.vy, scroll: sim.scroll, scrollV: sim.scrollV,
       half: pulling ? 0.5 / (0.35 + sim.scrollV * 0.095) : after ? 0.8 : 9, from: was, to: pulling || after ? now : -1,
@@ -256,6 +258,7 @@ export class WeaverRig {
   drawFront(s: ShapeBatch, sim: Sim): void {
     const { low, posture, temper, t } = this;
     const [tx, ty] = this.spool.tip(posture);
+    this.higher = 0;
     this.cut.draw(s, sim, { x: tx, y: ty }, (h) => this.line.at(h), BONE);
     s.shade(posture.x, posture.y, 2.6, 0.5);
     drawHips(s, posture, low);
@@ -308,6 +311,7 @@ export class WeaverRig {
       s.line(ankle[0], ankle[1], foot[0], foot[1], 0.05, 0.09, RED, claw * 1.6, 0.5);
     });
     drawNet(s, sim, her.limbs, t);
+    this.higher = her.tip.y - this.spool.tip(this.posture)[1];
     this.cut.draw(s, sim, her.tip, (h) => this.line.at(h), HEMP);
     this.stitches.draw(s, sim, t);
     if (temper.menace > 0.02) s.glow(her.face.x, her.face.y, 1.7, RED, 0.15 * temper.menace);

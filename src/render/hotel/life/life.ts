@@ -33,6 +33,8 @@ export interface Moment {
   /** How far the lights are out, and how hard somebody is listening, 0 to 1. */
   night: number;
   hark: number;
+  /** How much she is here, and at it, 0 to 1. Nobody is to be looked at instead of her. */
+  duel: number;
   /** Puts a finished piece somewhere, behind whatever is drawn next. Until it has come, `drawn` stands in for it. */
   piece: (which: PieceName, at: Placed, drawn: () => void) => void;
 }

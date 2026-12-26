@@ -17,9 +17,9 @@ const WHITE: Rgb = [1, 0.95, 0.8];
 const NIGHT: Rgb = [0.022, 0.03, 0.062];
 /** How soft the edge of it is: steps out from the middle of the edge, and how far each is from the next. */
 const STEPS = 7;
-const STEP = 0.13;
-/** As many of them as there is room for over you. */
-const CROWD = 13;
+const STEP = 0.08;
+/** Those who come between you and it: how many there is room for in each row, and how far over you that is. */
+const ROWS = [{ from: 0, many: 5, far: 2.5 }, { from: 5, many: 6, far: 4 }] as const;
 
 /** How near you are to being burnt, 0 to 1. */
 export const singed = (sim: Sim): number => isLast(sim) && sim.plan.last === "shade" ? clamp01(sim.last.sun / sunBears(sim)) : 0;
@@ -60,12 +60,15 @@ export class Daylight {
     // One on another, each a little wider, and the edge is in the middle of them.
     for (let i = 0; i < STEPS; i++) {
       const r = half + (i - (STEPS - 1) / 2) * STEP;
-      s.line(x, y + 3.4, x, low - 8, r, r, NIGHT, 0.26 * there);
+      s.line(x, y + 0.6, x, low - 8, r, r, NIGHT, 0.26 * there);
     }
     for (const o of [-1, 1]) {
-      const edge = x + o * (half + 0.42);
-      s.glowLine(edge, y + 2, edge, low, 0.55, 0.7, DAY, 0.26 * there);
-      s.line(edge, y + 2.6, edge, low, 0.028, 0.045, WHITE, 0.5 * there, 0.8, 0.7);
+      // The line is where the game has it: a hair outside that, and you burn. Level with her there is not one yet.
+      const edge = x + o * (half + 0.1);
+      for (const [r, colour, k] of [[0.62, DAY, 0.3], [0.1, WHITE, 0.62]] as const) {
+        s.ribbon(edge, y + 1, edge, y - 4, r, r, colour, 0, k * there);
+        s.ribbon(edge, y - 4, edge, low, r, r, colour, k * there, k * there);
+      }
     }
   }
 
@@ -86,14 +89,15 @@ export class Daylight {
     if (k > 0.02) {
       s.glow(l.x, l.y - 0.4, 1.3 + 0.6 * k, DAY, 0.1 + 0.16 * k);
     }
-    const n = Math.min(CROWD, kin(sim));
     if (this.wings < 0.03) return;
-    for (let i = 0; i < n; i++) {
-      const u = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
-      const a = u * 1.15;
-      const far = 2.05 + 0.3 * (i % 2) + (1 - this.wings) * 2.6;
-      const flap = this.t * (13 + 3 * hash(i)) + i * 2;
-      drawMoth(s, l.x + Math.sin(a) * far * 1.15, l.y + Math.cos(a) * far + 0.06 * Math.sin(flap * 0.5), 0.36, 0.95, 0.5 * Math.sin(flap), this.wings, -a * 0.5, SUNLIT);
+    for (const { far, from, many } of ROWS) {
+      const n = Math.min(many, kin(sim) - from);
+      for (let i = 0; i < n; i++) {
+        const a = n === 1 ? 0 : ((i / (n - 1)) * 2 - 1) * Math.min(1.15, n * 0.3);
+        const d = far + (1 - this.wings) * 2.6;
+        const flap = this.t * (13 + 3 * hash(i + from)) + i * 2;
+        drawMoth(s, l.x + Math.sin(a) * d, l.y + Math.cos(a) * d + 0.06 * Math.sin(flap * 0.5), 0.36, 0.95, 0.5 * Math.sin(flap), this.wings, -a * 0.5, SUNLIT);
+      }
     }
   }
 }

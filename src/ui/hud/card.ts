@@ -57,6 +57,7 @@ export class Card {
 
   lost(hers: string, { by, where }: { by: Hurt; where: Where | null }, touch: boolean): void {
     this.box.classList.remove("end", "low");
+    this.box.classList.toggle("day", where === "shade");
     fill(this.box, { hers, big: "", line: (where && LOCAL[where][by]) ?? LESSON[by], small: "", note: "", act: touch ? "tap to go again" : "any key to go again" });
     // Her words come as she says them. What went wrong does not wait for her.
     const said = utter(hers).words.map(({ text, at }) => {
@@ -70,6 +71,7 @@ export class Card {
   /** `low` sets it at the foot of the window, for the ending with somebody in the middle. */
   won(end: { big: string; line: string }, climb: Climb, note: string, low: boolean): void {
     fill(this.box, { hers: "", big: end.big, line: end.line, small: " ", note, act: "\u00a0" });
+    this.box.classList.remove("day");
     this.box.classList.add("end");
     this.box.classList.toggle("low", low);
     spell(this.part("big"), end.big);

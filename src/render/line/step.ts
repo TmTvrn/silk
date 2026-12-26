@@ -106,8 +106,9 @@ export class Steps {
 }
 
 /** What is in the line, or was in it when you let go, while you are still going on it. */
-export function powerOf({ larva: l, act }: Sim): number {
-  if (act === "finale" || act === "won") return 0;
+export function powerOf({ larva: l, act, phase }: Sim): number {
+  // On the way down it is your hands that are hot. There is nothing in the line, and it must not look as if there were.
+  if (phase === "fall" || act === "finale" || act === "won") return 0;
   if (l.state === "cling") return l.tension + l.overfill;
   return l.state === "fling" || l.state === "soar" ? l.power : 0;
 }

@@ -61,7 +61,9 @@ function brood(s: ShapeBatch, t: number, calm: number, top: number, f: number, i
       const [ex, ey] = [x - 0.58 + i * 0.58, y + 0.34 + late * 0.12 + 0.14 * o];
       const r = 0.08 + (3 - late) * 0.016;
       s.ball(ex, ey - 0.03, r * 2.9, HOLLOW, 0.4, 0.1);
-      for (const u of [-1, 1]) s.limb(ex + u * r * 1.15 - r * 0.2, ey, ex + u * r * 1.15 + r * 0.2, ey, r * (0.3 + 0.6 * o), r * (0.3 + 0.6 * o) * o, GLINT, 0, 0, 1.5 * o);
+      for (const u of [-1, 1]) s.limb(ex + u * r * 1.15 - r * 0.2, ey, ex + u * r * 1.15 + r * 0.2, ey, r * (0.3 + 0.6 * o), r * (0.3 + 0.6 * o) * o, GLINT, 0, 0, 1.2 * o);
+      // In toward the middle of the shaft, and down, which is where the noise would be.
+      for (const u of [-1, 1]) s.ball(ex + u * r * 1.15 - Math.sign(ex) * r * 0.3, ey - r * 0.24, r * 0.46, HOLLOW, 0, 0, 0, o);
     }
   }
 }

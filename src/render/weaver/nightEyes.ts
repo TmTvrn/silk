@@ -31,6 +31,8 @@ export class NightEyes {
   /** Seconds of looking at you left. */
   private stare = 0;
   private t = 0;
+  /** How far up the picture they are. */
+  private y = 0;
 
   /** It was you. */
   hear(): void {
@@ -64,11 +66,14 @@ export class NightEyes {
     this.lookY += (toY - this.lookY) * k;
   }
 
+  /** How much you can see, at this height, of a line that goes up to her: none of it by the time it gets there. */
+  readonly shows = (y: number): number => 1 - this.there * ease((y - this.y + 3.2) / 2.2);
+
   /** `high` is the top of the picture: that is as near as she comes. */
   draw(s: ShapeBatch, high: number): void {
     const { cold, lookX, lookY, open, there, tilt, x } = this;
     if (there < 0.02) return;
-    const y = high - 4.6 + 0.12 * Math.sin(this.t * 1.7) * (1 - cold);
+    const y = (this.y = high - 4.6 + 0.12 * Math.sin(this.t * 1.7) * (1 - cold));
     const c = Math.cos(tilt);
     const n = Math.sin(tilt);
     const colour = mix3(WARM, COLD, cold);

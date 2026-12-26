@@ -3,7 +3,7 @@
  * goes curls back out of the way, up and down, and the rest take its share. The
  * last of them creaks. What she mends she binds round with white, and it holds.
  */
-import { clamp01, ease, hash } from "../../shared/math.ts";
+import { clamp, clamp01, ease, hash } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { CUT } from "../../sim/tuning.ts";
@@ -17,7 +17,7 @@ export const CUT_Y = 2.4;
 const APART = 1.7;
 /** Which of them goes first: from the outside in. */
 const ORDER = [0, 3, 1, 2] as const;
-export const HEMP: Rgb = [0.3, 0.26, 0.18];
+export const HEMP: Rgb = [0.29, 0.262, 0.165];
 const FRESH: Rgb = [0.5, 0.45, 0.34];
 const PIECES = 7;
 
@@ -34,6 +34,8 @@ export class CutRope {
   private colour = HEMP;
   /** Where on the screen her line begins. */
   private base = 0;
+  /** Where the strands come together again under it: lower than that there is her. */
+  private foot = CUT_Y - APART;
   private t = 0;
 
   update(sim: Sim, dt: number): void {
@@ -68,13 +70,14 @@ export class CutRope {
   draw(s: ShapeBatch, sim: Sim, tip: Point, rope: (h: number) => Point, colour: Rgb): void {
     this.colour = colour;
     this.base = tip.y;
+    this.foot = clamp(tip.y + 0.1, CUT_Y - APART, CUT_Y - 0.6);
     if (sim.phase !== "cut" || sim.cut.left <= 0 || this.open === 0) return;
     const shift = tip.x - rope(0).x;
     const at = (y: number): number => rope(Math.max(0, y - tip.y)).x + shift;
     this.gone.forEach((age, i) => {
       for (const ink of [true, false]) {
         if (age < 0) this.drawStrand(s, i, at, ink);
-        else for (const up of [-1, 1] as const) this.drawEnd(s, i, at(CUT_Y + up * APART), up, age, ink);
+        else for (const up of [-1, 1] as const) this.drawEnd(s, i, at(up > 0 ? CUT_Y + APART : this.foot), up, age, ink);
       }
     });
     for (let i = 0; i < Math.min(3, this.bindings); i++) this.drawBinding(s, at, i);
@@ -87,10 +90,10 @@ export class CutRope {
     const o = (i - 1.5 + 0.3 * hash(i * 3.7)) * (last ? 0.02 : 0.15);
     const r = 0.115 - 0.012 * (CUT.STRANDS - this.left) - (last ? 0.018 : 0);
     const hum = Math.sin(this.t * (last ? 71 : 43) + i) * (0.012 + 0.014 * (CUT.STRANDS - this.left));
-    let [px, py] = [at(CUT_Y - APART) + o * 0.6, CUT_Y - APART];
+    let [px, py] = [at(this.foot) + o * 0.6, this.foot];
     for (let k = 1; k <= PIECES; k++) {
       const u = k / PIECES;
-      const y = CUT_Y + (u * 2 - 1) * APART;
+      const y = this.foot + u * (CUT_Y + APART - this.foot);
       const belly = Math.sin(u * Math.PI);
       const x = at(y) + o * (0.5 + 1.9 * belly) + hum * belly;
       if (ink) s.line(px, py, x, y, r + 0.06, r + 0.06, NIB, 0.85);
@@ -108,7 +111,7 @@ export class CutRope {
     const curl = (0.2 + 0.26 * hash(odd * 9.7)) * spring;
     const step = 0.27;
     let a = up > 0 ? Math.PI : 0;
-    let [px, py] = [x + (i - 1.5) * 0.08, CUT_Y + up * APART];
+    let [px, py] = [x + (i - 1.5) * 0.08, up > 0 ? CUT_Y + APART : this.foot];
     for (let k = 1; k <= pieces; k++) {
       a += out * up * -1 * curl * (0.35 + k * 0.2) + 0.02 * Math.sin(this.t * 3 + i + k);
       const [qx, qy] = [px + Math.sin(a) * step, py + Math.cos(a) * step];

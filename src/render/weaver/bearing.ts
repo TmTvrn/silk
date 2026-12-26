@@ -1,9 +1,9 @@
 /** How she carries her body in each thing she does: a little of the way back before she goes forward, and past it after. */
 import { clamp, distance, ease } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { WALTZ } from "../../sim/tuning.ts";
+import { CUT, WALTZ } from "../../sim/tuning.ts";
 import { ringAngle, waltzBeat } from "../../sim/weaver/moves.ts";
-import { buckling, fallingOne, loomTime } from "./legs/last.ts";
+import { buckling, failing, fallingOne, loomTime } from "./legs/last.ts";
 
 /** Off from where the simulation has her. Never far: what you see is what you can hit. */
 export interface Bearing {
@@ -65,14 +65,15 @@ export function bearingOf(sim: Sim, t: number): Bearing {
     case "dangles": {
       // Craning round to see you, one side and then the other; and at the last strand, not a breath.
       const { left } = sim.cut;
+      const up = under(sim);
       const round = clamp((sim.larva.x - w.x) * 0.05, -0.42, 0.42);
-      return left <= 0 ? bearing(0, 0.5, round * 0.4, 3, 0.8) : left === 1 ? bearing(0, 0, 0.16, 3, 0.9) : bearing(0, -0.5 * w.flinch, round + 0.12 * Math.sin(t * 1.3), w.flinch > 0.4 ? 20 : 4, 0.5);
+      return left <= 0 ? bearing(0, up + 0.5, round * 0.4, 3, 0.8) : left === 1 ? bearing(0, up, 0.16, 3, 0.9) : bearing(0, up - 0.5 * w.flinch, round + 0.12 * Math.sin(t * 1.3), w.flinch > 0.4 ? 20 : 4, 0.5);
     }
     case "falls":
       // Nearer than the rules have her, so that you can see her face. Beside you on the wall, she keeps clear of you.
       return bearing(0, sim.larva.state === "cling" ? 2.4 : -3.3, 0.12 * Math.sin(t * 2.3), 5, 0.5);
     case "braced":
-      return bearing(0, 0.05 * Math.sin(t * 2.1) - 1.1 * buckling(sim), (sim.last.notches % 2 ? 0.2 : -0.2) * buckling(sim), 13, 0.4);
+      return bearing(0.03 * failing(sim) * Math.sin(t * 43), 0.05 * Math.sin(t * 2.1) + 0.05 * failing(sim) * Math.sin(t * 36) - 1.1 * buckling(sim), (sim.last.notches % 2 ? 0.2 : -0.2) * buckling(sim), 13, 0.4);
     case "heaves":
       return bearing(0.04 * Math.sin(t * 43), 0.1 * Math.sin(t * 36), 0.07 * Math.sin(k * Math.PI * 2) + 0.02 * Math.sin(t * 39), 22, 0.6);
     case "works": {
@@ -92,6 +93,12 @@ export function bearingOf(sim: Sim, t: number): Bearing {
     default:
       return bearing(0, 0, 0, 8, 0.6);
   }
+}
+
+/** Over her, you would only be looking at the top of her. She is drawn far enough down for the place you are cutting to be clear of her, and at the end she is just under it. */
+function under({ weaver: w }: Sim): number {
+  const come = clamp((w.y - CUT.HER_Y) / (CUT.HER_TOP - CUT.HER_Y), 0, 1);
+  return -2.7 - 3.6 * come;
 }
 
 /** Which way you are from her, as a unit across and a unit up. */

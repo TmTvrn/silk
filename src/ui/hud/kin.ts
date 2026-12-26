@@ -9,6 +9,12 @@ export class Kin {
   private count = 0;
   /** Seconds they stay up. */
   private left = 0;
+  private wide = 0;
+
+  /** How far across the window they reach, in pixels, while they are up. */
+  get across(): number {
+    return this.left > 0 ? this.wide : 0;
+  }
 
   update(sim: Sim, dt: number): void {
     if (this.left > 0 && (this.left -= dt) <= 0) this.box.classList.remove("on");
@@ -29,5 +35,6 @@ export class Kin {
     }));
     this.box.classList.add("on");
     this.left = 2.8;
+    this.wide = this.box.getBoundingClientRect().right;
   }
 }

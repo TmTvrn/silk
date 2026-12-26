@@ -2,6 +2,7 @@
 import type { Save, Taught } from "../../save/save.ts";
 import type { EventHandlers, SimEvent } from "../../sim/events.ts";
 import { dispatch } from "../../sim/events.ts";
+import { isDark } from "../../sim/hush.ts";
 import type { Sim } from "../../sim/sim.ts";
 import { FLING, LINE, SLIME } from "../../sim/tuning.ts";
 import type { Attack, Hurt } from "../../sim/types.ts";
@@ -174,9 +175,9 @@ export class Lessons {
       me.quiet = false;
     },
     dropsOne: (_e, me) => me.done("shake"),
-    loom(_e, me, sim) {
-      // Slack in your hands as it went by, or nowhere near it.
-      if (sim.larva.state === "cling" && sim.larva.tension < LINE.TAUT) me.done("loose");
+    shuttle(e, me, sim) {
+      // Off it goes, and it is slack in your hands.
+      if (e.off && sim.plan.last === "loom" && sim.phase === "duel" && sim.larva.state === "cling" && sim.larva.tension < LINE.TAUT) me.done("loose");
     },
     // She had you by the claws: it was over you, and you went anyway.
     caught: (_e, me) => me.again("guard"),
@@ -185,6 +186,8 @@ export class Lessons {
       me.caught = true;
       if (e.by === "snap" && sim.plan.last === "loom") me.again("loose");
       if (e.by === "light" && sim.phase === "duel") me.again("shade", 1);
+      // She heard you. That is no lesson about her claws.
+      if (e.by === "claws" && isDark(sim)) return;
       // What she tried on you last, on some other floor, has nothing to do with it.
       if (sim.plan.last || sim.phase === "cut" || sim.phase === "fall") return;
       if (me.wound === "embrace" && e.by === "claws") return me.again("embrace");

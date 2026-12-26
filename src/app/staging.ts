@@ -20,7 +20,7 @@ export function besideYou({ act, larva: l }: Sim, camera: Camera): PromptPlace {
 const HER = { ABOVE: 7.7, BELOW: 4.1, HANGING: 9.4 } as const;
 
 /** Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame. */
-export function besideHer(sim: Sim, camera: Camera, word: number | null): Staging {
+export function besideHer(sim: Sim, camera: Camera, word: number | null, kin: number): Staging {
   const { act, weaver: w, larva: l } = sim;
   const her = camera.project(w.x, w.y);
   if (l.state === "dead") clearOfHer(sim);
@@ -31,6 +31,7 @@ export function besideHer(sim: Sim, camera: Camera, word: number | null): Stagin
     ending: act === "finale" || act === "won" ? camera.project(w.x, w.y - HER.HANGING).y : null,
     top: glass("top") + rem(HANGS),
     word,
+    kin,
     you: camera.project(l.x, l.y),
     wall: wallEdge(camera)
   };

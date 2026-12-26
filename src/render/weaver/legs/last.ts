@@ -32,8 +32,8 @@ export function dangles(r: Reach): Goal | null {
   const still = cut.left === 1 ? 0 : 1;
   const grope = still * Math.sin(t * 2.3) * 0.5;
   return at(
-    lerp(hip[0] + side * 3.6, lerp(posture.x, l.x, 0.45) + side * 1.4, near) + grope + side * 2.2 * w.flinch,
-    lerp(hip[1] - 4.4, Math.min(l.y - 1.6, hip[1] + 9.4), near) + grope * 0.6 - 2 * w.flinch, w.flinch > 0.4 ? 22 : 6 + 5 * near, 0.6
+    lerp(hip[0] + side * 4.4, lerp(posture.x, l.x, 0.45) + side * 1.4, near) + grope + side * 2.2 * w.flinch,
+    lerp(hip[1] + 2.6, Math.min(l.y - 1.6, hip[1] + 9.4), near) + grope * 0.6 - 2 * w.flinch, w.flinch > 0.4 ? 22 : 6 + 5 * near, 0.6
   );
 }
 
@@ -51,11 +51,18 @@ export const buckling = ({ last }: Sim): number => last.notches < TRUCE.NOTCHES 
 /** Up against either wall and a little over her, with the knees under what they are holding up. */
 const PROP = { OUT: 8.9, UP: 3.4 } as const;
 
+/** She is about to lose it: 0, and then up to 1 as she does. It shows before it happens, so that you can keep hold of what you have. */
+export function failing({ weaver: w }: Sim): number {
+  if (w.mode === "heaves") return 1;
+  return w.mode === "braced" ? ease(1 - (w.modeLength - w.modeTime) / FAILS) : 0;
+}
+const FAILS = 0.5;
+
 export function braced(r: Reach): Goal | null {
   // A notch, and one knee goes from under her, and she has it back before you can have seen.
   const { notches, since } = r.sim.last;
   const buckles = buckling(r.sim) * (r.side === (notches % 2 ? 1 : -1) ? 1 : 0.2);
-  if (r.pair === 3) return buckles > 0.3 ? free(r, PROP.OUT - 1.4, PROP.UP - 2.6 * buckles + 0.2 * Math.sin(since * 50), 24, 0.55) : hold(r, PROP.OUT, PROP.UP, 9);
+  if (r.pair === 3) return buckles > 0.3 ? free(r, PROP.OUT - 1.4, PROP.UP - 2.6 * buckles + 0.2 * Math.sin(since * 50), 24, 0.55) : hold(r, PROP.OUT, PROP.UP + 0.22 * failing(r.sim) * Math.sin(r.t * 39 + r.side), 9);
   // Not needed for this. It hangs down by you, and it is you who have to take it.
   return free(r, 3.2, -5.6 + 0.12 * Math.sin(r.t * 2.1), 7, 0.7);
 }
@@ -67,25 +74,29 @@ export function heaves(r: Reach): Goal | null {
   return mine ? free(r, 7.4, PROP.UP + 1.6 + 0.3 * Math.sin(t * 34), 26, 0.6) : hold(r, PROP.OUT, PROP.UP + (side < 0 ? 0.8 : -0.4), 9);
 }
 
-/** What the loom has come to: seconds since the last beat and until the next, the side the shuttle goes from, and whether there is still anything to weave. */
-export function loomTime(sim: Sim): { since: number; left: number; from: -1 | 1; sense: boolean } {
-  const { last, plan } = sim;
-  return { since: last.since, left: Math.max(0, beatLength(sim) - last.since), from: last.beat % 2 ? -1 : 1, sense: last.dropped < plan.also.length };
+/** A long time ago. */
+const LONG_SINCE = 9;
+/** What the loom has come to: seconds since the last beat and until the next, and since the shuttle went (less than 0 until it does), the side the shuttle goes from, and whether there is still anything to weave. */
+export function loomTime(sim: Sim): { since: number; thrown: number; left: number; from: -1 | 1; sense: boolean } {
+  const { last, patience, plan } = sim;
+  const wire = LOOMING.WIRE * patience;
+  // When she has only just sat down to it there has been no beat, and there is nothing in her hand.
+  const since = last.since < wire + 0.4 && sim.shuttles.length === 0 ? LONG_SINCE : last.since;
+  return { since, thrown: since - wire, left: Math.max(0, beatLength(sim) - last.since), from: last.beat % 2 ? -1 : 1, sense: last.dropped < plan.also.length };
 }
 
 export function works(r: Reach): Goal | null {
   if (r.pair !== 3) return null;
   const { side, sim, t } = r;
-  const { from, left, sense, since } = loomTime(sim);
+  const { from, left, sense, since, thrown } = loomTime(sim);
   // With nobody on it any more her hands go on, but they are not doing anything.
   if (!sense) return free(r, 5.4 + 1.6 * Math.sin(t * 1.1 + side * 2), 2.6 + 1.5 * Math.sin(t * 1.7 + side), 6, 0.6);
   // Up together, and down.
   if (left < 0.42) return free(r, 5, lerp(3.4, 7.4, ease((0.42 - left) * 3.6)), 17, 0.7);
   if (since < 0.24) return free(r, 5.6, 1, 44, 0.75);
   const thrower = side === from;
-  const throws = since - LOOMING.WIRE;
-  if (throws < 0) return thrower ? free(r, 8.6, -0.6 - 1.2 * ease((since - 0.3) * 3), 15, 0.6) : free(r, 6, 2.2, 11, 0.7);
-  if (throws < 0.34) return thrower ? free(r, 1.6, 1.8, 34, 0.55) : free(r, 8.8, -0.4, 16, 0.6);
+  if (thrown < 0) return thrower ? free(r, 8.6, -0.6 - 1.2 * ease((since - 0.3) * 3), 15, 0.6) : free(r, 6, 2.2, 11, 0.7);
+  if (thrown < 0.34) return thrower ? free(r, 1.6, 1.8, 34, 0.55) : free(r, 8.8, -0.4, 16, 0.6);
   // Tucking the ends in, a stitch at a time, first with one and then with the other.
   const pick = Math.sin(t * 7.4 + (side > 0 ? Math.PI : 0));
   return free(r, 5 + 0.9 * pick, 3.2 + 1.1 * Math.max(0, pick), 19, 0.7);

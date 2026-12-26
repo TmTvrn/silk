@@ -27,6 +27,8 @@ const AIR = 0.36;
 /** What can be felt through the walls, 0 to 1. */
 const JOLTS: EventHandlers<[feel: (k: number) => void]> = {
   land: (_e, feel) => feel(1),
+  landed: (_e, feel) => feel(1),
+  notch: (_e, feel) => feel(0.6),
   leg: (_e, feel) => feel(0.9),
   duel: (_e, feel) => feel(0.7),
   half: (_e, feel) => feel(0.6),

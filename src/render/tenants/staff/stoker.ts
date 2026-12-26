@@ -45,15 +45,23 @@ export class Stoker implements Tenant {
   }
 
   draw(s: ShapeBatch, w: Watch): void {
+    this.drawLight(s);
     this.who.draw(s, w);
     this.spoon.draw(s, w, this.who);
     this.drawOver(s);
   }
   drawUnder(s: ShapeBatch, w: Watch): void {
+    this.drawLight(s);
     this.who.drawUnder(s, w);
   }
   pose(crew: Crew, w: Watch): void {
     this.who.pose(crew, w, "spoon", this.spoon.late(this.who));
+  }
+
+  /** Black, on black brick: what can be seen of it is what it is in front of. */
+  private drawLight(s: ShapeBatch): void {
+    const { who } = this;
+    if (who.out) s.glow(who.x, who.y + 0.35, 1.9, FLARE, 0.2);
   }
 
   /** Up, and in; and it says thank you. */

@@ -8,6 +8,9 @@
 #card.on { opacity: 1; transition: opacity 0.3s ease-out; }
 /* Its dusk is wide and weak, and goes well past it on every side. */
 #card::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--s9) * -2) calc(var(--s9) * -1); background: var(--dusk); }
+/* On the roof there is a morning behind it, and pale words need more of a night than that. */
+#card.day::before { background: radial-gradient(closest-side, #080a12d9 35%, #080a12a6 62%, transparent); }
+#card.day .line { color: var(--pale); }
 #card > * { text-wrap: balance; text-shadow: var(--shade); }
 #card .hers { order: -1; font-size: var(--t6); line-height: 1.12; color: var(--pale); }
 #card .mark { line-height: 0; margin-top: var(--s4); }

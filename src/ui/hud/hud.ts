@@ -40,6 +40,11 @@ export class Hud {
     if (pull) paint(pull, ["bell-pull"], () => pull.append(print("bell-pull", 18, -90, 16, 134.5)));
   }
 
+  /** How much of the top left is taken by whoever has just been let out, in pixels. */
+  get company(): number {
+    return this.kin.across;
+  }
+
   setMuted(m: boolean): void {
     this.heard.textContent = m ? "off" : "on";
     this.mute.setAttribute("aria-checked", String(!m));

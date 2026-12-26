@@ -251,7 +251,7 @@ function attend(sim: Sim, head: Point): void {
   if (sim.windingUp || l.state === "bite" || l.state === "hauled" || w.mode === "drop") return go(m.x, m.y);
   for (const b of sim.bolts) if (distance(b.x - head.x, b.y - head.y) < 9) return go(b.x, b.y);
   for (const n of sim.thorns) if (n.side === l.side && l.state === "cling" && Math.abs(n.y - head.y) < 6.5) return go(n.side * ARENA.HALF_WIDTH, n.y);
-  if (sim.lift && head.y - sim.lift.y < 9) return go(clamp(head.x, -6, 6), sim.lift.y);
+  if (sim.lift && head.y > sim.lift.y && head.y - sim.lift.y < 9) return go(clamp(head.x, -6, 6), sim.lift.y);
   // Somebody. Somebody it knows.
   for (const c of sim.cocoons) if (!c.open && distance(c.x - head.x, c.y - head.y) < 6) return go(c.x, c.y);
   if (l.lanternId === 0) for (const b of sim.lanterns) if (distance(b.x - head.x, b.y - head.y) < 5) return go(b.x, b.y);

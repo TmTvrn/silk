@@ -76,6 +76,7 @@ export class Hints {
     this.pulled = false;
     this.idle = 0;
     this.why = 0;
+    this.turns.begin();
   }
 
   /** What this floor's skin is for, if it still needs saying. */

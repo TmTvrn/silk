@@ -14,6 +14,7 @@ export const isModelled = (load: Load): load is Modelled => load !== "coal";
 
 const LEAF: Rgb = [0.2, 0.22, 0.12];
 const [ZINC, COAL]: [Rgb, Rgb] = [[0.15, 0.16, 0.17], [0.035, 0.035, 0.045]];
+const EMBER: Rgb = [1, 0.46, 0.17];
 const at = new Frame();
 
 /** Something on a walker's back. It is late round every corner. */
@@ -81,6 +82,9 @@ export class Cargo {
         at.set(who.x + Math.sin(this.lean) * -0.5 * k, who.y - 0.05 * k, jog * 2.4, k);
         for (const o of [-0.3, 0.3]) at.line(s, 0, 0.62, o, 0.22, 0.022 * k, 0.022 * k, w.dusk, a);
         at.limb(s, -0.13, 0.26, 0.15, 0.27, 0.15 * k, 0.13 * k, COAL, 1.3, 0.9, 0, a);
+        // Still alight: it is to get the next one going.
+        s.glow(at.X(0, 0.3), at.Y(0, 0.3), 1.5 * k, EMBER, 0.24 * a);
+        for (const o of [-0.1, 0.11]) at.ball(s, o, 0.33 - Math.abs(o), 0.075, EMBER, 0, 0, 0.8 + 0.25 * Math.sin(w.time * 3 + who.x + o * 20) * w.calm, a);
         at.limb(s, 0, 0.12, 0, -0.16, 0.31 * k, 0.22 * k, ZINC, 1, 0.7, 0, a);
         at.line(s, -0.3, 0.2, 0.3, 0.2, 0.035 * k, 0.035 * k, w.silk, 0.5 * a);
     }

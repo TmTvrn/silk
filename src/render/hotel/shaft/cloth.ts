@@ -13,6 +13,7 @@ import type { Rgb } from "../../engine/colour.ts";
 import type { Compositor, Layer } from "../../engine/compositor.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
 import type { Relief } from "../../engine/relief.ts";
+import { GOLD } from "../../palette.ts";
 import { ring } from "../life/life.ts";
 import { bake } from "../paint/bake.ts";
 import { Pad } from "../paint/pad.ts";
@@ -32,7 +33,10 @@ const WOOD: Rgb = [0.1, 0.078, 0.07];
 const PIN: Rgb = [0.24, 0.22, 0.22];
 const YARN: Rgb = [0.4, 0.375, 0.35];
 const WRAP: Rgb = [0.52, 0.47, 0.41];
-const FACE: Rgb = [0.72, 0.64, 0.54];
+const FACE: Rgb = [0.9, 0.78, 0.62];
+const BLUSH: Rgb = [0.95, 0.5, 0.36];
+const SHINE: Rgb = [0.95, 0.93, 0.88];
+const HOOD: Rgb = [0.09, 0.066, 0.056];
 const HOLE: Rgb = [0.012, 0.01, 0.016];
 
 /** How far out a wing goes `v` over the body, and where it begins: null where there is none of it. */
@@ -107,6 +111,8 @@ export class GreatCloth {
   private since = 9;
   private long = false;
   private dropped = 0;
+  /** How far the next of them has worked loose: all the way, and one good throw would do it. */
+  private loose = 0;
 
   constructor(compositor: Compositor, quality: number) {
     this.compositor = compositor;
@@ -114,7 +120,7 @@ export class GreatCloth {
   }
 
   clear(): void {
-    this.there = this.left = this.beats = this.dropped = 0;
+    this.there = this.left = this.beats = this.dropped = this.loose = 0;
     this.fell = WOVEN;
     this.since = 9;
   }
@@ -144,6 +150,8 @@ export class GreatCloth {
     }
     const { last, phase, scroll } = sim;
     this.since += dt;
+    const ready = phase === "duel" && sim.floor === FLOOR && last.falling === null && sim.weaver.mode !== "stills" && last.beat >= last.loose;
+    this.loose += ((ready ? 1 : 0) - this.loose) * damp(ready ? 2.4 : 9, dt);
     if (phase === "duel" && sim.floor === FLOOR) {
       this.there = Math.min(1, this.there + dt / COMES);
       this.dropped = last.dropped;
@@ -175,7 +183,7 @@ export class GreatCloth {
     c.piece(layer, { x: 0, y: TOP - TALL / 2 + down, bump: 2.6, fog: AIR, light: 0.95, lamps: 0.3, clip: [-WIDE / 2, WIDE / 2, fell, 40] });
     LOOMING.FROM.forEach((x, i) => {
       if (i < this.dropped) this.drawPlace(s, x, EYE_Y + down);
-      else this.drawOne(s, x, EYE_Y + down, i, c.now.time, still);
+      else this.drawOne(s, x, EYE_Y + down, i, c.now.time, still, i === this.dropped ? this.loose : 0);
     });
     this.drawBatten(s, fell);
     c.alive(s, AIR * 0.8, clip);
@@ -193,18 +201,39 @@ export class GreatCloth {
     if (since < 0.7) s.line(-WIDE / 2 + 0.2, fell + 0.05, WIDE / 2 - 0.2, fell + 0.05, 0.06, 0.06, [0.7, 0.64, 0.56], 0.75 * (1 - since / 0.7));
   }
 
-  /** Bound in, up to the chin, and fast asleep. */
-  private drawOne(s: ShapeBatch, x: number, y: number, i: number, t: number, still: boolean): void {
+  /** Bound in, up to the chin, and fast asleep: until the threads round it begin to give. */
+  private drawOne(s: ShapeBatch, x0: number, y0: number, i: number, t: number, still: boolean, loose: number): void {
     const b = Math.sin(t * 1.2 + i * 2) * (still ? 0.006 : 0.022);
+    // It has a wriggle, and a rest, and another. And at every beat everything jumps.
+    const tries = loose * Math.max(0, Math.sin(t * 2.6)) * (still ? 0.3 : 1);
+    const x = x0 + Math.sin(t * 17) * 0.09 * tries;
+    const y = y0 - 0.12 * loose + ring(this.since, 26, 7) * 0.07;
     s.shade(x, y, 1.7, 0.5);
-    s.wound(x, y + 0.4, x, y - 0.62, 0.62 + b, 0.44 + b, WRAP, 0.7, i * 1.3, 0.02, 9);
-    s.ball(x, y + 0.42, 0.42, [0.09, 0.066, 0.056], 0.3, 0);
-    s.ball(x, y + 0.38, 0.31, FACE, 0.5, 0.1, 0.05);
-    for (const o of [-1, 1]) {
-      s.line(x + o * 0.12 - 0.06, y + 0.42, x + o * 0.12 + 0.06, y + 0.42, 0.022, 0.022, HOLE, 1);
+    // The first is behind her, and all there is to see of it is what comes round the sides.
+    if (loose > 0.02) s.glow(x, y, i ? 2.6 : 5, GOLD, (i ? 0.34 : 0.42) * loose);
+    for (const o of [-1, 1]) for (const v of [-0.7, -0.1, 0.5]) {
       // Threads go out from it into the rest: it is holding a good deal of this up.
-      for (const v of [-0.7, -0.1, 0.5]) s.line(x + o * 0.5, y + v, x + o * 1.5, y + v * 1.7, 0.03, 0.02, WRAP, 0.8);
+      const gives = v < 0 ? loose : 0;
+      s.line(x + o * 0.5, y + v, x0 + o * (1.5 - gives * 0.6), y0 + v * 1.7 - gives * 0.5, 0.03, 0.02, WRAP, 0.8);
     }
+    s.wound(x, y + 0.4, x, y - 0.66, 0.64 + b, 0.4 + b, WRAP, 0.7, i * 1.3, 0.05 + 0.1 * loose, 9);
+    const f = y + 0.36;
+    s.ball(x, f + 0.03, 0.44, HOOD, 0.2, 0);
+    s.ball(x, f, 0.37, FACE, 0.3, 0, 0.42 + 0.12 * loose);
+    const wide = clamp01(loose * 2 - 0.6);
+    for (const o of [-1, 1]) {
+      s.ball(x + o * 0.235, f - 0.085, 0.085, BLUSH, 0, 0, 0.4, 0.6);
+      const e = x + o * 0.135;
+      if (wide > 0.2) {
+        s.ball(e, f + 0.03, 0.05 + 0.035 * wide, HOLE, 0, 0);
+        s.ball(e + 0.03, f + 0.065, 0.028, SHINE, 0, 0, 1);
+        s.line(e - o * 0.05, f + 0.19, e + o * 0.07, f + 0.155, 0.02, 0.014, HOLE, 0.9);
+      } else {
+        s.line(e - 0.07, f + 0.055, e, f + 0.02, 0.024, 0.026, HOLE, 1);
+        s.line(e, f + 0.02, e + 0.07, f + 0.055, 0.026, 0.024, HOLE, 1);
+      }
+    }
+    s.ball(x, f - 0.13, 0.026 + 0.012 * wide, HOLE, 0, 0);
   }
 
   /** Where one was. The threads have not found out yet. */
