@@ -5,6 +5,7 @@ import type { Camera } from "../camera.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
 import { BroodLife } from "./brood/brood.ts";
 import { CocoonLife } from "./cocoons/cocoons.ts";
+import { GuestLife } from "./guests/guests.ts";
 import { LanternLife } from "./lanterns/lanterns.ts";
 import { Senses } from "./senses.ts";
 import { SlimeLife } from "./slime/slime.ts";
@@ -58,6 +59,7 @@ export class Residents {
   private readonly aim = new Aim();
   readonly slime = new SlimeLife(this.now);
   readonly thorns = new ThornLife(this.now);
+  readonly guests = new GuestLife(this.now);
 
   clear(): void {
     this.now.clear();
@@ -69,10 +71,12 @@ export class Residents {
     this.lanterns.clear();
     this.slime.clear();
     this.thorns.clear();
+    this.guests.clear();
   }
 
   on(event: SimEvent): void {
     dispatch(SHOCKS, event, this.now);
+    this.guests.on(event);
     if (event.type === "burst") this.lanterns.burst(event.fed);
     else if (event.type === "tear") this.barriers.tear(event.x, event.y);
     else if (event.type === "tore") this.slime.tear(event.x, event.y);
@@ -86,6 +90,7 @@ export class Residents {
     this.shuttles.update(sim.shuttles);
     this.brood.update(sim.brood, sim.scrollV);
     this.thorns.update(sim.thorns, sim.scrollV);
+    this.guests.update(sim.guests, sim.scrollV);
     this.lanterns.update(sim);
     this.cocoons.update(sim.cocoons, sim.scrollV);
     this.slime.update(sim.patches, sim.scrollV);
@@ -116,12 +121,16 @@ export class Residents {
   drawThorns(s: ShapeBatch, sim: Sim): void {
     this.thorns.draw(s, sim.thorns, this.view);
   }
+  drawGuests(s: ShapeBatch, sim: Sim): void {
+    this.guests.draw(s, sim.guests, this.view);
+  }
   /** What shines on or hangs from those who are modelled, once they are in the picture. */
   drawOverShaft(s: ShapeBatch, sim: Sim): void {
     if (sim.lift) this.lift.drawOver(s, sim.lift, this.view);
     this.barriers.drawOver(sim.barriers, this.view);
     this.shuttles.drawOver(s, this.view);
     this.cocoons.drawOver(s);
+    this.guests.drawOver(s, sim.guests, this.view);
     this.brood.drawOver(s, sim.brood, this.view);
     this.thorns.drawOver(s, sim.thorns, this.view);
   }

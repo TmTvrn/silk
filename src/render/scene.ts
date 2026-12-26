@@ -215,6 +215,7 @@ export class Scene implements Cast {
     // What is fixed to the shaft goes past with the painted walls, not with the last step of the game.
     s.offsetY = lag;
     residents.drawWreckage(s, sim);
+    residents.drawGuests(s, sim);
     residents.drawCocoons(s, sim);
     residents.drawBrood(s, sim);
     residents.drawThorns(s, sim);

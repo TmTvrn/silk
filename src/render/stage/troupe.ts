@@ -13,6 +13,8 @@ import { Flock } from "../finale/puppet/flock.ts";
 import { LarvaPuppet } from "../larva/puppet/larvaPuppet.ts";
 import type { LarvaRig } from "../larva/larvaRig.ts";
 import { BroodPuppets } from "../props/brood/puppet/broodPuppets.ts";
+import { GuestPuppets } from "../props/guests/puppet/guestPuppets.ts";
+import { PARTS } from "../props/guests/puppet/parts.ts";
 import { Siblings } from "../props/cocoons/puppet/siblings.ts";
 import { LanternPuppets } from "../props/lanterns/puppet/lanternPuppets.ts";
 import type { Residents } from "../props/residents.ts";
@@ -61,6 +63,7 @@ export class Troupe {
     this.send("the slime", SlimePuppet.hire(stage, rigs.residents));
     this.send("the wreckage", Wreckage.hire(stage, cast, rigs.residents));
     this.send("the siblings", Siblings.hire(stage, cast, rigs.residents.cocoons));
+    this.send("the guests", GuestPuppets.hire(stage, cast, rigs.residents, PARTS));
     this.send("the freed moths", Flock.hire(stage, cast, rigs.freedMoths, rigs.finale));
     this.send("the ending", Promise.resolve(new Ending(stage, cast, rigs.finale)));
     this.send("the tenants", TenantPuppets.hire(stage, cast, rigs.tenants));
