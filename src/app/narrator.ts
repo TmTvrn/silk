@@ -10,7 +10,7 @@ import { INTRODUCTIONS, REMARKS } from "../story/guests.ts";
 import { LATE_HANGING, LATE_STORY, LATE_WAKE } from "../story/late.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory } from "../story/story.ts";
-import { FLOOR_STORY, FREED, HANGING, KEPT, MOMENTS, RETIED, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
+import { DAWDLING, FLOOR_STORY, FREED, HANGING, KEPT, MOMENTS, RETIED, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
 import { Murmurs } from "../ui/subtitles/murmurs.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
 import { Subtitles } from "../ui/subtitles/subtitles.ts";
@@ -18,6 +18,8 @@ import { Subtitles } from "../ui/subtitles/subtitles.ts";
 /** How near a guest has to be for her to mention them, and how long she leaves it before she mentions another. */
 const INTRODUCES = 15;
 const BREATH = 7;
+/** Seconds of quiet on a landing before she fills it. */
+const DAWDLES = 14;
 
 /** Who says what, and when. She does not repeat herself after a fall. */
 export class Narrator {
@@ -33,6 +35,9 @@ export class Narrator {
   private readonly said = new Set<string>();
   /** Seconds before she has something to say about anybody else. */
   private rest = 0;
+  /** Seconds since anybody said anything, and what she has said to fill them. */
+  private quiet = 0;
+  private dawdled = 0;
   /** What she was in the middle of. */
   private trick: keyof typeof TRICKS | null = null;
   private readonly nextTaken = shuffled(TAKEN);
@@ -73,9 +78,20 @@ export class Narrator {
   }
 
   update(dt: number, staging: Staging): void {
+    this.quiet = this.hers.speaking ? 0 : this.quiet + dt;
     this.rest = Math.max(0, this.rest - dt);
     this.theirs.update(dt, staging.top);
     this.hers.update(dt, staging);
+  }
+
+  /** You have been hanging about on a landing. She has one leg left on the last of them, and saves her breath. */
+  dawdle(sim: Sim): void {
+    if (sim.phase !== "rest" || sim.act !== "fight" || sim.legsLeft < 2 || this.quiet < DAWDLES) return;
+    const line = DAWDLING[this.dawdled];
+    this.quiet = 0;
+    if (!line) return;
+    this.dawdled++;
+    this.hers.say([line]);
   }
 
   /** Anybody new. She introduces them, once, if she is not in the middle of something. */

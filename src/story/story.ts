@@ -57,6 +57,7 @@ export const WAKE_AGAIN = ["Oh.", "You came back."] as const;
 export const FLOOR_STORY: readonly FloorStory[] = [
   {
     arrive: ["The others slept the whole way up.", "You'll want to hold on to something."],
+    ledge: ["The luggage goes up by itself. It always has.", "Nobody's come down for it."],
     duel: "Stay on the line, little one.",
     half: "That's quite enough.",
     leg: "I had that one the longest.",
@@ -176,6 +177,46 @@ export const LOST = [
   "I'll just mend this.",
   "Everyone wants to be held.",
   "You're only tiring yourself."
+] as const;
+
+/** The first time each thing gets you. After that it is one of those above. */
+export const LOST_TO: Readonly<Record<string, string>> = {
+  snap: "It was never meant to hold two of us.",
+  drop: "I'm heavier than I look. I look it, too.",
+  yank: "Don't lean, I said. I'm sure I said.",
+  reel: "There. In you come.",
+  claws: "You ran right into me. Everyone used to.",
+  bite: "I bite, too. I don't like to.",
+  brood: "They only wanted to play.",
+  thorn: "I keep meaning to have that wall seen to.",
+  spines: "Not the spiky side, little one.",
+  barrier: "Mind your head. Oh.",
+  web: "I'd only just hung that.",
+  lift: "Going up.",
+  shuttle: "You're not supposed to stand there while I'm working.",
+  bellhop: "He gets so excited.",
+  shears: "She says it was off the shoulder anyway.",
+  lodger: "They did ask for a quiet room.",
+  maitre: "He'd like you to know you had no reservation.",
+  slippers: "A hundred feet. You found all of them.",
+  woken: "Now they'll be up all night.",
+  steam: "I did say. Tea.",
+  chandelier: "It's always the third one.",
+  sign: "It's only the vowels that bite.",
+  light: "You see? You see what it does?",
+  shut: "It does say pull."
+};
+
+/** With one leg left she has no breath for any of that. */
+export const LOST_LAST = ["Shh.", "Still here.", "Again.", "Stay down here. With me."] as const;
+
+/** When you stop on a landing and do not take hold of anything. In order, and not hurried. */
+export const DAWDLING = [
+  "Take your time. I do.",
+  "Is it nice, just hanging there? It looks nice.",
+  "I could sing something.",
+  "No. All right.",
+  "This is my favourite part, you know. When nobody's going anywhere."
 ] as const;
 
 /** When you let one of the others out and she notices. Not every time. */

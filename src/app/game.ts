@@ -8,7 +8,7 @@ import { DT } from "../sim/tuning.ts";
 import type { Dir, Hurt } from "../sim/types.ts";
 import { utter } from "../story/speech.ts";
 import { LATE_ENDINGS } from "../story/late.ts";
-import { ENDINGS, LOST } from "../story/story.ts";
+import { ENDINGS, LOST, LOST_LAST, LOST_TO } from "../story/story.ts";
 import { el } from "../ui/dom.ts";
 import { Hints, holdAgain, holdEither } from "../ui/hints/hints.ts";
 import { Lessons } from "../ui/hints/lessons.ts";
@@ -54,6 +54,9 @@ export class Game {
   private readonly after: Afterwards;
   private readonly between: Interpolation;
   private readonly nextLost = shuffled(LOST);
+  private readonly nextLast = shuffled(LOST_LAST);
+  /** What has already had the better of you, and been remarked on. */
+  private readonly fellTo = new Set<Hurt>();
   private seed: number;
   /** Waiting at the title for the first pull. */
   private title = true;
@@ -215,6 +218,7 @@ export class Game {
     const fade = 1 - Math.min(0.72, this.holding * 0.075);
     const word = hud.update(sim, dt, this.wanted(dt), besideYou(sim, camera), fade);
     this.narrator.meet(sim);
+    if (!this.title && !this.menu.open) this.narrator.dawdle(sim);
     this.progress.meet(sim);
     this.narrator.update(dt, besideHer(sim, camera, word));
   }
@@ -227,6 +231,14 @@ export class Game {
     return this.hints.update(this.sim, dt, touch, this.narrator.hers.speaking);
   }
 
+  /** What she says over you. */
+  private condolence(): string {
+    if (this.sim.legsLeft <= 1) return this.nextLast();
+    const told = this.fellTo.has(this.killer);
+    this.fellTo.add(this.killer);
+    return (told ? undefined : LOST_TO[this.killer]) ?? this.nextLost();
+  }
+
   // ── When it is over ─────────────────────────────────────────────────────
 
   private endings(): AfterwardsHost {
@@ -234,7 +246,7 @@ export class Game {
     const { card } = hud;
     return {
       lost: () => {
-        const line = this.nextLost();
+        const line = this.condolence();
         card.lost(line, { by: this.killer, where: whereOf(this.sim) }, input.touch);
         this.sound.speak(utter(line));
         this.untold.delete(this.killer);

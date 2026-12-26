@@ -14,10 +14,17 @@ import type { FloorPlan } from "./floors.ts";
 const OTHER_HAND: Readonly<Record<string, string>> = { "<": ">", ">": "<", "(": ")", ")": "(", "{": "}", "}": "{", "[": "]", "]": "[" };
 const turned = (row: string): string => [...row].reverse().map((c) => OTHER_HAND[c] ?? c).join("");
 
-/** The same climb in the glass. `lifts` is how fast the lift comes up it, if it did not before. */
-function mirrored(way: Ascent, lifts = way.liftSpeed, who = way.who): Ascent {
-  // Outside there is only ever a wall on the one side.
-  return { ...way, map: way.open ? way.map : way.map.map(turned), liftSpeed: lifts, who };
+/** The same climb in the glass. `lifts` is how fast the lift comes up it, if it did not before, and `moved` are those who are not on it any more. */
+function mirrored(way: Ascent, moved: readonly number[], lifts = way.liftSpeed): Ascent {
+  const map: string[] = [];
+  let n = 0;
+  // From the bottom up, as they are numbered.
+  for (const row of [...way.map].reverse()) {
+    const left = row.replace(/@/g, (mark) => (moved.includes(way.who[n++] ?? -1) ? "." : mark));
+    // Outside there is only ever a wall on the one side.
+    map.unshift(way.open ? left : turned(left));
+  }
+  return { ...way, map, liftSpeed: lifts, who: way.who.filter((id) => !moved.includes(id)) };
 }
 
 /** Pull the gate, and mind who you wake pulling it: they are on the wall you will want next. */
@@ -387,7 +394,7 @@ const SHIFTS: readonly Shift[] = [
 export function afterHours(plan: FloorPlan, floor: number): FloorPlan {
   const { extra, lifts = [], her = {} } = SHIFTS[floor] ?? {};
   const moved = extra?.who ?? [];
-  const ascents = plan.ascents.map((way, i) => mirrored(way, lifts[i], way.who.filter((id) => !moved.includes(id))));
+  const ascents = plan.ascents.map((way, i) => mirrored(way, moved, lifts[i]));
   if (extra) ascents.splice(floor === 0 ? 1 : ascents.length - 1, 0, extra);
   return { ...plan, ...her, ascents, duelMap: plan.duelMap.map(turned) };
 }
