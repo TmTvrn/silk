@@ -16,7 +16,7 @@ const SITTERS = {
   chandelier: [3, { x0: -10, x1: 10, beat: 0, x: 0 }, 17, 0, 1],
   maitre: [3, { mood: "still", clock: 0, watches: 0, x: -9.4 }, 3, 0.4, 1.5],
   snail: [4, { push: 0, x: -6 }, 8, 0, 0.6],
-  draught: [6, { x: -9.4 }, 5, 1, 0],
+  draught: [6, { x: -9.4 }, 6.4, 1.2, 0],
   lodger: [2, { awake: true, jump: 0, bite: 0, x: -9.4 }, 4, 0.8, 0.4],
   grabber: [5, { home: -5, on: false, clock: 0 }, 3.4, 0, 0],
   sleeper: [6, { awake: false, clock: 0 }, 4, 0, 0],
