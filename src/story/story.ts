@@ -134,6 +134,8 @@ export const TRICKS = {
   slack: ["There. All the line you like.", "Oh. You've rolled yourself up in it."],
   waltz: ["I'll lead.", "You were counting."],
   embrace: ["Come here.", "No. Only me, then."],
+  // The first time she catches you, and the first time you get by her.
+  caught: ["Got you. Off you go.", "Oh. I was watching the other wall."],
   swallow: ["Hm. I seem to have eaten something.", "He rang."]
 } as const;
 

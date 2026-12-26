@@ -157,6 +157,7 @@ function beginDuel(sim: Sim): void {
   sim.shaft.duelScroll = sim.scroll;
   mind.chain = 0;
   mind.enraged = false;
+  mind.warned = false;
   Object.assign(sim.last, createLast());
   mind.queue = [...sim.plan.openingMoves];
   sim.bolts = [];

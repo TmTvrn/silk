@@ -146,10 +146,10 @@ export const YANK = { HAUL_SPEED: 52, BITE_RADIUS: 1.6, STAGGER_TIME: 1.7 } as c
 /** The leg that follows you. */
 export const GUARD = {
   /** Seconds it takes from one wall to the other, floor by floor. */
-  ACROSS: [1.8, 1.65, 1.5, 1.5, 1.4],
+  ACROSS: [1.8, 1.7, 1.6, 1.55, 1.45],
   /** How near a wall it must be to cover it, 0 to 1. */
   COVERS: 0.6,
-  /** From this floor on, being caught costs a strand. */
+  /** From this floor on, being caught costs a strand: all but the first time. */
   COSTS_FROM: 2
 } as const;
 /** She pays out line until yours goes limp. Seconds it lasts, seconds of rolling yourself up that take it all in, and how far it lets you drop. */

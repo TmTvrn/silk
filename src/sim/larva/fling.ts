@@ -93,7 +93,10 @@ function flick(sim: Sim): void {
   l.vy = 2;
   sim.stats.caught++;
   sim.emit({ type: "caught", x: l.x, y: l.y, side: l.side });
-  if (sim.floor < GUARD.COSTS_FROM) return;
+  // The first time, on every floor, she only puts you back where you were.
+  const { warned } = sim.mind;
+  sim.mind.warned = true;
+  if (!warned || sim.floor < GUARD.COSTS_FROM) return;
   l.invulnerable = 0;
   hurt(sim, "claws");
 }

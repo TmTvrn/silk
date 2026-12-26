@@ -158,7 +158,9 @@ export class Narrator {
     },
     hit(e, me) {
       if (e.counter && me.trick === "waltz") me.tricked(1);
+      else if (me.said.has("caught0")) me.tricked(1, "caught");
     },
+    caught: (_e, me) => me.tricked(0, "caught"),
     swallow: (_e, me) => me.tricked(0, "swallow"),
     boom: (_e, me) => me.tricked(1, "swallow"),
     half(_e, me, { floor }) {

@@ -17,6 +17,8 @@ export interface WeaverMind {
   chain: number;
   /** The leg is half gone, and she fights differently. */
   enraged: boolean;
+  /** She has caught you once on this floor, and let you off. */
+  warned: boolean;
   /** Where she has chosen to stand, and which wall she is stringing a web from. */
   post: number;
   weaveFrom: -1 | 1;
@@ -32,7 +34,7 @@ export interface WeaverMind {
 }
 
 export const createMind = (): WeaverMind => ({
-  queue: [], lastAttack: null, chain: 0, enraged: false, post: 0, weaveFrom: 1, takenUp: 0, ringTo: 0, ringSpin: 1, snipeTime: 0, heave: 0
+  queue: [], lastAttack: null, chain: 0, enraged: false, warned: false, post: 0, weaveFrom: 1, takenUp: 0, ringTo: 0, ringSpin: 1, snipeTime: 0, heave: 0
 });
 
 export function createWeaver(floor: number): Weaver {

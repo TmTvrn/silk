@@ -64,7 +64,7 @@ export const columnX = (c: number): number => -9 + c * 2;
 export const FLOORS: readonly FloorPlan[] = [
   {
     name: "Lobby", leg: 1, last: null, falls: false, also: [],
-    legHp: 14, haulSpeed: 5, climbSpeed: 6, prowlSpeed: 5.5, rest: [1.3, 1.9],
+    legHp: 18, haulSpeed: 5, climbSpeed: 6, prowlSpeed: 5.5, rest: [1.3, 1.9],
     spitWindup: 1.05, spitShots: 1, spitSpread: 0, spitChain: 1,
     dropWindup: 1.1, dropChain: 1, dropRecovery: 1.4, yankWindup: 1.2, reelTime: 2.4, thornCrawl: 2, snipeEvery: 0,
     webs: 0, openingMoves: ["spit", "spit"], angryMoves: ["drop", "spit", "spit"],
@@ -73,7 +73,7 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Linen", leg: 5, last: null, falls: false, also: [],
-    legHp: 18, haulSpeed: 5, climbSpeed: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
+    legHp: 24, haulSpeed: 5, climbSpeed: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
     spitWindup: 1.0, spitShots: 1, spitSpread: 0, spitChain: 1,
     dropWindup: 1.06, dropChain: 1, dropRecovery: 1.4, yankWindup: 1.2, reelTime: 2.3, thornCrawl: 2, snipeEvery: 0,
     webs: 0, openingMoves: ["spit", "slack", "drop", "spit"], angryMoves: ["slack", "drop", "spit", "slack"],
@@ -95,7 +95,7 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Kitchens", leg: 2, last: null, falls: false, also: [],
-    legHp: 22, haulSpeed: 5.2, climbSpeed: 6.6, prowlSpeed: 6.5, rest: [1.1, 1.7],
+    legHp: 30, haulSpeed: 5.2, climbSpeed: 6.6, prowlSpeed: 6.5, rest: [1.1, 1.7],
     spitWindup: 0.95, spitShots: 1, spitSpread: 0, spitChain: 1,
     dropWindup: 0.96, dropChain: 1, dropRecovery: 1.3, yankWindup: 1.1, reelTime: 2.2, thornCrawl: 2.2, snipeEvery: 0,
     webs: 0, openingMoves: ["spit", "yank", "spit", "drop"], angryMoves: ["spit", "yank", "slack", "spit", "drop"],
@@ -121,7 +121,7 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Ballroom", leg: 6, last: null, falls: false, also: [],
-    legHp: 20, haulSpeed: 5.4, climbSpeed: 7, prowlSpeed: 7.5, rest: [1.0, 1.5],
+    legHp: 30, haulSpeed: 5.4, climbSpeed: 7, prowlSpeed: 7.5, rest: [1.0, 1.5],
     spitWindup: 0.9, spitShots: 1, spitSpread: 0, spitChain: 3,
     dropWindup: 0.92, dropChain: 1, dropRecovery: 1.25, yankWindup: 1.05, reelTime: 2.0, thornCrawl: 2.6, snipeEvery: 0,
     webs: 0, openingMoves: ["waltz", "spit", "drop", "yank"], angryMoves: ["waltz", "drop", "spit", "waltz", "yank"],
@@ -152,7 +152,7 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Winter Garden", leg: 0, last: null, falls: true, also: [27, 28, 29],
-    legHp: 22, haulSpeed: 5.6, climbSpeed: 7.2, prowlSpeed: 8, rest: [0.95, 1.4],
+    legHp: 32, haulSpeed: 5.6, climbSpeed: 7.2, prowlSpeed: 8, rest: [0.95, 1.4],
     spitWindup: 0.92, spitShots: 3, spitSpread: 0.27, spitChain: 1,
     dropWindup: 0.96, dropChain: 1, dropRecovery: 1.2, yankWindup: 1.06, reelTime: 1.9, thornCrawl: 2.6, snipeEvery: 8,
     webs: 1, openingMoves: ["embrace", "spit", "yank", "embrace"], angryMoves: ["embrace", "drop", "weave", "embrace", "spit"],

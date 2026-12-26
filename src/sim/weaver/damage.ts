@@ -3,6 +3,7 @@ import { beginCut } from "../cutting.ts";
 import { beginFinale } from "../finale.ts";
 import { FLOORS } from "../floors.ts";
 import { sweepShaft } from "../hazards/clearing.ts";
+import { mendStrand } from "../larva/harm.ts";
 import { runToNextLanding } from "../shaft.ts";
 import type { Sim } from "../sim.ts";
 import { DROP, STAGGER_TIME } from "../tuning.ts";
@@ -28,6 +29,8 @@ export function damageLeg(sim: Sim, amount: number, counter: boolean): void {
     mind.enraged = true;
     mind.queue = [...sim.plan.angryMoves];
     sim.emit({ type: "half", index });
+    // The thread in that knee has to go somewhere.
+    if (!sim.plan.last) mendStrand(sim);
   }
   if (w.mode !== "bitten") flinchFrom(sim, counter);
 }
