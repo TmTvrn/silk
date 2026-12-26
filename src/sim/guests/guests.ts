@@ -57,7 +57,7 @@ function create(kind: GuestKind, base: { id: number; x: number; y: number; side:
     case "grabber": return { ...base, kind, home: base.x, on: false, clock: 0 };
     case "sleeper": return { ...base, kind, awake: false, clock: 0 };
     case "riser": return { ...base, kind, outside: 0 };
-    case "gate": return { ...base, kind, x0, x1, open: 0, hang: 0 };
+    case "gate": return { ...base, kind, x0, x1, open: 0, hang: 0, passed: false };
     case "sheet": return { ...base, kind, x0, x1, cut: 0 };
     case "cloth": return { ...base, kind, x0, x1: x0, started: false, woven: 0, cut: 0 };
     case "kettle": return { ...base, kind, mood: "cold", clock: 0 };

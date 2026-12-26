@@ -305,7 +305,7 @@ export interface Sleeper extends Resident { kind: "sleeper"; awake: boolean; clo
 export interface Riser extends Resident { kind: "riser"; outside: number }
 
 /** Open as far as your line is full, from the side you are not on. `hang` is how long it waits before it falls shut. */
-export interface Gate extends Resident, Span { kind: "gate"; open: number; hang: number }
+export interface Gate extends Resident, Span { kind: "gate"; open: number; hang: number; passed: boolean }
 /** Soft, and shut, until a tight line across it has cut it. */
 export interface Sheet extends Resident, Span { kind: "sheet"; cut: number }
 /** The same on the loom, weaving itself across from one side. */

@@ -3,6 +3,7 @@ import { approach, clamp } from "../shared/math.ts";
 import { instarAt } from "./floors.ts";
 import { sweepShaft } from "./hazards/clearing.ts";
 import type { Loaded } from "./hazards/shuttles.ts";
+import { mendStrand } from "./larva/harm.ts";
 import { givingWay } from "./larva/line.ts";
 import { growTo, setLarvaState } from "./larva/state.ts";
 import type { Sim } from "./sim.ts";
@@ -185,6 +186,9 @@ export function arriveAtLanding(sim: Sim): void {
   const { larva } = sim;
   settle(sim);
   if (sim.ascent > 0) {
+    // Half way up is somewhere to pull yourself together.
+    larva.hp = Math.max(larva.hp, larva.maxHp - 1);
+    mendStrand(sim);
     sim.emit({ type: "ledge", floor: sim.floor, ascent: sim.ascent });
     return;
   }

@@ -1,6 +1,6 @@
 /** What is in the rooms: things that open, shut, whistle and swing. */
 import { approach, clamp01, smooth } from "../../shared/math.ts";
-import { hurt, struckBy } from "../larva/harm.ts";
+import { hurt, mendStrand, struckBy } from "../larva/harm.ts";
 import { setLarvaState } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
 import { ARENA, GUESTS, LINE } from "../tuning.ts";
@@ -14,6 +14,11 @@ const W = ARENA.HALF_WIDTH;
 export function stepGate(sim: Sim, g: Gate, dt: number): void {
   const { larva: l } = sim;
   const { GATE } = GUESTS;
+  // Everyone who ever went through one left a little of their line on it.
+  if (!g.passed && l.y > g.y + 1.2 && sim.phase === "climb") {
+    g.passed = true;
+    mendStrand(sim);
+  }
   const pulling = l.state === "cling" && g.y - l.y < 26;
   const want = pulling ? smooth(clamp01((l.tension + l.overfill - 0.3) / 0.6)) : 0;
   if (onWall(l) && l.side !== 0) g.side = l.side;
