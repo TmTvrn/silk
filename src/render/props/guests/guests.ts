@@ -15,9 +15,9 @@ import { GuestMind } from "./mind.ts";
 const LEAVES = 1.4;
 /** Those who lose their hold, and go down past you. The rest are fixed to the shaft. */
 const FALLS: ReadonlySet<GuestKind> = new Set(["silverfish", "shears", "lodger", "maitre", "grabber", "sleeper"]);
-/** Those who go of their own accord, and have something to show for it: a bang, the last of the steam, or going back to bed. The shaft being swept, or her swallowing one, is not a bang. */
+/** Those who go of their own accord, and have something to show for it: a bang, the last of the steam, going back to bed, or having had what they came for. The shaft being swept, or her swallowing one, is not a bang. */
 const lingers = ({ last, since }: GuestMind): boolean =>
-  last.kind === "sleeper" || (last.kind === "bellhop" && since.acts < 0.1) || (last.kind === "kettle" && last.mood === "blows");
+  last.kind === "sleeper" || (last.kind === "grabber" && last.on) || (last.kind === "bellhop" && since.acts < 0.1) || (last.kind === "kettle" && last.mood === "blows");
 /** Those who stick out a long way from where the game has them, or whose pulling is felt a long way down. */
 const REACH: { readonly [K in GuestKind]?: number } = { longGuest: 22, snail: 6, sky: 4, draught: 6, letter: 5, chandelier: 5, bellhop: 6, riser: 5, grabber: 14 };
 

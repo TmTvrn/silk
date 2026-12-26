@@ -28,8 +28,10 @@ export interface Stance {
   lands: number;
   /** How near he is to biting you, 0 to 1. */
   bite: number;
+  /** How much of him there is from front to back, for getting into cracks: 1, and next to nothing as he goes. */
+  slim: number;
 }
-const how: Stance = { x: 0, y: 0, faces: 1, tip: 0, flying: 0, lands: 0, bite: 0 };
+const how: Stance = { x: 0, y: 0, faces: 1, tip: 0, flying: 0, lands: 0, bite: 0, slim: 1 };
 
 export function stanceOf(g: Lodger, m: GuestMind): Stance {
   const { BITE, JUMP, STAY } = GUESTS.LODGER;
@@ -43,8 +45,9 @@ export function stanceOf(g: Lodger, m: GuestMind): Stance {
   const landed = m.since.acts - JUMP;
   how.lands = landed > 0 && landed < 0.35 ? Math.sin((1 - landed / 0.35) * Math.PI * 0.5) ** 2 : 0;
   how.bite = m.left > 0 ? 0 : clamp01(g.bite / BITE);
-  // When he has been here as long as he may, he goes in through the wall.
-  how.x = x + g.side * away * 2.6 + (g.side * how.lands * 0.15);
+  // When he has been here as long as he may, he draws himself in and goes between two bricks.
+  how.slim = 1 - 0.97 * away;
+  how.x = x + g.side * away * 0.7 + (g.side * how.lands * 0.15);
   how.y = y + how.flying * 0.5 * (m.left > 0 ? 0 : 1) + smooth(clamp01(how.bite * 2.4)) * 1.15;
   return how;
 }
@@ -52,9 +55,9 @@ export function stanceOf(g: Lodger, m: GuestMind): Stance {
 const at = new Frame();
 
 export function drawLodger(s: ShapeBatch, g: Lodger, m: GuestMind): void {
-  const { bite, faces, flying, lands, tip, x, y } = stanceOf(g, m);
+  const { bite, faces, flying, lands, slim, tip, x, y } = stanceOf(g, m);
   const o = faces < 0 ? -1 : 1;
-  at.set(x, y, -o * tip + m.left * 6 * g.side - o * bite * 0.35, o * (0.6 + 0.4 * Math.abs(faces)), 1 - 0.14 * lands);
+  at.set(x, y, -o * tip + m.left * 6 * g.side - o * bite * 0.35, o * slim * (0.6 + 0.4 * Math.abs(faces)), 1 - 0.14 * lands);
   s.shade(x, y, 1.5, 0.4);
   const swing = Math.sin(m.clock * 2.2) * 0.06;
   // Two feet on the wall, or both of them out behind him; and two with nothing to do.

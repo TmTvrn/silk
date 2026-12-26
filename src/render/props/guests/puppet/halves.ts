@@ -19,7 +19,7 @@ export function fallen(x: number, v: number, side: -1 | 1, left: number, y: numb
   const parts = 8;
   for (let i = 0; i < parts; i++) {
     const t = Math.max(0, left - (1 - i / parts) * 0.05 * (s / W));
-    turn = 1.45 * (1 - Math.exp(-6.5 * t) * Math.cos(8.5 * t)) + 0.35 * Math.exp(-3 * t) * Math.sin(12 * t - (i / parts) * 3);
+    turn = 1.45 * (1 - Math.exp(-6.5 * t) * Math.cos(8.5 * t)) + 0.12 * Math.exp(-3 * t) * Math.sin(12 * t - (i / parts) * 3);
     px += (Math.cos(turn) * s) / parts;
     py -= (Math.sin(turn) * s) / parts;
   }

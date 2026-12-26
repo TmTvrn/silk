@@ -5,7 +5,7 @@ import type { Lodger } from "../../../../sim/types.ts";
 import type { Senses } from "../../senses.ts";
 import { stanceOf } from "../draw/lodger.ts";
 import type { GuestMind } from "../mind.ts";
-import { blink, Doll } from "./doll.ts";
+import { blink, Doll, LIFE } from "./doll.ts";
 import type { GuestPuppet } from "./guestPuppets.ts";
 
 const SIDES = ["L", "R"] as const;
@@ -24,7 +24,7 @@ export class LodgerPuppet implements GuestPuppet<"lodger"> {
 
   pose(g: Lodger, m: GuestMind, now: Senses): void {
     const { doll, root } = this;
-    const { bite, faces, flying, lands, tip, x, y } = stanceOf(g, m);
+    const { bite, faces, flying, lands, slim, tip, x, y } = stanceOf(g, m);
     const o = faces < 0 ? -1 : 1;
     const gone = m.left > 0 ? 1 : 0;
     // He draws himself up, and then comes down on you.
@@ -33,7 +33,7 @@ export class LodgerPuppet implements GuestPuppet<"lodger"> {
     root.position.set(x, y, 0);
     // Turning in the air he comes round face first, for he likes to see where he has been.
     root.rotation.set(0, -Math.PI / 2 + (faces * (Math.PI / 2 - TOWARD)), -o * (tip + bite * 0.4 - rears * 0.35) + m.left * 6 * g.side);
-    root.scale.y = root.scale.x * (1 - 0.16 * lands + 0.1 * flying);
+    root.scale.set(LIFE * slim, LIFE * (1 - 0.16 * lands + 0.1 * flying), LIFE * slim);
 
     const breath = Math.sin(m.clock * 1.5);
     const swing = Math.sin(m.clock * 2.1);

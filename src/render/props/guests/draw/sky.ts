@@ -11,8 +11,8 @@ import { CRUMB, LEAF } from "../../../engine/shapeBatch.ts";
 import type { Senses } from "../../senses.ts";
 import type { GuestMind } from "../mind.ts";
 
-const PAPER: Rgb = [0.24, 0.23, 0.29];
-const BACK: Rgb = [0.38, 0.35, 0.33];
+const PAPER: Rgb = [0.1, 0.098, 0.135];
+const BACK: Rgb = [0.2, 0.185, 0.18];
 const MOONLIT: Rgb = [0.5, 0.66, 1];
 
 export function drawSky(s: ShapeBatch, g: Sky, m: GuestMind, now: Senses): void {
@@ -21,11 +21,11 @@ export function drawSky(s: ShapeBatch, g: Sky, m: GuestMind, now: Senses): void 
   if (vary(g.id, 3) < 0.6) {
     const [x, y] = [side * 9.85, g.y + ROW_HALF * (vary(g.id, 4) - 0.5)];
     let [px, py] = [x, y];
-    // A strip of it streams out into the shaft and snaps at the end.
+    // A strip of it streams out into the shaft and snaps at the end. It comes to a point, or it would be taken for one of your family.
     for (let i = 1; i <= 7; i++) {
       const t = m.clock * 5 - i * 0.8;
       const [nx, ny] = [px - side * 0.2, py - 0.1 + 0.1 * Math.sin(t) * now.sway * (0.4 + i * 0.18)];
-      s.tube(px, py, nx, ny, 0.2 - i * 0.012, 0.19 - i * 0.012, Math.sin(t) > 0 ? PAPER : BACK, 0.7, 0.05);
+      s.tube(px, py, nx, ny, 0.34 - i * 0.044, 0.296 - i * 0.044, Math.sin(t) > 0 ? PAPER : BACK, 0.7, 0.05);
       [px, py] = [nx, ny];
     }
   }

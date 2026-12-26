@@ -51,6 +51,7 @@ export function drawGate(s: ShapeBatch, g: Gate, m: GuestMind): void {
   s.ball(lead, g.y, 0.36, BRASS, 1, 0.8);
   s.ball(lead, g.y, 0.23, GOLD, 0, 0.4, 0.5 + g.open);
   for (const side of [-1, 1]) {
+    for (const v of [-0.75, 0.75]) s.limb(side * (W - 0.8), g.y + v, side * W, g.y + v, 0.06, 0.06, IRON, 1, 0.4);
     s.limb(side * (W + 0.65), g.y - 0.8, side * (W + 0.65), g.y + 0.8, 0.6, 0.6, IRON, 1.1, 0.4);
     s.limb(side * (W + 0.1), g.y - 1.2, side * (W + 0.1), g.y + 1.2, 0.1, 0.1, BRASS, 1, 0.8);
     s.ball(side * (W + 0.5), g.y, 0.2, BRASS, 1, 0.8);

@@ -77,6 +77,8 @@ export function build(mats, detail = 1) {
   /* ---------- a pocket in either wall, cast, with a fan on it; its mouth is at the face of the stone ---------- */
   for (const s of [-1, 1]) {
     const at = V(0, 0, 0), k = x => s * x; bone(s < 0 ? 'pocketL' : 'pocketR', 'root', at);
+    // It is bolted to the lift's rail as well as to the stone, which on the roof is all that holds it.
+    for (const y of [-88, 88]) { add('iron', slab(V(k(-46), y, -26), [58, 7, 6], 2.5, { shade: 1.1 })); add('brass', ball(V(k(-94), y, -17), 7, { nu: 7, nv: 5 })); }
     const flip = pts => s > 0 ? pts : pts.map(([x, y]) => [-x, y]).reverse();
     add('iron', fret(flip([[4, -112], [30, -132], [POCKET - 24, -132], [POCKET, -108], [POCKET, 108], [POCKET - 24, 132], [30, 132], [4, 112]]), 34, 6, { edge: .9 }));
     add('brass', slab(V(k(9), 0, 30), [7, 124, 12], 4)); for (const t of [-1, 1]) add('brass', ball(V(k(9), t * 130, 34), 12, { nu: 9, nv: 7 }));

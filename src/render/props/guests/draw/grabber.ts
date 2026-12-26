@@ -32,7 +32,7 @@ export function grabbing(g: Grabber, m: GuestMind, now: Senses): { hung: Hung; b
   const off = clamp(threadX(now, y) - x, -4, 4);
   const near = g.on ? 1 : clamp01(1.4 - Math.abs(off) / 4) * (now.taut > 0 || m.alert > 0.3 ? 1 : 0.3);
   const snatch = g.on ? 0 : clamp01(g.clock / GUESTS.GRABBER.TAKES);
-  hung.x = g.on ? x + off + pull.side * (1.08 + 0.42 * pull.k) : x + Math.sign(off) * 0.35 * snatch;
+  hung.x = g.on ? x + (m.left > 0 ? 0 : off) + pull.side * (1.08 + 0.42 * pull.k) : x + Math.sign(off) * 0.35 * snatch;
   hung.y = y + (g.on ? -0.32 * pull.k : Math.sin(m.clock * 2.3) * 0.12 + 0.2 * snatch);
   // Lying back on it, with its feet to whatever is there.
   hung.angle = (g.on ? -pull.side * (0.8 + 0.6 * pull.k) : clamp(off * 0.12, -0.5, 0.5) + Math.sin(m.clock * 1.4 + g.id) * 0.1) + m.left * 9 * pull.side + m.rock.at * 0.05;
