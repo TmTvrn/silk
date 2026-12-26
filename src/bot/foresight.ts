@@ -14,6 +14,8 @@ import type { BotMind } from "./mind.ts";
 /** Seconds it looks ahead, and between one thought and the next. */
 const AHEAD = 2.6;
 const THINKS = 0.18;
+/** And how long it puts up with getting nowhere. */
+const DITHERS = 2.2;
 /** How wrong a careless player is about how something will turn out, in units of height. */
 const MISJUDGES = 9;
 /** What a strand is worth, in the same. */
@@ -92,6 +94,8 @@ export class Foresight {
   /** What it means to do as soon as its hands have caught up. */
   private next: Idea | null = null;
   private wait = 0;
+  /** Seconds for which it will not be talked out of it. */
+  private stubborn = 0;
 
   constructor(mind: BotMind) {
     this.mind = mind;
@@ -101,7 +105,13 @@ export class Foresight {
     const { skill } = this.mind;
     this.t += DT;
     this.wait -= DT;
-    if (this.wait <= 0) {
+    // Hanging under something shut and unable to think of anything: a wall, a full line, and up at it.
+    if (sim.shut.time > DITHERS && this.stubborn <= 0) {
+      this.stubborn = 3;
+      this.take(sim, throwAt(SLIME.OVERFULL + 0.02, null, sim.larva.x > 0 ? 1 : -1));
+    }
+    this.stubborn -= DT;
+    if (this.wait <= 0 && this.stubborn <= 0) {
       if (this.next && this.next !== this.idea) this.take(sim, this.next);
       this.next = this.best(sim);
       // The first thought is not acted on at once either.
