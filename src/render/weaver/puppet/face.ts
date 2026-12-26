@@ -8,6 +8,7 @@ import { FACE } from "../../../../assets/weaver-puppet/moves/acting.js";
 import { clamp01, ease } from "../../../shared/math.ts";
 import { GOLD } from "../../palette.ts";
 import type { Sim } from "../../../sim/sim.ts";
+import { onThree } from "../../../sim/weaver/moves.ts";
 import { kindness, tiredness } from "../anatomy.ts";
 import { dozing } from "../eyes.ts";
 import type { Temper } from "../temper.ts";
@@ -143,6 +144,49 @@ export function express(a: Want, sim: Sim, temper: Temper, t: number): void {
       a.low = [0.24, 0.24];
       a.browIn = 0.6;
       a.whisk = 0.3 * Math.sin(t * 11);
+      break;
+    case "slackWindup":
+      a.browY = [0.16, 0.04];
+      a.low = [0.2, 0.2];
+      a.head.roll += 0.12 * Math.sin(k * Math.PI * 5);
+      break;
+    case "slack":
+      // Butter would not melt.
+      a.browY = [0.3, 0.3];
+      a.head.roll += 0.2;
+      FACE.pleased(a, 0.6);
+      break;
+    case "waltz": {
+      // She never learned. She always wanted to.
+      const three = onThree(sim);
+      FACE.pleased(a, 0.9);
+      a.lid = three ? [0.2, 0.2] : [0.62, 0.62];
+      a.brisk = 1.6;
+      a.head.pitch -= three ? 0.22 : 0.04;
+      a.squash = three ? -0.14 : 0.1;
+      break;
+    }
+    case "embraceWindup":
+      a.pupil = 0.8 - 0.4 * k;
+      a.browIn = 0.5;
+      a.whisk = 0.6 * Math.sin(t * 9);
+      a.jaw = [0.12 * k, 0.12 * k];
+      break;
+    case "embrace":
+      a.brisk = 2.6;
+      a.lid = [0.9, 0.9];
+      a.squash = 0.2;
+      break;
+    case "swallow":
+      // Something is ringing.
+      a.brisk = 2.4;
+      FACE.startled(a, 1);
+      a.squash = 0.34 * ease(k * 2) + 0.08 * Math.sin(t * 44) * k;
+      a.lid = u < 0.18 ? [1, 1] : [0, 0];
+      a.small = 0.8;
+      a.pupil = 0.3;
+      a.whisk = 1.2;
+      a.jaw = [0.04, 0.04];
       break;
     case "stagger":
       FACE.startled(a, brief(u, 0.45, 0.05));

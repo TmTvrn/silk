@@ -6,6 +6,7 @@ import { setLarvaState } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
 import { GUESTS, LINE, SOAR } from "../tuning.ts";
 import type { Barrier, Bellhop, Guest } from "../types.ts";
+import { swallows } from "../weaver/moves.ts";
 import { near, tell } from "./common.ts";
 
 const { BLAST, FUSE, HEARS, SPEED } = GUESTS.BELLHOP;
@@ -36,11 +37,23 @@ export function stepBellhop(sim: Sim, g: Bellhop, dt: number): void {
     }
     case "thrown": {
       g.clock += dt;
-      g.speed = Math.max(20, g.speed - SOAR.GRAVITY * dt);
-      g.y += g.speed * dt;
-      g.x = clamp(l.x, -8, 8);
+      if (sim.phase === "duel") {
+        // At her: he is the first thing she sees when she opens her mouth.
+        const { mouth } = sim;
+        const d = Math.hypot(mouth.x - g.x, mouth.y - g.y) || 1;
+        g.x += ((mouth.x - g.x) / d) * g.speed * dt;
+        g.y += ((mouth.y - g.y) / d) * g.speed * dt;
+      } else {
+        g.speed = Math.max(20, g.speed - SOAR.GRAVITY * dt);
+        g.y += g.speed * dt;
+        g.x = clamp(l.x, -8, 8);
+      }
       const hit = sim.barriers.some((b) => Math.abs(b.y - g.y) < 1.6 && g.x > b.x0 - 1 && g.x < b.x1 + 1) ||
         sim.guests.some((n) => Math.abs(n.y - g.y) < 1.8 && (SOLID.has(n.kind) || (n.kind === "longGuest" && n.awake)));
+      if (swallows(sim, g.x, g.y)) {
+        g.gone = true;
+        return;
+      }
       if (hit || g.clock > 0.5) goOff(sim, g);
       return;
     }

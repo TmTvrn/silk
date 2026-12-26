@@ -8,6 +8,7 @@ import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { Charge } from "../../sim/larva/charge.ts";
 import { covers, guarding } from "../../sim/weaver/guard.ts";
+import { isSlack } from "../../sim/weaver/moves.ts";
 import { LINE, RESCUE, SLIME } from "../../sim/tuning.ts";
 import { mix3 } from "../engine/colour.ts";
 import type { ShapeBatch } from "../engine/shapeBatch.ts";
@@ -298,7 +299,9 @@ export class Thread {
 const bulge = (d: number): number => 0.3 * Math.exp(-(((d + 0.012) * 26) ** 2)) - 0.16 * Math.exp(-(((d - 0.05) * 24) ** 2));
 
 /** How much is left lying about, against the distance between you. */
-function slackOf({ larva: l }: Sim): number {
+function slackOf(sim: Sim): number {
+  const { larva: l } = sim;
+  if (isSlack(sim) && !sim.reeling) return 0.42;
   if (l.state === "cling") return 0.085 * (1 - ease(l.tension / STRAIGHT));
   return l.state === "fling" || l.state === "hauled" ? 0.09 : l.state === "tumble" ? 0.12 : 0.025;
 }

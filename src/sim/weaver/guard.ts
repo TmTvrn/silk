@@ -2,8 +2,9 @@
 import { clamp } from "../../shared/math.ts";
 import { chargeOf } from "../larva/charge.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, GUARD } from "../tuning.ts";
+import { ARENA, GUARD, WALTZ } from "../tuning.ts";
 import type { Dir, WeaverMode } from "../types.ts";
+import { onThree } from "./moves.ts";
 
 export interface Guard {
   /** Where the leg is, from -1, the left wall, to 1. */
@@ -15,7 +16,8 @@ export const createGuard = (): Guard => ({ at: 0, had: false });
 
 /** It takes all her legs to do these. */
 const NEEDS_IT: ReadonlySet<WeaverMode> = new Set([
-  "spitWindup", "weaveWindup", "dropWindup", "yankWindup", "drop", "dropped", "stagger", "bitten", "enter"
+  "spitWindup", "weaveWindup", "dropWindup", "yankWindup", "drop", "dropped", "stagger", "bitten", "enter",
+  "slackWindup", "slack", "waltz", "embraceWindup", "embrace", "swallow"
 ]);
 export const guarding = (sim: Sim): boolean => sim.phase === "duel" && sim.act === "fight" && !NEEDS_IT.has(sim.weaver.mode);
 
@@ -43,6 +45,6 @@ export function stepGuard(sim: Sim, dt: number): void {
   if (!had && l.state === "cling" && covers(sim, l.side)) sim.emit({ type: "guard", side: l.side });
 }
 
-/** Would she catch a throw from this wall as she is now? A loose one is not worth her trouble. */
+/** Would she catch a throw from this wall as she is now? A loose one is not worth her trouble. In the waltz both her arms are up, on every beat but the last. */
 export const wouldCatch = (sim: Sim, side: Dir, power: number): boolean =>
-  chargeOf(power) > 0 && guarding(sim) && covers(sim, side);
+  chargeOf(power) > 0 && (sim.weaver.mode === "waltz" && sim.weaver.modeTime > WALTZ.UPBEAT ? !onThree(sim) : guarding(sim) && covers(sim, side));

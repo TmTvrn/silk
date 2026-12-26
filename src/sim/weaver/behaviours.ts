@@ -13,6 +13,7 @@ import type { Sim } from "../sim.ts";
 import { ARENA, DROP, SHAFT, SPIT, WEAVER, YANK } from "../tuning.ts";
 import type { WeaverMode } from "../types.ts";
 import { chooseAttack, spitVolley, startReel, stringWebs, windUp } from "./attacks.ts";
+import { MOVES } from "./moves.ts";
 import { goProwl, recover, setWeaverMode } from "./state.ts";
 
 export interface Steering {
@@ -23,10 +24,12 @@ export interface Steering {
   lean: number;
 }
 /** `to` starts as staying where she is and watching you. `done` once the mode has run its length. */
-type Behaviour = (sim: Sim, to: Steering, dt: number, done: boolean) => void;
+export type Behaviour = (sim: Sim, to: Steering, dt: number, done: boolean) => void;
 type Lunge = (sim: Sim, dt: number, done: boolean) => void;
 
 export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
+  ...MOVES,
+
   sleep(sim, to) {
     to.x = 0;
     to.y = WEAVER.HOME_Y + Math.sin(sim.time * 0.9) * 0.18;

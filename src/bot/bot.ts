@@ -13,6 +13,7 @@ import { climb } from "./climbing.ts";
 import { Foresight } from "./foresight.ts";
 import { toward } from "../sim/larva/flight.ts";
 import { BotMind, FAR } from "./mind.ts";
+import { onThree } from "../sim/weaver/moves.ts";
 import type { BotSkill } from "./skills.ts";
 
 /** What it saw, a moment ago. */
@@ -47,6 +48,8 @@ export class Bot {
   /** Seconds since it was last slimed, as of the last step, and how long that has it frozen. */
   private lastSlimed = FAR;
   private startled = 0;
+  /** How far out its sense of time is, this waltz. */
+  private beatOff: number | undefined;
   /** Seconds it has stood on this landing. */
   private rested = 0;
 
@@ -71,6 +74,7 @@ export class Bot {
 
     if (seen.mode !== this.lastMode) {
       this.lastMode = seen.mode;
+      this.beatOff = undefined;
       this.misread = mind.rng.next() < mind.skill.slip;
     }
     // Company: it has to think.
@@ -163,6 +167,7 @@ export class Bot {
     const { larva: l } = sim;
     const { mind } = this;
     const { side } = l;
+    const { skill } = mind;
     const taut = l.tension >= LINE.TAUT;
     if (!l.lanternId && thornAbove(side) < 3.4 && mode !== "yankWindup") return taut && !isDrop(mode) ? 0 : mind.go(-side);
     switch (mode) {
@@ -175,6 +180,21 @@ export class Bot {
       case "spitWindup":
         if (taut) return 0;
         return seen.frac > 0.55 ? mind.go(-side) : side;
+      case "slackWindup":
+        return side;
+      case "slack":
+        mind.up = true;
+        return side;
+      case "waltz": {
+        // The beat is heard, not seen: what gives it away is how well you keep time.
+        const early = (this.beatOff ??= (mind.rng.next() - 0.5) * 1.5 * (skill.delay - 0.1));
+        if (sim.weaver.mode === "waltz" && onThree(sim, early) && taut) return 0;
+        return l.strainTime > LINE.GRIP_TIME * 0.85 ? 0 : side;
+      }
+      case "embraceWindup":
+      case "embrace":
+        return this.forTheGap(sim, seen);
+      case "swallow":
       case "dropped":
       case "stagger":
         return l.tension >= LINE.TAUT + 0.03 ? 0 : side;
@@ -205,13 +225,28 @@ export class Bot {
     return l.strainTime < LINE.GRIP_TIME * STAY * skill.patience ? side : this.mind.go(-side);
   }
 
+  /** Once the ring has all but stopped it is plain enough where the gaps will be. */
+  private forTheGap(sim: Sim, seen: Seen): Dir {
+    const { larva: l, mind: hers } = sim;
+    if (seen.frac < 0.5) return l.state === "cling" ? l.side : 0;
+    if (l.lanternId) return -l.side as Dir;
+    if (hers.ringTo === 0) return l.state === "cling" ? l.side : this.mind.go(l.x > 0 ? 1 : -1);
+    return l.state === "cling" ? (-l.side as Dir) : toward(-l.x - l.vx * 0.12, 1.5);
+  }
+
   /** Picks a wall, preferring the far one for a longer line. */
-  private inTheAir({ larva: l }: Sim, seen: Seen, mode: WeaverMode, thornAbove: (side: Dir) => number): Dir {
+  private inTheAir(sim: Sim, seen: Seen, mode: WeaverMode, thornAbove: (side: Dir) => number): Dir {
     const { mind } = this;
+    const { larva: l } = sim;
     if (l.stateTime < 0.05 && l.state === "air") {
       if (Math.abs(seen.wx) > 0.8) mind.go(seen.wx > 0 ? -1 : 1);
       if (mind.rng.next() < 0.3) mind.go(-mind.want);
     }
+    if (mode === "slack") {
+      mind.up = true;
+      return 0;
+    }
+    if (mode === "embraceWindup" || mode === "embrace") return this.forTheGap(sim, seen);
     if (isDrop(mode) && Math.abs(mind.want * ARENA.HALF_WIDTH - seen.aimX) < DROP.HALF_WIDTH + 1) mind.go(-mind.want);
     // Take the wall without a thorn on the way down it.
     if (thornAbove(mind.want) < 6 && thornAbove(-mind.want as Dir) > 6) mind.go(-mind.want);

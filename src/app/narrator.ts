@@ -9,7 +9,7 @@ import type { Sim } from "../sim/sim.ts";
 import { INTRODUCTIONS, REMARKS } from "../story/guests.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory } from "../story/story.ts";
-import { FLOOR_STORY, FREED, HANGING, KEPT, RETIED, TAKEN, WAKE, WAKE_AGAIN } from "../story/story.ts";
+import { FLOOR_STORY, FREED, HANGING, KEPT, RETIED, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
 import { Murmurs } from "../ui/subtitles/murmurs.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
 import { Subtitles } from "../ui/subtitles/subtitles.ts";
@@ -30,6 +30,8 @@ export class Narrator {
   private readonly said = new Set<string>();
   /** Seconds before she has something to say about anybody else. */
   private rest = 0;
+  /** What she was in the middle of. */
+  private trick: keyof typeof TRICKS | null = null;
   private readonly nextTaken = shuffled(TAKEN);
 
   constructor(box: HTMLElement, sound: SoundEngine, scene: Scene, met: () => boolean) {
@@ -89,6 +91,11 @@ export class Narrator {
     this.hers.say(lines, first, wait);
   }
 
+  /** Something she has not tried on you before, or something you have not got out of before. */
+  private tricked(seen: 0 | 1, trick = this.trick): void {
+    if (trick) this.once(`${trick}${seen}`, [TRICKS[trick][seen]], 0.1, 0.1);
+  }
+
   private static readonly HANDLERS: EventHandlers<[me: Narrator, sim: Sim]> = {
     wake: (_e, me) => me.once("wake", me.met() ? WAKE_AGAIN : WAKE, 0.5, 0.3),
     ledge(e, me) {
@@ -100,6 +107,18 @@ export class Narrator {
       me.hers.hush();
       me.once(`duel${e.floor}`, [storyOf(e.floor).duel], 0.5);
     },
+    windup(e, me) {
+      me.trick = e.attack === "slack" || e.attack === "waltz" || e.attack === "embrace" ? e.attack : null;
+      me.tricked(0);
+    },
+    whip(e, me) {
+      if (e.taken) me.tricked(1, "slack");
+    },
+    hit(e, me) {
+      if (e.counter && me.trick === "waltz") me.tricked(1);
+    },
+    swallow: (_e, me) => me.tricked(0, "swallow"),
+    boom: (_e, me) => me.tricked(1, "swallow"),
     half: (_e, me, { floor }) => me.once(`half${floor}`, [storyOf(floor).half], 0.5),
     lift(e, me, { floor }) {
       const { lift } = storyOf(floor);

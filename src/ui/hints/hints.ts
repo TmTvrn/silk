@@ -10,6 +10,7 @@ import type { Sim } from "../../sim/sim.ts";
 import type { Hand } from "../../sim/larva/flight.ts";
 import { wouldGetAcross, wouldGetThrough } from "../../sim/larva/flight.ts";
 import { covers, guarding } from "../../sim/weaver/guard.ts";
+import { isSlack, onThree, waltzBeat } from "../../sim/weaver/moves.ts";
 import { ARENA, DROP, LINE, SLIME } from "../../sim/tuning.ts";
 import type { Attack } from "../../sim/types.ts";
 import { MOULT } from "../../story/story.ts";
@@ -18,8 +19,8 @@ import { Acquaintance, shutAbove } from "./guests.ts";
 import type { Lessons } from "./lessons.ts";
 
 /** What to do about each attack: [on a wall, in the air]. */
-const ANSWER: Readonly<Record<Exclude<Attack, "drop">, readonly [string, string]>> = {
-  spit: ["let go", "keep moving"], yank: ["hold on", "grab a wall"], weave: ["let go", "find the gap"]
+const ANSWER: Readonly<Record<Exclude<Attack, "drop" | "waltz" | "embrace">, readonly [string, string]>> = {
+  spit: ["let go", "keep moving"], yank: ["hold on", "grab a wall"], weave: ["let go", "find the gap"], slack: ["get ready", "get ready"]
 };
 /** Seconds before she lets herself fall that you are told which way to go. */
 const SOON = 0.9;
@@ -98,6 +99,7 @@ export class Hints {
     // A wire at your height: the one thing to know is the way over it.
     if (this.wired(sim)) return rollUp(touch);
     if (sim.reeling) return "";
+    if (isSlack(sim)) return this.lessons.needs("slack") ? rollUp(touch) : "";
     // Until the line is gold in your hands, which is the answer.
     if (this.why > 0 && l.tension < LINE.TAUT) return "hold until it's gold";
     if (l.state === "cling" && l.strainTime > LINE.GRIP_TIME * 0.68 && sim.weaver.mode !== "yankWindup") {
@@ -108,6 +110,8 @@ export class Hints {
     const attack = sim.windingUp;
     if (attack && this.lessons.needs(attack) && l.state !== "fling" && (sim.phase === "duel" || l.state === "cling")) {
       if (attack === "drop") return this.getClear(sim);
+      if (attack === "waltz") return inThree(sim);
+      if (attack === "embrace") return outOfTheRing(sim);
       const answer = ANSWER[attack][l.state === "cling" ? 0 : 1];
       if (sim.phase !== "climb" || answer !== "let go" || clearAbove(sim)) return answer;
     }
@@ -201,6 +205,19 @@ export class Hints {
     const side = ARENA.HALF_WIDTH - near * w.aimX > DROP.HALF_WIDTH + 1.2 ? near : -near;
     return (this.out = side < 0 ? "←  get clear" : "get clear  →");
   }
+}
+
+/** She counts, and so does the thread. */
+function inThree(sim: Sim): string {
+  if (sim.larva.state !== "cling") return "grab a wall";
+  return onThree(sim) ? "let go" : ["one", "two", "let go"][waltzBeat(sim).n] as string;
+}
+/** Nothing is said until the ring has slowed enough to see which way it will stop. */
+function outOfTheRing({ larva: l, mind, weaver: w }: Sim): string {
+  if (w.modeTime < w.modeLength * 0.45) return "";
+  const held = l.state === "cling";
+  if (mind.ringTo === 0) return held ? "hold on" : "grab a wall";
+  return held ? leap(l.side) : "stay in the middle";
 }
 
 /** Away from the wall you are on. */

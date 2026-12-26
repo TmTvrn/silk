@@ -42,6 +42,43 @@ export const WEAVER_CUES: Cues = {
     s.pluck(6, 0.5, 6200, { wet: 0.7, after: 0.02 });
     s.ring("box", 30, 0.16, { after: 0.01, wet: 0.6 });
   },
+  slack(_e, { s }) {
+    // The bottom falls out of it.
+    s.tone("triangle", 520, 60, 0.7, 0.4, { wet: 0.5 });
+    s.hiss("lowpass", 1600, 260, 0.8, 0.5, 0.4, { attack: 0.02, wet: 0.4 });
+  },
+  whip(e, { s }) {
+    s.hiss("highpass", 2600, 6400, 1, 0.05, 1, { attack: 0.001, wet: 0.5 });
+    s.pluck(e.taken ? 7 : -12, 1, 4200, { wet: 0.6 });
+    if (e.taken) s.clip("hiss", 0.4, { rate: 1.1, wet: 0.4, dur: 0.8 });
+  },
+  beat(e, { s }) {
+    // Oom, pah, and a gold one.
+    if (e.n === 0) {
+      s.pluck(-12, 1, 1500, { wet: 0.5 });
+      s.tone("sine", 82, 48, 0.28, 0.7, { wet: 0.3 });
+    } else if (e.n === 1) for (const n of [0, 3]) s.pluck(n, 0.6, 2600, { wet: 0.5 });
+    else {
+      for (const n of [12, 15, 19]) s.ring("celeste", n, 0.34, { wet: 0.7 });
+      s.pluck(7, 0.6, 4200, { wet: 0.6 });
+    }
+  },
+  embrace(_e, { s }) {
+    for (let i = 0; i < 4; i++) s.hiss("bandpass", 3600 - i * 500, 1500, 5, 0.06, 0.9, { attack: 0.001, after: 0.12 + i * 0.018, wet: 0.4 });
+    s.tone("sine", 130, 40, 0.4, 0.8, { after: 0.12, wet: 0.4 });
+  },
+  swallow(_e, { s }) {
+    s.tone("sine", 330, 90, 0.2, 0.9, { wet: 0.2 });
+    s.tone("sine", 120, 210, 0.12, 0.6, { after: 0.2, wet: 0.2 });
+    // Still ringing, a long way down.
+    for (let i = 0; i < 7; i++) s.ring("bell", 7 + i, 0.14, { after: 0.35 + i * 0.11, wet: 0.2 });
+  },
+  boom(_e, { s }) {
+    s.tone("sine", 150, 26, 0.9, 1, { wet: 0.5 });
+    s.hiss("lowpass", 2400, 90, 0.8, 0.6, 0.9, { attack: 0.001, wet: 0.4 });
+    for (const n of [7, 12, 16]) s.ring("bell", n, 0.3, { after: 0.08, wet: 0.9 });
+    s.clip("shriek", 0.3, { rate: 1.2, wet: 0.5, dur: 1.2 });
+  },
   hit(e, { s }) {
     soundHit(s, e.damage);
   },

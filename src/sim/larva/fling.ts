@@ -6,6 +6,7 @@ import { ARENA, FLING, GUARD, LARVA, WEAVER } from "../tuning.ts";
 import type { Dir } from "../types.ts";
 import { damageLeg } from "../weaver/damage.ts";
 import { wouldCatch } from "../weaver/guard.ts";
+import { onThree } from "../weaver/moves.ts";
 import { sinkTeeth } from "./bite.ts";
 import { chargeOf } from "./charge.ts";
 import { lanternNear, leap } from "./cling.ts";
@@ -54,7 +55,7 @@ function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
     return;
   }
 
-  const counter = countering(sim, power);
+  const counter = countering(sim, power, l.stateTime);
   const open = sim.exposed || counter;
   const damage = damageOf(sim, power, l.stateTime);
   sim.emit({ type: "hit", x: w.x - nx * 1.4, y: w.y - ny * 1.4, dx: nx, dy: ny, power, damage, counter, open });
@@ -98,7 +99,10 @@ function flick(sim: Sim): void {
 const couldTell = ({ weaver: w }: Sim, ago: number): boolean => w.modeTime - ago > 0.16;
 
 /** She is busy with both hands, and a taut line catches her at it. */
-const countering = ({ weaver: { mode } }: Sim, power: number): boolean => (mode === "spitWindup" || mode === "weaveWindup") && chargeOf(power) > 0;
+const countering = (sim: Sim, power: number, ago: number): boolean => {
+  const { mode } = sim.weaver;
+  return (mode === "spitWindup" || mode === "weaveWindup" || mode === "slackWindup" || onThree(sim, ago)) && chargeOf(power) > 0;
+};
 
 /**
  * What a throw with this much in it does to her as she is now: one for each step
@@ -112,7 +116,7 @@ export function damageOf(sim: Sim, power: number, ago = 0): number {
   const charge = chargeOf(power);
   if (charge === 0 || sim.phase === "climb" || mode === "shift" || mode === "wake" || mode === "enter" || mode === "perch" || mode === "drop") return 0;
   if ((mode === "dropWindup" || mode === "yankWindup") && couldTell(sim, ago)) return 0;
-  if (sim.exposed || countering(sim, power)) return charge + 1;
+  if (sim.exposed || countering(sim, power, ago)) return charge + 1;
   const caught = sim.larva.state === "fling" ? sim.guard.had : wouldCatch(sim, sim.larva.side, power);
   return caught ? 0 : charge;
 }

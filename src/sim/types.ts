@@ -35,6 +35,16 @@ export type WeaverMode =
   /** Stringing barbed thread across the shaft: both hind legs busy, wide open. */
   | "weaveWindup"
   | "weave"
+  /** Gathering up line to let go of all at once; and then yours is limp. */
+  | "slackWindup"
+  | "slack"
+  /** One, two, three. */
+  | "waltz"
+  /** Her legs in a ring round you, turning; and then shut. */
+  | "embraceWindup"
+  | "embrace"
+  /** With the Bellhop in her. */
+  | "swallow"
   /** Winding in a larva she has gummed. */
   | "reel"
   | "stagger"
@@ -55,7 +65,7 @@ export type WeaverMode =
   /** You never let go. */
   | "kept";
 
-export type Attack = "spit" | "drop" | "yank" | "weave";
+export type Attack = "spit" | "drop" | "yank" | "weave" | "slack" | "waltz" | "embrace";
 /** `claws` met you on your way into her; `bite` is hers closing on you because you held on too long. `spines` are a lantern's. */
 export type Hurt = "snap" | "drop" | "yank" | "reel" | "claws" | "bite" | "brood" | "thorn" | "spines" | "barrier" | "web" | "lift" | "shuttle"
   /** The guests of the hotel, and what is in their rooms. `shut`: too long with your head against something closed. `light`: outside. */

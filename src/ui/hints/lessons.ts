@@ -7,7 +7,7 @@ import { FLING, LINE, SLIME } from "../../sim/tuning.ts";
 import type { Attack, Hurt } from "../../sim/types.ts";
 import { covers, guarding } from "../../sim/weaver/guard.ts";
 
-const TIMES = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, lift: 1, hit: 4, bite: 2, zip: 2, clear: 2, roll: 1, loose: 1, guard: 3 };
+const TIMES = { spit: 2, drop: 2, yank: 2, weave: 2, thorn: 3, lantern: 2, beam: 4, lift: 1, hit: 4, bite: 2, zip: 2, clear: 2, roll: 1, loose: 1, guard: 3, slack: 2, waltz: 3, embrace: 3 };
 export type Lesson = keyof typeof TIMES;
 
 /** What was missing, for each way of being hurt. */
@@ -28,6 +28,8 @@ export class Lessons {
   private wasClear = false;
   /** A loose throw has just come off her, and nobody has said why yet. */
   private bounced = false;
+  /** The ring has shut, and it is about to be plain whether that was on you. */
+  private ringed = false;
 
   constructor(save: Save) {
     this.save = save;
@@ -80,6 +82,8 @@ export class Lessons {
   private static readonly HANDLERS: EventHandlers<[me: Lessons, sim: Sim]> = {
     windup(e, me, sim) {
       // Until it has gone by she does nothing but aim, so this is where it shows that it did.
+      if (me.ringed && !me.caught) me.done("embrace");
+      me.ringed = false;
       if (me.webbed && !sim.barriers.some((n) => n.kind === "web" && n.y > sim.larva.y - 2)) me.unwebbed();
       me.wound = e.attack;
       me.caught = false;
@@ -99,6 +103,13 @@ export class Lessons {
     },
     weave(_e, me) {
       me.webbed = true;
+    },
+    whip(e, me) {
+      if (e.taken) me.done("slack");
+      else me.again("slack");
+    },
+    embrace(_e, me) {
+      me.ringed = true;
     },
     tear: (_e, me) => me.unwebbed(),
     hit(e, me, sim) {
@@ -144,6 +155,8 @@ export class Lessons {
     hurt(e, me) {
       me.wasClear = false;
       me.caught = true;
+      if (me.wound === "embrace" && e.by === "claws") return me.again("embrace");
+      if (me.wound === "waltz" && e.by === "yank") return me.again("waltz");
       if (e.by === "web") me.webbed = false;
       if (e.by === "bite") me.forget("bite");
       if (e.by === "shuttle") me.forget("roll");

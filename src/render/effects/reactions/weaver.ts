@@ -74,6 +74,38 @@ export const WEAVER_REACTIONS: Reactions = {
       particles.spray("shard", 1, leg.x, leg.y, into, -0.2, { spread: 0.9, speed: [0.5, 2.5], life: 1.2, size: 0.05, colour: [0.14, 0.14, 0.15], gravity: -24, drag: 0.4 });
     });
   },
+  slack(_e, { camera, particles }, sim) {
+    camera.nudge(0, -0.25);
+    particles.spray("silk", 6, sim.mouth.x, sim.mouth.y, 0, -1, { spread: 1.2, speed: [2, 8], life: 1.1, size: 0.12, colour: BONE, gravity: -8 });
+  },
+  whip(e, { camera, lighting, weaver }, sim) {
+    camera.shake(e.taken ? 0.4 : 0.3);
+    if (!e.taken) return;
+    lighting.flash(sim.weaver.x, sim.weaver.y, 7, 1.4, GOLD);
+    weaver.temper.noticeLeg(sim.targetLeg);
+  },
+  beat(e, { camera, lighting, particles }, sim) {
+    const { weaver: w } = sim;
+    if (e.n < 2) return camera.shake(0.07);
+    lighting.flash(w.x, w.y, 9, 1, GOLD);
+    camera.shake(0.12);
+    particles.spray("mote", 6, w.x, w.y, 0, 1, { spread: 3.1, speed: [2, 7], life: 0.7, size: 0.16, colour: GOLD, gravity: -4 });
+  },
+  embrace(_e, { camera, particles }, sim) {
+    camera.shake(0.5);
+    for (const o of [-1, 1]) particles.spray("spark", 8, o * 5, sim.weaver.y - 5, -o, 0, { spread: 0.8, speed: [6, 18], life: 0.4, size: 0.05, colour: PALE, gravity: -10, drag: 2 });
+  },
+  swallow(_e, { camera }) {
+    camera.shake(0.15);
+  },
+  boom(e, { camera, lighting, particles, weaver }) {
+    camera.shake(0.8);
+    camera.kick(e.x, e.y, 0.5);
+    lighting.flash(e.x, e.y, 13, 2.4, GOLD);
+    weaver.temper.startle();
+    particles.spray("dust", 18, e.x, e.y - 1.4, 0, -1, { spread: 2.4, speed: [4, 22], life: 1.2, size: 1.3, colour: [0.34, 0.32, 0.3], gravity: 3, drag: 3 });
+    particles.spray("spark", 20, e.x, e.y - 1.4, 0, -1, { spread: 1.6, speed: [8, 26], life: 0.8, size: 0.07, colour: GOLD, gravity: -22, drag: 1.2 });
+  },
   weave(e, { particles, camera }) {
     for (const o of [-1, 1]) particles.spray("spark", 6, o * 9.7, e.y, -o, 0.2, { spread: 1, speed: [3, 12], life: 0.4, size: 0.05, colour: PALE, gravity: -8, drag: 2 });
     camera.shake(0.2);

@@ -6,6 +6,7 @@
 import { clamp01, damp } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
 import type { WeaverMode } from "../../sim/types.ts";
+import { onThree } from "../../sim/weaver/moves.ts";
 import { tiredness } from "./anatomy.ts";
 import type { Manner } from "./manners.ts";
 import { MANNERS, washes } from "./manners.ts";
@@ -46,6 +47,10 @@ export class Temper {
   get startled(): boolean {
     return this.notice > 0;
   }
+  /** Eyes wide, at you. */
+  startle(): void {
+    this.notice = LOOKS_AT_YOU;
+  }
   noticeLeg(i: number): void {
     this.notice = NOTICES;
     this.noticed = i;
@@ -68,14 +73,15 @@ export class Temper {
     const w = sim.weaver;
     const { mode } = w;
     const wind = sim.windingUp;
-    const angry = (wind && wind !== "weave") || mode === "drop" || mode === "yank" || mode === "reel" || sim.clawing || this.rake > 0;
+    const wideOpen = onThree(sim);
+    const angry = (wind && wind !== "weave" && wind !== "waltz") || mode === "drop" || mode === "yank" || mode === "embrace" || mode === "reel" || sim.clawing || this.rake > 0;
     const glare = this.notice > 0 && this.notice < LOOKS_AT_YOU ? 0.75 : 0;
-    const menace = angry ? 1 : Math.max(glare, mode === "wake" ? 0.7 : mode === "bitten" ? 0.35 : 0);
+    const menace = angry ? 1 : Math.max(glare, wind === "waltz" && !wideOpen ? 0.45 : mode === "slack" ? 0.5 : mode === "wake" ? 0.7 : mode === "bitten" ? 0.35 : 0);
     this.menace += (menace - this.menace) * damp(menace > this.menace ? (sim.clawing ? 22 : 13) : 5, dt);
     const dim = mode === "stagger" ? 0.75 : mode === "dropped" ? 0.3 : mode === "hang" || mode === "slip" ? 0.3 : 0;
     this.dim += (dim - this.dim) * damp(6, dt);
-    const gold = sim.exposed ? 1 : wind === "spit" ? 0.55 * (w.modeTime / w.modeLength) : wind === "weave" ? 0.8 : 0;
-    this.gold += (gold - this.gold) * damp(8, dt);
+    const gold = sim.exposed || wideOpen ? 1 : wind === "spit" ? 0.55 * (w.modeTime / w.modeLength) : wind === "weave" ? 0.8 : 0;
+    this.gold += (gold - this.gold) * damp(wind === "waltz" ? 20 : 8, dt);
     this.talk = Math.max(0, this.talk - dt);
     this.notice = Math.max(0, this.notice - dt);
     this.rake = Math.max(0, this.rake - dt * 3.6);

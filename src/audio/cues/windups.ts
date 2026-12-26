@@ -32,6 +32,24 @@ const WINDUPS: Readonly<Record<Attack, (s: Sounds, dur: number) => void>> = {
       s.hiss("bandpass", 1250 + i * 170, 1000, 3, 0.13, 1.1, { attack: 0.004, after, wet: 0.25 });
     }
   },
+  slack(s, dur) {
+    // Armful after armful, soft, and each a little higher than the last.
+    for (let i = 0; i < 5; i++) s.hiss("bandpass", 700 + i * 260, 1500 + i * 300, 2.2, 0.16, 0.6, { attack: 0.07, after: (i / 5) * dur, wet: 0.3, pan: i % 2 ? 0.4 : -0.4 });
+  },
+  // The waltz has its own three notes, and they come one at a time (weaver.ts).
+  waltz: () => undefined,
+  embrace(s, dur) {
+    // Eight knives stropped in a ring, slowing down; and then a held breath.
+    let t = 0;
+    let gap = 0.07;
+    for (let i = 0; t < dur * 0.68; i++) {
+      s.hiss("bandpass", 2600 + (i % 4) * 420, 2000, 8, 0.05, 0.6, { attack: 0.002, after: t, wet: 0.3, pan: Math.cos(i * 1.57) * 0.8 });
+      t += gap;
+      gap *= 1.16;
+    }
+    s.tone("sawtooth", 92, 61, dur, 0.09, { wet: 0.6 });
+    s.hiss("bandpass", 1500, 5200, 6, 0.06, 0.8, { attack: dur * 0.3, after: dur * 0.7, wet: 0.2 });
+  },
   weave(s, dur) {
     // Thread off a spool, faster and faster, one wall to the other.
     for (let i = 0; i < 9; i++) {

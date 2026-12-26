@@ -1,6 +1,7 @@
 import { damp } from "../shared/math.ts";
 import type { Sim } from "../sim/sim.ts";
 import { DROP } from "../sim/tuning.ts";
+import { onThree } from "../sim/weaver/moves.ts";
 import type { Rgb } from "./engine/colour.ts";
 import { mix3 } from "./engine/colour.ts";
 import type { Danger } from "./engine/compositor.ts";
@@ -93,7 +94,8 @@ export class Lighting {
     }];
     if (this.burst.strength > 0.01) lights.push(this.burst);
     if (windingUp === "spit") lights.push({ x: m.x, y: m.y, radius: 3.5, strength: (w.modeTime / w.modeLength) * 0.8, colour: GOLD });
-    else if ((windingUp && windingUp !== "weave") || w.mode === "drop" || sim.clawing) lights.push({ x: m.x, y: m.y, radius: 4, strength: 0.5, colour: RED });
+    else if (onThree(sim)) lights.push({ x: m.x, y: m.y, radius: 5, strength: 0.7, colour: GOLD });
+    else if ((windingUp && windingUp !== "weave" && windingUp !== "waltz") || w.mode === "drop" || sim.clawing) lights.push({ x: m.x, y: m.y, radius: 4, strength: 0.5, colour: RED });
     const lamp = sim.lanterns[0];
     if (lamp) lights.push({ x: lamp.x, y: lamp.y, radius: 4, strength: 0.5 + (l.lanternId === lamp.id ? 0.5 * l.tension : 0), colour: GOLD });
     for (const light of rest) if (light) lights.push(light);

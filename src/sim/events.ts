@@ -45,6 +45,16 @@ export type SimEvent =
   | { type: "caught"; x: number; y: number; side: Dir }
   | { type: "guest"; id: number; kind: GuestKind; deed: Deed; x: number; y: number }
   | { type: "leg"; index: number; left: number }
+  /** Your line has gone limp; and then she cracks it like a whip, or finds you at the other end of it. */
+  | { type: "slack" }
+  | { type: "whip"; taken: boolean }
+  /** One, two or three, counted from 0. */
+  | { type: "beat"; n: 0 | 1 | 2 }
+  /** The ring shuts. */
+  | { type: "embrace" }
+  /** The Bellhop goes down, and then goes off. */
+  | { type: "swallow"; x: number; y: number }
+  | { type: "boom"; x: number; y: number }
   | { type: "crack"; index: number; hp: number }
   /** The leg is half gone, and she changes her mind about you. */
   | { type: "half"; index: number }

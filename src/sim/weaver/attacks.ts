@@ -1,7 +1,7 @@
 /** Which attack comes next, how each one begins, and what it leaves in the shaft. */
 import { clamp } from "../../shared/math.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, DROP, SPIT, WEB } from "../tuning.ts";
+import { ARENA, DROP, EMBRACE, SLACK, SPIT, WALTZ, WEB } from "../tuning.ts";
 import type { Attack } from "../types.ts";
 import { setWeaverMode } from "./state.ts";
 
@@ -18,6 +18,7 @@ export function chooseAttack(sim: Sim): Attack {
   if (has("drop")) options.push("drop", "drop");
   if (has("yank") && !thorny && l.slime === 0) options.push("yank", "yank");
   if (has("weave") && l.slime === 0) options.push("weave", "weave");
+  for (const own of ["slack", "waltz", "embrace"] as const) if (has(own) && l.slime === 0) options.push(own, own);
   // She prefers what you are inviting: a drop when you dangle under her.
   if (has("drop") && l.state === "air" && Math.abs(l.x - sim.weaver.x) < 4) options.push("drop");
   const fresh = options.filter((o) => o !== mind.lastAttack);
@@ -50,6 +51,19 @@ export function windUp(sim: Sim, attack: Attack, again = false): void {
     case "weave":
       mind.weaveFrom = weaver.x > 0 ? 1 : -1;
       setWeaverMode(sim, "weaveWindup", WEB.WINDUP * k);
+      break;
+    case "slack":
+      setWeaverMode(sim, "slackWindup", SLACK.WINDUP * k);
+      break;
+    case "waltz":
+      // She will not be hurried, and it would not be a waltz if she were.
+      mind.weaveFrom = weaver.x > 0 ? -1 : 1;
+      setWeaverMode(sim, "waltz", WALTZ.BEAT * 3 * WALTZ.BARS);
+      break;
+    case "embrace":
+      mind.ringTo = sim.rng.next() < 0.5 ? 0 : Math.PI / 2;
+      mind.ringSpin = sim.rng.next() < 0.5 ? -1 : 1;
+      setWeaverMode(sim, "embraceWindup", EMBRACE.WINDUP * k);
   }
   weaver.aimX = attack === "drop" ? clamp(larva.x, -DROP.X_LIMIT, DROP.X_LIMIT) : larva.x;
   weaver.aimY = larva.y;

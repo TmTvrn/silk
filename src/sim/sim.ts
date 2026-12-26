@@ -69,7 +69,7 @@ import type { WeaverMind } from "./weaver/weaver.ts";
 import { createMind, createWeaver, stepWeaver } from "./weaver/weaver.ts";
 
 const WINDUPS: Partial<Record<Weaver["mode"], Attack>> = {
-  spitWindup: "spit", dropWindup: "drop", yankWindup: "yank", weaveWindup: "weave"
+  spitWindup: "spit", dropWindup: "drop", yankWindup: "yank", weaveWindup: "weave", slackWindup: "slack", waltz: "waltz", embraceWindup: "embrace"
 };
 
 export class Sim {
@@ -186,7 +186,7 @@ export class Sim {
   }
   /** She is open: any taut fling takes a leg. */
   get exposed(): boolean {
-    return this.weaver.mode === "stagger" || this.weaver.mode === "dropped";
+    return this.weaver.mode === "stagger" || this.weaver.mode === "dropped" || this.weaver.mode === "swallow";
   }
   get windingUp(): Attack | null {
     return WINDUPS[this.weaver.mode] ?? null;

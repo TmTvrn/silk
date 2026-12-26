@@ -52,7 +52,7 @@ export const columnX = (c: number): number => -9 + c * 2;
 export const FLOORS: readonly FloorPlan[] = [
   {
     name: "Lobby",
-    legHp: 12, haulSpeed: 5, climbSpeed: 6, prowlSpeed: 5.5, rest: [1.3, 1.9],
+    legHp: 14, haulSpeed: 5, climbSpeed: 6, prowlSpeed: 5.5, rest: [1.3, 1.9],
     spitWindup: 1.05, spitShots: 1, spitSpread: 0, spitChain: 1,
     dropWindup: 1.1, dropChain: 1, dropRecovery: 1.4, yankWindup: 1.2, reelTime: 2.4, thornCrawl: 2, snipeEvery: 0,
     webs: 0, openingMoves: ["spit", "spit"], angryMoves: ["drop", "spit", "spit"],
@@ -61,10 +61,10 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Linen",
-    legHp: 14, haulSpeed: 5, climbSpeed: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
+    legHp: 18, haulSpeed: 5, climbSpeed: 6.2, prowlSpeed: 6, rest: [1.2, 1.8],
     spitWindup: 1.0, spitShots: 1, spitSpread: 0, spitChain: 1,
     dropWindup: 1.06, dropChain: 1, dropRecovery: 1.4, yankWindup: 1.2, reelTime: 2.3, thornCrawl: 2, snipeEvery: 0,
-    webs: 0, openingMoves: ["spit", "drop", "spit"], angryMoves: ["drop", "spit", "spit"],
+    webs: 0, openingMoves: ["spit", "slack", "drop", "spit"], angryMoves: ["slack", "drop", "spit", "slack"],
     ascents: LINEN,
     duelMap: [
       "..........",
@@ -83,10 +83,10 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Kitchens",
-    legHp: 16, haulSpeed: 5.2, climbSpeed: 6.6, prowlSpeed: 6.5, rest: [1.1, 1.7],
+    legHp: 22, haulSpeed: 5.2, climbSpeed: 6.6, prowlSpeed: 6.5, rest: [1.1, 1.7],
     spitWindup: 0.95, spitShots: 1, spitSpread: 0, spitChain: 1,
     dropWindup: 0.96, dropChain: 1, dropRecovery: 1.3, yankWindup: 1.1, reelTime: 2.2, thornCrawl: 2.2, snipeEvery: 0,
-    webs: 0, openingMoves: ["yank", "spit", "drop", "yank"], angryMoves: ["yank", "drop", "yank", "spit"],
+    webs: 0, openingMoves: ["spit", "yank", "spit", "drop"], angryMoves: ["spit", "yank", "slack", "spit", "drop"],
     ascents: KITCHENS,
     duelMap: [
       "..........",
@@ -97,10 +97,10 @@ export const FLOORS: readonly FloorPlan[] = [
       "..........",
       "..........",
       "..........",
+      "....B.....",
+      "..........",
+      "..........",
       "....*.....",
-      "..........",
-      "..........",
-      ".......o..",
       "..........",
       "..........",
       "..........",
@@ -109,10 +109,10 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Ballroom",
-    legHp: 16, haulSpeed: 5.4, climbSpeed: 7, prowlSpeed: 7.5, rest: [1.0, 1.5],
+    legHp: 22, haulSpeed: 5.4, climbSpeed: 7, prowlSpeed: 7.5, rest: [1.0, 1.5],
     spitWindup: 0.9, spitShots: 1, spitSpread: 0, spitChain: 3,
     dropWindup: 0.92, dropChain: 1, dropRecovery: 1.25, yankWindup: 1.05, reelTime: 2.0, thornCrawl: 2.6, snipeEvery: 0,
-    webs: 0, openingMoves: ["spit", "drop", "yank", "spit"], angryMoves: ["spit", "drop", "spit", "yank"],
+    webs: 0, openingMoves: ["waltz", "spit", "drop", "yank"], angryMoves: ["waltz", "drop", "spit", "waltz", "yank"],
     ascents: BALLROOM,
     duelMap: [
       "..........",
@@ -140,10 +140,10 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Winter Garden",
-    legHp: 18, haulSpeed: 5.6, climbSpeed: 7.2, prowlSpeed: 8, rest: [0.95, 1.4],
+    legHp: 24, haulSpeed: 5.6, climbSpeed: 7.2, prowlSpeed: 8, rest: [0.95, 1.4],
     spitWindup: 0.92, spitShots: 3, spitSpread: 0.27, spitChain: 1,
     dropWindup: 0.96, dropChain: 1, dropRecovery: 1.2, yankWindup: 1.06, reelTime: 1.9, thornCrawl: 2.6, snipeEvery: 8,
-    webs: 0, openingMoves: ["spit", "yank", "drop", "spit"], angryMoves: ["spit", "drop", "spit", "yank", "drop"],
+    webs: 0, openingMoves: ["embrace", "spit", "yank", "embrace"], angryMoves: ["embrace", "drop", "waltz", "embrace", "spit"],
     ascents: WINTER_GARDEN,
     duelMap: [
       "..........",
@@ -170,10 +170,10 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Nursery",
-    legHp: 20, haulSpeed: 5.8, climbSpeed: 7.4, prowlSpeed: 8.5, rest: [0.85, 1.3],
+    legHp: 24, haulSpeed: 5.8, climbSpeed: 7.4, prowlSpeed: 8.5, rest: [0.85, 1.3],
     spitWindup: 0.88, spitShots: 3, spitSpread: 0.28, spitChain: 1,
     dropWindup: 0.92, dropChain: 2, dropRecovery: 1.25, yankWindup: 0.98, reelTime: 1.8, thornCrawl: 2.8, snipeEvery: 0,
-    webs: 0, openingMoves: ["drop", "spit", "drop", "yank"], angryMoves: ["drop", "yank", "drop", "spit"],
+    webs: 0, openingMoves: ["drop", "spit", "slack", "yank"], angryMoves: ["drop", "waltz", "drop", "spit"],
     ascents: NURSERY,
     duelMap: [
       "..........",
@@ -202,10 +202,10 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Loom",
-    legHp: 22, haulSpeed: 6, climbSpeed: 7.8, prowlSpeed: 9, rest: [0.75, 1.15],
+    legHp: 26, haulSpeed: 6, climbSpeed: 7.8, prowlSpeed: 9, rest: [0.75, 1.15],
     spitWindup: 0.8, spitShots: 3, spitSpread: 0.3, spitChain: 1,
     dropWindup: 0.82, dropChain: 1, dropRecovery: 1.1, yankWindup: 0.94, reelTime: 1.7, thornCrawl: 3, snipeEvery: 4.5,
-    webs: 1, openingMoves: ["weave", "spit", "weave", "yank"], angryMoves: ["weave", "drop", "weave", "spit", "yank"],
+    webs: 1, openingMoves: ["weave", "spit", "slack", "yank"], angryMoves: ["weave", "waltz", "drop", "weave", "spit"],
     ascents: LOOM,
     duelMap: [
       "..........",
@@ -232,10 +232,10 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Roof",
-    legHp: 24, haulSpeed: 6.4, climbSpeed: 8.4, prowlSpeed: 10, rest: [0.6, 0.95],
+    legHp: 28, haulSpeed: 6.4, climbSpeed: 8.4, prowlSpeed: 10, rest: [0.6, 0.95],
     spitWindup: 0.74, spitShots: 3, spitSpread: 0.3, spitChain: 2,
     dropWindup: 0.76, dropChain: 2, dropRecovery: 1.1, yankWindup: 0.88, reelTime: 1.6, thornCrawl: 3.4, snipeEvery: 3.5,
-    webs: 2, openingMoves: ["drop", "spit", "weave", "yank"], angryMoves: ["weave", "drop", "yank", "weave", "spit"],
+    webs: 2, openingMoves: ["drop", "spit", "weave", "waltz"], angryMoves: ["weave", "drop", "slack", "weave", "waltz", "spit"],
     ascents: ROOF,
     duelMap: [
       "..........",

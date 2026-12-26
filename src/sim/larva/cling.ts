@@ -1,5 +1,6 @@
 /** Holding on: the line fills as she climbs away from you, and letting go spends it. */
 import { clamp01, damp } from "../../shared/math.ts";
+import { throwBellhop } from "../guests/bellhop.ts";
 import { heldGuest } from "../guests/common.ts";
 import { goWithGuest, lettingGo, tuneLine } from "../guests/guests.ts";
 import { burstLantern } from "../hazards/lanterns.ts";
@@ -137,6 +138,7 @@ function launch(sim: Sim): void {
   l.slack = 0;
   if (soaring) lettingGo(sim, power, false, held);
   else {
+    throwBellhop(sim, power, false);
     sim.stats.flings++;
     sim.guard.had = wouldCatch(sim, l.side, power);
   }

@@ -117,6 +117,14 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   }
 ];
 
+/** What she says the first time she tries each of her tricks, and the first time you see through it. */
+export const TRICKS = {
+  slack: ["There. All the line you like.", "Oh. You've rolled yourself up in it."],
+  waltz: ["I'll lead.", "You were counting."],
+  embrace: ["Come here.", "No. Only me, then."],
+  swallow: ["Hm. I seem to have eaten something.", "He rang."]
+} as const;
+
 /** After the last leg, hanging from you. The gold word on screen here is "let go". */
 export const HANGING = ["Hold on.", "Little one. Hold on."] as const;
 /** If you do. */

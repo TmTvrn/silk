@@ -77,6 +77,13 @@ function holdFor(w: Weaver, o: -1 | 1, rest: number, d: number, t: number): Hold
     case "perch":
       // Working your line between them, the way anyone would a loose thread.
       return [rest + o * Math.sin(t * 2.3) * 0.26, o * Math.max(0, Math.sin(t * 2.3 + 1)) * 0.16];
+    case "slackWindup":
+      return [rest + o * Math.sin(t * 17) * 0.45, 0.1 * o];
+    case "slack":
+      // Both hands open.
+      return [rest + 0.3, o * 0.55];
+    case "swallow":
+      return [0.05, o * 0.22];
     case "spitWindup":
       // Out of the way.
       return o > 0 ? [rest, 0] : [rest, -0.5 * ease((w.modeTime / w.modeLength) * 3)];

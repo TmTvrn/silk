@@ -19,6 +19,11 @@ export interface WeaverMind {
   /** Where she has chosen to stand, and which wall she is stringing a web from. */
   post: number;
   weaveFrom: -1 | 1;
+  /** Seconds of a limp line you have rolled up. */
+  takenUp: number;
+  /** Which way the gaps in her ring will be when it shuts, and which way it turns to get there. */
+  ringTo: number;
+  ringSpin: -1 | 1;
   /** On a climb, seconds since she last spat at you. */
   snipeTime: number;
   /** How far this heave has lifted her. */
@@ -26,7 +31,7 @@ export interface WeaverMind {
 }
 
 export const createMind = (): WeaverMind => ({
-  queue: [], lastAttack: null, chain: 0, enraged: false, post: 0, weaveFrom: 1, snipeTime: 0, heave: 0
+  queue: [], lastAttack: null, chain: 0, enraged: false, post: 0, weaveFrom: 1, takenUp: 0, ringTo: 0, ringSpin: 1, snipeTime: 0, heave: 0
 });
 
 export function createWeaver(floor: number): Weaver {

@@ -6,6 +6,7 @@
 import { clamp, damp } from "../../shared/math.ts";
 import type { Point } from "../../shared/point.ts";
 import type { Sim } from "../../sim/sim.ts";
+import { waltzBeat } from "../../sim/weaver/moves.ts";
 import { sideOf, turnBetween } from "./anatomy.ts";
 import type { Leg } from "./legs/leg.ts";
 import type { Posture } from "./posture.ts";
@@ -72,6 +73,11 @@ export class Attention {
       case "weaveWindup":
         // Over her shoulder, at her work.
         return sim.mind.weaveFrom * 0.55 + Math.sin(t * 5) * 0.06;
+      case "waltz":
+        // Her eyes shut, very nearly, and her head going with it.
+        return sim.mind.weaveFrom * ([0.3, -0.3, 0.5][waltzBeat(sim).n] as number);
+      case "swallow":
+        return 0.08 * Math.sin(w.modeTime * 40);
       case "bitten":
         return Math.sin(t * 21) * 0.24;
       case "stagger":

@@ -6,7 +6,7 @@ import { givingWay } from "./larva/line.ts";
 import { growTo } from "./larva/state.ts";
 import type { Sim } from "./sim.ts";
 import { layRows } from "./spawner.ts";
-import { LARVA, SHAFT, WEAVER } from "./tuning.ts";
+import { LARVA, SHAFT, SLACK, WEAVER } from "./tuning.ts";
 import type { WeaverMode } from "./types.ts";
 import { setWeaverMode } from "./weaver/state.ts";
 
@@ -29,7 +29,7 @@ export interface ShaftState {
 export const createShaft = (): ShaftState => ({ pace: 0, momentum: 0, lead: 0, nextRow: 0, duelScroll: 0, restTime: 0, loaded: [], sinceWire: 9 });
 
 /** Modes in which she has better things to do than climb. */
-const HALTED: ReadonlySet<WeaverMode> = new Set(["dropped", "drop", "stagger", "bitten"]);
+const HALTED: ReadonlySet<WeaverMode> = new Set(["dropped", "drop", "stagger", "bitten", "slack", "waltz", "embraceWindup", "embrace", "swallow"]);
 
 export function stepShaft(sim: Sim, dt: number): void {
   const { shaft, larva, weaver } = sim;
@@ -67,8 +67,8 @@ function climbSpeed(sim: Sim): number {
 }
 
 /** How much more line she has to have out than when she is at home. */
-const heightAbove = ({ phase, weaver }: Sim): number =>
-  phase === "duel" && weaver.mode !== "enter" ? 0 : Math.max(0, weaver.y - WEAVER.HOME_Y - 0.5);
+const heightAbove = ({ phase, weaver, reeling }: Sim): number =>
+  weaver.mode === "slack" ? (reeling ? 0 : SLACK.DROPS) : phase === "duel" && weaver.mode !== "enter" ? 0 : Math.max(0, weaver.y - WEAVER.HOME_Y - 0.5);
 
 function waitOnLanding(sim: Sim, dt: number): void {
   const { shaft, larva } = sim;

@@ -152,6 +152,14 @@ export const GUARD = {
   /** From this floor on, being caught costs a strand. */
   COSTS_FROM: 1
 } as const;
+/** She pays out line until yours goes limp. Seconds it lasts, seconds of rolling yourself up that take it all in, and how far it lets you drop. */
+export const SLACK = { WINDUP: 0.95, TIME: 1.9, TAKE_UP: 0.7, DROPS: 5 } as const;
+/** Seconds to a beat, three beats to a bar, and how early and how late still counts as on three. A tug leaves a held line at least this tight. Until the upbeat is over she has only the one leg up. */
+export const WALTZ = { BEAT: 0.6, BARS: 2, EARLY: 0.12, LATE: 0.1, TUG: 0.62, UPBEAT: 0.35 } as const;
+/** Seconds of the ring turning, of it standing still before it closes, and of it closing; how much of a turn it makes; and where the gaps leave room. */
+export const EMBRACE = { WINDUP: 2.1, STILL: 0.7, CLOSE: 0.22, TURNS: 4.2, AT_WALL: 2, IN_MIDDLE: 4.2, TANGLED: 1.7 } as const;
+/** What she ate: seconds until she wishes she had not, and what it does. */
+export const SWALLOW = { TIME: 1.15, REACH: 3.6, DAMAGE: 4 } as const;
 /** How long a counter leaves her reeling. */
 export const STAGGER_TIME = 1.5;
 export const BROOD = { RADIUS: 0.62, FALL_SPEED: 2.5, X_LIMIT: 8.2 } as const;

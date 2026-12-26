@@ -3,6 +3,7 @@ import { approach, clamp, clamp01, damp } from "../../shared/math.ts";
 import type { Sim } from "../sim.ts";
 import { LINE, SLIME, WIND } from "../tuning.ts";
 import type { Larva } from "../types.ts";
+import { isSlack } from "../weaver/moves.ts";
 import { type Charge, chargeOf } from "./charge.ts";
 
 /** How far it gives before it is full: further when there is more of it. */
@@ -19,6 +20,11 @@ export function fillLine(sim: Sim, glued: boolean, dt: number): void {
   l.gripLength = Math.min(l.gripLength, length);
   if (sim.reeling) spend(l, length, stretch, dt);
   else if (!sim.exposed) l.forced = Math.max(0, l.forced - dt * 1.6);
+  // Limp: it is as long as it needs to be, wherever you are.
+  if (isSlack(sim)) {
+    l.gripLength = length;
+    l.forced = 0;
+  }
   const pull = (length - l.gripLength) / stretch;
   l.tension += (clamp(Math.max(l.forced, pull), 0, 1) - l.tension) * damp(14, dt);
   if (glued) l.overfill = Math.max(l.overfill, clamp(pull - 1, 0, SLIME.MAX_OVERFILL));

@@ -1,6 +1,8 @@
 /** How she carries her body in each thing she does: a little of the way back before she goes forward, and past it after. */
 import { distance, ease } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
+import { WALTZ } from "../../sim/tuning.ts";
+import { ringAngle, waltzBeat } from "../../sim/weaver/moves.ts";
 
 /** Off from where the simulation has her. Never far: what you see is what you can hit. */
 export interface Bearing {
@@ -42,6 +44,21 @@ export function bearingOf(sim: Sim, t: number): Bearing {
       return bearing(0, 0.1, -mind.weaveFrom * 0.26, 11, 0.7);
     case "weave":
       return bearing(0, 0, mind.weaveFrom * 0.12, 13, 0.35);
+    case "slackWindup":
+      return bearing(0.25 * Math.sin(k * Math.PI * 5), 0.15, 0.08 * Math.sin(k * Math.PI * 5), 16, 0.7);
+    case "slack":
+      return bearing(-0.5, 0.3, 0, 10, 0.6);
+    case "waltz": {
+      // Up on the toes for one and two, and down into the third with a swing.
+      const { n, t: into } = waltzBeat(sim);
+      return bearing(0, n === 2 ? -0.35 : 0.35 * Math.sin((Math.PI * into) / WALTZ.BEAT), mind.weaveFrom * ([-0.12, 0.12, -0.34][n] as number), 15, 0.6);
+    }
+    case "embraceWindup":
+      return bearing(0.2, 0.2 * k, 0.06 * Math.sin(ringAngle(sim) * 2), 10, 0.7);
+    case "embrace":
+      return bearing(0.8, -0.3, 0, 36, 0.6);
+    case "swallow":
+      return bearing(-0.3, 0.2 + 0.12 * k * Math.sin(modeTime * 44), 0.1 * k * Math.sin(modeTime * 31), 24, 0.5);
     case "stagger":
       return bearing(0, -0.25, 0.22 * Math.sin(modeTime * 4.2) * (1 - k * 0.7), 7, 0.4);
     default:

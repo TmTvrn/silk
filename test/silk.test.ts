@@ -37,7 +37,7 @@ const finish = (start: RunStart): { sim: Sim; bot: Bot } => {
 
 test("the maps are drawn right", () => {
   for (const f of FLOORS) {
-    for (const row of f.duelMap) assert.match(row, /^[.<>o*()[\]]{10}$/, `${f.name}: she needs the room`);
+    for (const row of f.duelMap) assert.match(row, /^[.<>o*()[\]B]{10}$/, `${f.name}: she needs the room`);
     for (const { map, who } of f.ascents) {
       for (const row of map) {
         assert.ok(row.length === COLUMNS && [...row].every((c) => ".#=<>o*@()[]{}".includes(c) || c in MARKS), `${f.name}: ${row}`);

@@ -5,6 +5,7 @@ import type { WeaverMode } from "../../../sim/types.ts";
 import { isArm, pairOf } from "../anatomy.ts";
 import { perched } from "../manners.ts";
 import type { Temper } from "../temper.ts";
+import { embrace, embraceWindup, slack, slackWindup, swallow, waltz } from "./figures.ts";
 import type { Goal } from "./gait.ts";
 import { guardClaw, guardGoal, guardLeg } from "./guard.ts";
 import { bitten, climbBack, drop, dropWindup, dropped, rake, reel, spit, spitWindup, stagger, weave, weaveWindup, yank, yankWindup } from "./menace.ts";
@@ -44,7 +45,8 @@ const GOALS: { readonly [M in WeaverMode]?: (r: Reach) => Goal | null } = {
     return free(r, 3.6 + r.pair * 1.2 + 0.5 * Math.sin(r.t * 7 + r.i * 1.7), [-6.6, -3, 2][r.pair] as number + 0.6 * Math.sin(r.t * 5.3 + r.i), 13, 0.6);
   },
 
-  spitWindup, spit, dropWindup, drop, dropped, climbBack, yankWindup, yank, reel, stagger, bitten, weaveWindup, weave
+  spitWindup, spit, dropWindup, drop, dropped, climbBack, yankWindup, yank, reel, stagger, bitten, weaveWindup, weave,
+  slackWindup, slack, waltz, embraceWindup, embrace, swallow
 };
 
 /** How much of a weapon the end of this leg is, 0 to 1. */
@@ -53,6 +55,7 @@ export function clawOf(sim: Sim, temper: Temper, i: number): number {
   const arm = isArm(legHp, i);
   if (temper.rake > 0) return arm ? ease(temper.rake * 3) : 0;
   if (mode === "dropWindup" || mode === "drop") return arm ? temper.menace : 0;
+  if (mode === "embraceWindup" || mode === "embrace") return 0.55 * temper.menace;
   if (!sim.clawing && i === guardLeg(sim)) return guardClaw(sim);
   return sim.clawing && (arm || pairOf(i) === 1) ? temper.menace : 0;
 }

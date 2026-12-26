@@ -19,6 +19,12 @@ const RUMBLES: { readonly [T in EventType]?: (e: EventOf<T>) => Rumble | null } 
   caught: () => [0.5, 0.6, 120],
   soar: ({ power }) => (power < 0.55 ? null : [0.5 * power, 0.5, 60 + 90 * power]),
   claws: () => [0, 0.6, 140],
+  slack: () => [0.4, 0.1, 160],
+  whip: ({ taken }) => (taken ? [0.6, 0.8, 160] : [0.8, 0.6, 200]),
+  beat: ({ n }) => (n === 2 ? [0.2, 0.7, 90] : [0.35, 0, 60]),
+  embrace: () => [0.7, 0.5, 130],
+  swallow: () => [0.2, 0.3, 90],
+  boom: () => [1, 1, 420],
   hanging: () => [0.7, 0.3, 300]
 };
 

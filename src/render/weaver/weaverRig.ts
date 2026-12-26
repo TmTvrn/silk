@@ -25,6 +25,7 @@ import { stepLeg } from "./legs/gait.ts";
 import { clawOf, goalOf } from "./legs/goals.ts";
 import type { Leg } from "./legs/leg.ts";
 import { newLeg } from "./legs/leg.ts";
+import { drawNet } from "./legs/net.ts";
 import { SeveredLegs } from "./legs/severedLegs.ts";
 import { Stitches } from "./legs/stitches.ts";
 import { drawStump, drawTorn, stumpSwing } from "./legs/wounds.ts";
@@ -271,6 +272,7 @@ export class WeaverRig {
       s.glowLine(ankle[0], ankle[1], foot[0], foot[1], 0.62, 0.3, RED, claw * 0.5);
       s.line(ankle[0], ankle[1], foot[0], foot[1], 0.05, 0.09, RED, claw * 1.6, 0.5);
     });
+    drawNet(s, sim, her.limbs, t);
     this.stitches.draw(s, sim, t);
     if (temper.menace > 0.02) s.glow(her.face.x, her.face.y, 1.7, RED, 0.15 * temper.menace);
     drawBead(s, sim, her.mouth, t);
