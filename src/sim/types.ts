@@ -101,6 +101,8 @@ export interface RunStart {
   duel?: boolean;
   /** Which of the floor's climbs to begin with, from 0. */
   ascent?: number;
+  /** Strands somebody has tied on for you, until the next floor. */
+  spare?: number;
   /** Begin on the first landing with her already awake: you have been here before. */
   awake?: boolean;
 }

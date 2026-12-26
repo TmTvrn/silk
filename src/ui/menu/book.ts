@@ -28,9 +28,9 @@ function line(menu: Menu, [kind, { name, room, note, after }]: [GuestKind, Entry
     return b;
   }
   b.prepend(portrait(kind));
-  const said = node("span", "said");
-  said.append(node("span", "room", room), node("span", "hers", note));
-  if (after && bested.includes(kind)) said.append(node("span", "hers after", after));
-  b.append(said);
+  const lines = node("span", "lines");
+  lines.append(node("span", "room", room), node("span", "hers", note));
+  if (after && bested.includes(kind)) lines.append(node("span", "hers after", after));
+  b.append(lines);
   return b;
 }

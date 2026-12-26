@@ -13,7 +13,7 @@ const SITTERS = {
   shears: [1, { home: -5, blades: 0 }, 5, 0, 0],
   bellhop: [2, { mood: "waits", clock: 0, speed: 0 }, 3.4, 0, 0],
   kettle: [2, { mood: "cold", clock: 0 }, 5, 0, 0],
-  chandelier: [3, { x0: -10, x1: 10, beat: 0, x: -4 }, 8, 0, 0],
+  chandelier: [3, { x0: -10, x1: 10, beat: 0, x: 0 }, 17, 0, 1],
   maitre: [3, { mood: "still", clock: 0, watches: 0, x: -9.4 }, 3, 0.4, 1.5],
   snail: [4, { push: 0, x: -6 }, 8, 0, 0.6],
   draught: [6, { x: -9.4 }, 5, 1, 0],

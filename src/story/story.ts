@@ -210,6 +210,11 @@ export const LOST_TO: Readonly<Record<string, string>> = {
 /** With one leg left she has no breath for any of that. */
 export const LOST_LAST = ["Shh.", "Still here.", "Again.", "Stay down here. With me."] as const;
 
+/** When you have fallen in one place often enough for somebody to tie you on by another strand. The others do it, if any of them are out. */
+export const SPARE = ["Here. Have one of mine.", "We tied you on. Try now.", "It's only a short one. It's a good one."] as const;
+/** And if they are not, it is her. She does not want you to get up there. She does not want you to fall. */
+export const HERS_TO_SPARE = ["I've put another on. That's all. Don't read anything into it.", "Here. One more."] as const;
+
 /** When you stop on a landing and do not take hold of anything. In order, and not hurried. */
 export const DAWDLING = [
   "Take your time. I do.",

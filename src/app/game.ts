@@ -96,7 +96,7 @@ export class Game {
   private newSim(how: { duel?: boolean; awake?: boolean } = {}): Sim {
     const { climb } = this.progress;
     this.narrator.late = climb.ease === "late";
-    return new Sim(this.seed, { floor: climb.floor, ascent: climb.ascent, difficulty: climb.ease, freed: climb.freed, ...how });
+    return new Sim(this.seed, { floor: climb.floor, ascent: climb.ascent, difficulty: climb.ease, freed: climb.freed, spare: this.progress.spare, ...how });
   }
 
   /** At the title, on a landing, or in the thick of it. */
@@ -252,7 +252,10 @@ export class Game {
         this.untold.delete(this.killer);
       },
       untold: () => this.untold.has(this.killer),
-      again: () => this.restart(false, { duel: progress.climb.duel, awake: true }),
+      again: () => {
+        this.restart(false, { duel: progress.climb.duel, awake: true });
+        if (progress.another) this.narrator.tiedOn(progress.climb.freed, this.sim.legsLeft);
+      },
       won: () => hud.quiet(),
       finish: () => {
         const { sim } = this;

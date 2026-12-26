@@ -151,6 +151,8 @@ export class Sim {
     this.ascent = clamp(start.ascent ?? 0, 0, this.plan.ascents.length - 1);
     this.alreadyFreed = new Set(start.freed ?? []);
     this.larva = createLarva(this.floor, this.difficulty);
+    this.larva.maxHp += start.spare ?? 0;
+    this.larva.hp = this.larva.maxHp;
     this.weaver = createWeaver(this.floor);
     if (this.floor > 0 || start.awake) startOnLanding(this);
     if (start.duel && this.plan.leg !== null) this.begin("duel");

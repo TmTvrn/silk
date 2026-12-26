@@ -10,7 +10,7 @@ import { INTRODUCTIONS, REMARKS } from "../story/guests.ts";
 import { LATE_HANGING, LATE_STORY, LATE_WAKE } from "../story/late.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory } from "../story/story.ts";
-import { DAWDLING, FLOOR_STORY, FREED, HANGING, KEPT, MOMENTS, RETIED, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
+import { DAWDLING, FLOOR_STORY, FREED, HANGING, HERS_TO_SPARE, KEPT, MOMENTS, RETIED, SPARE, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
 import { Murmurs } from "../ui/subtitles/murmurs.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
 import { Subtitles } from "../ui/subtitles/subtitles.ts";
@@ -40,6 +40,7 @@ export class Narrator {
   private dawdled = 0;
   /** What she was in the middle of. */
   private trick: keyof typeof TRICKS | null = null;
+  private readonly nextSpare = shuffled(SPARE);
   private readonly nextTaken = shuffled(TAKEN);
 
   constructor(box: HTMLElement, sound: SoundEngine, scene: Scene, met: () => boolean) {
@@ -82,6 +83,17 @@ export class Narrator {
     this.rest = Math.max(0, this.rest - dt);
     this.theirs.update(dt, staging.top);
     this.hers.update(dt, staging);
+  }
+
+  /** Somebody has tied a strand on for you: one of those you let out or, if there are none of them, her. */
+  tiedOn(freed: readonly number[], legs: number): void {
+    const line = this.nextSpare();
+    const who = freed[freed.length - 1];
+    if (who === undefined) this.hers.say([HERS_TO_SPARE[legs > 1 ? 0 : 1]], 0.8);
+    else {
+      this.theirs.add(line, { x: 0.5, y: 0.5 });
+      this.sound.squeak(utter(line, 0.115), who);
+    }
   }
 
   /** You have been hanging about on a landing. She has one leg left on the last of them, and saves her breath. */

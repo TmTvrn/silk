@@ -7,6 +7,10 @@ import type { Sim } from "../sim/sim.ts";
 import type { Difficulty } from "../sim/types.ts";
 import { clock } from "../ui/text.ts";
 
+/** Falls in one place before somebody ties a strand on for you, and the most that anybody will. */
+const STUCK = 3;
+const MOST_SPARE = 2;
+
 /** How near a guest has to come to go into the book. */
 const MEETS = 13;
 
@@ -27,6 +31,28 @@ export class Progress {
     this.save = save;
     this.climb = save.data.climb ?? newClimb("true", floor);
     this.before = this.climb.time;
+  }
+
+  /** How often you have fallen, and where: whoever is stuck gets a hand. */
+  private stuck = { at: "", falls: 0 };
+  private get place(): string {
+    const { ascent, duel, floor } = this.climb;
+    return `${floor}.${duel ? "duel" : ascent}`;
+  }
+  /** Strands that somebody has tied on for you here. Nobody does that for whoever asked for only one. */
+  get spare(): number {
+    if (this.climb.ease === "bare" || this.stuck.at !== this.place) return 0;
+    return Math.min(MOST_SPARE, Math.floor(this.stuck.falls / STUCK));
+  }
+  /** Whether that is one more than there was the last time. */
+  get another(): boolean {
+    return this.spare > 0 && this.stuck.falls % STUCK === 0 && this.stuck.falls <= STUCK * MOST_SPARE;
+  }
+
+  fell(): void {
+    const { place, stuck } = this;
+    this.climb.falls++;
+    this.stuck = { at: place, falls: stuck.at === place ? stuck.falls + 1 : 1 };
   }
 
   /** Another try at it. */
@@ -170,7 +196,7 @@ const HANDLERS: EventHandlers<[me: Progress, sim: Sim]> = {
     me.keep(sim);
   },
   dead(_e, me, sim) {
-    me.climb.falls++;
+    me.fell();
     me.leave(sim);
   }
 };
