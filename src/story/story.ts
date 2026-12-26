@@ -90,6 +90,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   },
   {
     arrive: ["You hatched on that mulberry. I don't suppose you remember.", "It died the year they locked the doors. You've grown since. Slow down."],
+    ledge: ["That's rain, on the glass.", "You used to like it. From in here."],
     duel: "I do.",
     half: "You were such a quiet egg.",
     leg: "I carried you all in on that one.",
@@ -97,6 +98,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   },
   {
     arrive: ["Little one. Are you there?", "I can't feel my line."],
+    ledge: ["They don't mean any harm.", "Somebody let go of them, too."],
     duel: "Don't fuss. I've got it.",
     half: "You were never this heavy.",
     leg: "Two. People manage on two.",

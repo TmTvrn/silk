@@ -120,7 +120,7 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Ballroom", leg: 6, last: null, falls: false, also: [],
-    legHp: 22, haulSpeed: 5.4, climbSpeed: 7, prowlSpeed: 7.5, rest: [1.0, 1.5],
+    legHp: 20, haulSpeed: 5.4, climbSpeed: 7, prowlSpeed: 7.5, rest: [1.0, 1.5],
     spitWindup: 0.9, spitShots: 1, spitSpread: 0, spitChain: 3,
     dropWindup: 0.92, dropChain: 1, dropRecovery: 1.25, yankWindup: 1.05, reelTime: 2.0, thornCrawl: 2.6, snipeEvery: 0,
     webs: 0, openingMoves: ["waltz", "spit", "drop", "yank"], angryMoves: ["waltz", "drop", "spit", "waltz", "yank"],
