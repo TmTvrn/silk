@@ -7,6 +7,7 @@ import type { Senses } from "../senses.ts";
 import type { View } from "../view.ts";
 import type { Drawing } from "./drawings.ts";
 import { DRAWINGS } from "./drawings.ts";
+import { drawCord } from "./cords.ts";
 import { drawGuestShine } from "./shine.ts";
 import { GuestMind } from "./mind.ts";
 
@@ -14,8 +15,11 @@ import { GuestMind } from "./mind.ts";
 const LEAVES = 1.4;
 /** Those who lose their hold, and go down past you. The rest are fixed to the shaft. */
 const FALLS: ReadonlySet<GuestKind> = new Set(["silverfish", "shears", "lodger", "maitre", "grabber", "sleeper"]);
-/** Those who stick out a long way from where the game has them. */
-const REACH: { readonly [K in GuestKind]?: number } = { longGuest: 22, snail: 6, sky: 4, draught: 6, letter: 5, chandelier: 5, bellhop: 6 };
+/** Those who go of their own accord, and have something to show for it: a bang, the last of the steam, or going back to bed. The shaft being swept, or her swallowing one, is not a bang. */
+const lingers = ({ last, since }: GuestMind): boolean =>
+  last.kind === "sleeper" || (last.kind === "bellhop" && since.acts < 0.1) || (last.kind === "kettle" && last.mood === "blows");
+/** Those who stick out a long way from where the game has them, or whose pulling is felt a long way down. */
+const REACH: { readonly [K in GuestKind]?: number } = { longGuest: 22, snail: 6, sky: 4, draught: 6, letter: 5, chandelier: 5, bellhop: 6, riser: 5, grabber: 14 };
 
 export class GuestLife {
   /** Of whom there are puppets, for those who come from now on. */
@@ -33,7 +37,7 @@ export class GuestLife {
     return m;
   }, (m) => {
     this.tell(m);
-    if (m.since.foiled < 0.1) this.leaving.push(m);
+    if (m.since.foiled < 0.1 || lingers(m)) this.leaving.push(m);
   });
 
   constructor(now: Senses) {
@@ -95,6 +99,7 @@ export class GuestLife {
 
   draw(s: ShapeBatch, guests: readonly Guest[], view: View): void {
     this.follow(s.offsetY);
+    for (const g of guests) if (g.y < view.low && !view.shows(g.y, REACH[g.kind] ?? 3)) drawCord(s, g, this.minds.of(g), view);
     for (const [g, m] of this.here(guests, view)) if (!m.modelled) drawOne(s, g, m, this.now);
   }
   /** What shines, or hangs in the air, is over everybody whichever way they are shown. */

@@ -24,6 +24,7 @@ import { Needle, drawNeedle, needleAngle } from "./shaft/dial.ts";
 import { paintDoor } from "./shaft/door.ts";
 import { LANDING } from "./shaft/landing.ts";
 import { THICK } from "./shaft/nearWall.ts";
+import { Outside } from "./shaft/outside.ts";
 
 /** How fast each depth goes by, next to the walls you climb. */
 const DEPTH = { back: 0.62, rails: 0.86, near: 1, foreground: 1.5 } as const;
@@ -76,6 +77,8 @@ export class Hotel {
   private readonly paint: FloorPaint;
   private readonly foreground: Layer;
   private readonly leaf: Layer;
+  /** What there is where some of the wall has gone. */
+  private readonly outside: Outside;
   /** The landing you were last at, and the one before while it can still be seen. */
   private here: Doorway | null = null;
   private below: Doorway | null = null;
@@ -86,6 +89,7 @@ export class Hotel {
   constructor(gl: GL, compositor: Compositor, shapes: ShapeBatch, quality: number) {
     this.compositor = compositor;
     this.life = new ShapeBatch(gl, 700, shapes);
+    this.outside = new Outside(gl);
     this.paint = new FloorPaint(compositor, quality);
     this.foreground = runJob(compositor.upload(paintForeground(9)));
     this.leaf = runJob(compositor.upload(runJob(paintDoor(Math.round(34 * quality)))));
@@ -94,11 +98,13 @@ export class Hotel {
   /** A new game, or the same floor again. */
   reset(sim: Sim): Doorway {
     this.below = null;
+    this.outside.clear();
     this.needle.set(sim.floor);
     return (this.here = { floor: sim.floor, origin: sim.landing + sim.scroll, open: 0, seen: 0 });
   }
 
   update(sim: Sim, dt: number): void {
+    this.outside.update(sim, dt);
     const origin = sim.landing + sim.scroll;
     let here = this.here ?? this.reset(sim);
     // A new floor, or the next landing up on the same one. The last stays until it is out of sight.
@@ -191,6 +197,7 @@ export class Hotel {
       if (wide) wall(true, EDGE + ROOM * 2, 0, 0.45, -FAR, FAR);
     });
     if ((view[2] as number) > EDGE + THICK) this.drawCompany(sim, view);
+    this.outside.draw(sim, this.compositor.now);
   }
 
   /** The back wall of each floor in sight: the sill it is measured up from, and where the next floor's begins. */
@@ -308,7 +315,9 @@ export class Hotel {
   }
 
   drawForeground(sim: Sim): void {
-    this.layHouse("foreground", this.foreground, { left: -13, scroll: sim.scroll * DEPTH.foreground, bump: 1, fog: 0.05, light: 0.3, lamps: 0, alpha: 0.5, unlit: true });
+    const { hung } = this.outside;
+    if (hung <= 0) return;
+    this.layHouse("foreground", this.foreground, { left: -13, scroll: sim.scroll * DEPTH.foreground, bump: 1, fog: 0.05, light: 0.3, lamps: 0, alpha: 0.5 * hung, unlit: true });
   }
 }
 
