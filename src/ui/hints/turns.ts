@@ -169,9 +169,12 @@ function inTheDark(sim: Sim, { lessons, clear }: Telling): string | null {
 }
 
 function holdingItUp(sim: Sim, { lessons, idle, hold }: Telling): string {
-  const { larva: l, weaver: w } = sim;
+  const { larva: l, last, weaver: w } = sim;
+  if (w.mode === "leans") return l.state === "cling" && l.side === last.side ? "hold on" : last.side < 0 ? "take the left side" : "take the right side";
   if (l.state !== "cling") return l.state === "air" && idle > IDLE ? hold : "";
   const charge = chargeOf(l.tension + l.overfill);
+  // It is up again, and she has it. What is in your hands is by way of thanks.
+  if (w.mode === "braced" && last.thanks) return "let go";
   // However well you know it, too much is too much.
   if (charge > 1) return "too tight";
   if (!lessons.needs("gently")) return "";

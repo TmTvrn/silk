@@ -16,18 +16,27 @@ const taut = (sim: Sim): boolean => sim.larva.tension >= LINE.TAUT;
 const full = (sim: Sim): boolean => sim.larva.tension >= LINE.FULL;
 const throwIt = (sim: Sim): string => (taut(sim) ? "let go" : "keep holding");
 
+/** Steam, or something he would sooner eat, or somebody with scissors. */
+const seenTo = (sim: Sim): boolean => sim.guests.some((n) => !n.gone && ((n.kind === "kettle" && n.mood === "whistles") || ((n.kind === "sheet" || n.kind === "shears") && n.y > sim.larva.y + 1 && n.y < sim.larva.y + 13)));
+/** The boy is on his way to it, and will be there before it blows. */
+const answered = (g: GuestOf<"kettle">, sim: Sim): boolean =>
+  sim.guests.some((n) => n.kind === "bellhop" && !n.gone && n.mood === "comes" && Math.hypot(n.x - g.x, n.y - g.y) / GUESTS.BELLHOP.SPEED < GUESTS.KETTLE.WHISTLE - g.clock);
+/** Somebody he has to be polite to. */
+const colonel = (g: GuestOf<"maitre">, sim: Sim): GuestOf<"snail"> | undefined => sim.guests.find((n): n is GuestOf<"snail"> => n.kind === "snail" && !n.gone && n.y > sim.larva.y - 2 && Math.abs(n.y - g.y) < 12);
+
 const WORDS: { readonly [K in GuestKind]?: Words<K> } = {
   // It says that it opens if you pull. In the Cellar it opens if they do.
   gate: (g, sim) => (g.open > 0.9 && full(sim) ? "let go" : sim.way.slack ? "let them pull" : "pull: it opens"),
   sheet: (g) => (g.cut > 0 ? "keep cutting" : "a tight line cuts"),
   cloth: (g) => (g.cut > 0 ? "keep cutting" : "a tight line cuts"),
-  silverfish: (g, sim) => (g.on ? (taut(sim) ? "let go: shake it off" : "") : ""),
+  // On the line he is yours to shake off, unless there is somebody about who will see to it for you.
+  silverfish: (g, sim) => (!g.on || !taut(sim) ? "" : seenTo(sim) ? "keep holding" : "let go: shake it off"),
   // With a sheet in reach of her she is on your side, whatever she thinks.
-  shears: (g, sim) => (sim.guests.some((n) => n.kind === "sheet" && !n.gone && Math.abs(n.y - g.y) < 5) ? "hold: she'll cut it" : g.blades > 0 ? "let go, or go slack" : throwIt(sim)),
+  shears: (g, sim) => (sim.guests.some((n) => n.kind === "silverfish" && n.on && !n.gone) ? "hold: she wants him" : sim.guests.some((n) => n.kind === "sheet" && !n.gone && Math.abs(n.y - g.y) < 5) ? "hold: she'll cut it" : g.blades > 0 ? "let go, or go slack" : throwIt(sim)),
   bellhop: (g, sim) => (g.mood === "rings" ? (taut(sim) ? "throw him" : "pull tight") : ""),
-  kettle: (g) => (g.mood === "whistles" ? "let go" : ""),
-  lodger: (g, { larva: l }) => (g.awake && g.bite > 0 && g.side === l.side ? "let go" : ""),
-  maitre: (g, sim) => (g.mood === "folds" ? throwIt(sim) : "move, then stop"),
+  kettle: (g, sim) => (g.mood !== "whistles" ? "" : answered(g, sim) ? "hold: he'll get it" : "let go"),
+  lodger: (g, { larva: l }) => (g.swings > 0 ? "after them" : g.awake && g.bite > 0 && g.side === l.side ? "let go" : ""),
+  maitre: (g, sim) => (g.mood === "folds" || colonel(g, sim)?.fuss ? throwIt(sim) : colonel(g, sim) ? "start the Colonel" : "move, then stop"),
   chandelier: (g, sim) => (g.beat === 2 && taut(sim) ? "go" : g.beat === 1 ? "two" : "one"),
   cradles: () => "softly: let go early",
   sleeper: (g) => (g.awake ? "let go" : "softly past"),

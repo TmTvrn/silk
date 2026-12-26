@@ -5,12 +5,13 @@
  *   falls    spread out like a cloth in the wind, but for that arm, which is always just over you
  *   braced   a foot locked on either wall, and the lift on her back
  *   heaves   first one of them lets go to find a better place, and then the other
+ *   leans    one of them has gone from under her, and feels about for the wall while you have that side
  *   works    beat, throw, catch: the loom does not wait for anybody
  *   reaches  everything she has, after the one she dropped
  *   stills   both hands down
  *   basks    one foot on her line, and that is all that is holding anybody up
  */
-import { ease, lerp } from "../../../shared/math.ts";
+import { clamp, ease, lerp } from "../../../shared/math.ts";
 import type { Sim } from "../../../sim/sim.ts";
 import { LOOMING, TRUCE } from "../../../sim/tuning.ts";
 import { beatLength } from "../../../sim/weaver/last.ts";
@@ -72,6 +73,19 @@ export function heaves(r: Reach): Goal | null {
   // One of them, and then the other, and never both.
   const mine = side < 0 ? k > 0.08 && k < 0.42 : k > 0.5 && k < 0.86;
   return mine ? free(r, 7.4, PROP.UP + 1.6 + 0.3 * Math.sin(t * 34), 26, 0.6) : hold(r, PROP.OUT, PROP.UP + (side < 0 ? 0.8 : -0.4), 9);
+}
+
+/** How much of the side that has gone is up again, 0 to 1. */
+export const upAgain = ({ last }: Sim): number => clamp(last.taken / TRUCE.TAKES, 0, 1);
+
+export function leans(r: Reach): Goal | null {
+  const { side, sim, t } = r;
+  if (r.pair !== 3) return free(r, 4.2, -2.4 + 0.2 * Math.sin(t * 23), 14, 0.6);
+  if (side !== sim.last.side) return hold(r, PROP.OUT, PROP.UP + 0.3 * Math.sin(t * 41), 9);
+  // It goes all at once, and comes back a scrape at a time, as far up as the two of you have got it.
+  const up = upAgain(sim);
+  const scrapes = Math.max(0, Math.sin(t * 9));
+  return free(r, 7.6 + 0.5 * scrapes, lerp(-4.2, PROP.UP - 0.6, up) + 1.3 * scrapes * (1 - up), 20, 0.55);
 }
 
 /** A long time ago. */

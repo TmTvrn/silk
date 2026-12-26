@@ -146,8 +146,8 @@ export const nursery: Life = {
   },
 
   /** The night nurse: twenty-four asleep, and here is somebody at the door with a light. She sees to the light. */
-  room(m, foot, open, seen, half) {
-    if (half) return madeUp(m, foot, open, seen);
+  room(m, foot, open, seen, nth) {
+    if (nth > 0) return madeUp(m, foot, open, seen);
     const { s, t, calm } = m;
     const OUT = 3.7;
     // Somebody asleep in each, breathing; or nobody, and the blanket thrown over the side.

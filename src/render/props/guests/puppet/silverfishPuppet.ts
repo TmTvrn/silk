@@ -4,7 +4,8 @@ import type { Silverfish } from "../../../../sim/types.ts";
 import type { Senses } from "../../senses.ts";
 import { lieOf } from "../draw/silverfish.ts";
 import type { GuestMind } from "../mind.ts";
-import { blink, Doll } from "./doll.ts";
+import { clamp01 } from "../../../../shared/math.ts";
+import { blink, Doll, LIFE } from "./doll.ts";
 import type { GuestPuppet } from "./guestPuppets.ts";
 
 const PLATES = 8;
@@ -27,11 +28,14 @@ export class SilverfishPuppet implements GuestPuppet<"silverfish"> {
     root.position.set(x, y, 0);
     // It leans round the thread as it runs, and over altogether when it has been shaken off.
     root.rotation.set(m.left * 7, Math.sin(m.clock * 11) * 0.2 * dash - (g.on ? 0.25 : 0), angle);
+    // Boiled, it does what a shrimp does.
+    const curl = m.by === "kettle" ? clamp01(m.left * 7) : 0;
+    root.scale.setScalar(LIFE * (1 + 0.35 * curl));
     const beat = m.clock * (2 + 20 * dash);
     const wide = 0.05 + 0.13 * dash;
     doll.part("body").rotation.z = Math.sin(beat) * wide * 0.8;
     doll.parts("plate", PLATES).forEach((plate, i) => {
-      plate.rotation.z += Math.sin(beat - 0.75 * (i + 1)) * wide * (0.6 + i * 0.12);
+      plate.rotation.z += 0.42 * curl + Math.sin(beat - 0.75 * (i + 1)) * wide * (0.6 + i * 0.12);
       const breath = 1 + Math.sin(m.clock * 2.4 - i * 0.5) * 0.02;
       plate.scale.set(breath, 1, breath);
     });

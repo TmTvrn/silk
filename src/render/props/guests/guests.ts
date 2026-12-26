@@ -7,7 +7,9 @@ import type { Senses } from "../senses.ts";
 import type { View } from "../view.ts";
 import type { Drawing } from "./drawings.ts";
 import { DRAWINGS } from "./drawings.ts";
+import { cutBy } from "./draw/cutting.ts";
 import { drawCord } from "./cords.ts";
+import { carriedOff, mindOthers, shineMeeting } from "./meetings.ts";
 import { drawGuestShine } from "./shine.ts";
 import { GuestMind } from "./mind.ts";
 
@@ -29,7 +31,9 @@ export class GuestLife {
   /** Puts the light on those that are modelled, once they are in the picture. */
   shine: (s: ShapeBatch) => void = () => undefined;
   private readonly now: Senses;
-  private readonly told = new Map<number, Deed[]>();
+  private readonly told = new Map<number, { deed: Deed; by?: GuestKind }[]>();
+  /** Who did something to whom since the last frame, and where. */
+  private readonly between: { by: GuestKind; x: number; y: number }[] = [];
   private readonly leaving: GuestMind[] = [];
   private readonly minds = new Memories((g: Guest) => {
     const m = new GuestMind(g);
@@ -46,16 +50,19 @@ export class GuestLife {
   clear(): void {
     this.minds.clear();
     this.told.clear();
+    this.between.length = 0;
     this.leaving.length = 0;
   }
   on(event: SimEvent): void {
     if (event.type !== "guest") return;
     const deeds = this.told.get(event.id);
-    if (deeds) deeds.push(event.deed);
-    else this.told.set(event.id, [event.deed]);
+    if (deeds) deeds.push(event);
+    else this.told.set(event.id, [event]);
+    // She is only sorry about cloth. The others had it coming.
+    if (event.by && event.deed === "foiled" && (event.kind === "sheet" || event.kind === "cloth")) this.between.push({ by: event.by, x: event.x, y: event.y });
   }
   private tell(m: GuestMind): void {
-    for (const deed of this.told.get(m.id) ?? []) m.did(deed);
+    for (const { by, deed } of this.told.get(m.id) ?? []) m.did(deed, by);
   }
 
   update(guests: readonly Guest[], scrollSpeed: number): void {
@@ -64,13 +71,20 @@ export class GuestLife {
     this.minds.update(guests, (g, m) => {
       m.update(g, now, fall);
       this.tell(m);
+      if (g.kind === "maitre") mindOthers(m, g, guests, now);
+      if (this.between.some((b) => b.by === g.kind && Math.abs(b.y - g.y) < 6)) m.sorry = 1;
     });
     this.told.clear();
+    this.between.length = 0;
+    for (const m of this.leaving) if (m.left === 0 && m.by === "shears") {
+      const her = guests.find((g) => g.kind === "shears" && Math.abs(g.y - m.last.y) < 6);
+      if (her) cutBy(m, her.x);
+    }
     for (const m of this.leaving) {
       m.age(now.dt);
       m.left += now.dt;
       m.last.y -= fall;
-      if (!FALLS.has(m.last.kind)) continue;
+      if (carriedOff(m, now.dt) || !FALLS.has(m.last.kind)) continue;
       m.last.y += (5 - 34 * m.left) * now.dt;
       m.last.x -= m.last.side * 2.6 * now.dt;
     }
@@ -109,7 +123,10 @@ export class GuestLife {
     s.offsetY = 0;
     this.shine(s);
     s.offsetY = offsetY;
-    for (const [g, m] of this.here(guests, view)) drawGuestShine(s, g, m, this.now);
+    for (const [g, m] of this.here(guests, view)) {
+      drawGuestShine(s, g, m, this.now);
+      shineMeeting(s, g, m);
+    }
   }
 }
 

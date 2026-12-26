@@ -3,9 +3,10 @@
  * seen the top of it, coming. It is a floor's worth of iron and other people's
  * luggage, the cable has gone, and it is her back that is holding it off you.
  */
+import { clamp01 } from "../../../shared/math.ts";
 import type { Rgb } from "../../engine/colour.ts";
 import type { ShapeBatch } from "../../engine/shapeBatch.ts";
-import { NIB, RED } from "../../palette.ts";
+import { GOLD, NIB, RED } from "../../palette.ts";
 import { EDGE, IRON, WALL } from "./ironwork.ts";
 
 /** How far below where the game has the lift she has it on her. */
@@ -73,6 +74,13 @@ export function cable({ lean, swing, y }: Weight, piece: (x0: number, y0: number
 
 /** What will hurt you about it, and when: it shows red along the bottom while it has her. */
 export function drawPress(s: ShapeBatch, { lean, slipping, t, y }: Weight): void {
+  // The side that has gone, and that you are wanted on.
+  const low = clamp01((Math.abs(lean) - 0.6) / 0.8);
+  if (low > 0) {
+    const d = lean > 0 ? -1 : 1;
+    s.glowLine(d * 2, y - 0.05 + lean * d * 0.2, d * 9.4, y - 0.05 + lean * d, 0.3, 1.1, GOLD, 0.34 * low);
+    s.line(d * 2, y + 0.05 + lean * d * 0.2, d * 9.4, y + 0.05 + lean * d, 0.03, 0.1, GOLD, 0.95 * low);
+  }
   if (slipping < 0.02) return;
   const k = slipping * (0.75 + 0.25 * Math.sin(t * 15));
   for (const d of [-1, 1]) {

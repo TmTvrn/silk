@@ -41,7 +41,7 @@ One line, one verb: *let go*.
 Most floors have three parts.
 
   - A landing. She hangs above you and talks. Nothing starts until you take hold of a wall.
-  - A climb or two. She is out of sight, so letting go carries you up the shaft along your own thread. She goes through the gaps
+  - Two or three climbs. On the last of them the guests meet. She is out of sight, so letting go carries you up the shaft along your own thread. She goes through the gaps
     in the wreckage, so your line shows you the way. Wait until it is clear. Some of it moves.
   - A duel. She turns round. Take the leg off, and she runs for the next floor.
 

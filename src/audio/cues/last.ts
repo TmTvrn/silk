@@ -69,6 +69,23 @@ export const LAST_CUES: Cues = {
     s.hiss("bandpass", 520, 260, 2.4, 0.6, 0.45, { attack: 0.08, after: 0.16, wet: 0.4 });
   },
 
+  tips(e, { s }) {
+    // A foot, squeaking down a wet wall; and then iron, a good way off its balance.
+    const pan = e.side * 0.6;
+    s.hiss("bandpass", 2600, 900, 14, 0.32, 0.8, { attack: 0.01, wet: 0.4, pan });
+    s.tone("sine", 96, 40, 0.8, 0.9, { after: 0.12, wet: 0.5, pan });
+    s.bowed(-13, 1.1, 0.12, 500, 0.15, 0.8);
+    s.ring("bell", -15, 0.4, { after: 0.2, wet: 0.9, pan });
+  },
+  righted(e, { s }) {
+    // Up on to its tooth again. If you were quick there is another one after it.
+    s.hiss("bandpass", 1400, 2300, 9, 0.05, 0.7, { attack: 0.001, wet: 0.4 });
+    for (const [i, n] of (e.higher ? [0, 7, 12] : [0, 7]).entries()) {
+      s.pluck(n - 5, 0.6, 1800, { after: i * 0.11, wet: 0.6 });
+      s.ring("celeste", n + 12, 0.22, { after: 0.04 + i * 0.11, wet: 0.9 });
+    }
+  },
+
   loom(e, { s }) {
     if (e.long) {
       // The whole frame comes down, and the floor hears it.

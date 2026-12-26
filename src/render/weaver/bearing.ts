@@ -1,9 +1,9 @@
 /** How she carries her body in each thing she does: a little of the way back before she goes forward, and past it after. */
 import { clamp, distance, ease } from "../../shared/math.ts";
 import type { Sim } from "../../sim/sim.ts";
-import { CUT, WALTZ } from "../../sim/tuning.ts";
+import { CUT, SHAFT, WALTZ, WEAVER } from "../../sim/tuning.ts";
 import { ringAngle, waltzBeat } from "../../sim/weaver/moves.ts";
-import { buckling, failing, fallingOne, loomTime } from "./legs/last.ts";
+import { buckling, failing, fallingOne, loomTime, upAgain } from "./legs/last.ts";
 
 /** Off from where the simulation has her. Never far: what you see is what you can hit. */
 export interface Bearing {
@@ -76,6 +76,11 @@ export function bearingOf(sim: Sim, t: number): Bearing {
       return bearing(0.03 * failing(sim) * Math.sin(t * 43), 0.05 * Math.sin(t * 2.1) + 0.05 * failing(sim) * Math.sin(t * 36) - 1.1 * buckling(sim), (sim.last.notches % 2 ? 0.2 : -0.2) * buckling(sim), 13, 0.4);
     case "heaves":
       return bearing(0.04 * Math.sin(t * 43), 0.1 * Math.sin(t * 36), 0.07 * Math.sin(k * Math.PI * 2) + 0.02 * Math.sin(t * 39), 22, 0.6);
+    case "leans": {
+      // Over that way with all of it, and then not so far over.
+      const down = 1 - upAgain(sim);
+      return bearing(0.03 * Math.sin(t * 39), -1.5 * down * ease(modeTime * 6) + 0.06 * Math.sin(t * 31), sim.last.side * 0.34 * down, 16, 0.5);
+    }
     case "works": {
       // Down with the beat, and across with the throw.
       const { from, since, sense } = loomTime(sim);
@@ -90,10 +95,19 @@ export function bearingOf(sim: Sim, t: number): Bearing {
       return bearing(0, -0.2, 0.1, 3, 0.9);
     case "basks":
       return bearing(0, 0.5 * w.flinch, 0.08 * Math.sin(t * 0.8), 4, 0.5);
+    case "away":
+      // Down her own line to see what is the matter with you; and back up it at once, as if she had never been.
+      return isStooping(sim) ? bearing(0, STOOPS_TO - WEAVER.AWAY_Y, 0.07 * Math.sin(t * 0.9), 3.4, 0.9) : bearing(0, 0, 0, 5, 0.9);
     default:
       return bearing(0, 0, 0, 8, 0.6);
   }
 }
+
+/** How far down into the picture she comes to look at somebody who has not pulled for a while. She has stopped by then, so there is nothing for her to be in the way of. */
+const STOOPS_TO = 13.8;
+/** She is a landlady, and not a lift: she has stopped, and come to see. */
+export const isStooping = ({ act, phase, shaft, weaver: w }: Sim): boolean =>
+  act === "fight" && phase === "climb" && w.mode === "away" && shaft.idle > SHAFT.CARRIES + 0.15;
 
 /** Over her, you would only be looking at the top of her. She is drawn far enough down for the place you are cutting to be clear of her, and at the end she is just under it. */
 function under({ weaver: w }: Sim): number {

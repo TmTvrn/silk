@@ -87,6 +87,12 @@ export class Subtitles {
     if (!this.now) this.gap = this.queue[0]?.wait ?? 0;
   }
 
+  /** One thing more, if you are still there when she gets to it. */
+  add(text: string, wait: number): void {
+    this.queue.push({ text, first: false, wait });
+    if (!this.now && this.queue.length === 1) this.gap = wait;
+  }
+
   /** Stops her where she is. A line that is nearly out is allowed to be. */
   hush(soft = true): void {
     this.queue = [];

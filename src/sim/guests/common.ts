@@ -3,16 +3,17 @@ import { clamp01 } from "../../shared/math.ts";
 import { setLarvaState, takeHold } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
 import { ARENA, LARVA, LINE } from "../tuning.ts";
-import type { Deed, Guest, Larva, LarvaState } from "../types.ts";
+import type { Deed, Guest, GuestKind, Larva, LarvaState } from "../types.ts";
 
 export const EDGE = ARENA.HALF_WIDTH - LARVA.RADIUS;
 
-export const tell = (sim: Sim, g: Guest, deed: Deed): void => sim.emit({ type: "guest", id: g.id, kind: g.kind, deed, x: g.x, y: g.y });
+/** `by` is which of the others did it, when it was one of them and not you. */
+export const tell = (sim: Sim, g: Guest, deed: Deed, by?: GuestKind): void => sim.emit({ type: "guest", id: g.id, kind: g.kind, deed, x: g.x, y: g.y, ...(by && { by }) });
 
-/** You got the better of it. */
-export function foil(sim: Sim, g: Guest): void {
+/** You got the better of it; or one of the others did, whom you had something to do with. */
+export function foil(sim: Sim, g: Guest, by?: GuestKind): void {
   g.gone = true;
-  tell(sim, g, "foiled");
+  tell(sim, g, "foiled", by);
 }
 
 /** Whoever is just over the landing is there to be looked at. They show you what they do, and it costs you nothing. */

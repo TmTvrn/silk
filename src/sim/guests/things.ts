@@ -5,7 +5,7 @@ import { setLarvaState } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
 import { ARENA, GUESTS, LINE } from "../tuning.ts";
 import type { Chandelier, Cloth, Cradles, Draught, Gate, Kettle, Letter, Sheet } from "../types.ts";
-import { foil, inSight, lineCutting, moving, onWall, overLanding, stopThrow, tell } from "./common.ts";
+import { atSpeed, foil, inSight, lineCutting, moving, onWall, overLanding, stopThrow, tell } from "./common.ts";
 import { intoCloth, lid } from "./shut.ts";
 import { wakeNear } from "./sleepers.ts";
 
@@ -45,6 +45,8 @@ export function stepSheet(sim: Sim, g: Sheet, dt: number): void {
   }
   if (g.cut > 1) foil(sim, g);
   else if (l.x >= g.x0 && l.x <= g.x1 && Math.abs(l.y - g.y) <= 1 && moving(l)) intoCloth(sim, g);
+  // Nor is there a way round it up the wall.
+  else if (onWall(l) && l.y < g.y && g.y - l.y < 1.1) l.y = g.y - 1.1;
 }
 
 export function stepCloth(sim: Sim, g: Cloth, dt: number): void {
@@ -82,8 +84,8 @@ export function stepKettle(sim: Sim, g: Kettle, dt: number): void {
   if (g.mood === "whistles") {
     g.mood = "blows";
     tell(sim, g, "acts");
-    // Nothing that eats paste can abide steam. Hold out until it blows, and it is off your line.
-    for (const n of sim.guests) if (n.kind === "silverfish" && n.on) foil(sim, n);
+    // Nothing that eats paste can abide steam. Hold out until it blows, and it is off your line. So, in the Cellar, is everybody who was pulling on it.
+    for (const n of sim.guests) if ((n.kind === "silverfish" || n.kind === "grabber") && n.on) foil(sim, n, "kettle");
   }
   if (g.clock > KETTLE.WHISTLE + KETTLE.BLOW) {
     g.gone = true;
@@ -110,20 +112,23 @@ function wideAt(t: number): number {
 }
 
 /** Every one of them keeps the same time: the band's. */
-export function stepChandelier(sim: Sim, g: Chandelier): void {
+export function stepChandelier(sim: Sim, g: Chandelier, dt: number): void {
   const { larva: l } = sim;
-  const { BEAT } = GUESTS.CHANDELIER;
+  const { BEAT, EDGE } = GUESTS.CHANDELIER;
   const t = sim.time % (3 * BEAT);
-  const beat = Math.min(2, Math.floor(t / BEAT)) as 0 | 1 | 2;
+  // Whoever hangs from it tips it, whatever the band is doing.
+  g.hung = Math.max(0, g.hung - dt);
+  const beat = g.hung > 0 ? 2 : (Math.min(2, Math.floor(t / BEAT)) as 0 | 1 | 2);
   if (beat !== g.beat) {
     g.beat = beat;
     if (g.y > l.y - 2) tell(sim, g, beat === 2 ? "acts" : "warns");
   }
-  const half = wideAt(t);
+  const half = g.hung > 0 ? EDGE : wideAt(t);
   [g.x0, g.x1] = [-half, half];
   // Flat, it is all points from below. The one over the landing is let down for dusting, and has its corks on: that is the one you learn to count by.
   const corked = overLanding(sim, g);
-  if (!corked && half > W - 1 && l.state === "soar" && l.y < g.y && g.y - l.y < 1.1 && struckBy(sim, "chandelier")) {
+  // A hop only brings your head up against it. It is being thrown on to the points that hurts.
+  if (!corked && half > W - 1 && atSpeed(l) && l.y < g.y && g.y - l.y < 1.1 && struckBy(sim, "chandelier")) {
     tell(sim, g, "bumped");
     stopThrow(sim, -14);
   }
@@ -153,7 +158,7 @@ export function stepCradles(sim: Sim, g: Cradles, dt: number): void {
 export function stepLetter(sim: Sim, g: Letter): void {
   const { larva: l } = sim;
   const { DARK, BUZZ, LIT, HALF_HEIGHT } = GUESTS.LETTER;
-  const t = (g.age + g.id * 0.37) % (DARK + BUZZ + LIT);
+  const t = (g.age + g.id * GUESTS.LETTER.APART) % (DARK + BUZZ + LIT);
   const was = g.light;
   g.light = t < DARK ? "dark" : t < DARK + BUZZ ? "buzzes" : "lit";
   if (was !== g.light && g.light !== "dark" && Math.abs(g.y - l.y) < 14) tell(sim, g, g.light === "lit" ? "acts" : "warns");
@@ -164,6 +169,6 @@ export function stepDraught(sim: Sim, g: Draught, dt: number): void {
   const { larva: l } = sim;
   const { FORCE, HALF_HEIGHT } = GUESTS.DRAUGHT;
   if ((l.state === "air" || l.state === "soar") && Math.abs(l.y - g.y) < HALF_HEIGHT) l.vx -= g.side * FORCE * dt;
-  for (const n of sim.guests) if (n.kind === "silverfish" && n.on && Math.abs(n.y - g.y) < 3) foil(sim, n);
+  for (const n of sim.guests) if (n.kind === "silverfish" && n.on && Math.abs(n.y - g.y) < 3) foil(sim, n, "draught");
 }
 

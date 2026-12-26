@@ -96,6 +96,11 @@ export class WeaverRig {
     return this.palps.grip;
   }
 
+  /** How far down the picture she has come from where the game has her, to look at you. */
+  get stoops(): number {
+    return this.mode === "away" ? this.posture.stoops : 0;
+  }
+
   /** Whether a leg has come off and is still on its way down. */
   isFalling(i: number): boolean {
     return this.severed.has(i);

@@ -10,6 +10,7 @@ import { GOLD } from "../../palette.ts";
 import type { Sim } from "../../../sim/sim.ts";
 import { onThree } from "../../../sim/weaver/moves.ts";
 import { kindness, tiredness } from "../anatomy.ts";
+import { isStooping } from "../bearing.ts";
 import { dozing } from "../eyes.ts";
 import { LAST_FACES } from "./lastFace.ts";
 import type { Temper } from "../temper.ts";
@@ -63,6 +64,15 @@ export function express(a: Want, sim: Sim, temper: Temper, t: number): void {
     case "sleep":
       a.head.roll = 0.14;
       a.whisk = -0.4;
+      break;
+    case "away":
+      if (!isStooping(sim)) break;
+      // One brow up. She can wait: she has waited for better.
+      FACE.doubt(a, 0.8);
+      a.browY = [0.24, -0.04];
+      a.lid = [0.12, 0.34];
+      a.head.roll += 0.2 * Math.sin(t * 0.8);
+      a.head.pitch -= 0.1;
       break;
     case "wake":
       FACE.startled(a, brief(u, 0.7));

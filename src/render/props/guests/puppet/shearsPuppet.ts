@@ -1,6 +1,6 @@
 /** The Shears on her rail: she leans into it as she goes, looks closely, and closes them a notch at a time. */
 import type * as THREE from "three";
-import { clamp } from "../../../../shared/math.ts";
+import { clamp, smooth } from "../../../../shared/math.ts";
 import type { Shears } from "../../../../sim/types.ts";
 import type { Senses } from "../../senses.ts";
 import { facing, gape, LONG, railOf, WIDE } from "../draw/shears.ts";
@@ -53,23 +53,27 @@ export class ShearsPuppet implements GuestPuppet<"shears"> {
     doll.part("bladeB").rotation.z = -open;
 
     const head = doll.part("head");
+    // Oh. Oh, no. Not the good ones.
+    const sorry = m.sorry > 0 ? smooth(Math.min(1, m.sorry * 3)) * smooth(Math.min(1, (1 - m.sorry) * 9)) : 0;
+    body.position.y += 0.22 * sorry * Math.abs(Math.sin(m.clock * 9)) * m.sorry;
     const busy = g.blades >= 0 && m.alert > 0.2 ? 1 : 0;
     head.rotation.z = -0.1 - 0.22 * close + Math.sin(m.clock * 1.7) * 0.05 + snap * 0.3;
     head.position.x += 0.06 * close;
+    head.rotation.y = 0.75 * sorry * Math.sin(m.clock * 13);
     doll.part("hat").rotation.z = lean * 0.5 + m.rock.at * 0.1 + snap * 0.25;
     const gu = clamp((now.youX - g.x) / 6, -1, 1) * side;
     const gv = clamp((now.youY - g.y) / 6, -1, 1);
     SIDES.forEach((side, i) => {
       const o = i * 2 - 1;
       // When she is not looking at you she is looking at her work.
-      doll.look(side, busy ? gu * 0.7 : 0.1, close > 0 ? -1 : busy ? gv : -0.5, m.left > 0 ? 0 : 0.18 + blink(m.clock, 4.3) + 0.2 * close);
-      doll.part(`feeler${side}`).rotation.z = Math.sin(m.clock * 2.3 + o) * 0.1 - lean + 0.35 * close;
+      doll.look(side, busy ? gu * 0.7 : 0.1, close > 0 ? -1 : busy ? gv : -0.5, m.left > 0 ? 0 : (0.18 + blink(m.clock, 4.3) + 0.2 * close) * (1 - sorry));
+      doll.part(`feeler${side}`).rotation.z = Math.sin(m.clock * 2.3 + o) * 0.1 - lean + 0.35 * close - 0.8 * sorry;
       doll.part(`whisk${side}`).rotation.z = Math.sin(m.clock * 2.3 + o - 0.8) * 0.2 - lean * 1.5;
       doll.part(`jaw${side}`).rotation.x = o * (0.1 + 0.15 * Math.sin(m.clock * (4 + 12 * close)));
       // She feels along the thread; and with nothing to do she sews.
       const sew = Math.sin(m.clock * 3.1 + i * 1.6);
-      doll.part(`arm${side}`).rotation.z = 0.12 * sew + 0.25 * close + (m.left > 0 ? 1.4 * Math.sin(m.clock * 20 + o) : 0);
-      doll.part(`fore${side}`).rotation.z = 0.2 * Math.sin(m.clock * 3.1 + i * 1.6 - 0.7) + 0.2 * close;
+      doll.part(`arm${side}`).rotation.z = 0.12 * sew + 0.25 * close + 1.15 * sorry + (m.left > 0 ? 1.4 * Math.sin(m.clock * 20 + o) : 0);
+      doll.part(`fore${side}`).rotation.z = 0.2 * Math.sin(m.clock * 3.1 + i * 1.6 - 0.7) + 0.2 * close + 1.2 * sorry;
       for (let n = 0; n < 2 + i; n++) {
         const step = Math.sin(m.gait * 5 + n * 2.1 + i * Math.PI) * Math.min(1, Math.abs(m.vx) / 4);
         doll.part(`thigh${n}${side}`).rotation.z = step * 0.24 + (m.left > 0 ? Math.sin(m.clock * 22 + n) * 0.6 : 0);

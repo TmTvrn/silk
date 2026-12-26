@@ -279,15 +279,15 @@ export const FINALE = { PERCH: { x: 0, y: 10.4 }, LINE_LENGTH: 13, MEANT_TIME: 0
 
 /** Those who live here, and what is in their rooms. Seconds, units, and units a second. */
 export const GUESTS = {
-  SILVERFISH: { RUN: 0.42, REACH: 15, BITES: 3 },
-  SHEARS: { CLOSE: 0.55, REST: 1.6, REACH: 1.3, RAIL: 4.5, SPEED: 9 },
+  SILVERFISH: { RUN: 0.42, REACH: 15, BITES: 3, EATS: 0.5 },
+  SHEARS: { CLOSE: 0.55, SPITE: 0.22, REST: 1.6, REACH: 1.3, RAIL: 4.5, SPEED: 9 },
   BELLHOP: { HEARS: 17, SPEED: 28, FUSE: 1.35, BLAST: 5.5 },
-  LODGER: { JUMP: 0.45, BITE: 0.45, STAY: 12 },
+  LODGER: { JUMP: 0.45, BITE: 0.45, STAY: 12, SWINGS: 2.2, SPRING: 150, LIGHT: 12, SITS: 0.4 },
   MAITRE: { STRIKE: 0.5, FOLD: 3 },
   /** How far a throw moves him: loose, taut, full and past full. */
-  SNAIL: { SHOVE: [0, 7, 13, 21], SPEED: 46 },
-  LONG: { WARN: 1, SPEED: 15, BODY: 40 },
-  GRABBER: { REACH: 15, SPEED: 5, TAKES: 0.28, MORE: 0.6 },
+  SNAIL: { SHOVE: [0, 7, 13, 21], SPEED: 46, FUSS: 1.6 },
+  LONG: { WARN: 1, SPEED: 15, BODY: 40, LOOKING: 28 },
+  GRABBER: { REACH: 15, SPEED: 5, TAKES: 0.28, MORE: 0.6, PANICS: 7 },
   SLEEPER: { HEARS_UP: 24, HEARS_DOWN: 5, STIR: 0.8, SPEED: 8.5, STAY: 4.5 },
   RISER: { LIFT: 13, DRIFT: 2.4 },
   GATE: { SHUT: 0.9, HANG: 0.3 },
@@ -297,7 +297,8 @@ export const GUESTS = {
   /** Three of these to the bar. */
   CHANDELIER: { BEAT: 0.6, EDGE: 2.5 },
   CRADLES: { ASIDE: 0.9, WIDE: 3.4 },
-  LETTER: { DARK: 1.2, BUZZ: 0.4, LIT: 1.1, HALF_HEIGHT: 3 },
+  /** How far out of step they are with each other, and how long the lot of them are out when somebody blows the fuse. */
+  LETTER: { DARK: 1.2, BUZZ: 0.4, LIT: 1.1, HALF_HEIGHT: 3, APART: 0.37, FUSED: 3 },
   DRAUGHT: { FORCE: 46, HALF_HEIGHT: 4.5 }
 } as const;
 /** With your head against something shut she cannot haul you through it, and waits: this long, and then it costs a strand. */
@@ -317,8 +318,8 @@ export const CUT = { HURRIES: 0.3, SHAKES: [0, 0.3, 0.55, 0.55], WINDED: 0.5, ST
 export const FALL = { DISTANCE: 345, SPEED: 29, AT_FIRST: 0.76, BRAKING: 12, BEARS: 1.5, YOU_Y: 4.5, BRAKED_Y: 8, HER_Y: 14.5, FROM_Y: -24, GONE_Y: 26 } as const;
 /** The tune, the breath in which it breaks off, how long she listens, the start of that in which you are forgiven, and how much of the tune is gone by the top. */
 export const HUSH = { HUMS: 3.6, FRETS: 0.4, STOPS: 0.8, LISTENS: 1.9, FORGIVES: 0.2, STARTS: 6 } as const;
-/** The lift on her back. How far it can still come; seconds she has it, and seconds it has her; and seconds to a notch when nobody makes it worse. As the leg goes she tires: that much less of the first, and half that much of the last. */
-export const TRUCE = { NOTCHES: 6, BRACED: 1.9, HEAVES: 0.9, TIRES: 0.4, NOTCH_TIME: 8, LIFT_Y: 13.2, NOTCH: 0.7 } as const;
+/** The lift on her back. How far it can still come; seconds she has it, and seconds it has her; and seconds to a notch when nobody makes it worse. As the leg goes she tires: that much less of the first, and half that much of the last. When a foot goes: how long you have to do something about it, seconds of holding that side up with her that it takes, how much more a full line is worth at that, and how soon it must be done to have it up a tooth as well. */
+export const TRUCE = { NOTCHES: 6, BRACED: 1.9, HEAVES: 0.9, TIRES: 0.4, NOTCH_TIME: 8, LIFT_Y: 13.2, NOTCH: 0.7, LEANS: 4.4, TAKES: 1.2, HEFTY: 1.7, PROMPT: 2.8 } as const;
 /** Long, short, short. Seconds between beats, what each mends, how long she reaches for one she has dropped, how long she is still if you catch it, and what it costs if nobody does. */
 export const LOOMING = { BEATS: [3.2, 2.1, 2.1], WIRE: 0.9, MENDS: 1, MENDS_LONG: 2, REACHES: 1.5, STILL: 2.4, GRIEF: 4, FALLS: 9, FROM: [0, 6, -6], CATCH: 2.2 } as const;
 /** Half the width of her shadow, and how much of that is left by the end, seconds of day that cost a strand, how she swings, how much quicker by the end, and what a throw adds to that for each step of strength. How burnt you are before she minds, 0 to 1, and how hard she then leans to cover you; how much less of it you can bear by the end; and how burnt you must be, letting go, for it to count as brave. */

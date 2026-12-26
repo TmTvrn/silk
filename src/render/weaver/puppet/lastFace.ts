@@ -8,7 +8,7 @@ import { FACE } from "../../../../assets/weaver-puppet/moves/acting.js";
 import { clamp01, ease } from "../../../shared/math.ts";
 import type { Sim } from "../../../sim/sim.ts";
 import type { WeaverMode } from "../../../sim/types.ts";
-import { failing, loomTime } from "../legs/last.ts";
+import { failing, loomTime, upAgain } from "../legs/last.ts";
 
 type Face = (a: Want, sim: Sim, t: number) => void;
 
@@ -84,6 +84,25 @@ export const LAST_FACES: { readonly [M in WeaverMode]?: Face } = {
     a.head.yaw += 0.06 * Math.sin(t * 38);
     a.jaw = [0.2, 0.2];
     a.whisk = 1.2 * Math.sin(t * 30);
+  },
+  leans(a, sim, t) {
+    // Oh. And then she looks round for somebody, and there is only you.
+    const { last, weaver: w } = sim;
+    const up = upAgain(sim);
+    const asks = ease((w.modeTime - 0.35) * 4);
+    a.brisk = 2.2;
+    a.browIn = 1 - 0.5 * up;
+    a.browY = [0.2, 0.2];
+    a.browTilt = [-0.35, -0.35];
+    a.lid = [0.1, 0.1];
+    a.low = [0.1, 0.1];
+    a.mood = up > 0 ? ["fear", "fond", up] : "fear";
+    a.glow = 0.16;
+    a.pupil = 0.45 + 0.25 * up;
+    a.head.roll += last.side * 0.22 * (1 - up) + 0.03 * Math.sin(t * 29);
+    a.head.pitch -= 0.1 * asks;
+    a.jaw = [0.14 * (1 - up), 0.14 * (1 - up)];
+    a.whisk = 0.8 * Math.sin(t * 17) * (1 - up);
   },
   works(a, sim, t) {
     const { since, sense } = loomTime(sim);

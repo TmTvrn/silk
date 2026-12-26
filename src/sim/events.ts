@@ -45,7 +45,8 @@ export type SimEvent =
   | { type: "guard"; side: Dir }
   /** And that is where you threw yourself from: she flicks you across the shaft. */
   | { type: "caught"; x: number; y: number; side: Dir }
-  | { type: "guest"; id: number; kind: GuestKind; deed: Deed; x: number; y: number }
+  /** `by` is which of the other guests did it to them, if it was not you. */
+  | { type: "guest"; id: number; kind: GuestKind; deed: Deed; x: number; y: number; by?: GuestKind }
   | { type: "leg"; index: number; left: number }
   /** Your line has gone limp; and then she cracks it like a whip, or finds you at the other end of it. */
   | { type: "slack" }
@@ -68,6 +69,9 @@ export type SimEvent =
   | { type: "dared" }
   /** The lift comes down a notch. */
   | { type: "notch"; left: number }
+  /** Her foot has gone on one side of it; and then the two of you have it level again, and if you were quick about it, a tooth higher than it was. */
+  | { type: "tips"; side: Dir }
+  | { type: "righted"; higher: boolean }
   /** The loom keeps time, and sends its shuttle across at this height. */
   | { type: "loom"; y: number; long: boolean }
   /** One of the others comes off it; and you catch them, or nobody does. */

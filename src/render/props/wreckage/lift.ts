@@ -71,6 +71,8 @@ export class LiftLife {
   /** How hot it is inside. It breathes. */
   private heat = 0.7;
   private readonly lean = new Spring();
+  /** And how far down on one side, when she has lost her footing there. */
+  private readonly tips = new Spring();
   private readonly heave = new Spring();
   private readonly lamp = new Spring();
   /** How far over the lever is. He does it in his sleep. */
@@ -82,7 +84,7 @@ export class LiftLife {
   clear(): void {
     this.climbed = this.clock = this.rattle = this.slipping = this.falls = 0;
     this.over = FROM;
-    for (const p of [this.lean, this.heave, this.lamp, this.lever]) p.at = p.speed = 0;
+    for (const p of [this.lean, this.tips, this.heave, this.lamp, this.lever]) p.at = p.speed = 0;
   }
 
   update(n: Lift | null): void {
@@ -106,6 +108,7 @@ export class LiftLife {
     this.lamp.speed += jolt * 3;
     // Hurt, it sits down on its own springs and gets its breath.
     this.lean.to(0, dt, 9.49, 0.343);
+    this.tips.to(-1.7 * this.now.tipped, dt, 11, 0.5);
     this.heave.to(n.stallTime > 0 ? -0.16 : 0, dt, 11, 0.411);
     this.lamp.to(0, dt, 3, 0.125);
     // It stops, the lever drops, and a moment before it goes on again he has put it back.
@@ -136,7 +139,7 @@ export class LiftLife {
     const shudder = this.slipping * this.now.sway;
     return {
       y: n.y - (this.solid ? UNDERSIDE : LOWER) + this.over + clamp(this.heave.at, -0.3, 0.3) + 0.06 * shudder * Math.sin(this.clock * 37),
-      lean: clamp(this.lean.at, -0.4, 0.4) + 0.12 * shudder * Math.sin(this.clock * 6.6) + 0.05 * shudder * Math.sin(this.clock * 41),
+      lean: clamp(this.lean.at, -0.4, 0.4) + clamp(this.tips.at, -2, 2) + 0.12 * shudder * Math.sin(this.clock * 6.6) + 0.05 * shudder * Math.sin(this.clock * 41),
       swing: clamp(this.lamp.at, -0.9, 0.9) + 0.06 * Math.sin(this.clock * 1.1), slipping: this.slipping, t: this.clock
     };
   }

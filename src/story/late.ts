@@ -142,6 +142,8 @@ export const LATE_MOMENTS: Readonly<Record<Moment, readonly string[]>> = {
   falling: ["I've got you.", "Mind the chandelier.", "Nearly there."],
   notch: ["Gently. It's the same back."],
   lastNotch: ["Little one. I really can't, this time."],
+  tips: ["That foot again. You know the one."],
+  righted: ["You remembered."],
   stops: ["Who's up? Is it you?"],
   heard: ["I knew it was you. Back to bed."],
   through: ["Thirty-two.", "I know where the other one is."],

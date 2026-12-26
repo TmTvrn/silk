@@ -5,12 +5,13 @@ import { chargeOf } from "../larva/charge.ts";
 import type { Sim } from "../sim.ts";
 import { GUESTS } from "../tuning.ts";
 import type { Snail } from "../types.ts";
-import { EDGE, stopThrow, tell } from "./common.ts";
+import { EDGE, foil, stopThrow, tell } from "./common.ts";
 
-const { SHOVE, SPEED } = GUESTS.SNAIL;
+const { FUSS, SHOVE, SPEED } = GUESTS.SNAIL;
 
 export function stepSnail(sim: Sim, g: Snail, dt: number): void {
   const { larva: l } = sim;
+  g.fuss = Math.max(0, g.fuss - dt);
   if (g.push > 0) slide(sim, g, dt);
   retain(sim.thorns, (n) => n.side !== g.side || Math.abs(n.y - g.y) > 3);
   if (l.lanternId === g.id) return;
@@ -39,9 +40,16 @@ export function stepSnail(sim: Sim, g: Snail, dt: number): void {
 function slide(sim: Sim, g: Snail, dt: number): void {
   const by = Math.min(g.push, SPEED * dt);
   g.push -= by;
+  g.fuss = FUSS;
   // The top of a good shove. He has not been this far up since the spring.
   if (g.push <= 0 && sim.larva.lanternId === g.id) tell(sim, g, "outdone");
   g.y += by;
+  // Monsieur Mantel bows, and goes on bowing. The Colonel has been waiting for that table since the spring.
+  for (const n of sim.guests) {
+    if (n.kind !== "maitre" || n.gone || n.side !== g.side || Math.abs(n.y - g.y) > 2.8) continue;
+    tell(sim, g, "outdone", "maitre");
+    foil(sim, n);
+  }
   for (const b of sim.barriers) {
     if (Math.abs(b.y - g.y) > 2.2) continue;
     const was = b.x1 - b.x0;

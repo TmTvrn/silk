@@ -78,6 +78,23 @@ export const LATE_REMARKS: Readonly<Record<string, string>> = {
   cradles: "I had those made to last longer."
 };
 
+/** What they do to each other, when you have had a hand in it: once each. Who it was done to, and who did it. */
+export const BETWEEN: Readonly<Record<string, readonly [first: string, late: string]>> = {
+  "silverfish by kettle": ["Well, that's him clean.", "He'd only just dried."],
+  "silverfish by draught": ["There. I said to shut that.", "It's the fresh air he can't abide."],
+  "maitre by chandelier": ["Everybody looks up. I've told them not to.", "He still looks up. Every time."],
+  "maitre by snail": ["He always bows to the Colonel. He never looks at the luggage.", "Down as luggage again? All right."],
+  "lodger by gate": ["They never look up. I did put a sign.", "I've stopped replacing the sign."],
+  "silverfish by shears": ["She's waited years to do that.", "Every night, those two."],
+  "sheet by silverfish": ["That was one of the good ones.", "He's eaten the good one again."],
+  "kettle by bellhop": ["Well. Tea's off.", "Tea's off again."],
+  "chandelier by lodger": ["Somebody's swinging on my lamps.", "It's never hung straight since."],
+  "snail by maitre": ["He's got his table.", "Table for one. And luggage."],
+  "grabber by kettle": ["Was that all of them?", "Did they let go? They do, for that."],
+  "longGuest by shears": ["Was that him, or my hem?", "Is he shorter? He looks shorter."],
+  "sheet by bellhop": ["He's gone through the good sheets. He'll be so pleased.", "That's another set. He did ring first."]
+};
+
 /** A line in the guest book, which she keeps herself. */
 export interface Entry {
   /** Who they are down as, and where they are to be found. */

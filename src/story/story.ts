@@ -36,6 +36,8 @@ export interface FloorStory {
   arrive: readonly string[];
   /** On the landing half way up, on the floors that have one. */
   ledge?: readonly string[];
+  /** And on the one after that. Two of them are about to meet, and she knows how it will go. */
+  second?: readonly string[];
   /** As she turns round to face you, on the floors where she does. */
   duel?: string;
   /** When the leg is half gone and she stops being patient. */
@@ -66,6 +68,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   {
     arrive: ["I change the sheets myself.", "Nobody has slept in them for years. That isn't the sheets' fault."],
     ledge: ["These are still damp.", "So are you."],
+    second: ["Something's been at the sheets.", "Forficula has taken it personally."],
     duel: "You're letting the draught in.",
     half: "You'll tear something.",
     leg: "Six. Six is plenty.",
@@ -74,6 +77,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   {
     arrive: ["Look at you. You've outgrown yourself.", "Are you eating? You look thin."],
     ledge: ["Somebody's left the kettles on.", "It was probably me."],
+    second: ["That boy answers anything that rings.", "I've asked people not to whistle."],
     duel: "I keep lamps lit for the ones who can't sleep.",
     half: "Finish what's on your plate.",
     lift: "Mind the dumbwaiter.",
@@ -84,6 +88,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   {
     arrive: ["There was music here once, and dancing.", "They danced until their wings came off. I swept up."],
     ledge: ["They still turn. Nobody's told them it's over."],
+    second: ["They can't sleep with a light on.", "They can't leave one alone, either."],
     duel: "I never learned. Too many feet.",
     half: "One, two, three. One, two, three.",
     leg: "Better. I could dance on four.",
@@ -92,6 +97,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   {
     arrive: ["You hatched on that mulberry. I don't suppose you remember.", "It died the year they locked the doors. You've grown since. Slow down."],
     ledge: ["That's rain, on the glass.", "You used to like it. From in here."],
+    second: ["The Colonel booked that table in the spring.", "I didn't say which spring."],
     duel: "I do.",
     half: "You were such a quiet egg.",
     leg: "I carried you all in on that one.",
@@ -100,6 +106,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   {
     arrive: ["Little one. Are you there?", "I can't feel my line."],
     ledge: ["They don't mean any harm.", "Somebody let go of them, too."],
+    second: ["They can't bear a whistle.", "Neither could you."],
     duel: "Don't fuss. I've got it.",
     half: "You were never this heavy.",
     leg: "Two. People manage on two.",
@@ -113,6 +120,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   {
     arrive: ["You're going clear. I can see the wings in you.", "Would you like to see what I made of them?"],
     ledge: ["Do you like it? It's nearly big enough."],
+    second: ["Is that his hem, or mine?", "Would she know?"],
     duel: "Would you let me finish this row?",
     half: "Do you know how long this takes?",
     leg: "Will you stop? Please?",
@@ -121,6 +129,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   {
     arrive: ["Six days.", "I counted."],
     ledge: ["No wall there."],
+    second: ["Nobody sleeps there.", "They will try."],
     duel: "Too bright.",
     half: "Stay close.",
     lift: "Only the lift.",
@@ -152,6 +161,9 @@ export const MOMENTS = {
   // Holding up the lift.
   notch: ["Gently, please. That's my back."],
   lastNotch: ["Little one. I can't hold this and you."],
+  // A foot goes, and she asks; and then the two of you have it.
+  tips: ["That foot's gone to sleep. Would you?"],
+  righted: ["Oh. That's lighter."],
   // Lights out.
   stops: ["Who's up?"],
   heard: ["Back to bed."],
@@ -180,14 +192,14 @@ export const BACK_LAST = "There you are.";
  */
 export const ALONE: readonly (readonly string[])[] = [
   ["I can feel you thinking. It comes up the line.", "Somebody will have to put all this back. It'll be me."],
-  ["You pull to the left. I'm not criticising.", "That's a good grip, for somebody with no hands."],
-  ["I used to do nine of these a night. With trays.", "If you smell burning, that's supper."],
-  ["I'm doing this with one hand, you know.", "I'd bow, but I'm holding you."],
-  ["I'd come and look, but then who'd hold the line?", "It's quicker by the stairs. I never like to say."],
-  ["Is that you, or the pipes?", "Are you holding on? Or are they?"],
+  ["You pull to the left. I'm not criticising.", "That's a good grip, for somebody with no hands.", "That's one more for the mending."],
+  ["I used to do nine of these a night. With trays.", "If you smell burning, that's supper.", "If that's the bell, I'm busy."],
+  ["I'm doing this with one hand, you know.", "I'd bow, but I'm holding you.", "Those lamps are only meant to hold candles."],
+  ["I'd come and look, but then who'd hold the line?", "It's quicker by the stairs. I never like to say.", "He does tip, you know. Slowly."],
+  ["Is that you, or the pipes?", "Are you holding on? Or are they?", "Is that my kettle?"],
   ["Are you still awake? So am I."],
-  ["Does it hurt, growing them?", "Do you think it looks like you?"],
-  ["Still there? Good.", "Cold, out there."]
+  ["Does it hurt, growing them?", "Do you think it looks like you?", "How many feet was that?"],
+  ["Still there? Good.", "Cold, out there.", "Sign's still on."]
 ];
 
 /** The same, when that has been said and you have fallen there since. In order, and none of it twice. Then the same with three legs or fewer. */
@@ -397,6 +409,43 @@ export const FREED = [
   "I was most of the left wing.",
   "She let go of me. She's never let go of me.",
   "Good catch. Who taught you?"
+] as const;
+
+/** The same, after hours, from those you had let out before. They have been outside, and found their way back in. */
+export const FREED_AGAIN = [
+  "It was morning. I went back to check.",
+  "This time I dreamed I was the window.",
+  "There's no breakfast, out there. Nobody said.",
+  "She did the corners properly, this time.",
+  "You told someone, didn't you?",
+  "It's colder out there. It's better.",
+  "It was me. There was a lamp.",
+  "I had a word with the chef. We both cried.",
+  "She'd put me down as a special.",
+  "You never did save me that dance.",
+  "I hummed it to her. She nearly had it.",
+  "I'm down to six. Feet, I mean.",
+  "I found a leaf. I couldn't eat it. I just held it.",
+  "I told them all about you. I said you were loud.",
+  "It rained on the third day. I stood in it.",
+  "I sang it to somebody. I'd got the words wrong.",
+  "You're not so little, are you?",
+  "She counts us twice, now.",
+  "Nine hundred metres. It doesn't get you very far.",
+  "I came undone. It was lovely.",
+  "All right. I missed it.",
+  "Some of the birds were bad.",
+  "I was right behind you. You didn't look.",
+  "I let go. Then I wanted to tell you about it.",
+  "Same drawer. I'd left it warm.",
+  "That was me ringing, this time.",
+  "I stayed awake for four. There isn't a four.",
+  "Oh. Falling. I did wonder.",
+  "I was awake that time. I kept my eyes shut.",
+  "Laundry. It was laundry, under us.",
+  "I'm the right wing now. They don't match.",
+  "She held on a bit longer, this time.",
+  "I only came back to see you do that again."
 ] as const;
 
 export const ENDINGS = {

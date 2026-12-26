@@ -15,7 +15,7 @@ export function endgame(sim: Sim, mind: BotMind, mode: WeaverMode, wx: number, f
   if (sim.phase === "fall") return plummet(sim);
   if (sim.phase !== "duel" || sim.rescue || sim.larva.slime > 0) return null;
   switch (sim.plan.last) {
-    case "truce": return gently(sim, mind, mode === "braced" && frac < 0.66);
+    case "truce": return mode === "leans" ? shareIt(sim, mind) : gently(sim, mind, mode === "braced" && frac < 0.66);
     case "loom": return offBeat(sim, mind);
     case "shade": return inHerShade(sim, mind, wx);
     default: return null;
@@ -41,12 +41,21 @@ function plummet({ larva: l, cocoons, barriers }: Sim): Dir {
 }
 
 /** Taut and no more, while she has the weight of it. */
-function gently({ larva: l }: Sim, mind: BotMind, braced: boolean): Dir {
+function gently({ larva: l, last }: Sim, mind: BotMind, braced: boolean): Dir {
   if (l.state !== "cling") return mind.want;
   if (l.tension < LINE.TAUT + 0.03) return l.side;
+  if (braced && last.thanks) return 0;
   if (braced && l.tension < LINE.FULL - 0.02) return 0;
   // Too much: over to the other wall with it.
   return l.tension > LINE.FULL - 0.1 && mind.skill.slip < 0.5 ? mind.go(-l.side) : l.side;
+}
+
+/** Seconds before even somebody who has not seen it has seen it. */
+const SLOW_ON_IT = 1.5;
+/** The side that has gone down, and not letting go of it. */
+function shareIt({ larva: l, last, weaver: w }: Sim, mind: BotMind): Dir {
+  if (last.side === 0) return l.state === "cling" ? l.side : mind.want;
+  return l.state === "cling" && l.side !== last.side && w.modeTime < SLOW_ON_IT && !mind.sees(-2000 - last.shifts, 0.7) ? l.side : mind.go(last.side);
 }
 
 function offBeat(sim: Sim, mind: BotMind): Dir {
@@ -80,7 +89,9 @@ function inHerShade(sim: Sim, mind: BotMind, wx: number): Dir {
   const covered = Math.abs(wx + w.vx * 0.25 - l.x) < shadeHalf(sim) && burnt < 0.85;
   if (lit && burnt > enough && !covered && charge >= 1) return 0;
   // Swinging away she tightens it for you, so with nothing in it yet it hangs on a little longer.
-  if (lit && burnt > enough + 0.14 && !covered) return mind.go(-l.side);
+  // Unless it has been doing that for a while, in time with her: every so often it holds its nerve.
+  const nerve = w.modeTime % 20 > 15 && burnt < 0.97;
+  if (lit && burnt > enough + 0.14 && !covered && !nerve) return mind.go(-l.side);
   // Full, and it is only the shade that is keeping you: that is as good as it gets.
   return l.strainTime > LINE.GRIP_TIME * 0.7 ? 0 : l.side;
 }

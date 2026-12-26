@@ -1,6 +1,6 @@
 import { approach, clamp01, vary } from "../../../shared/math.ts";
 import { Spring } from "../../../shared/spring.ts";
-import type { Deed, Guest } from "../../../sim/types.ts";
+import type { Deed, Guest, GuestKind } from "../../../sim/types.ts";
 import type { Senses } from "../senses.ts";
 
 /** Long enough ago not to matter. */
@@ -17,6 +17,13 @@ export class GuestMind {
   readonly since: Record<Deed, number> = { stirs: NEVER, warns: NEVER, acts: NEVER, foiled: NEVER, bumped: NEVER, outdone: NEVER, leaves: NEVER };
   /** 0 has not noticed you, 1 has. */
   alert = 0;
+  /** Which of the others did for it, if one did. */
+  by: GuestKind | null = null;
+  /** What it has just done to one of the others and never meant to, 1 to 0. */
+  sorry = 0;
+  /** Head back, for the big light; and bent double, for the Colonel: 0 to 1. Only one of them ever does either. */
+  awe = 0;
+  bow = 0;
   /** Knocked, it rocks: a little spring that is given a push by whatever happens near it. */
   readonly rock = new Spring();
   /** How fast it is going, itself and not the wall behind it, and how far it has gone altogether. */
@@ -36,8 +43,9 @@ export class GuestMind {
     this.from = { x: g.x, y: g.y };
   }
 
-  did(deed: Deed): void {
+  did(deed: Deed, by?: GuestKind): void {
     this.since[deed] = 0;
+    if (deed === "foiled") this.by = by ?? null;
     if (deed === "bumped") this.rock.speed += 7;
     else if (deed !== "warns") this.rock.speed += 3;
   }
@@ -61,6 +69,7 @@ export class GuestMind {
   age(dt: number): void {
     this.clock += dt;
     for (const deed of Object.keys(this.since) as Deed[]) this.since[deed] += dt;
+    this.sorry = Math.max(0, this.sorry - dt / 1.8);
     this.rock.to(0, dt, 12, 0.35);
   }
 }

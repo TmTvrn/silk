@@ -23,7 +23,7 @@ import { stepOutside, wallThere } from "./walls.ts";
 
 /** Their marks on the maps in floors.ts. */
 export const MARKS: Readonly<Record<string, GuestKind>> = {
-  s: "silverfish", e: "shears", B: "bellhop", f: "lodger", M: "maitre", S: "snail", L: "longGuest", g: "grabber", z: "sleeper", v: "riser",
+  s: "silverfish", e: "shears", B: "bellhop", f: "lodger", M: "maitre", S: "snail", L: "longGuest", l: "longGuest", g: "grabber", z: "sleeper", v: "riser",
   H: "gate", w: "sheet", W: "cloth", K: "kettle", A: "chandelier", U: "cradles", N: "letter", "~": "draught", x: "sky"
 };
 /** Drawn as wide as they are. */
@@ -41,7 +41,9 @@ export function placeGuest(sim: Sim, id: number, row: string, c: number, y: numb
   const x1 = last === COLUMNS - 1 ? ARENA.HALF_WIDTH : columnX(last) + 1;
   const side = c < COLUMNS / 2 ? -1 : 1;
   const x = WALLED.has(kind) ? side * EDGE : kind === "snail" ? side * (EDGE - 1.6) : WIDE.has(kind) ? (x0 + x1) / 2 : columnX(c);
-  sim.guests.push(create(kind, { id, x, y, side, age: 0, shy: 0, gone: false }, x0, x1));
+  const g = create(kind, { id, x, y, side, age: 0, shy: 0, gone: false }, x0, x1);
+  if (g.kind === "longGuest") g.lost = row[c] === "l";
+  sim.guests.push(g);
   return last;
 }
 
@@ -50,18 +52,18 @@ function create(kind: GuestKind, base: { id: number; x: number; y: number; side:
     case "silverfish": return { ...base, kind, on: false, run: 0, bites: 0 };
     case "shears": return { ...base, kind, home: base.x, blades: 0 };
     case "bellhop": return { ...base, kind, mood: "waits", clock: 0, speed: 0 };
-    case "lodger": return { ...base, kind, awake: false, jump: 0, bite: 0 };
+    case "lodger": return { ...base, kind, awake: false, jump: 0, bite: 0, light: 0, swings: 0, sits: 0 };
     case "maitre": return { ...base, kind, mood: "still", clock: 0, watches: 0, passed: false };
-    case "snail": return { ...base, kind, push: 0 };
-    case "longGuest": return { ...base, kind, awake: false, clock: 0, x0: base.side * ARENA.HALF_WIDTH, x1: base.side * ARENA.HALF_WIDTH };
-    case "grabber": return { ...base, kind, home: base.x, on: false, clock: 0 };
+    case "snail": return { ...base, kind, push: 0, fuss: 0 };
+    case "longGuest": return { ...base, kind, awake: false, lost: false, clock: 0, x0: base.side * ARENA.HALF_WIDTH, x1: base.side * ARENA.HALF_WIDTH };
+    case "grabber": return { ...base, kind, home: base.x, on: false, clock: 0, frightened: false };
     case "sleeper": return { ...base, kind, awake: false, clock: 0 };
     case "riser": return { ...base, kind, outside: 0 };
     case "gate": return { ...base, kind, x0, x1, open: 0, hang: 0, passed: false };
     case "sheet": return { ...base, kind, x0, x1, cut: 0 };
     case "cloth": return { ...base, kind, x0, x1: x0, started: false, woven: 0, cut: 0 };
     case "kettle": return { ...base, kind, mood: "cold", clock: 0 };
-    case "chandelier": return { ...base, kind, x0: -ARENA.HALF_WIDTH, x1: ARENA.HALF_WIDTH, beat: 0 };
+    case "chandelier": return { ...base, kind, x0: -ARENA.HALF_WIDTH, x1: ARENA.HALF_WIDTH, beat: 0, hung: 0 };
     case "cradles": return { ...base, kind, x0, x1, aside: 0, at: 0 };
     case "letter": return { ...base, kind, light: "dark" };
     case "draught": return { ...base, kind };
@@ -85,7 +87,7 @@ function stepOne(sim: Sim, g: Guest, dt: number): void {
     case "sheet": return stepSheet(sim, g, dt);
     case "cloth": return stepCloth(sim, g, dt);
     case "kettle": return stepKettle(sim, g, dt);
-    case "chandelier": return stepChandelier(sim, g);
+    case "chandelier": return stepChandelier(sim, g, dt);
     case "cradles": return stepCradles(sim, g, dt);
     case "letter": return stepLetter(sim, g);
     case "draught": return stepDraught(sim, g, dt);

@@ -10,13 +10,29 @@ import { swallows } from "../weaver/moves.ts";
 import { near, tell } from "./common.ts";
 
 const { BLAST, FUSE, HEARS, SPEED } = GUESTS.BELLHOP;
+/** How fast you go when a kettle goes up under you. */
+const LIDS = 62;
 /** What goes with the bang if it is close, what goes if it is level with it, and what he bursts against on his way. */
 const PEOPLE: ReadonlySet<Guest["kind"]> = new Set(["sleeper", "shears", "grabber", "lodger", "silverfish"]);
-const FITTINGS: ReadonlySet<Guest["kind"]> = new Set(["gate", "sheet", "cloth", "cradles", "longGuest", "chandelier"]);
-const SOLID: ReadonlySet<Guest["kind"]> = new Set(["gate", "sheet", "cloth", "cradles", "chandelier", "maitre", "snail"]);
+const FITTINGS: ReadonlySet<Guest["kind"]> = new Set(["gate", "sheet", "cloth", "cradles", "longGuest", "chandelier", "kettle"]);
+const SOLID: ReadonlySet<Guest["kind"]> = new Set(["gate", "sheet", "cloth", "cradles", "chandelier", "maitre", "snail", "kettle"]);
+
+/** Somebody else is ringing, and louder than you: a kettle, on the whistle. */
+const louder = (sim: Sim, g: Bellhop): Guest | undefined => sim.guests.find((n) => n.kind === "kettle" && n.mood !== "cold" && !n.gone && near(sim, n, 18) && Math.abs(n.y - g.y) < 18);
 
 export function stepBellhop(sim: Sim, g: Bellhop, dt: number): void {
   const { larva: l } = sim;
+  // He has never been able to hear two people at once. He goes to whichever is the more upset.
+  const kettle = g.mood === "waits" || g.mood === "thrown" ? undefined : louder(sim, g);
+  if (kettle) {
+    const d = Math.hypot(kettle.x - g.x, kettle.y - g.y) || 1;
+    if (g.mood !== "comes") tell(sim, g, "stirs");
+    g.mood = "comes";
+    g.x += ((kettle.x - g.x) / d) * Math.min(SPEED * dt, d);
+    g.y += ((kettle.y - g.y) / d) * Math.min(SPEED * dt, d);
+    if (d < 1.4) goOff(sim, g);
+    return;
+  }
   switch (g.mood) {
     case "waits":
       if (l.state !== "cling" || l.tension < LINE.TAUT || Math.abs(g.y - l.y) >= HEARS) return;
@@ -109,7 +125,7 @@ function goOff(sim: Sim, g: Bellhop): void {
     const level = Math.abs(n.y - y) <= BLAST;
     if ((PEOPLE.has(n.kind) && inside(n)) || (FITTINGS.has(n.kind) && level)) {
       n.gone = true;
-      tell(sim, n, "foiled");
+      tell(sim, n, "foiled", "bellhop");
     }
     if (n.kind === "maitre" && level) {
       n.mood = "folds";
@@ -117,6 +133,8 @@ function goOff(sim: Sim, g: Bellhop): void {
     }
     if (n.kind === "snail" && level) n.push = Math.max(n.push, 13);
   }
+  // The lid comes off, and whoever is on their way up goes up a good deal faster.
+  if (l.state === "soar" && sim.guests.some((n) => n.kind === "kettle" && n.gone && Math.abs(n.y - y) <= BLAST)) l.vy = Math.max(l.vy, LIDS);
   // Nobody wrapped is hurt by it. It blows them to you.
   for (const c of sim.cocoons) if (inside(c)) [c.x, c.y] = [l.x, l.y];
   sim.barriers = sim.barriers.flatMap((b) => holed(sim, b, x, y));

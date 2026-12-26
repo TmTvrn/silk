@@ -2,7 +2,7 @@
  * The Hotel Mori, floor by floor: nine floors, eight legs, and a long way down in the
  * middle.
  *
- * Each floor is a climb or two (she is out of sight above and the shaft is the
+ * Each floor is two or three climbs (she is out of sight above and the shaft is the
  * trouble) and then a duel (she turns round, and you take a leg off her). The
  * climbs are drawn in ascents.ts, which says what the marks mean. The duel maps
  * are here. They repeat until the leg is off, and have no beams in them: she

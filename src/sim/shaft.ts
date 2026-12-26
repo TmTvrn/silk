@@ -34,7 +34,7 @@ export interface ShaftState {
 export const createShaft = (): ShaftState => ({ pace: 0, momentum: 0, lead: 0, nextRow: 0, duelScroll: 0, restTime: 0, idle: 0, loaded: [], sinceWire: 9 });
 
 /** Modes in which she has better things to do than climb. */
-const HALTED: ReadonlySet<WeaverMode> = new Set(["dropped", "drop", "stagger", "bitten", "slack", "waltz", "embraceWindup", "embrace", "swallow", "braced", "heaves", "works", "reaches", "stills", "basks"]);
+const HALTED: ReadonlySet<WeaverMode> = new Set(["dropped", "drop", "stagger", "bitten", "slack", "waltz", "embraceWindup", "embrace", "swallow", "braced", "heaves", "leans", "works", "reaches", "stills", "basks"]);
 
 export function stepShaft(sim: Sim, dt: number): void {
   const { shaft, larva, weaver } = sim;

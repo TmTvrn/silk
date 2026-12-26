@@ -165,7 +165,7 @@ const KITCHENS: Ascent = {
 /** The door is on the third beat, and he is watching to see who moves on the first two.
    On the third he looks up at it, like everybody else. */
 const BALLROOM: Ascent = {
-  who: [26], liftSpeed: 0,
+  who: [11, 26], liftSpeed: 0,
   map: [
     "..........",
     "###....###",
@@ -187,7 +187,7 @@ const BALLROOM: Ascent = {
     "..........",
     "M.........",
     "..........",
-    "..........",
+    "......@...",
     "..........",
     "###....###",
     "..........",
@@ -207,7 +207,7 @@ const BALLROOM: Ascent = {
 
 /** The windows are open, and it blows you to whichever wall he is dining on. */
 const WINTER_GARDEN: Ascent = {
-  who: [14], liftSpeed: 0,
+  who: [13, 14], liftSpeed: 0,
   map: [
     "..........",
     "####...###",
@@ -236,7 +236,7 @@ const WINTER_GARDEN: Ascent = {
     "..........",
     "..........",
     "~.........",
-    "..........",
+    "....@.....",
     "..o....o..",
     "..........",
     "..........",
@@ -287,7 +287,7 @@ const NURSERY: Ascent = {
 
 /** It weaves, she cuts. Let the Shears do the work: a tight line under the cloth brings her along it. */
 const LOOM: Ascent = {
-  who: [20], liftSpeed: 0,
+  who: [19, 20], liftSpeed: 0,
   map: [
     "..........",
     "###....###",
@@ -313,7 +313,7 @@ const LOOM: Ascent = {
     "..........",
     "####...###",
     "..........",
-    "..........",
+    "......@...",
     "..........",
     "L.........",
     "..........",
@@ -393,11 +393,12 @@ const SHIFTS: readonly Shift[] = [
   { extra: ROOF, lifts: [4.4, 0] }
 ];
 
-/** The floor as it is after hours. The new climb comes before the last, so that a floor still ends on what it ends on. */
+/** The floor as it is after hours: its first two climbs turned round, and the new one between them, so that it still ends on what it ended on.
+    Where there was a third, it has gone. They met there last time, and are not speaking. */
 export function afterHours(plan: FloorPlan, floor: number): FloorPlan {
   const { extra, lifts = [], her = {} } = SHIFTS[floor] ?? {};
   const moved = extra?.who ?? [];
-  const ascents = plan.ascents.map((way, i) => mirrored(way, moved, lifts[i]));
+  const ascents = plan.ascents.slice(0, 2).map((way, i) => mirrored(way, moved, lifts[i]));
   if (extra) ascents.splice(floor === 0 ? 1 : ascents.length - 1, 0, extra);
   return { ...plan, ...her, ascents, duelMap: plan.duelMap.map(turned) };
 }

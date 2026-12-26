@@ -177,13 +177,39 @@ const VOICES: { readonly [K in GuestKind]?: { readonly [D in Deed]?: Voice } } =
   }
 };
 
+/** And what one of them does to another, on top of whatever that one says about it. */
+const BETWEEN: Readonly<Partial<Record<`${GuestKind} by ${GuestKind}`, Voice>>> = {
+  // Something small, dropped in something hot.
+  "silverfish by kettle"(s, pan) {
+    s.hiss("highpass", 7200, 3600, 1, 0.7, 0.6, { attack: 0.004, wet: 0.3, pan });
+    s.tone("triangle", 700, 2100, 0.16, 0.3, { wet: 0.4, pan });
+    s.tone("triangle", 2100, 900, 0.5, 0.2, { after: 0.16, wet: 0.5, pan });
+  },
+  // Snip. And then a very small gasp.
+  "sheet by shears"(s, pan) {
+    s.hiss("bandpass", 6400, 2600, 6, 0.09, 1, { attack: 0.001, wet: 0.5, pan });
+    s.ring("box", 33, 0.3, { after: 0.02, wet: 0.5, pan });
+    s.hiss("bandpass", 900, 1900, 5, 0.22, 0.45, { attack: 0.15, after: 0.45, wet: 0.3, pan });
+  },
+  // Ahh.
+  "maitre by chandelier": (s, pan) => [24, 28, 31].forEach((n, i) => { s.ring("celeste", n, 0.18, { after: i * 0.07, wet: 0.6, pan }); }),
+  // Heels together.
+  "maitre by snail"(s, pan) {
+    for (const after of [0, 0.03]) s.hiss("bandpass", 1900, 1100, 9, 0.03, 0.6, { attack: 0.001, after, wet: 0.3, pan });
+  },
+  // Slats, on tweed.
+  "lodger by gate": (s, pan) => slats(s, pan, 6, false)
+};
+
 /** Out of the picture is out of mind. */
 const HEARD = 24;
 
 export const GUEST_CUES: Cues = {
   guest(e: EventOf<"guest">, { s }, sim) {
     if (Math.abs(e.y - sim.larva.y) > HEARD) return;
-    VOICES[e.kind]?.[e.deed]?.(s, Math.max(-0.7, Math.min(0.7, e.x / ARENA.HALF_WIDTH)), sim);
+    const pan = Math.max(-0.7, Math.min(0.7, e.x / ARENA.HALF_WIDTH));
+    VOICES[e.kind]?.[e.deed]?.(s, pan, sim);
+    if (e.by) BETWEEN[`${e.kind} by ${e.by}`]?.(s, pan, sim);
   },
   guard(e, { s }) {
     // Two edges, touched together over your head.

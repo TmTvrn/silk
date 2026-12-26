@@ -80,6 +80,7 @@ export class Game {
     this.progress = new Progress(save, floor);
     this.hints = new Hints(new Lessons(save));
     this.narrator = new Narrator(el("voices"), this.sound, scene, () => save.finished);
+    this.narrator.before = (id) => save.data.freed.includes(id);
     this.sim = this.newSim();
     this.between = new Interpolation(this.sim);
     this.hud = new Hud(() => this.toggleMuted(), () => {
@@ -176,8 +177,9 @@ export class Game {
     this.hints.hear(e, sim);
     this.feel(e);
     this.input.latch?.on(e);
-    this.progress.on(e, sim);
+    // She first: who had been out before is only known until it is written down that they are out now.
     this.narrator.on(e, sim);
+    this.progress.on(e, sim);
     if (e.type === "floor") this.arrive(1.2);
     else if (e.type === "climb" || e.type === "duel") this.hud.sign.depart();
     else if (e.type === "dead") this.killer = e.by;
@@ -232,7 +234,7 @@ export class Game {
       this.narrator.alone(sim);
     }
     this.progress.meet(sim);
-    this.narrator.update(dt, besideHer(sim, camera, word, hud.company));
+    this.narrator.update(dt, besideHer(sim, camera, word, hud.company, this.scene.weaver.stoops));
   }
   /** What your hands should be doing. */
   private wanted(dt: number): string {

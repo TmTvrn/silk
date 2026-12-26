@@ -28,6 +28,10 @@ export class Posture {
   /** How far behind the rest of her it is. */
   readonly nodX = new Spring();
   readonly nodY = new Spring();
+  /** How far under where the simulation has her she is, when she has come down to look. */
+  get stoops(): number {
+    return Math.max(0, -this.leanY.at - 2);
+  }
   /** The whole of the last leg's worth of swing. */
   readonly sway = new Spring();
   /** How fast she is going up or down the window. */

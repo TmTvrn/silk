@@ -3,6 +3,7 @@
  * guard and there are no attacks, and none of the three is taken in the same way.
  *
  * The truce: she is pinned, and holding the lift off you both. Gently, while she has it.
+ *   Later on a foot goes from under her, and then that side of it is on your line.
  * The loom: she only works. It keeps time, it mends her, and it throws its
  *   shuttle through your line. Shake one of the others loose, and she reaches for them.
  * The shade: she hangs in the day, and her shadow is all there is of the night.
@@ -10,11 +11,11 @@
 import { approach, clamp } from "../../shared/math.ts";
 import { SIBLINGS } from "../floors.ts";
 import { hurt } from "../larva/harm.ts";
-import type { Charge } from "../larva/charge.ts";
+import { type Charge, chargeOf } from "../larva/charge.ts";
 import { snap } from "../larva/rescue.ts";
 import type { Sim } from "../sim.ts";
 import { ARENA, LINE, LOOMING, SHADE, SHUTTLE, TRUCE, WEAVER } from "../tuning.ts";
-import type { Shuttle, WeaverMode } from "../types.ts";
+import type { Dir, Shuttle, WeaverMode } from "../types.ts";
 import type { Behaviour } from "./behaviours.ts";
 import { setWeaverMode } from "./state.ts";
 
@@ -23,6 +24,11 @@ export interface LastLeg {
   /** How many notches the lift has still to come, and seconds since the last. */
   notches: number;
   since: number;
+  /** The side you have to take, if there is one, and how many seconds of it you have taken; how often she has shifted her feet since her knee went; and that she has it back, and what is still in your hands will do her no harm. */
+  side: Dir;
+  taken: number;
+  shifts: number;
+  thanks: boolean;
   /** Beats the loom has kept, and which of the others have been shaken off it. */
   beat: number;
   dropped: number;
@@ -35,7 +41,7 @@ export interface LastLeg {
   /** What you last had hold of, you held in the light, and it had begun to hurt. */
   dared: boolean;
 }
-export const createLast = (): LastLeg => ({ notches: TRUCE.NOTCHES, since: 0, beat: 0, dropped: 0, loose: LOOMING.BEATS.length, falling: null, sun: 0, dared: false });
+export const createLast = (): LastLeg => ({ notches: TRUCE.NOTCHES, since: 0, side: 0, taken: 0, shifts: 0, thanks: false, beat: 0, dropped: 0, loose: LOOMING.BEATS.length, falling: null, sun: 0, dared: false });
 
 /** This is one of those, and it has begun. */
 export const isLast = (sim: Sim): boolean => sim.plan.last !== null && sim.phase === "duel";
@@ -66,7 +72,29 @@ export const LAST: Partial<Record<WeaverMode, Behaviour>> = {
   heaves(sim, to, dt, done) {
     holdTheLift(sim, to, dt);
     to.y += 0.7;
-    if (done) setWeaverMode(sim, "braced", braceTime(sim));
+    if (!done) return;
+    // Every other time, once the knee has gone.
+    if (gone(sim) >= 0.5 && sim.last.shifts++ % 2 === 0) tip(sim);
+    else setWeaverMode(sim, "braced", braceTime(sim));
+  },
+  leans(sim, to, dt, done) {
+    const { last, weaver: w } = sim;
+    // It is not coming down by itself while there are two of you at it.
+    last.since -= dt;
+    holdTheLift(sim, to, dt);
+    to.y -= 0.5;
+    to.lean = last.side * 0.2;
+    if (takingWeight(sim)) last.taken += dt * (chargeOf(sim.larva.tension + sim.larva.overfill) >= 2 ? TRUCE.HEFTY : 1);
+    if (last.taken >= TRUCE.TAKES) {
+      const higher = w.modeTime < TRUCE.PROMPT * sim.patience && last.notches < TRUCE.NOTCHES;
+      if (higher) last.notches++;
+      last.since = 0;
+      last.thanks = true;
+      sim.emit({ type: "righted", higher });
+    } else if (!done) return;
+    else slipNotch(sim);
+    last.side = 0;
+    setWeaverMode(sim, "braced", braceTime(sim));
   },
 
   works(sim, to, dt) {
@@ -101,12 +129,24 @@ export const LAST: Partial<Record<WeaverMode, Behaviour>> = {
   }
 };
 
+/** Always the wall you have not got hold of. */
+function tip(sim: Sim): void {
+  const { larva: l, last } = sim;
+  last.side = l.x > 0 ? -1 : 1;
+  last.taken = 0;
+  setWeaverMode(sim, "leans", TRUCE.LEANS * sim.patience);
+  sim.emit({ type: "tips", side: last.side });
+}
+/** On that side, with the line tight: some of it is on you. */
+export const takingWeight = ({ last, larva: l, weaver: w }: Sim): boolean => w.mode === "leans" && l.state === "cling" && l.side === last.side && l.tension >= LINE.TAUT;
+
 function holdTheLift(sim: Sim, to: { x: number; y: number; lean: number }, dt: number): void {
-  const { last } = sim;
+  const { last, larva: l } = sim;
   to.x = 0;
   to.y = WEAVER.HOME_Y - (TRUCE.NOTCHES - last.notches) * TRUCE.NOTCH * 0.6;
   to.lean = 0;
   last.since += dt;
+  if (l.state !== "cling" && l.state !== "fling") last.thanks = false;
   if (last.since > TRUCE.NOTCH_TIME * sim.patience * (1 - TRUCE.TIRES * 0.5 * gone(sim))) slipNotch(sim);
   const y = liftOver(sim);
   if (!sim.lift) sim.lift = { y, speed: 0, stallTime: 0, age: 0 };
@@ -208,7 +248,7 @@ export function sway(sim: Sim, dt: number): void {
 export function lastDamage(sim: Sim, charge: Charge): number {
   const { mode } = sim.weaver;
   if (charge === 0) return 0;
-  if (sim.plan.last === "truce") return mode === "braced" && charge === 1 ? 1 : 0;
+  if (sim.plan.last === "truce") return mode === "braced" && (charge === 1 || sim.last.thanks) ? 1 : 0;
   if (sim.plan.last === "shade") return charge + (sim.last.dared ? 1 : 0);
   return mode === "reaches" ? charge * 2 : charge;
 }
@@ -219,7 +259,8 @@ export function lastHit(sim: Sim, charge: Charge): void {
   if (charge === 0) return;
   switch (sim.plan.last) {
     case "truce":
-      if (lastDamage(sim, charge) === 0) slipNotch(sim);
+      // With one foot she has quite enough to do, and does not notice.
+      if (w.mode !== "leans" && lastDamage(sim, charge) === 0) slipNotch(sim);
       break;
     case "loom": {
       // They only work loose once the loom has been round again.

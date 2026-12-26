@@ -61,7 +61,7 @@ export class Spool {
     this.angleV += (turnBetween(this.angle, target) * (hung ? 40 : 60) + push * 0.06 + pump * 0.2 - this.angleV * (hung ? 3 : 7)) * dt;
     this.angle += this.angleV * dt;
     const press = wind === "spit" ? 0.28 : mode === "dropWindup" ? 0.42 : mode === "dropped" ? 0.22 * Math.exp(-w.modeTime * 5)
-      : mode === "drop" ? -0.3 : mode === "braced" || mode === "heaves" ? pressed(sim, posture) : pulling ? -0.05 + 0.07 * Math.sin(w.stride * Math.PI * 4) : 0;
+      : mode === "drop" ? -0.3 : mode === "braced" || mode === "heaves" || mode === "leans" ? pressed(sim, posture) : pulling ? -0.05 + 0.07 * Math.sin(w.stride * Math.PI * 4) : 0;
     this.loose.update(posture.moved.x, posture.vy, dt);
     this.thrown += ((sim.phase === "fall" ? 1 : clamp(-posture.vy / 24, 0, 1)) - this.thrown) * damp(12, dt);
     this.squash += (press - this.squash) * damp(mode === "drop" ? 20 : 9, dt);

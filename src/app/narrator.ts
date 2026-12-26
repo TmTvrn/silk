@@ -7,12 +7,12 @@ import { dispatch } from "../sim/events.ts";
 import { floorOf, floorOfLeg } from "../sim/floors.ts";
 import { isDark } from "../sim/hush.ts";
 import type { Sim } from "../sim/sim.ts";
-import { INTRODUCTIONS, LATE_INTRODUCTIONS, LATE_REMARKS, REMARKS } from "../story/guests.ts";
+import { BETWEEN, INTRODUCTIONS, LATE_INTRODUCTIONS, LATE_REMARKS, REMARKS } from "../story/guests.ts";
 import type { LateStory } from "../story/late.ts";
 import { LATE_ALONE, LATE_BACK, LATE_DAWDLING, LATE_HANGING, LATE_MOMENTS, LATE_NOTICED, LATE_STORY, LATE_TAKEN, LATE_TRICKS, LATE_WAKE } from "../story/late.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory, Moment, Noticed } from "../story/story.ts";
-import { AGAIN, AGAIN_ASKED, ALONE, BACK, BACK_LAST, DAWDLING, FLOOR_STORY, FREED, HALF_AGAIN, HALF_AGAIN_ASKED, HALF_AGAIN_LAST, HANGING, HERS_TO_SPARE, KEPT, MOMENTS, NOTICED, NOTICED_ASKED, ONE_EACH, OUT_HERE, RETIED, SPARE, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
+import { AGAIN, AGAIN_ASKED, ALONE, BACK, BACK_LAST, DAWDLING, FLOOR_STORY, FREED, FREED_AGAIN, HALF_AGAIN, HALF_AGAIN_ASKED, HALF_AGAIN_LAST, HANGING, HERS_TO_SPARE, KEPT, MOMENTS, NOTICED, NOTICED_ASKED, ONE_EACH, OUT_HERE, RETIED, SPARE, TAKEN, TRICKS, WAKE, WAKE_AGAIN } from "../story/story.ts";
 import { Murmurs } from "../ui/subtitles/murmurs.ts";
 import type { Staging } from "../ui/subtitles/subtitles.ts";
 import { Subtitles } from "../ui/subtitles/subtitles.ts";
@@ -21,6 +21,10 @@ import { Notes } from "./notes.ts";
 /** How near a guest has to be for her to mention them, and how long she leaves it before she mentions another. */
 const INTRODUCES = 15;
 const BREATH = 7;
+/** Seconds of quiet she leaves on the way up before she has anything to say about you: on the floors where you are still learning what your hands are for, a good deal more. What she does not say there she still has for later. */
+const roomIn = (sim: Sim): number => (sim.phase !== "climb" ? 0 : sim.floor === 1 || sim.floor === 2 ? 13 : 5);
+/** Except for these, which would be nothing a minute later. */
+const AT_ONCE: ReadonlySet<Noticed> = new Set(["strand", "carried", "snipped", "persisted"]);
 /** Seconds of quiet on a landing before she fills it. */
 const DAWDLES = 14;
 /** And on the way up, where she only has the line to go by; and how much of a climb must be behind you, and before you, for it. */
@@ -39,6 +43,8 @@ export class Narrator {
   private readonly camera: Camera;
   /** Whether the two of you have been to the top before. */
   private readonly met: () => boolean;
+  /** Whether somebody had been let out before, some other time you were here. */
+  before: (id: number) => boolean = () => false;
   /** After hours she has other things to say. */
   late = false;
   /** What she has already said this climb. */
@@ -150,6 +156,8 @@ export class Narrator {
   /** Anybody new. She introduces them, once, if she is not in the middle of something. */
   meet(sim: Sim): void {
     if (sim.phase !== "climb" || sim.act !== "fight" || this.rest > 0 || this.hers.speaking) return;
+    // Whoever is next can be introduced as well as the first of them, if she has only just finished saying something.
+    if (this.quiet < Math.min(5, roomIn(sim) - 5)) return;
     const { larva: l } = sim;
     const g = sim.guests.find((n) => !this.said.has(`meet${n.kind}`) && n.y > l.y - 2 && n.y - l.y < INTRODUCES);
     if (!g) return;
@@ -187,10 +195,19 @@ export class Narrator {
   /** She remarks on it, once, if there is nothing better being said. Not in the dark, where she is listening. By the last leg she has breath for only one of these. */
   private notice(what: Noticed, sim: Sim): void {
     if (this.hers.speaking || isDark(sim) || (sim.phase === "climb" && sim.climbed > TOO_LATE)) return;
+    if (!AT_ONCE.has(what) && this.quiet < roomIn(sim)) return;
     const last = sim.legsLeft < 2;
     if (last && what !== "strand") return;
     this.rest = BREATH;
     this.once(`notice ${what}`, [last ? ONE_EACH : this.remarkOn(what, sim)], 0.5);
+  }
+
+  /** The same on a landing, when she has said her piece: once to a floor, and only for whoever is still there to hear it. */
+  private adds(what: Noticed, sim: Sim): void {
+    const [here, key] = [`remarked${sim.floor}`, `notice ${what}`];
+    if (sim.legsLeft < 2 || this.said.has(here) || this.said.has(key)) return;
+    this.said.add(here).add(key);
+    this.hers.add(this.remarkOn(what, sim), 0.7);
   }
 
   private remarkOn(what: Noticed, sim: Sim): string {
@@ -216,8 +233,10 @@ export class Narrator {
       const { ledge, second } = me.storyOf(e.floor);
       const lines = e.ascent > 1 ? second : ledge;
       const about = me.notes.ofTheClimb(sim, e.ascent - 1);
-      if (about) me.notice(about, sim);
+      // Whoever has had a hard time of it hears about that first. Anything else can wait until she has said what there is to say about where you are.
+      if (about === "persisted") me.notice(about, sim);
       if (lines) me.once(`ledge${e.floor}.${e.ascent}`, lines, 0.6, 0.5);
+      if (about && about !== "persisted") me.adds(about, sim);
     },
     climb: (_e, me) => me.hers.trail(),
     duel(e, me) {
@@ -255,17 +274,24 @@ export class Narrator {
       if (leg) me.once(`leg${floor}`, [stats.chews ? leg : unbitten ?? leg], 0.45);
     },
     freed(e, me, sim) {
-      const line = FREED[e.id] ?? "";
+      const line = (me.late && me.before(e.id) ? FREED_AGAIN : FREED)[e.id] ?? "";
       me.theirs.add(line, me.camera.project(e.x, e.y));
       me.sound.squeak(utter(line, 0.115), e.id);
       // She has noticed, after they have had their say. She does not on the way down, or at the loom: there they are falling.
       if (sim.phase !== "climb" || me.hers.speaking) return;
       const floor = floorOf(e.id);
       const taken = (me.late ? LATE_TAKEN : TAKEN)[floor];
+      if (me.quiet < roomIn(sim)) return;
       if (me.notes.running === 3 && sim.legsLeft > 1) me.once("notice three", [me.remarkOn("three", sim)], 2.4);
       else if (taken) me.once(`taken${floor}`, [taken], 2.4);
     },
     guest(e, me, sim) {
+      const between = e.by && e.deed !== "stirs" && BETWEEN[`${e.kind} by ${e.by}`];
+      if (between && sim.legsLeft > 1 && !me.hers.speaking && !isDark(sim)) {
+        me.rest = BREATH;
+        me.once(`between ${e.kind} ${e.by}`, [between[me.late ? 1 : 0]], 0.8);
+        return;
+      }
       const remark = e.deed === "foiled" || e.deed === "outdone" ? (me.late ? LATE_REMARKS : REMARKS)[e.kind] : undefined;
       if (!remark || sim.legsLeft < 2 || me.rest > 0 || me.hers.speaking) return;
       me.rest = BREATH;
@@ -300,6 +326,8 @@ export class Narrator {
     mended: (_e, me) => me.moment("mended"),
     falling: (_e, me) => me.moment("falling", 1.6),
     notch: (e, me) => me.moment(e.left === 1 ? "lastNotch" : "notch"),
+    tips: (_e, me) => me.moment("tips", 0.15),
+    righted: (_e, me) => me.moment("righted", 0.3),
     stops: (_e, me) => me.moment("stops", 0.5),
     heard: (_e, me) => me.moment("heard", 0.3),
     through: (_e, me) => me.moment("through", 0.8),

@@ -19,9 +19,10 @@ export function besideYou({ act, larva: l }: Sim, camera: Camera): PromptPlace {
 /** How far she reaches over and under herself, not counting her legs. */
 const HER = { ABOVE: 7.7, BELOW: 4.1, HANGING: 9.4 } as const;
 
-/** Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame. */
-export function besideHer(sim: Sim, camera: Camera, word: number | null, kin: number): Staging {
-  const { act, weaver: w, larva: l } = sim;
+/** Hers are beside her, or in a narrow window over her, or under her when she is at the top of the frame. `stoops` is how far down she has come to have a look at you. */
+export function besideHer(sim: Sim, camera: Camera, word: number | null, kin: number, stoops = 0): Staging {
+  const { act, larva: l } = sim;
+  const w = { x: sim.weaver.x, y: sim.weaver.y - stoops };
   const her = camera.project(w.x, w.y);
   if (l.state === "dead") clearOfHer(sim);
   return {

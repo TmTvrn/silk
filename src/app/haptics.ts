@@ -34,6 +34,8 @@ const RUMBLES: { readonly [T in EventType]?: (e: EventOf<T>) => Rumble | null } 
   falling: () => [0.2, 0.6, 500],
   landed: () => [1, 0.7, 380],
   notch: ({ left }) => [1 - 0.08 * left, 0.4, 230],
+  tips: () => [0.8, 0.3, 300],
+  righted: ({ higher }) => (higher ? [0.4, 0.8, 200] : [0.3, 0.4, 120]),
   // So that it can be played with your eyes shut: one is a thud, the other two are taps.
   loom: ({ long }) => (long ? [0.6, 0.15, 130] : [0, 0.45, 50]),
   dropsOne: () => [0.2, 0.5, 110],

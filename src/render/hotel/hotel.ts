@@ -17,6 +17,7 @@ import type { FloorLayers } from "./floorPaint.ts";
 import { FloorPaint } from "./floorPaint.ts";
 import { decorOf } from "./floors/index.ts";
 import type { Moment } from "./life/life.ts";
+import { meeting } from "./life/meeting.ts";
 import type { HouseName, LayerName } from "./painted/pictures.ts";
 import { HOUSE } from "./painted/pictures.ts";
 import { paintForeground } from "./paint/foreground.ts";
@@ -63,8 +64,8 @@ export interface Stretch {
 }
 interface Doorway {
   floor: number;
-  /** Whether it is the landing half way up. */
-  half: boolean;
+  /** Which of its landings this is: 0 at the bottom, and then the ones on the way up. */
+  nth: number;
   /** World height of the landing, before any scrolling; and of where its walls are measured from, which is the same but for one floor on the way down. */
   origin: number;
   laid: number;
@@ -74,7 +75,7 @@ interface Doorway {
   seen: number;
 }
 
-const doorway = (floor: number, origin: number, half: boolean): Doorway => ({ floor, half, origin, laid: origin, open: 0, seen: 0 });
+const doorway = (floor: number, origin: number, nth: number): Doorway => ({ floor, nth, origin, laid: origin, open: 0, seen: 0 });
 /** Units over your head at which a floor has gone by for good. */
 const GONE = 60;
 
@@ -124,7 +125,7 @@ export class Hotel {
     this.needle.set(placeOf(sim.floor));
     this.falling = false;
     this.night = this.hark = this.duel = 0;
-    this.here = doorway(sim.floor, sim.landing + sim.scroll, sim.ascent > 0);
+    this.here = doorway(sim.floor, sim.landing + sim.scroll, sim.ascent);
     this.ways = [this.here];
     return this.here;
   }
@@ -141,7 +142,7 @@ export class Hotel {
     let here = this.here ?? this.reset(sim);
     // A new floor, or the next landing up on the same one. The last stays until it is out of sight.
     if (sim.floor !== here.floor || origin > here.origin + 2) {
-      const next = doorway(sim.floor, origin, sim.ascent > 0);
+      const next = doorway(sim.floor, origin, sim.ascent);
       this.ways = [here, next];
       here = this.here = next;
     } else if (origin < here.origin - 2) here.origin = here.laid = origin;
@@ -184,7 +185,7 @@ export class Hotel {
       this.falling = true;
       const from = sim.scroll + fallen;
       const laid = this.here?.laid ?? from;
-      this.ways = WAY_DOWN.map(({ at, floor }, i) => ({ ...doorway(floor, from - at, false), ...(i ? {} : { laid }), open: 1 })).reverse();
+      this.ways = WAY_DOWN.map(({ at, floor }, i) => ({ ...doorway(floor, from - at, 0), ...(i ? {} : { laid }), open: 1 })).reverse();
     }
     // What has gone by overhead.
     this.ways = this.ways.filter((w, i) => i === 0 || w.origin - sim.scroll < GONE || (this.ways[i - 1] as Doorway).origin - sim.scroll < GONE);
@@ -307,7 +308,8 @@ export class Hotel {
     const { room, behind = 0 } = decorOf(at.floor).life;
     if (room && open > 0.02) {
       const clip = [-LANDING.HALF, LANDING.HALF, foot + behind, foot + LANDING.TALL - LANDING.HEAD] as const;
-      room(this.moment(sim, at.floor, AIR.landing, clip), foot, open, at.seen, at.half);
+      room(this.moment(sim, at.floor, AIR.landing, clip), foot, open, at.seen, at.nth);
+      if (at.nth > 1) meeting(at.floor, this.moment(sim, at.floor, AIR.landing, clip), foot, open, at.seen);
       c.handled(this.life, AIR.landing, clip, foot);
     }
     for (const side of [-1, 1]) {

@@ -73,6 +73,21 @@ export const LAST_REACTIONS: Reactions = {
     }
   },
 
+  tips(e, { camera, lighting, particles }, sim) {
+    // All of it goes over on to that side, and everything that was loose in it.
+    const y = sim.lift?.y ?? 12;
+    camera.nudge(e.side * 0.35, -0.35);
+    camera.shake(0.5);
+    lighting.gutter();
+    particles.spray("shard", 9, e.side * 9.2, y - 1.5, -e.side * 0.5, -0.5, { spread: 0.8, speed: [4, 15], life: 1, size: 0.08, colour: RUST, gravity: -28, drag: 0.6 });
+    particles.spray("dust", 12, e.side * 7, y - 2, 0, -1, { spread: 0.8, speed: [2, 13], life: 1.8, size: 1.3, colour: MORTAR, gravity: -5, drag: 1.2 });
+  },
+  righted(e, { camera, lighting, particles }, { larva: l }) {
+    camera.nudge(0, e.higher ? 0.45 : 0.2);
+    lighting.flash(l.x, l.y, e.higher ? 6 : 4, 0.8, GOLD);
+    particles.spray("mote", e.higher ? 14 : 7, l.x, l.y + 1, 0, 1, { spread: 1.4, speed: [1, 6], life: 1.8, size: 0.18, colour: GOLD, gravity: 1.5 });
+  },
+
   loom(e, { camera, particles }) {
     // The batten. Every thread in the shaft jumps, and lint comes off all of them.
     camera.nudge(0, e.long ? -0.34 : -0.14);

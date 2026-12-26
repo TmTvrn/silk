@@ -51,7 +51,7 @@ export class MaitrePuppet implements GuestPuppet<"maitre"> {
 
     // Up and back while he winds; over as far as he goes; and then very upright indeed.
     const tut = folded > 0.55 && folded < 1 ? Math.sin(((folded - 0.55) / 0.45) * Math.PI) : 0;
-    const lean = 0.09 * winds - 0.3 * out + 0.06 * tut + m.rock.at * 0.03;
+    const lean = 0.09 * winds - 0.3 * out + 0.06 * tut + 0.17 * m.awe - 0.62 * m.bow + m.rock.at * 0.03;
     const body = doll.part("body");
     body.rotation.z = lean;
     body.position.y += 0.12 * winds + 0.08 * tut - 0.14 * out + Math.sin(m.clock * 1.1) * 0.008;
@@ -68,7 +68,7 @@ export class MaitrePuppet implements GuestPuppet<"maitre"> {
       const mine = out * (i ? 1 : clamp01(out * 1.15));
       const arm = doll.part(`arm${side}`);
       const shake = Math.sin(m.clock * 70 + s) * 0.03 * winds;
-      arm.rotation.z = lerp(0.55 * winds + 0.12 * tut * s, aim - lean - FOLDS.arm + s * 0.05, mine) + shake;
+      arm.rotation.z = lerp(0.55 * winds + 0.12 * tut * s + 0.7 * m.awe + (i ? 0.25 : -0.5) * m.bow, aim - lean - FOLDS.arm + s * 0.05, mine) + shake;
       doll.part(`fore${side}`).rotation.z = lerp(0.35 * winds, FOLDS.arm - FOLDS.fore, mine);
       doll.part(`claw${side}`).rotation.z = lerp(0.7 * winds, FOLDS.fore - FOLDS.claw, mine) + (gone ? Math.sin(m.clock * 21 + s) : 0);
       drawOut(arm, FOLDS.arm, longer);
@@ -99,20 +99,21 @@ export class MaitrePuppet implements GuestPuppet<"maitre"> {
   private face(g: Maitre, m: GuestMind, now: Senses, o: number, f: { folded: number; out: number; tut: number; winds: number }): void {
     const { doll } = this;
     const gu = clamp((now.youX - g.x) * o * 0.09, -1, 1);
-    const gv = clamp((now.youY - g.y) / 7, -1, 1);
+    // On the third beat there is nobody in the room but the big light. To the Colonel he shows his parting.
+    const gv = lerp(lerp(clamp((now.youY - g.y) / 7, -1, 1), 1, m.awe), -1, m.bow);
     const calm = 1 - Math.max(f.winds, f.out);
     // Turned a little out into the room, and tilted when something has caught his eye.
-    doll.part("head").rotation.set(0, o * (-0.35 * calm + 0.15 * gu * m.alert), 0.12 * gv * m.alert + 0.16 * f.winds - 0.2 * f.out + 0.22 * f.tut);
+    doll.part("head").rotation.set(0, o * (-0.35 * calm + 0.15 * gu * m.alert), 0.12 * gv * m.alert + 0.16 * f.winds - 0.2 * f.out + 0.22 * f.tut + 0.72 * m.awe - 0.35 * m.bow);
     doll.part("neck").rotation.z = 0.1 * f.winds - 0.15 * f.out;
     // While he is putting himself away he cannot bear to look.
-    const lids = f.folded < 1 ? smooth(clamp01((f.folded - 0.08) / 0.1)) * (f.folded > 0.9 ? 0.4 : 0.8) : f.winds > 0 ? 0 : 0.26 + blink(m.clock, 6.3);
+    const lids = f.folded < 1 ? smooth(clamp01((f.folded - 0.08) / 0.1)) * (f.folded > 0.9 ? 0.4 : 0.8) : f.winds > 0 ? 0 : (0.26 + blink(m.clock, 6.3)) * (1 - m.awe) + 0.6 * m.bow;
     SIDES.forEach((side, i) => {
       const s = i * 2 - 1;
       doll.look(side, gu, gv, Math.min(1, lids));
       const feel = Math.sin(m.clock * 0.9 + i) * 0.04;
       doll.part(`feeler${side}`).rotation.set(s * 0.2 * f.winds, 0, feel + 0.5 * f.winds - 0.7 * f.out);
       doll.part(`whisk${side}`).rotation.z = feel * 1.6 + 0.3 * f.winds - 0.8 * f.out;
-      doll.part(`jaw${side}`).rotation.x = s * -0.4 * Math.max(f.winds, f.out);
+      doll.part(`jaw${side}`).rotation.x = s * -0.4 * Math.max(f.winds, f.out, 1.3 * m.awe);
     });
   }
 }

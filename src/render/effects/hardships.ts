@@ -25,7 +25,7 @@ export function wearAway(sim: Sim, particles: Particles, dt: number): void {
     particles.spray("dust", 1, l.x, l.y - Math.random(), 0.2, 1, { spread: 0.3, speed: [1, 3.4], life: 0.9, size: 0.5 + 0.5 * sun, colour: SCORCHED, gravity: 2, drag: 2 });
     if (now(30, dt * 20 * sun)) particles.spray("spark", 1, l.x, l.y - Math.random(), 0, 1, { spread: 1, speed: [1.5, 5], life: 0.6, size: 0.05, colour: GOLD, gravity: 3, drag: 1.5 });
   }
-  if (lift && isLast(sim) && now(sim.weaver.mode === "heaves" ? 22 : 2.5, dt)) {
+  if (lift && isLast(sim) && now(sim.weaver.mode === "heaves" || sim.weaver.mode === "leans" ? 22 : 2.5, dt)) {
     const x = (Math.random() * 2 - 1) * 9;
     particles.spray("dust", 1, x, lift.y - 1.4, 0, -1, { spread: 0.2, speed: [1, 4], life: 1.4, size: 0.7, colour: MORTAR, gravity: -5, drag: 1 });
     particles.spray("shard", 1, x, lift.y - 1.4, 0, -1, { spread: 0.4, speed: [0.5, 2], life: 1.3, size: 0.045, colour: MORTAR, gravity: -20, drag: 0.4 });

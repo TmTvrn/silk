@@ -52,7 +52,7 @@ export function hasLine({ cut, phase, plan, weaver: { mode } }: Sim): boolean {
 export const isPulling = (sim: Sim): boolean => sim.weaver.mode !== "sleep" && !isHung(sim.weaver.mode) && sim.scrollV > 1;
 /** 0 fresh, 1 at the end of her strength. */
 export const tiredness = (sim: Sim): number => clamp01((4.5 - sim.legsLeft) / 3.5);
-const KIND: { readonly [M in WeaverMode]?: number } = { kept: 1, hang: 1, fall: 1, falls: 1, dangles: 0.8, braced: 0.8, heaves: 0.5, works: 0.4, reaches: 0.8, stills: 1, basks: 0.9 };
+const KIND: { readonly [M in WeaverMode]?: number } = { kept: 1, hang: 1, fall: 1, falls: 1, dangles: 0.8, braced: 0.8, heaves: 0.5, leans: 0.9, works: 0.4, reaches: 0.8, stills: 1, basks: 0.9 };
 /** How much of the temper has gone out of her face. */
 export function kindness(sim: Sim): number {
   const m = sim.weaver.mode;

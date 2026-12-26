@@ -9,7 +9,7 @@ import type { Temper } from "../temper.ts";
 import { embrace, embraceWindup, slack, slackWindup, swallow, waltz } from "./figures.ts";
 import type { Goal } from "./gait.ts";
 import { guardClaw, guardGoal, guardLeg } from "./guard.ts";
-import { basks, braced, dangles, falls, heaves, reaches, stills, works } from "./last.ts";
+import { basks, braced, dangles, falls, heaves, leans, reaches, stills, works } from "./last.ts";
 import { bitten, climbBack, drop, dropWindup, dropped, rake, reel, spit, spitWindup, stagger, weave, weaveWindup, yank, yankWindup } from "./menace.ts";
 import type { Reach } from "./reach.ts";
 import { free, rope } from "./reach.ts";
@@ -50,7 +50,7 @@ const GOALS: { readonly [M in WeaverMode]?: (r: Reach) => Goal | null } = {
 
   spitWindup, spit, dropWindup, drop, dropped, climbBack, yankWindup, yank, reel, stagger, bitten, weaveWindup, weave,
   slackWindup, slack, waltz, embraceWindup, embrace, swallow,
-  braced, heaves, works, reaches, stills, basks, dangles, falls
+  braced, heaves, leans, works, reaches, stills, basks, dangles, falls
 };
 
 /** How much of a weapon the end of this leg is, 0 to 1. */

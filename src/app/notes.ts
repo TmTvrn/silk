@@ -31,8 +31,6 @@ export class Notes {
   private falls = 0;
   /** Bellhops she has eaten. */
   private eaten = 0;
-  /** When the Shears last closed on something. */
-  private snip = -1;
 
   /** How many you have let out, one after another, without a scratch between them. */
   get running(): number {
@@ -47,7 +45,6 @@ export class Notes {
   forget(): void {
     this.throws = this.together = this.falls = this.eaten = 0;
     this.strained = false;
-    this.snip = -1;
     this.place = "";
   }
 
@@ -121,9 +118,8 @@ export class Notes {
     freed(_e, me) {
       me.together++;
     },
-    guest(e, me, sim) {
-      if (e.kind === "shears" && e.deed === "acts") me.snip = sim.time;
-      else if (e.kind === "sheet" && e.deed === "foiled" && me.snip === sim.time) me.found = "snipped";
+    guest(e, me) {
+      if (e.kind === "sheet" && e.by === "shears") me.found = "snipped";
     },
     boom(_e, me) {
       if (++me.eaten > 1) me.found = "swallowed";

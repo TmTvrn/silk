@@ -42,8 +42,8 @@ export interface Moment {
 export interface Life {
   /** On one storey of back wall. `top` is the height of its ledge, `f` which of the three painted ones it is, `id` which of all of them. */
   wall?: (m: Moment, top: number, f: number, id: number) => void;
-  /** In the room behind the doors. `foot` is the sill, `open` how far they have parted, `seen` seconds since they did, `half` whether this is the landing half way up. */
-  room?: (m: Moment, foot: number, open: number, seen: number, half: boolean) => void;
+  /** In the room behind the doors. `foot` is the sill, `open` how far they have parted, `seen` seconds since they did, `nth` which of the floor's landings this is, from 0. */
+  room?: (m: Moment, foot: number, open: number, seen: number, nth: number) => void;
   /** They are on the far side of something this high, and nothing of them shows below it. */
   behind?: number;
   /** In the shaft, from the rails. `top` is the top of one tile of them. */

@@ -3,6 +3,7 @@ import { approach, clamp, clamp01, damp } from "../../shared/math.ts";
 import type { Sim } from "../sim.ts";
 import { LINE, SLIME, WIND } from "../tuning.ts";
 import type { Larva } from "../types.ts";
+import { takingWeight } from "../weaver/last.ts";
 import { isSlack } from "../weaver/moves.ts";
 import { type Charge, chargeOf } from "./charge.ts";
 
@@ -43,8 +44,8 @@ export function wear(sim: Sim, glued: boolean, dt: number): boolean {
   const { larva: l } = sim;
   const clear = l.instar >= 3;
   const active = sim.act === "fight" && sim.phase !== "rest" && sim.weaver.mode !== "enter";
-  // While she is hauling on the line you cannot lose your grip.
-  const wearing = active && l.tension >= LINE.FULL && sim.weaver.mode !== "yankWindup" && !glued && !sim.reeling;
+  // While she is hauling on the line you cannot lose your grip, nor while the two of you have the lift on it.
+  const wearing = active && l.tension >= LINE.FULL && sim.weaver.mode !== "yankWindup" && !takingWeight(sim) && !glued && !sim.reeling;
   // Measure wear in ordinary grip seconds so the warning and the bots share one clock.
   if (wearing) l.strainTime += dt * (clear ? LINE.GRIP_TIME / LINE.CLEAR_TIME : 1);
   else l.strainTime = Math.max(0, l.strainTime - dt * (l.tension >= LINE.TAUT ? 0.7 : 1.8));

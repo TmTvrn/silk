@@ -8,6 +8,11 @@ export const WEAVER_CUES: Cues = {
     s.clip("shriek", 0.55, { rate: 0.85, wet: 0.5, dur: 2.4 });
     s.tone("sine", 60, 30, 1.6, 0.7, { wet: 0.4 });
   },
+  deadweight(_e, { s }) {
+    // The ratchet runs down; and then she is somewhere over you, not saying anything.
+    for (let i = 0; i < 5; i++) s.hiss("bandpass", 1500 - i * 140, 900, 9, 0.03, 0.3 - i * 0.03, { attack: 0.001, after: i * (0.09 + i * 0.03), wet: 0.35 });
+    s.tone("sine", 92, 62, 0.7, 0.4, { after: 0.7, wet: 0.5 });
+  },
   windup(e, { s }, sim) {
     soundWindup(s, e.attack, sim.weaver.modeLength);
   },

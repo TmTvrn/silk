@@ -48,6 +48,8 @@ export type WeaverMode =
   /** The truce: she has the weight of the lift, or it has her. */
   | "braced"
   | "heaves"
+  /** One foot has gone from under her, and that side of it is yours until she has found it. */
+  | "leans"
   /** The loom: at her work; after one she has dropped; and quite still, because you caught them. */
   | "works"
   | "reaches"
@@ -289,16 +291,16 @@ export interface Silverfish extends Resident { kind: "silverfish"; on: boolean; 
 export interface Shears extends Resident { kind: "shears"; home: number; blades: number }
 /** A bell with legs. A tight line near him rings, and he always comes. Three dings later he goes off. */
 export interface Bellhop extends Resident { kind: "bellhop"; mood: "waits" | "comes" | "rings" | "thrown" | "left"; clock: number; speed: number }
-/** Lives on whichever wall you are not on: when you let go, so do they. `jump` counts down as they cross. */
-export interface Lodger extends Resident { kind: "lodger"; awake: boolean; jump: number; bite: number }
+/** Lives on whichever wall you are not on: when you let go, so do they. `jump` counts down as they cross. With a chandelier in the way they get no further than that: `light` is which, and `swings` how long they can hang on to it. A letter of the sign they take for a bed with a lamp, and `sits` is how long they give it. */
+export interface Lodger extends Resident { kind: "lodger"; awake: boolean; jump: number; bite: number; light: number; swings: number; sits: number }
 /** The Maitre d'. Strikes at whatever moves, and then has to fold everything away again. */
 export interface Maitre extends Resident { kind: "maitre"; mood: "still" | "strikes" | "folds"; clock: number; watches: number; passed: boolean }
-/** A guest on the way to his room, filling half the shaft. He can be hurried, and ridden. `push` is how far he still has to slide. */
-export interface Snail extends Resident { kind: "snail"; push: number }
-/** One centipede, a long time going by. The span is where there is some of him. */
-export interface LongGuest extends Resident, Span { kind: "longGuest"; awake: boolean; clock: number }
+/** A guest on the way to his room, filling half the shaft. He can be hurried, and ridden. `push` is how far he still has to slide, and `fuss` how long everybody goes on looking at him afterwards. */
+export interface Snail extends Resident { kind: "snail"; push: number; fuss: number }
+/** One centipede, a long time going by. The span is where there is some of him. When he has `lost` a slipper he does not go by once: he goes back for it, and back again. */
+export interface LongGuest extends Resident, Span { kind: "longGuest"; awake: boolean; lost: boolean; clock: number }
 /** Brood who want your thread for their own, and pull. */
-export interface Grabber extends Resident { kind: "grabber"; home: number; on: boolean; clock: number }
+export interface Grabber extends Resident { kind: "grabber"; home: number; on: boolean; clock: number; frightened: boolean }
 /** Somebody small, asleep, who a hard throw wakes. */
 export interface Sleeper extends Resident { kind: "sleeper"; awake: boolean; clock: number }
 /** One of those you let out. Up is where it is going, and it does not come back. */
@@ -312,8 +314,8 @@ export interface Sheet extends Resident, Span { kind: "sheet"; cut: number }
 export interface Cloth extends Resident, Span { kind: "cloth"; started: boolean; woven: number; cut: number }
 /** When it whistles, let go: it scalds both walls, and lifts whoever is in the air. */
 export interface Kettle extends Resident { kind: "kettle"; mood: "cold" | "whistles" | "blows"; clock: number }
-/** Across the whole shaft on one and two, and edge on for three. */
-export interface Chandelier extends Resident, Span { kind: "chandelier"; beat: 0 | 1 | 2 }
+/** Across the whole shaft on one and two, and edge on for three; or for as long as there is somebody hanging from it, which is `hung`. */
+export interface Chandelier extends Resident, Span { kind: "chandelier"; beat: 0 | 1 | 2; hung: number }
 /** Side by side across the shaft. A soft throw rocks one aside; `at` is which, and `aside` how long for. */
 export interface Cradles extends Resident, Span { kind: "cradles"; aside: number; at: number }
 /** A letter of the hotel's sign, on the outside of the building. Hold it in the dark. */

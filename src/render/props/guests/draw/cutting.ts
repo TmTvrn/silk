@@ -27,6 +27,10 @@ export function cutAt(g: Sheet | Cloth, m: GuestMind, now: Senses): number {
   return at;
 }
 
+/** Somebody else cut it, over there. */
+export const cutBy = (m: GuestMind, x: number): void => void cuts.set(m, x);
+export const wasCutAt = (m: GuestMind): number => cuts.get(m) ?? m.last.x;
+
 /** How far along the cloth feels it. More than the widest it gapes, or the stitches beside the cut would fold over each other. */
 export const PUCKERS = 2;
 /** How much of that goes into lifting the hem. */
