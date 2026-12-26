@@ -104,6 +104,7 @@ export function stepLodger(sim: Sim, g: Lodger, dt: number): void {
   } else g.x = g.side * EDGE;
   if (g.age > STAY) {
     g.gone = true;
+    tell(sim, g, "leaves");
     return;
   }
   if (g.jump > 0 || !onWall(l) || l.side !== g.side) {
@@ -143,6 +144,11 @@ export function stepMaitre(sim: Sim, g: Maitre, dt: number): void {
     g.clock = FOLD;
   };
   if (g.mood === "folds") {
+    // While his hands are full, anybody could walk by. Somebody has.
+    if (!g.passed && off > 2.5 && l.invulnerable <= 0) {
+      g.passed = true;
+      tell(sim, g, "outdone");
+    }
     g.clock -= dt;
     if (g.clock <= 0) g.mood = "still";
     return;

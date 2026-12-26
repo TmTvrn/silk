@@ -51,7 +51,7 @@ function create(kind: GuestKind, base: { id: number; x: number; y: number; side:
     case "shears": return { ...base, kind, home: base.x, blades: 0 };
     case "bellhop": return { ...base, kind, mood: "waits", clock: 0, speed: 0 };
     case "lodger": return { ...base, kind, awake: false, jump: 0, bite: 0 };
-    case "maitre": return { ...base, kind, mood: "still", clock: 0, watches: 0 };
+    case "maitre": return { ...base, kind, mood: "still", clock: 0, watches: 0, passed: false };
     case "snail": return { ...base, kind, push: 0 };
     case "longGuest": return { ...base, kind, awake: false, clock: 0, x0: base.side * ARENA.HALF_WIDTH, x1: base.side * ARENA.HALF_WIDTH };
     case "grabber": return { ...base, kind, home: base.x, on: false, clock: 0 };

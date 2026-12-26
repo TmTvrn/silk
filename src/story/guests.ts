@@ -33,7 +33,9 @@ export const REMARKS: Readonly<Record<string, string>> = {
   sleeper: "Well, now you can put it back to bed.",
   cloth: "Do you know how long that takes?",
   silverfish: "Good. No. That was very unkind.",
-  chandelier: "I dusted every one of those."
+  chandelier: "I dusted every one of those.",
+  maitre: "He'll be impossible about this.",
+  snail: "He's early. He's never been early."
 };
 
 /** A line in the guest book, which she keeps herself. */

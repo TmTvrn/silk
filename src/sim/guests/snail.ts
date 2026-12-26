@@ -39,6 +39,8 @@ export function stepSnail(sim: Sim, g: Snail, dt: number): void {
 function slide(sim: Sim, g: Snail, dt: number): void {
   const by = Math.min(g.push, SPEED * dt);
   g.push -= by;
+  // The top of a good shove. He has not been this far up since the spring.
+  if (g.push <= 0 && sim.larva.lanternId === g.id) tell(sim, g, "outdone");
   g.y += by;
   for (const b of sim.barriers) {
     if (Math.abs(b.y - g.y) > 2.2) continue;

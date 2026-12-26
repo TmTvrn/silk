@@ -290,7 +290,7 @@ export interface Bellhop extends Resident { kind: "bellhop"; mood: "waits" | "co
 /** Lives on whichever wall you are not on: when you let go, so do they. `jump` counts down as they cross. */
 export interface Lodger extends Resident { kind: "lodger"; awake: boolean; jump: number; bite: number }
 /** The Maitre d'. Strikes at whatever moves, and then has to fold everything away again. */
-export interface Maitre extends Resident { kind: "maitre"; mood: "still" | "strikes" | "folds"; clock: number; watches: number }
+export interface Maitre extends Resident { kind: "maitre"; mood: "still" | "strikes" | "folds"; clock: number; watches: number; passed: boolean }
 /** A guest on the way to his room, filling half the shaft. He can be hurried, and ridden. `push` is how far he still has to slide. */
 export interface Snail extends Resident { kind: "snail"; push: number }
 /** One centipede, a long time going by. The span is where there is some of him. */
@@ -330,8 +330,9 @@ export type GuestOf<K extends GuestKind> = Extract<Guest, { kind: K }>;
  * What a guest does that anybody should see or hear. `stirs`: it has noticed you.
  * `warns`: a tell, or one more beat of one. `acts`: it does it. `foiled`: you got
  * the better of it, and it is out of the way. `bumped`: you ran into it.
+ * `outdone`: it is still there, but you got by. `leaves`: it has had enough of waiting.
  */
-export type Deed = "stirs" | "warns" | "acts" | "foiled" | "bumped";
+export type Deed = "stirs" | "warns" | "acts" | "foiled" | "bumped" | "outdone" | "leaves";
 
 export interface Stats {
   time: number;

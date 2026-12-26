@@ -37,7 +37,7 @@ export class GuestLife {
     return m;
   }, (m) => {
     this.tell(m);
-    if (m.since.foiled < 0.1 || lingers(m)) this.leaving.push(m);
+    if (m.since.foiled < 0.1 || m.since.leaves < 0.1 || lingers(m)) this.leaving.push(m);
   });
 
   constructor(now: Senses) {

@@ -14,7 +14,7 @@ export class GuestMind {
   /** Its own time, so that no two breathe together. */
   clock: number;
   /** Seconds since it last did each thing. */
-  readonly since: Record<Deed, number> = { stirs: NEVER, warns: NEVER, acts: NEVER, foiled: NEVER, bumped: NEVER };
+  readonly since: Record<Deed, number> = { stirs: NEVER, warns: NEVER, acts: NEVER, foiled: NEVER, bumped: NEVER, outdone: NEVER, leaves: NEVER };
   /** 0 has not noticed you, 1 has. */
   alert = 0;
   /** Knocked, it rocks: a little spring that is given a push by whatever happens near it. */

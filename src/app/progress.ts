@@ -161,7 +161,7 @@ const HANDLERS: EventHandlers<[me: Progress, sim: Sim]> = {
   },
   guest(e, me) {
     const { bested } = me.save.data;
-    if (e.deed === "foiled" && !bested.includes(e.kind)) bested.push(e.kind);
+    if ((e.deed === "foiled" || e.deed === "outdone") && !bested.includes(e.kind)) bested.push(e.kind);
   },
   freed(e, me, sim) {
     const { freed } = me.save.data;

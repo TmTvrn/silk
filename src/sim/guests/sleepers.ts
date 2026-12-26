@@ -38,6 +38,7 @@ export function stepSleeper(sim: Sim, g: Sleeper, dt: number): void {
   if (was < STIR) tell(sim, g, "acts");
   if (g.clock > STAY) {
     g.gone = true;
+    tell(sim, g, "leaves");
     return;
   }
   const dx = l.x - g.x;

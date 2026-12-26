@@ -172,7 +172,7 @@ export class Narrator {
       if (!me.said.has(key) && !me.hers.speaking) me.once(key, [me.nextTaken()], 2.4);
     },
     guest(e, me) {
-      const remark = e.deed === "foiled" ? REMARKS[e.kind] : undefined;
+      const remark = e.deed === "foiled" || e.deed === "outdone" ? REMARKS[e.kind] : undefined;
       if (!remark || me.rest > 0 || me.hers.speaking) return;
       me.rest = BREATH;
       me.once(`beat${e.kind}`, [remark], 0.7);

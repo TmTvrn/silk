@@ -70,13 +70,20 @@ const VOICES: { readonly [K in GuestKind]?: { readonly [D in Deed]?: Voice } } =
       s.hiss("bandpass", 380, 1200, 1.2, 0.35, 0.4, { attack: 0.06, wet: 0.2, pan });
     },
     acts: (s, pan) => patter(s, 6, 0.028, 900, 0.8, pan),
-    foiled: (s, pan) => s.tone("triangle", 520, 140, 0.4, 0.35, { wet: 0.4, pan })
+    foiled: (s, pan) => s.tone("triangle", 520, 140, 0.4, 0.35, { wet: 0.4, pan }),
+    // Off to complain at the desk.
+    leaves: (s, pan) => patter(s, 9, 0.07, 620, 0.4, pan)
   },
   maitre: {
     stirs: (s, pan) => s.ring("celeste", 22, 0.2, { pan }),
     acts(s, pan) {
       s.hiss("bandpass", 1400, 6200, 2.4, 0.09, 0.9, { attack: 0.004, wet: 0.2, pan });
       s.hiss("bandpass", 6200, 3000, 9, 0.05, 0.7, { attack: 0.001, after: 0.08, wet: 0.4, pan });
+    },
+    // A sniff, and one small bell for somebody to see to it.
+    outdone(s, pan) {
+      s.hiss("bandpass", 900, 2600, 3, 0.16, 0.35, { attack: 0.08, wet: 0.3, pan });
+      s.ring("celeste", 31, 0.2, { after: 0.3, pan });
     },
     foiled(s, pan) {
       // A tray, and what was on it.
@@ -85,6 +92,11 @@ const VOICES: { readonly [K in GuestKind]?: { readonly [D in Deed]?: Voice } } =
   },
   snail: {
     stirs: (s, pan) => s.tone("sine", 130, 96, 0.5, 0.4, { wet: 0.4, pan }),
+    // His hat, coming down after him; and he is, on the whole, delighted.
+    outdone(s, pan) {
+      s.tone("sine", 200, 330, 0.18, 0.4, { wet: 0.4, pan });
+      s.tone("sine", 330, 300, 0.4, 0.4, { after: 0.2, wet: 0.4, pan });
+    },
     // Well! Really.
     bumped(s, pan) {
       s.tone("sine", 150, 250, 0.16, 0.55, { wet: 0.4, pan });
