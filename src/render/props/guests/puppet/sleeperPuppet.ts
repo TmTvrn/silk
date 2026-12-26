@@ -54,7 +54,8 @@ export class SleeperPuppet implements GuestPuppet<"sleeper"> {
     stand(this.root, g.x, g.y + 0.3 * jump + (chases ? 0.07 * Math.abs(Math.sin(run * 0.5)) : 0), 0, 0, out ? m.left * 7 * g.side : lean, 0, 0, (chases ? 1.12 : 1) / Math.sqrt(tall), tall);
 
     b.sling.visible = !out && (!g.awake || g.clock < STIR + 0.45);
-    b.sling.rotation.z = g.awake ? 0.12 * Math.sin(t * 16) * kick(g.clock, 1.5) : swing;
+    // It hangs straight down whichever way the sleeper leans, and shivers no more than so long a thread can.
+    b.sling.rotation.z = g.awake ? 0.03 * Math.sin(t * 16) * kick(g.clock, 1.5) - lean : swing;
     // Let go of, it springs up.
     b.sling.position.y = 150 / 117.65 + (chases ? 34 * (g.clock - STIR) ** 2 + (g.clock - STIR) * Math.max(0, -m.vy) : 0);
     b.body.rotation.z = g.awake ? 0.06 * Math.sin(run * 0.5) : swing * 1.3;
