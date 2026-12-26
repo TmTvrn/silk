@@ -3,6 +3,7 @@ import type { Scene } from "../render/scene.ts";
 import type { Save } from "../save/save.ts";
 import { shuffled } from "../shared/shuffled.ts";
 import type { SimEvent } from "../sim/events.ts";
+import { SIBLINGS } from "../sim/floors.ts";
 import { Sim } from "../sim/sim.ts";
 import { DT } from "../sim/tuning.ts";
 import type { Dir, Hurt } from "../sim/types.ts";
@@ -260,7 +261,7 @@ export class Game {
       finish: () => {
         const { sim } = this;
         const note = progress.finish(sim);
-        card.won((progress.climb.ease === "late" ? LATE_ENDINGS : ENDINGS)[sim.kept ? "kept" : "let"], progress.climb, note, sim.kept);
+        card.won((progress.climb.ease === "late" ? LATE_ENDINGS : ENDINGS)[sim.kept ? "kept" : progress.climb.freed.length >= SIBLINGS ? "all" : "let"], progress.climb, note, sim.kept);
       },
       ask: () => card.ask(input.touch ? "tap to go on" : "any key to go on"),
       credits: () => {

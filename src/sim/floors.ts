@@ -182,7 +182,7 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Cellar", leg: 4, last: "truce", falls: false, also: [],
-    legHp: 6, haulSpeed: 4.8, climbSpeed: 0, prowlSpeed: 8.5, rest: [0.85, 1.3],
+    legHp: 9, haulSpeed: 4.8, climbSpeed: 0, prowlSpeed: 8.5, rest: [0.85, 1.3],
     spitWindup: 0.88, spitShots: 3, spitSpread: 0.28, spitChain: 1,
     dropWindup: 0.92, dropChain: 2, dropRecovery: 1.25, yankWindup: 0.98, reelTime: 1.8, thornCrawl: 2.8, snipeEvery: 0,
     webs: 0, openingMoves: [], angryMoves: [],

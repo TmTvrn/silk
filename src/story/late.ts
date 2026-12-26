@@ -83,5 +83,6 @@ export const LATE_WAKE = ["Oh.", "It's you.", "I'd just swept."] as const;
 export const LATE_HANGING = ["You know how this goes.", "Hold on anyway."] as const;
 export const LATE_ENDINGS = {
   let: { big: "Seven days.", line: "You spent one of them here." },
+  all: { big: "Everyone came home late.", line: "She had left all the lights on." },
   kept: { big: "You came back.", line: "She had left the light on." }
 } as const;

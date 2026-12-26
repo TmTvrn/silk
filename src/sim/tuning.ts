@@ -314,7 +314,7 @@ export const FALL = { DISTANCE: 345, SPEED: 25, BRAKING: 12, BEARS: 1.5, YOU_Y: 
 /** The tune, the breath in which it breaks off, how long she listens, and the start of that in which you are forgiven. */
 export const HUSH = { HUMS: 3.6, STOPS: 0.8, LISTENS: 1.9, FORGIVES: 0.2, STARTS: 6 } as const;
 /** The lift on her back. How far it can still come; seconds she has it, and seconds it has her; and seconds to a notch when nobody makes it worse. */
-export const TRUCE = { NOTCHES: 5, BRACED: 1.7, HEAVES: 0.9, NOTCH_TIME: 8, LIFT_Y: 13.2, NOTCH: 0.7 } as const;
+export const TRUCE = { NOTCHES: 6, BRACED: 1.7, HEAVES: 0.9, NOTCH_TIME: 8, LIFT_Y: 13.2, NOTCH: 0.7 } as const;
 /** Long, short, short. Seconds between beats, what each mends, how long she reaches for one she has dropped, how long she is still if you catch it, and what it costs if nobody does. */
 export const LOOMING = { BEATS: [3.2, 2.1, 2.1], WIRE: 0.9, MENDS: 1, MENDS_LONG: 2, REACHES: 1.5, STILL: 2.4, GRIEF: 4, FALLS: 9, FROM: [0, 6, -6], CATCH: 2.2 } as const;
 /** Half the width of her shadow, and how much of that is left by the end, seconds of day that cost a strand, how she swings, and what a throw adds to that for each step of strength. */

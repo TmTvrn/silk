@@ -287,6 +287,8 @@ export const FREED = [
 
 export const ENDINGS = {
   let: { big: "You had six days.", line: "All of them were morning." },
+  /** With nobody left behind. */
+  all: { big: "You all had six days.", line: "It was very loud, and nobody was tidy." },
   kept: { big: "You held on.", line: "Nothing was ever lost again." }
 } as const;
 
