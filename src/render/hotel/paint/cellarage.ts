@@ -82,7 +82,7 @@ export function boiler(p: Pad, x: number, y: number, r: number, lit: number): vo
     p.oval(ex, ey, er * 1.5, er * 1.5, { h: 0.95, a: 0.42, t: BRASS });
     p.oval(ex, ey, er, er, { h: 0.4, a: 0.12, e: lit * 0.55, t: GLASS });
     // It is tired, and has been for years.
-    p.line([[ex - er * 1.5, ey - er * (1.5 - s * 0.35)], [ex + er * 1.5, ey - er * (1.5 + s * 0.35)]], er * 0.5, { h: 1, a: 0.24, t: IRON });
+    p.line([[ex - er * 1.5, ey - er * (1.35 + s * 0.35)], [ex + er * 1.5, ey - er * (1.35 - s * 0.35)]], er * 0.5, { h: 1, a: 0.24, t: IRON });
   }
 }
 

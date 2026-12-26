@@ -48,7 +48,7 @@ const run: Play = (band, { t }, { count }) => {
 export const lastStrand = ({ act, larva }: Sim): boolean => act === "fight" && larva.hp === 1 && larva.maxHp > 1;
 
 const floor: Play = (band, now, { sim, count }) => {
-  styleOf(sim.floor).play(band, now);
+  styleOf(sim.floor, sim.difficulty === "late").play(band, now);
   // The lift does not get tired, and neither does this.
   const near = liftNearness(sim);
   if (near > 0.15 && (near > 0.6 || count % 2 === 0)) band.pluck(count % 8 < 6 ? -12 : -11, 0.12 + near * 0.18, now.t, 500 + near * 1300, 0.15);
