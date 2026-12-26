@@ -15,6 +15,12 @@ export function foil(sim: Sim, g: Guest): void {
   tell(sim, g, "foiled");
 }
 
+/** Whoever is just over the landing is there to be looked at. They show you what they do, and it costs you nothing. */
+export const overLanding = (sim: Sim, g: Guest): boolean => g.y - sim.landing < 14;
+
+/** Nothing is cut that is not there to be seen being cut: your line goes on a long way past the top of the picture. */
+export const inSight = (g: Guest): boolean => g.y < ARENA.TOP - 2;
+
 /** Where your line is at this height. */
 export function lineX({ larva: l, mouth }: Sim, y: number): number {
   return l.x + (mouth.x - l.x) * clamp01((y - l.y) / Math.max(1, mouth.y - l.y));

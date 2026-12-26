@@ -103,7 +103,8 @@ export function stepGuests(sim: Sim, dt: number): void {
     g.y -= down;
     g.age += dt;
     g.shy = Math.max(0, g.shy - dt);
-    if (!g.gone && sim.phase !== "rest" && sim.larva.state !== "dead") stepOne(sim, g, dt);
+    // The rest of them wait until you set off. The lights turn whether there is anybody there or not.
+    if (!g.gone && (sim.phase !== "rest" || g.kind === "chandelier") && sim.larva.state !== "dead") stepOne(sim, g, dt);
     if (sim.rescue) break;
   }
   retain(sim.guests, (g) => !g.gone && g.y > (sim.larva.lanternId === g.id ? -Infinity : ARENA.CULL_Y));
@@ -113,7 +114,8 @@ export function stepGuests(sim: Sim, dt: number): void {
 function moreGrabbers(sim: Sim, dt: number): void {
   const { larva: l } = sim;
   if (!sim.way.slack || !sim.shut.pressed) return;
-  if (sim.guests.filter((g) => g.kind === "grabber" && g.y > l.y).length >= 3) return;
+  // Those further up are no use to you: they cannot reach, and you cannot get to them.
+  if (sim.guests.filter((g) => g.kind === "grabber" && g.y > l.y && g.y < l.y + GUESTS.GRABBER.REACH).length >= 3) return;
   sim.sentFor += dt;
   if (sim.sentFor <= GUESTS.GRABBER.MORE) return;
   sim.sentFor = 0;

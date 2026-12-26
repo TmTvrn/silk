@@ -32,16 +32,22 @@ export interface LastLeg {
   falling: number | null;
   /** Seconds of day you have had. */
   sun: number;
+  /** What you last had hold of, you held in the light, and it had begun to hurt. */
+  dared: boolean;
 }
-export const createLast = (): LastLeg => ({ notches: TRUCE.NOTCHES, since: 0, beat: 0, dropped: 0, loose: LOOMING.BEATS.length, falling: null, sun: 0 });
+export const createLast = (): LastLeg => ({ notches: TRUCE.NOTCHES, since: 0, beat: 0, dropped: 0, loose: LOOMING.BEATS.length, falling: null, sun: 0, dared: false });
 
 /** This is one of those, and it has begun. */
 export const isLast = (sim: Sim): boolean => sim.plan.last !== null && sim.phase === "duel";
 
 /** Long, short, short: you can hear it, and no one habit fits it. */
 export const beatLength = ({ last }: Sim): number => LOOMING.BEATS[last.beat % LOOMING.BEATS.length] as number;
-/** Half of how wide her shadow is. The sun is coming up, and there is less of it all the time. */
-export const shadeHalf = ({ weaver: w, plan, targetLeg }: Sim): number => SHADE.HALF * (SHADE.NOON + (1 - SHADE.NOON) * clamp((w.legHp[targetLeg] as number) / (plan.legHp || 1), 0, 1));
+/** How much of the leg you came for is gone, 0 to 1. All three of these get worse with it. */
+const gone = ({ weaver: w, plan, targetLeg }: Sim): number => 1 - clamp((w.legHp[targetLeg] as number) / (plan.legHp || 1), 0, 1);
+/** How long she can stand under the lift between one heave and the next. She is getting tired. */
+export const braceTime = (sim: Sim): number => TRUCE.BRACED * sim.patience * (1 - TRUCE.TIRES * gone(sim));
+/** Half of how wide her shadow is. The sun is coming up, and there is less of it all the time: at the last, none that reaches a wall. */
+export const shadeHalf = (sim: Sim): number => SHADE.HALF * (1 - (1 - SHADE.NOON) * gone(sim));
 export const inShade = (sim: Sim): boolean => Math.abs(sim.larva.x - sim.weaver.x) < shadeHalf(sim);
 /** Where the lift is, over her. */
 export const liftOver = ({ last }: Sim): number => TRUCE.LIFT_Y - (TRUCE.NOTCHES - last.notches) * TRUCE.NOTCH;
@@ -60,7 +66,7 @@ export const LAST: Partial<Record<WeaverMode, Behaviour>> = {
   heaves(sim, to, dt, done) {
     holdTheLift(sim, to, dt);
     to.y += 0.7;
-    if (done) setWeaverMode(sim, "braced", TRUCE.BRACED * sim.patience);
+    if (done) setWeaverMode(sim, "braced", braceTime(sim));
   },
 
   works(sim, to, dt) {
@@ -101,7 +107,7 @@ function holdTheLift(sim: Sim, to: { x: number; y: number; lean: number }, dt: n
   to.y = WEAVER.HOME_Y - (TRUCE.NOTCHES - last.notches) * TRUCE.NOTCH * 0.6;
   to.lean = 0;
   last.since += dt;
-  if (last.since > TRUCE.NOTCH_TIME * sim.patience) slipNotch(sim);
+  if (last.since > TRUCE.NOTCH_TIME * sim.patience * (1 - TRUCE.TIRES * 0.5 * gone(sim))) slipNotch(sim);
   const y = liftOver(sim);
   if (!sim.lift) sim.lift = { y, speed: 0, stallTime: 0, age: 0 };
   sim.lift.y = approach(sim.lift.y, y, 9 * dt);
@@ -168,14 +174,21 @@ function watchThemFall(sim: Sim): void {
 
 /** Everyone who is out, on this climb or another: they are all up here already. */
 export const kin = (sim: Sim): number => new Set([...sim.alreadyFreed, ...sim.freed]).size;
-/** Seconds of day you can bear. They crowd over you with their wings open, as many as there are. */
-export const sunBears = (sim: Sim): number => SHADE.BURNS * sim.patience * (1 + kin(sim) / SIBLINGS);
+/** Seconds of day you can bear. They crowd over you with their wings open, as many as there are; but it gets no cooler. */
+export const sunBears = (sim: Sim): number => SHADE.BURNS * sim.patience * (1 + kin(sim) / SIBLINGS) * (1 - SHADE.HOTTER * gone(sim));
 
-/** Hung from the roof, she swings, and never quite stops; and her shadow goes with her. */
+/**
+ * Hung from the roof, she swings, and never quite stops; and her shadow goes with
+ * her. The wind gets up with the sun. And she cannot see you burn: stay out in it,
+ * and she leans to put you in the shade, which is how you get her to come to you.
+ */
 export function sway(sim: Sim, dt: number): void {
   const { weaver: w, larva: l, last } = sim;
-  w.vx = clamp(w.vx - w.x * SHADE.SWING * dt, -SHADE.MOST, SHADE.MOST);
-  if (Math.hypot(w.vx, w.x * Math.sqrt(SHADE.SWING)) < SHADE.LEAST) w.vx += (Math.sign(w.vx) || 1) * 3 * dt;
+  const swing = SHADE.SWING * (1 + SHADE.WIND * gone(sim));
+  const minds = last.sun > sunBears(sim) * SHADE.MINDS && !inShade(sim) ? Math.sign(l.x - w.x) * SHADE.COVERS : 0;
+  w.vx = clamp(w.vx + (minds - w.x * swing) * dt, -SHADE.MOST, SHADE.MOST);
+  if (l.state === "cling" && l.tension >= LINE.TAUT) last.dared = !inShade(sim) && last.sun > sunBears(sim) * SHADE.DARES;
+  if (Math.hypot(w.vx, w.x * Math.sqrt(swing)) < SHADE.LEAST) w.vx += (Math.sign(w.vx) || 1) * 3 * dt;
   w.x += w.vx * dt;
   if (Math.abs(w.x) > SHADE.FURTHEST) {
     w.x = Math.sign(w.x) * SHADE.FURTHEST;
@@ -196,6 +209,7 @@ export function lastDamage(sim: Sim, charge: Charge): number {
   const { mode } = sim.weaver;
   if (charge === 0) return 0;
   if (sim.plan.last === "truce") return mode === "braced" && charge === 1 ? 1 : 0;
+  if (sim.plan.last === "shade") return charge + (sim.last.dared ? 1 : 0);
   return mode === "reaches" ? charge * 2 : charge;
 }
 
@@ -221,6 +235,7 @@ export function lastHit(sim: Sim, charge: Charge): void {
       break;
     }
     case "shade":
+      if (last.dared) sim.emit({ type: "dared" });
       w.vx += -(l.side || 1) * SHADE.KNOCK * charge;
       break;
     default:

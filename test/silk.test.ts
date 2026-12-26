@@ -63,6 +63,19 @@ test("there is a way up every climb without a scratch, taking everyone with you"
   }));
 });
 
+test("she carries nobody up who never pulls", () => {
+  const sim = new Sim(5, { floor: 2, ascent: 0, awake: true });
+  play(sim, () => 1, (s) => s.phase === "climb", 10);
+  // Straight off the wall again, and then nothing at all.
+  play(sim, (s) => (s.larva.state === "cling" ? -1 : 0), () => sim.shaft.idle > 8, 20);
+  const at = sim.scroll;
+  play(sim, () => 0, (s) => s.shaft.idle > 12);
+  assert.ok(sim.scroll - at < 0.5, "she went on without you");
+  play(sim, () => 1, (s) => s.larva.state === "cling" && s.larva.tension > 0.6);
+  play(sim, (s) => (s.larva.state === "cling" ? -1 : 0), (s) => s.shaft.idle > 2);
+  assert.ok(sim.scroll - at > 3, "she did not go on when you pulled");
+});
+
 test("two endings: let go, or do not", () => {
   const hang = (): Sim => {
     const { sim } = finish({ floor: FLOORS.length - 1 });

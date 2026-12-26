@@ -213,8 +213,12 @@ export const SHAFT = {
   RUN_SPEED: 27,
   /** The same between two climbs of one floor. */
   LEDGE_HEIGHT: 34,
-  /** How much of her pace is left while you only dangle. */
+  /** How much of her pace is left while you only dangle, and how much of that goes with the last of her legs. */
   DANGLE: 0.6,
+  WEARY: 0.45,
+  /** Seconds she will carry somebody who never pulls, and seconds after that in which she gives it up. */
+  CARRIES: 5,
+  GIVES_UP: 1.2,
   /** How far above you a beam must be before her line points at its gap: nearer than that, it is yours to find. */
   AIM: 8,
   /** Height of the first row of a climb above the landing, and where rows come into being. */
@@ -293,7 +297,7 @@ export const GUESTS = {
   /** Three of these to the bar. */
   CHANDELIER: { BEAT: 0.6, EDGE: 2.5 },
   CRADLES: { ASIDE: 0.9, WIDE: 3.4 },
-  LETTER: { DARK: 1.5, BUZZ: 0.4, LIT: 0.9, HALF_HEIGHT: 3 },
+  LETTER: { DARK: 1.2, BUZZ: 0.4, LIT: 1.1, HALF_HEIGHT: 3 },
   DRAUGHT: { FORCE: 46, HALF_HEIGHT: 4.5 }
 } as const;
 /** With your head against something shut she cannot haul you through it, and waits: this long, and then it costs a strand. */
@@ -307,15 +311,15 @@ export const OUTSIDE = {
 /** Half the height of one row of a map. */
 export const ROW_HALF = 1.6;
 
-/** Her own line, from above. Strands in it; seconds to fill yours up here; how fast you cross on nothing and on a full one; where you are and where she is; and seconds she takes to climb back and mend one. */
-export const CUT = { STRANDS: 4, FILLS: 0.9, SLOW: 15, FAST: 30, YOU_Y: 3.4, HER_Y: -9.5, HER_TOP: -3.2, CLIMBS: 7, WAITS: 1.4 } as const;
-/** All the way down. How far, how fast, how fast with a wall in your hands and how long your hands can bear it; where you are on screen either way; and where what is coming up comes from. */
-export const FALL = { DISTANCE: 345, SPEED: 25, BRAKING: 12, BEARS: 1.5, YOU_Y: 4.5, BRAKED_Y: 8, HER_Y: 14.5, FROM_Y: -24, GONE_Y: 26 } as const;
-/** The tune, the breath in which it breaks off, how long she listens, and the start of that in which you are forgiven. */
-export const HUSH = { HUMS: 3.6, STOPS: 0.8, LISTENS: 1.9, FORGIVES: 0.2, STARTS: 6 } as const;
-/** The lift on her back. How far it can still come; seconds she has it, and seconds it has her; and seconds to a notch when nobody makes it worse. */
-export const TRUCE = { NOTCHES: 6, BRACED: 1.7, HEAVES: 0.9, NOTCH_TIME: 8, LIFT_Y: 13.2, NOTCH: 0.7 } as const;
+/** Her own line, from above. Strands in it; seconds to fill yours up here; how fast you cross on nothing and on a full one; where you are and where she is; and seconds she takes to climb back and mend one, how much faster she comes for each that has gone, how far a cut of each strength shakes her down again, and how much slower she is for each she has had to mend. */
+export const CUT = { HURRIES: 0.3, SHAKES: [0, 0.3, 0.55, 0.55], WINDED: 0.5, STRANDS: 4, FILLS: 0.9, SLOW: 15, FAST: 30, YOU_Y: 3.4, HER_Y: -9.5, HER_TOP: -3.2, CLIMBS: 4, WAITS: 1.4 } as const;
+/** All the way down. How far, how fast, how fast with a wall in your hands and how long your hands can bear it; where you are on screen either way; and where what is coming up comes from. The speed is what you are up to by the end; you begin at so much of it. */
+export const FALL = { DISTANCE: 345, SPEED: 29, AT_FIRST: 0.76, BRAKING: 12, BEARS: 1.5, YOU_Y: 4.5, BRAKED_Y: 8, HER_Y: 14.5, FROM_Y: -24, GONE_Y: 26 } as const;
+/** The tune, the breath in which it breaks off, how long she listens, the start of that in which you are forgiven, and how much of the tune is gone by the top. */
+export const HUSH = { HUMS: 3.6, FRETS: 0.4, STOPS: 0.8, LISTENS: 1.9, FORGIVES: 0.2, STARTS: 6 } as const;
+/** The lift on her back. How far it can still come; seconds she has it, and seconds it has her; and seconds to a notch when nobody makes it worse. As the leg goes she tires: that much less of the first, and half that much of the last. */
+export const TRUCE = { NOTCHES: 6, BRACED: 1.9, HEAVES: 0.9, TIRES: 0.4, NOTCH_TIME: 8, LIFT_Y: 13.2, NOTCH: 0.7 } as const;
 /** Long, short, short. Seconds between beats, what each mends, how long she reaches for one she has dropped, how long she is still if you catch it, and what it costs if nobody does. */
 export const LOOMING = { BEATS: [3.2, 2.1, 2.1], WIRE: 0.9, MENDS: 1, MENDS_LONG: 2, REACHES: 1.5, STILL: 2.4, GRIEF: 4, FALLS: 9, FROM: [0, 6, -6], CATCH: 2.2 } as const;
-/** Half the width of her shadow, and how much of that is left by the end, seconds of day that cost a strand, how she swings, and what a throw adds to that for each step of strength. */
-export const SHADE = { HALF: 5.4, NOON: 0.7, BURNS: 0.8, COOLS: 1, SWING: 1.6, KNOCK: 10, FURTHEST: 6.4, MOST: 16, LEAST: 7 } as const;
+/** Half the width of her shadow, and how much of that is left by the end, seconds of day that cost a strand, how she swings, how much quicker by the end, and what a throw adds to that for each step of strength. How burnt you are before she minds, 0 to 1, and how hard she then leans to cover you; how much less of it you can bear by the end; and how burnt you must be, letting go, for it to count as brave. */
+export const SHADE = { HALF: 5.4, NOON: 0.66, BURNS: 0.8, COOLS: 1, SWING: 1.6, WIND: 0.6, KNOCK: 10, MINDS: 0.4, COVERS: 16, HOTTER: 0.25, DARES: 0.65, FURTHEST: 6.4, MOST: 16, LEAST: 7 } as const;

@@ -157,12 +157,105 @@ export const MOMENTS = {
   heard: ["Back to bed."],
   through: ["Thirty-one. Thirty-two.", "I'll count again."],
   // Off the loom, one at a time.
-  dropsOne: ["Oh. No. I had them."],
+  dropsOne: ["I had them."],
   caughtOne: ["You caught them."],
   lostOne: ["They won't have felt it."],
   // On the roof.
-  burns: ["In here. By me."]
+  burns: ["In here. By me."],
+  dared: ["Brave. Silly."]
 } as const;
+export type Moment = keyof typeof MOMENTS;
+
+/** On the roof, after she has asked you in under her. The others are up there too, with their wings open. */
+export const OUT_HERE = "Or out here. With us.";
+
+/** When you take up a climb you had left off; and the same, with one leg to say it on. */
+export const BACK = "There you are. I kept your place.";
+export const BACK_LAST = "There you are.";
+
+/**
+ * What she says to nobody in particular, once to a climb, when it has been quiet
+ * on the line for a while. She is a long way up, and all she has of you is what
+ * comes along it.
+ */
+export const ALONE: readonly (readonly string[])[] = [
+  ["I can feel you thinking. It comes up the line.", "Somebody will have to put all this back. It'll be me."],
+  ["You pull to the left. I'm not criticising.", "That's a good grip, for somebody with no hands."],
+  ["I used to do nine of these a night. With trays.", "If you smell burning, that's supper."],
+  ["I'm doing this with one hand, you know.", "I'd bow, but I'm holding you."],
+  ["I'd come and look, but then who'd hold the line?", "It's quicker by the stairs. I never like to say."],
+  ["Is that you, or the pipes?", "Are you holding on? Or are they?"],
+  ["Are you still awake? So am I."],
+  ["Does it hurt, growing them?", "Do you think it looks like you?"],
+  ["Still there? Good.", "Cold, out there."]
+];
+
+/** The same, when that has been said and you have fallen there since. In order, and none of it twice. Then the same with three legs or fewer. */
+export const AGAIN = [
+  "I'm not going anywhere.",
+  "It's easier if you don't think about me.",
+  "I had one who took a whole winter over this bit.",
+  "I could do it for you. I won't.",
+  "Somebody fell here the night we opened. Beautiful manners.",
+  "Don't mind me. I'm only watching."
+] as const;
+export const AGAIN_ASKED = ["Is it this bit again?", "Shall I look away?", "Would it help if I sang?"] as const;
+
+/** When a leg is half gone, and it has been half gone before. The same way: in order, once each, then with three legs or fewer, then with one. */
+export const HALF_AGAIN = ["This half again.", "I do use that one, you know.", "You might try the other end. I'm not giving advice.", "I could do this all night. I'd rather not."] as const;
+export const HALF_AGAIN_ASKED = ["Must we?", "Aren't you tired? I am.", "Would you like a different one?"] as const;
+export const HALF_AGAIN_LAST = ["Please."] as const;
+
+/** What she has noticed about how you do it. Each of them once to a climb, however often you do it. */
+export const NOTICED = {
+  // The first thread you throw yourself.
+  thread: "That isn't one of mine.",
+  // Her young, across a tight line.
+  brood: "I have hundreds. I knew that one.",
+  dizzy: "You'll tie yourself in a knot. I've done it.",
+  lamp: "That was somebody's lamp.",
+  // Held past full, and thrown.
+  strained: "I felt that one in my teeth.",
+  // Several good ones running.
+  knack: "You're getting the hang of this. I don't care for it.",
+  // One of the others after another, and not a scratch.
+  three: "Three in a row. I do count, you know.",
+  // You have hung there and let her do it all, and she has stopped.
+  carried: "I'm a landlady. I'm not a lift.",
+  // One strand left.
+  strand: "One strand. I've hung whole winters on one strand.",
+  // The same guest, again.
+  twice: "That's twice. People will talk.",
+  // The Shears, brought to the good sheets on the end of your line.
+  snipped: "She cut the good sheets. She'll never forgive you.",
+  // She has eaten him again; she has caught you again.
+  swallowed: "I must stop doing that.",
+  caught: "That wall again.",
+  // On a landing, about the climb you have just made.
+  persisted: "There. I knew you would. I had my eyes shut.",
+  missed: "You missed one. I shan't say where.",
+  clean: "Not a mark on you. I had a plaster ready.",
+  quick: "That was quick. Was it something I said?",
+  slow: "There you are. I've knitted a sleeve."
+} as const;
+export type Noticed = keyof typeof NOTICED;
+/** The same, with three legs or fewer, when she asks you things. */
+export const NOTICED_ASKED: Partial<Readonly<Record<Noticed, string>>> = {
+  brood: "Did you know that one? I did.",
+  dizzy: "Who taught you to spin?",
+  strained: "Was that my tooth, or your line?",
+  knack: "When did you get good at this?",
+  three: "Three in a row. Where will they all go?",
+  carried: "Would you pull? I'm running out of legs.",
+  strand: "One strand. Is it enough, one?",
+  twice: "Twice? What did you say to them?",
+  persisted: "There. Was that so bad?",
+  missed: "Didn't you miss one?",
+  clean: "Not a mark on you. Were you being careful for me?",
+  slow: "Did you stop somewhere nice?"
+};
+/** One strand and one leg. */
+export const ONE_EACH = "One each.";
 
 /** After the last leg, hanging from you. The gold word on screen here is "let go". */
 export const HANGING = ["Hold on.", "Little one. Hold on."] as const;
@@ -178,8 +271,21 @@ export const LOST = [
   "You were nearly comfortable.",
   "I'll just mend this.",
   "Everyone wants to be held.",
-  "You're only tiring yourself."
+  "You're only tiring yourself.",
+  "You land very softly. I'll give you that.",
+  "I've seen worse. I've done worse.",
+  "Nobody saw. I saw.",
+  "That's all right. There's plenty of thread.",
+  "I'd stay down there a minute, if I were you."
 ] as const;
+/** When you were nearly at the top of it, or had very nearly had the leg. */
+export const LOST_NEARLY = { climb: "You were so nearly up. I can see the mark.", duel: "I'd very nearly said goodbye to that leg." } as const;
+/** She is not keeping count. These are just how many. */
+export const LOST_COUNT: Readonly<Record<number, string>> = {
+  10: "That's ten. I'm not counting. That's just how many.",
+  25: "Twenty-five. I've run out of things to say. There, there.",
+  50: "Fifty. You would tell me if you were doing it on purpose."
+};
 
 /** The first time each thing gets you. After that it is one of those above. */
 export const LOST_TO: Readonly<Record<string, string>> = {
@@ -212,7 +318,8 @@ export const LOST_TO: Readonly<Record<string, string>> = {
 /** The same things, in places where they come of something else. */
 export const LOST_AT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   truce: { lift: "I had it. I nearly had it." },
-  dark: { claws: "You twanged, little one." }
+  dark: { claws: "You twanged, little one." },
+  limp: { shut: "Won't you let them help?" }
 };
 
 /** With one leg left she has no breath for any of that. */
@@ -232,16 +339,17 @@ export const DAWDLING = [
   "This is my favourite part, you know. When nobody's going anywhere."
 ] as const;
 
-/** When you let one of the others out and she notices. Not every time. */
+/** When you let one of the others out and she notices: once to a floor, and as she is on that floor. There is nobody to let out of the Cellar. */
 export const TAKEN = [
   "Put that back.",
-  "That one was finished.",
-  "She had only just settled.",
-  "I'll have to start that one again.",
-  "You don't know which are friends.",
+  "I'd only just got the creases out of that one.",
+  "Not before supper.",
+  "Go on, then. See if I mind.",
   "Leave them. They like it.",
-  "That was a very good one.",
-  "Go on, then. See if I mind."
+  "",
+  "Did you have to? She'd only just settled.",
+  "Could you put that back?",
+  "They'll be cold."
 ] as const;
 
 /** What a new skin is for, in the thread's voice. By instar. */
@@ -299,4 +407,4 @@ export const ENDINGS = {
 } as const;
 
 /** When she has caught you and is tying the line again. */
-export const RETIED = ["There. All better.", "You nearly got away from me.", "Look what you’ve done."] as const;
+export const RETIED = ["There. All better.", "You nearly got away from me.", "Look what you've done."] as const;

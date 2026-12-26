@@ -27,6 +27,9 @@ const NEARLY = HUSH.STOPS + 0.9;
 const SAID = 1.4;
 const UNSAID = 1.8;
 
+/** How burnt you are, 0 to 1, when you are told to go while there is time to read it. Longer than that is brave, and your own idea. */
+const SAFELY = 0.45;
+
 /** How fast a line tightens in your hands, a second, near enough. */
 const TIGHTENS = 0.95;
 
@@ -118,6 +121,8 @@ export class Turns {
     const { larva: l, last } = sim;
     const burnt = last.sun / sunBears(sim);
     if (this.shade <= -UNSAID && !inShade(sim) && burnt > (lessons.needs("shade") ? 0.25 : 0.55)) this.shade = SAID;
+    // With something in your line and the light on you there is only the one thing to do about it.
+    if (l.state === "cling" && l.tension >= LINE.TAUT && !inShade(sim) && burnt > SAFELY) return "let go";
     if (this.shade > 0) return "stay in her shadow";
     if (l.state !== "cling") return l.state === "air" && idle > IDLE ? hold : "";
     return lessons.needs("shade") && l.tension >= LINE.TAUT ? "let go" : "";
@@ -125,7 +130,10 @@ export class Turns {
 }
 
 function overHer({ larva: l, cut }: Sim, { lessons, idle, hold }: Telling): string {
-  if (cut.left <= 0 || !lessons.needs("cut")) return "";
+  if (cut.left <= 0) return "";
+  // She has nearly got to you. Whatever is in it will do.
+  if (cut.near > 0.7 && l.state === "cling" && l.tension >= LINE.TAUT) return "across!";
+  if (!lessons.needs("cut")) return "";
   if (l.state !== "cling") return idle > 0.7 ? hold : "";
   return l.tension >= LINE.FULL ? "across!" : "pull it tight";
 }

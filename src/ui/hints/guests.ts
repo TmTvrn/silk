@@ -17,11 +17,13 @@ const full = (sim: Sim): boolean => sim.larva.tension >= LINE.FULL;
 const throwIt = (sim: Sim): string => (taut(sim) ? "let go" : "keep holding");
 
 const WORDS: { readonly [K in GuestKind]?: Words<K> } = {
-  gate: (g, sim) => (g.open > 0.9 && full(sim) ? "let go" : "pull: it opens"),
+  // It says that it opens if you pull. In the Cellar it opens if they do.
+  gate: (g, sim) => (g.open > 0.9 && full(sim) ? "let go" : sim.way.slack ? "let them pull" : "pull: it opens"),
   sheet: (g) => (g.cut > 0 ? "keep cutting" : "a tight line cuts"),
   cloth: (g) => (g.cut > 0 ? "keep cutting" : "a tight line cuts"),
   silverfish: (g, sim) => (g.on ? (taut(sim) ? "let go: shake it off" : "") : ""),
-  shears: (g, sim) => (g.blades > 0 ? "let go, or go slack" : throwIt(sim)),
+  // With a sheet in reach of her she is on your side, whatever she thinks.
+  shears: (g, sim) => (sim.guests.some((n) => n.kind === "sheet" && !n.gone && Math.abs(n.y - g.y) < 5) ? "hold: she'll cut it" : g.blades > 0 ? "let go, or go slack" : throwIt(sim)),
   bellhop: (g, sim) => (g.mood === "rings" ? (taut(sim) ? "throw him" : "pull tight") : ""),
   kettle: (g) => (g.mood === "whistles" ? "let go" : ""),
   lodger: (g, { larva: l }) => (g.awake && g.bite > 0 && g.side === l.side ? "let go" : ""),

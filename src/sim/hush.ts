@@ -49,7 +49,9 @@ export function stepHush(sim: Sim): void {
   }
 }
 
-function hum(sim: Sim, time: number): void {
+/** The further up they are the lighter they sleep, and the less of the tune there is before she stops to listen. */
+function hum(sim: Sim, whole: number): void {
+  const time = whole * (1 - HUSH.FRETS * sim.climbed);
   setWeaverMode(sim, "hums", time);
   sim.emit({ type: "hums", time });
 }

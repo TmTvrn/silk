@@ -26,6 +26,8 @@ export interface Steering {
 }
 /** `to` starts as staying where she is and watching you. `done` once the mode has run its length. */
 export type Behaviour = (sim: Sim, to: Steering, dt: number, done: boolean) => void;
+/** Seconds she can stand a bell for. */
+const ANSWERS = 0.25;
 type Lunge = (sim: Sim, dt: number, done: boolean) => void;
 
 export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
@@ -87,7 +89,13 @@ export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
     // Gather, go there quickly, and be still before she does anything about you.
     to.x = w.modeTime < 0.14 ? w.x : sim.mind.post;
     to.speed *= 1.7;
-    if (!done || l.state === "dead") return;
+    if (l.state === "dead") return;
+    // Somebody is ringing, at this hour. She cannot leave it alone, and opens her mouth to say so.
+    if (w.modeTime > ANSWERS && sim.guests.some((g) => g.kind === "bellhop" && g.mood === "rings")) {
+      windUp(sim, "spit");
+      return;
+    }
+    if (!done) return;
     if (l.slime > 0 && l.state === "air") startReel(sim);
     else windUp(sim, chooseAttack(sim));
   },

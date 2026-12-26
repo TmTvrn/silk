@@ -93,6 +93,8 @@ function flick(sim: Sim): void {
   l.vy = 2;
   sim.stats.caught++;
   sim.emit({ type: "caught", x: l.x, y: l.y, side: l.side });
+  // In the waltz she is only turning you: it is what one does with a partner.
+  if (sim.weaver.mode === "waltz") return;
   // The first time, on every floor, she only puts you back where you were.
   const { warned } = sim.mind;
   sim.mind.warned = true;

@@ -21,6 +21,8 @@ export function stepBellhop(sim: Sim, g: Bellhop, dt: number): void {
     case "waits":
       if (l.state !== "cling" || l.tension < LINE.TAUT || Math.abs(g.y - l.y) >= HEARS) return;
       if (sim.guests.some((n) => n.kind === "bellhop" && n.mood !== "waits")) return;
+      // About to go limp, it is no line to be ringing on: he would be left on your hands with nothing to throw him by.
+      if (sim.weaver.mode === "slackWindup") return;
       g.mood = "comes";
       tell(sim, g, "stirs");
       return;

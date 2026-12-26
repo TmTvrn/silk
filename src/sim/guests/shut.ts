@@ -18,6 +18,9 @@ export const createShut = (): ShutState => ({ pressed: false, time: 0, helped: f
 
 const CLOSES: ReadonlySet<Guest["kind"]> = new Set(["gate", "sheet", "cloth", "cradles", "longGuest", "chandelier"]);
 
+/** This near under something shut, on a wall in the Cellar, is as good as touching it. */
+const CREEPS = 1.8;
+
 function press(sim: Sim): void {
   if (sim.larva.y < -7.5) sim.shut.pressed = true;
 }
@@ -25,7 +28,10 @@ function press(sim: Sim): void {
 /** Solid from x0 to x1: from below it stops you, and from above it holds you up. */
 export function lid(sim: Sim, g: Guest, x0: number, x1: number): void {
   const { larva: l } = sim;
-  if (l.state === "dead" || l.x < x0 - 0.2 || l.x > x1 + 0.2 || Math.abs(l.y - g.y) > 0.8) return;
+  if (l.state === "dead" || l.x < x0 - 0.2 || l.x > x1 + 0.2) return;
+  // Down a wall you slip away from it as slowly as it comes after you, and it would never quite touch you. In the dark you would wait there for ever.
+  if (sim.way.slack && onWall(l) && g.y > l.y && g.y - l.y < CREEPS) press(sim);
+  if (Math.abs(l.y - g.y) > 0.8) return;
   if (l.y > g.y) {
     l.y = Math.max(l.y, g.y + 0.8);
     return;

@@ -6,7 +6,7 @@ import { setLarvaState } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
 import { ARENA, GUESTS, LINE } from "../tuning.ts";
 import type { Grabber, Lodger, LongGuest, Maitre, Riser, Shears, Silverfish } from "../types.ts";
-import { atSpeed, EDGE, foil, latch, lineNear, lineX, moving, near, onWall, stopThrow, tell } from "./common.ts";
+import { atSpeed, EDGE, foil, inSight, latch, lineNear, lineX, moving, near, onWall, overLanding, stopThrow, tell } from "./common.ts";
 
 const W = ARENA.HALF_WIDTH;
 
@@ -50,11 +50,14 @@ export function shakeOff(sim: Sim, g: Silverfish, hard: boolean): void {
 export function stepShears(sim: Sim, g: Shears, dt: number): void {
   const { larva: l } = sim;
   const { RAIL, REACH, SPEED } = GUESTS.SHEARS;
-  const tight = l.state === "cling" && l.tension >= LINE.TAUT && g.y > l.y + 1.2 && g.y < sim.mouth.y;
+  // For a tight thread she will go as far as her rail does. For a thread with a good sheet across it she will cross the room, and does not wait to be asked.
+  const sheet = sim.guests.some((n) => n.kind === "sheet" && !n.gone && Math.abs(n.y - g.y) < 5);
+  const comes = l.state === "cling" && (sheet || l.tension >= LINE.TAUT) && g.y > l.y + 1.2 && g.y < sim.mouth.y && inSight(g);
   const at = lineX(sim, g.y);
   if (g.blades < 0) g.blades = Math.min(0, g.blades + dt);
-  else if (tight && Math.abs(at - g.home) < RAIL + 1) {
-    const step = clamp(at - g.x, -SPEED * dt, SPEED * dt);
+  else if (comes && (sheet || Math.abs(at - g.home) < RAIL + 1)) {
+    const fastest = (sheet ? 2 : 1) * SPEED * dt;
+    const step = clamp(at - g.x, -fastest, fastest);
     if (step !== 0) g.side = step < 0 ? -1 : 1;
     g.x += step;
     if (Math.abs(at - g.x) >= REACH) g.blades = Math.max(0, g.blades - dt * 3.6);
@@ -65,7 +68,7 @@ export function stepShears(sim: Sim, g: Shears, dt: number): void {
 /** They close on a tight line. Cloth in the way of the blades is cut first: it is what they are for. Returns true if the line went. */
 export function trim(sim: Sim, g: Shears, dt: number): boolean {
   const { CLOSE, REACH, REST } = GUESTS.SHEARS;
-  if (g.blades < 0 || sim.larva.tension < LINE.TAUT || !lineNear(sim, g.x, g.y, REACH)) return false;
+  if (g.blades < 0 || !inSight(g) || sim.larva.tension < LINE.TAUT || !lineNear(sim, g.x, g.y, REACH)) return false;
   if (g.blades === 0) tell(sim, g, "warns");
   g.blades += dt / CLOSE;
   if (g.blades <= 1) return false;
@@ -96,6 +99,8 @@ export function stepLodger(sim: Sim, g: Lodger, dt: number): void {
     g.x = g.side * EDGE * (1 - (2 * Math.max(0, g.jump)) / JUMP);
     const tricked = sim.barriers.some((b) => Math.abs(b.y - g.y) < 1.2 && g.x > b.x0 && g.x < b.x1) ||
       sim.brood.some((b) => Math.hypot(b.x - g.x, b.y - g.y) < 1.5) ||
+      // Let go under a gate, and it comes down on whoever is crossing.
+      sim.guests.some((b) => b.kind === "gate" && b.open < 0.9 && Math.abs(b.y - g.y) < 1.2 && g.x > b.x0 && g.x < b.x1) ||
       sim.shuttles.some((b) => b.wait <= 0 && Math.abs(b.y - g.y) < 1.4 && Math.abs(b.x - g.x) < 2.2);
     if (tricked) {
       foil(sim, g);
@@ -127,6 +132,9 @@ export function cross(sim: Sim, g: Lodger): void {
   tell(sim, g, "acts");
 }
 
+/** On the third beat everyone looks up at the big light, and he is no better than anyone. */
+const looksUp = (sim: Sim, g: Maitre): boolean => sim.guests.some((n) => n.kind === "chandelier" && n.beat === 2 && Math.abs(n.y - g.y) < 30);
+
 /** Holding still, you are furniture. */
 export function stepMaitre(sim: Sim, g: Maitre, dt: number): void {
   const { larva: l } = sim;
@@ -134,10 +142,11 @@ export function stepMaitre(sim: Sim, g: Maitre, dt: number): void {
   const off = l.y - g.y;
   const seen = moving(l) && l.invulnerable <= 0;
   // A tight line under him is somebody about to go by, and he can see it coming as well as you can.
-  const eager = g.mood === "still" && l.state === "cling" && l.tension >= LINE.TAUT && off < 1 && off > -16;
+  const eager = g.mood === "still" && !looksUp(sim, g) && l.state === "cling" && l.tension >= LINE.TAUT && off < 1 && off > -16;
   g.watches = approach(g.watches, eager ? 1 : 0, dt * 4);
   const caught = (): void => {
-    if (hurt(sim, "maitre")) stopThrow(sim, -20);
+    // The one at the door only sees you back to your place. After him you have been told.
+    if (overLanding(sim, g) || hurt(sim, "maitre")) stopThrow(sim, -20);
   };
   const fold = (): void => {
     g.mood = "folds";
@@ -154,11 +163,13 @@ export function stepMaitre(sim: Sim, g: Maitre, dt: number): void {
     return;
   }
   if (g.mood === "still") {
+    if (looksUp(sim, g)) return;
     if (l.state === "soar" && off > -0.8 && off < 2 && l.invulnerable <= 0) {
       tell(sim, g, "acts");
       fold();
       caught();
-    } else if (seen && off > -10 && off < 1) {
+    } else if (seen && !atSpeed(l) && off > -10 && off < 1) {
+      // Somebody coming at speed he waits for, and has. It is dawdlers he cannot resist, and they are what he can be fooled with.
       g.mood = "strikes";
       g.clock = STRIKE;
       tell(sim, g, "warns");

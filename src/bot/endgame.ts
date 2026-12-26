@@ -3,7 +3,7 @@ import { gapNear } from "../sim/hazards/barriers.ts";
 import { chargeOf } from "../sim/larva/charge.ts";
 import { toward } from "../sim/larva/flight.ts";
 import type { Sim } from "../sim/sim.ts";
-import { ARENA, LINE, SHUTTLE } from "../sim/tuning.ts";
+import { ARENA, CUT, LINE, SHADE, SHUTTLE, SLIME } from "../sim/tuning.ts";
 import { shadeHalf, sunBears } from "../sim/weaver/last.ts";
 import type { Dir, WeaverMode } from "../sim/types.ts";
 import type { BotMind } from "./mind.ts";
@@ -22,11 +22,14 @@ export function endgame(sim: Sim, mind: BotMind, mode: WeaverMode, wx: number, f
   }
 }
 
-/** Tight as it goes, and across; and hold on to whatever you come to. */
-function saw({ larva: l }: Sim, mind: BotMind): Dir {
-  if (l.state === "cling") return l.tension + l.overfill >= (mind.skill.greed > 0.8 ? 1.1 : LINE.FULL) ? mind.go(-l.side) : l.side;
+/** Hold, and across; and hold on to whatever you come to. Those who look down first know how long they have got. */
+function saw({ larva: l, cut }: Sim, mind: BotMind): Dir {
   if (l.state === "zip") return mind.want;
-  return mind.go(l.x > 0 ? 1 : -1);
+  if (l.state !== "cling") return mind.go(l.x > 0 ? 1 : -1);
+  const { patience, delay } = mind.skill;
+  const looks = patience > 0.2;
+  const enough = looks && cut.near > 0.45 ? LINE.TAUT : looks && patience > 0.5 && cut.near < 0.12 && cut.left > 1 ? SLIME.OVERFULL + 0.02 : LINE.FULL;
+  return l.tension + l.overfill >= enough && l.stateTime > enough * CUT.FILLS + delay * 0.8 ? mind.go(-l.side) : l.side;
 }
 
 /** Whoever is coming up, or the way through. */
@@ -63,11 +66,21 @@ function inHerShade(sim: Sim, mind: BotMind, wx: number): Dir {
   const comes = wx + w.vx * 0.45;
   const burnt = last.sun / sunBears(sim);
   if (l.state !== "cling") {
-    const to = Math.abs(comes) > 1.8 && burnt < 0.6 ? Math.sign(comes) * ARENA.HALF_WIDTH : comes;
+    const to = Math.abs(comes) > 1.8 && burnt < 0.35 ? Math.sign(comes) * ARENA.HALF_WIDTH : comes;
     return toward(to - l.x - l.vx * 0.1, 0.8);
   }
   const charge = chargeOf(l.tension + l.overfill);
-  const leaving = Math.abs(comes - l.x) > shadeHalf(sim);
-  if (charge >= 2 || (charge >= 1 && leaving && burnt > 0.3)) return 0;
-  return leaving && burnt > 0.6 + mind.skill.slip * 0.3 ? mind.go(-l.side) : l.side;
+  const lit = Math.abs(l.x - w.x) > shadeHalf(sim);
+  // Burnt this far it goes with what it has, and those with no nerve go sooner than they need to: though nobody loses it the same way for ever.
+  // With strands to spare, a good one stays out for as long as it takes to be brave.
+  const brave = mind.skill.patience > 0.5 && l.hp > 2;
+  const enough = brave ? SHADE.DARES + 0.03 : 0.8 - mind.skill.delay * 0.8 + (mind.sees(-1000 - sim.stats.flings - sim.stats.hurts - 100 * Math.floor(sim.time / 6), 0.6) ? 0 : 0.5);
+  if (charge >= 3 || (charge >= 2 && (!lit || burnt > enough))) return 0;
+  // She is on her way over with it: another moment will do it.
+  const covered = Math.abs(wx + w.vx * 0.25 - l.x) < shadeHalf(sim) && burnt < 0.85;
+  if (lit && burnt > enough && !covered && charge >= 1) return 0;
+  // Swinging away she tightens it for you, so with nothing in it yet it hangs on a little longer.
+  if (lit && burnt > enough + 0.14 && !covered) return mind.go(-l.side);
+  // Full, and it is only the shade that is keeping you: that is as good as it gets.
+  return l.strainTime > LINE.GRIP_TIME * 0.7 ? 0 : l.side;
 }

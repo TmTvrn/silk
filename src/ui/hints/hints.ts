@@ -163,7 +163,8 @@ export class Hints {
 
   private inTheAir(sim: Sim, touch: boolean): string {
     const { larva: l, weaver: w } = sim;
-    const patience = sim.floor === 0 ? (sim.phase === "duel" ? 1.6 : 1.1) : 2.5;
+    // By the Kitchens, somebody hanging in the air is waiting for something, and does not need to be told how to stop.
+    const patience = sim.floor === 0 ? (sim.phase === "duel" ? 1.6 : 1.1) : sim.floor > 1 && sim.phase !== "rest" ? 4.5 : 2.5;
     if (this.idle > patience && w.mode !== "shift" && w.mode !== "wake") return holdEither(touch, this.taps);
     if (l.instar >= 2 && !this.lessons.knows("zip") && sim.phase === "climb" && this.idle > 0.35) {
       this.toward ||= l.x > 0 ? 1 : -1;

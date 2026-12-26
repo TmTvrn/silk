@@ -58,4 +58,25 @@ for (const [kind, [floor, as, wide, dx, dy]] of Object.entries(SITTERS)) {
   console.log(kind, errors.length ? errors.slice(0, 3).join("\n") : "");
   await page.close();
 }
+// The gentleman only sits for it on the roof, at the very end, with his hat off.
+if (!only.length || only.includes("gentleman")) {
+  const { page } = await openGame(browser, `http://localhost:${opt("port", "4173")}/`, 3, { viewport: { width: 760, height: 900 }, deviceScaleFactor: 1.5 });
+  const url = await page.evaluate(() => {
+    const s = window.silk;
+    s.go(8, "duel");
+    s.play((g) => g.act === "finale");
+    s.live(7, 0);
+    s.draw();
+    const c = document.querySelector("canvas");
+    const mid = s.where(7.2, 12.65);
+    const side = Math.abs(s.where(4.5, 0).x - s.where(0, 0).x) * c.width;
+    const out = document.createElement("canvas");
+    out.width = out.height = 176;
+    const x = out.getContext("2d");
+    x.imageSmoothingQuality = "high";
+    x.drawImage(c, mid.x * c.width - side / 2, mid.y * c.height - side / 2, side, side, 0, 0, 176, 176);
+    return out.toDataURL("image/webp", 0.9);
+  });
+  fs.writeFileSync("public/ui/guests/gentleman.webp", Buffer.from(url.split(",")[1], "base64"));
+}
 await browser.close();

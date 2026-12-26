@@ -17,6 +17,8 @@ export type SimEvent =
   | { type: "freed"; id: number; x: number; y: number }
   /** One heave of her climb: which set of legs took the weight. */
   | { type: "haul"; set: 0 | 1 }
+  /** She has had enough of carrying you, and has stopped until you pull. */
+  | { type: "deadweight" }
   | { type: "soar"; x: number; y: number; power: number; side: Dir }
   | { type: "sink"; x: number; y: number }
   | { type: "chew"; x: number; y: number; n: number }
@@ -62,6 +64,8 @@ export type SimEvent =
   | { type: "mended"; left: number }
   | { type: "falling" }
   | { type: "landed" }
+  /** You threw yourself at her out of the daylight, sooner than wait for the shade. */
+  | { type: "dared" }
   /** The lift comes down a notch. */
   | { type: "notch"; left: number }
   /** The loom keeps time, and sends its shuttle across at this height. */

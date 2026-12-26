@@ -8,8 +8,8 @@ import { Sim } from "../sim/sim.ts";
 import { DT } from "../sim/tuning.ts";
 import type { Dir, Hurt } from "../sim/types.ts";
 import { utter } from "../story/speech.ts";
-import { LATE_ENDINGS } from "../story/late.ts";
-import { ENDINGS, LOST, LOST_AT, LOST_LAST, LOST_TO } from "../story/story.ts";
+import { LATE_ENDINGS, LATE_LOST } from "../story/late.ts";
+import { ENDINGS, LOST, LOST_AT, LOST_COUNT, LOST_LAST, LOST_NEARLY, LOST_TO } from "../story/story.ts";
 import { el } from "../ui/dom.ts";
 import { Hints, holdAgain, holdEither } from "../ui/hints/hints.ts";
 import { Lessons } from "../ui/hints/lessons.ts";
@@ -27,6 +27,9 @@ import { Narrator } from "./narrator.ts";
 import { Pause } from "./pause.ts";
 import { Progress } from "./progress.ts";
 import { besideHer, besideYou, wallEdge } from "./staging.ts";
+
+/** One more good throw, or two, and it would have been yours. */
+const nearlyOff = ({ weaver: w, targetLeg, plan }: Sim): boolean => (w.legHp[targetLeg] ?? 0) <= plan.legHp * 0.2;
 
 export interface Beginning {
   save: Save;
@@ -55,6 +58,7 @@ export class Game {
   private readonly after: Afterwards;
   private readonly between: Interpolation;
   private readonly nextLost = shuffled(LOST);
+  private readonly nextLateLost = shuffled(LATE_LOST);
   private readonly nextLast = shuffled(LOST_LAST);
   /** What has already had the better of you, and been remarked on. */
   private readonly fellTo = new Set<string>();
@@ -146,7 +150,11 @@ export class Game {
     this.hud.title(false);
     if (this.sim.act === "sleep") return;
     if (this.progress.climb.duel) this.sim.begin("duel");
-    else if (this.sim.ascent === 0) this.arrive(0.9);
+    else {
+      // Nothing has been climbed yet if you are only about to begin.
+      if (this.progress.climb.time > 0) this.narrator.back(this.sim.legsLeft);
+      if (this.sim.ascent === 0) this.arrive(0.9);
+    }
   }
 
   // ── Every step, and every frame ─────────────────────────────────────────
@@ -219,7 +227,10 @@ export class Game {
     const fade = 1 - Math.min(0.72, this.holding * 0.075);
     const word = hud.update(sim, dt, this.wanted(dt), besideYou(sim, camera), fade);
     this.narrator.meet(sim);
-    if (!this.title && !this.menu.open) this.narrator.dawdle(sim);
+    if (!this.title && !this.menu.open) {
+      this.narrator.dawdle(sim);
+      this.narrator.alone(sim);
+    }
     this.progress.meet(sim);
     this.narrator.update(dt, besideHer(sim, camera, word, hud.company));
   }
@@ -234,11 +245,18 @@ export class Game {
 
   /** What she says over you. */
   private condolence(): string {
-    if (this.sim.legsLeft <= 1) return this.nextLast();
-    const line = LOST_AT[whereOf(this.sim) ?? ""]?.[this.killer] ?? LOST_TO[this.killer];
-    if (!line || this.fellTo.has(line)) return this.nextLost();
-    this.fellTo.add(line);
-    return line;
+    const { sim } = this;
+    if (sim.legsLeft <= 1) return this.nextLast();
+    const line = LOST_AT[whereOf(sim) ?? ""]?.[this.killer] ?? LOST_TO[this.killer];
+    // Whatever it was comes first; then how near it was, or how often it has been; and then only something kind.
+    const near = sim.phase === "climb" && sim.climbed > 0.85 ? LOST_NEARLY.climb : sim.phase === "duel" && nearlyOff(sim) ? LOST_NEARLY.duel : undefined;
+    for (const one of [LOST_COUNT[this.progress.climb.falls], line, near]) {
+      if (!one || this.fellTo.has(one)) continue;
+      this.fellTo.add(one);
+      return one;
+    }
+    // After hours she has kinder things to say, and says them less kindly.
+    return this.progress.climb.ease === "late" && this.progress.climb.falls % 2 ? this.nextLateLost() : this.nextLost();
   }
 
   // ── When it is over ─────────────────────────────────────────────────────

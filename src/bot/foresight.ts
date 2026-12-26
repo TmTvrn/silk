@@ -42,7 +42,8 @@ const after = (sim: Sim, wall: Dir): Hand => {
 /** Lets go once there is this much in the line. */
 const throwAt = (power: number, lean: Dir | null, wall: Dir): Idea => (sim, _t, from) => {
   const { larva: l } = sim;
-  if (l.state === "cling" && !from.thrown) {
+  if (l.state === "cling" && l.side === from.side) {
+    // Letting go takes a moment: whoever takes hold again before it is over has not let go.
     if (l.tension + l.overfill >= power) from.thrown = true;
     return from.thrown ? still : [l.side, false];
   }
@@ -108,7 +109,9 @@ export class Foresight {
     // Hanging under something shut and unable to think of anything: a wall, a full line, and up at it.
     if (sim.shut.time > DITHERS && this.stubborn <= 0) {
       this.stubborn = 3;
-      this.take(sim, throwAt(SLIME.OVERFULL + 0.02, null, sim.larva.x > 0 ? 1 : -1));
+      // Cradles only swing aside for somebody who is not in a hurry.
+      const softly = sim.guests.some((g) => g.kind === "cradles" && Math.abs(g.y - sim.larva.y) < 3);
+      this.take(sim, throwAt(softly ? 0.65 : SLIME.OVERFULL + 0.02, null, sim.larva.x > 0 ? 1 : -1));
     }
     this.stubborn -= DT;
     if (this.wait <= 0 && this.stubborn <= 0) {

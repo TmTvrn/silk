@@ -33,7 +33,8 @@ const WAY_DOWN: readonly Passing[] = [
   { at: 184, gap: 0 },
   { at: 212, gap: 6 },
   { at: 246, who: 2, x: -7 },
-  { at: 284, gap: 3 }
+  { at: 280, gap: 4 },
+  { at: 311, gap: -5 }
 ];
 /** Which of the floors you have been on is going by, by the doors in hotel/wayDown.ts: the first is a little further off than the rest are apart. */
 export const passing = ({ falling: f, floor }: Sim): number => clamp(floor - Math.ceil((f.fallen - 57) / 60), 0, floor);
@@ -56,7 +57,9 @@ export function beginFall(sim: Sim): void {
 export function stepFall(sim: Sim, dir: Dir, dt: number): void {
   const { larva: l, falling: f } = sim;
   const braking = l.state === "cling";
-  f.speed = approach(f.speed, braking ? FALL.BRAKING : FALL.SPEED, (braking ? 60 : 34) * dt);
+  // Nobody has ever fallen at the same speed all the way.
+  const full = FALL.SPEED * (FALL.AT_FIRST + (1 - FALL.AT_FIRST) * Math.min(1, f.fallen / FALL.DISTANCE));
+  f.speed = approach(f.speed, braking ? FALL.BRAKING : full, (braking ? 60 : 34) * dt);
   f.fallen += f.speed * dt;
   sim.scrollV = -f.speed;
   sim.scroll -= f.speed * dt;
@@ -85,12 +88,15 @@ function bringUp(sim: Sim): void {
   const n = WAY_DOWN[f.next];
   if (!n || n.at > f.fallen) return;
   f.next++;
+  // After hours it is all on the other hand, down here as well.
+  const hand = sim.difficulty === "late" ? -1 : 1;
   if ("who" in n) {
     const id = plan.also[n.who];
-    if (id !== undefined) sim.cocoons.push({ id, x: n.x, y: FALL.FROM_Y, open: sim.alreadyFreed.has(id) || sim.freed.includes(id), falls: 0 });
+    if (id !== undefined) sim.cocoons.push({ id, x: n.x * hand, y: FALL.FROM_Y, open: sim.alreadyFreed.has(id) || sim.freed.includes(id), falls: 0 });
     return;
   }
-  for (const [x0, x1] of [[-ARENA.HALF_WIDTH, n.gap - GAP], [n.gap + GAP, ARENA.HALF_WIDTH]] as const) {
+  const gap = n.gap * hand;
+  for (const [x0, x1] of [[-ARENA.HALF_WIDTH, gap - GAP], [gap + GAP, ARENA.HALF_WIDTH]] as const) {
     if (x1 - x0 > 0.5) sim.barriers.push({ kind: "beam", id: sim.newId(), y: FALL.FROM_Y, x0, x1, age: 9 });
   }
 }

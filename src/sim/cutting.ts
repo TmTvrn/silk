@@ -1,7 +1,10 @@
 /**
  * Over her, for once: the last throw has carried you up past her, and between
  * your hands is the line she hangs by. A tight line cuts. She climbs, and if she
- * gets to you she mends it, and is not even cross.
+ * gets to you she mends it, and is not even cross. The less of it is left, the
+ * more of a hurry she is in. Each cut shakes her some way down again, a full one
+ * further than a quick one. Past full is two strands at once, and all the while
+ * you wait for it she is coming.
  */
 import { approach, clamp, clamp01, damp } from "../shared/math.ts";
 import { beginFall } from "./falling.ts";
@@ -18,10 +21,12 @@ export interface CutState {
   left: number;
   /** How far up it she has come, 0 to 1. */
   near: number;
+  /** How often she has got to you and mended it. She has only so much breath for climbing. */
+  mends: number;
   /** This crossing has already met it. */
   met: boolean;
 }
-export const createCut = (): CutState => ({ left: CUT.STRANDS, near: 0, met: false });
+export const createCut = (): CutState => ({ left: CUT.STRANDS, near: 0, mends: 0, met: false });
 
 const EDGE = ARENA.HALF_WIDTH - LARVA.RADIUS;
 
@@ -58,7 +63,7 @@ function climbAfterYou(sim: Sim, dt: number): void {
   const { weaver: w, cut, larva: l } = sim;
   w.modeTime += dt;
   w.flinch = Math.max(0, w.flinch - dt * 3);
-  if (cut.left > 0 && w.modeTime > CUT.WAITS) cut.near += dt / (CUT.CLIMBS * sim.patience);
+  if (cut.left > 0 && w.modeTime > CUT.WAITS) cut.near += (dt * (1 + CUT.HURRIES * (CUT.STRANDS - cut.left))) / (CUT.CLIMBS * sim.patience * (1 + CUT.WINDED * cut.mends));
   const y = cut.left > 0 ? CUT.HER_Y + (CUT.HER_TOP - CUT.HER_Y) * clamp01(cut.near) : CUT.HER_Y;
   const was = w.y;
   w.y += (y - w.y) * damp(3.2, dt);
@@ -71,7 +76,8 @@ function climbAfterYou(sim: Sim, dt: number): void {
   w.tilt += (clamp(w.vx * 0.05, -0.35, 0.35) - w.tilt) * damp(5, dt);
   if (cut.near < 1 || cut.left <= 0) return;
   // There. Good as new. And down she goes again.
-  cut.near = 0.3;
+  cut.near = 0;
+  cut.mends++;
   cut.left = Math.min(CUT.STRANDS, cut.left + 1);
   l.vx = (l.side || 1) * 6;
   sim.emit({ type: "mended", left: cut.left });
@@ -139,7 +145,7 @@ function meetRope(sim: Sim): void {
     return;
   }
   cut.left = Math.max(0, cut.left - (charge === 3 ? 2 : 1));
-  cut.near = Math.max(0, cut.near - 0.35);
+  cut.near = Math.max(0, cut.near - CUT.SHAKES[charge]);
   w.vx += Math.sign(l.vx) * 5;
   w.y -= 0.8;
   w.flinch = 1;

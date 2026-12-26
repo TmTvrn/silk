@@ -37,7 +37,8 @@ whether you will let go of her.
   CLIMB. She is out of sight above, so a release carries you up the shaft
   (state "soar"). Your screen height is capped and the shaft takes the rest of
   the speed. She aims for the gaps in the beams, so the line itself shows the
-  way; the skill is waiting until it is clear.
+  way; the skill is waiting until it is clear. Dangle for five seconds without
+  once pulling your line tight and she stops until you do (sim/shaft.ts).
         beam     fixed, with a gap of three columns or more
         slide    the same on a runner, from wall to wall
         cocoon   one of thirty-three siblings; touch to free, mends a strand
@@ -184,6 +185,7 @@ Where to look first:
   app/latch.ts            holds on for you between taps, if you ask it to
   app/progress.ts         the climb you are on, and what of it is saved
   app/narrator.ts         who says what, and when
+  app/notes.ts            what she has noticed about how you do it
   app/qa.ts               loaded only with ?qa
 
 Outside src: test/ holds a few checks, scripts/ the tools, public/ what ships as it

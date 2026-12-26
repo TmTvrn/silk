@@ -5,7 +5,7 @@
  */
 import { gapNear } from "../sim/hazards/barriers.ts";
 import type { Sim } from "../sim/sim.ts";
-import { ARENA, DROP, DT, LANTERN, LINE, SLIME, THORN } from "../sim/tuning.ts";
+import { ARENA, DROP, DT, LANTERN, LINE, SHAFT, SLIME, THORN } from "../sim/tuning.ts";
 import type { Dir, Larva, WeaverMode } from "../sim/types.ts";
 import { chargeOf } from "../sim/larva/charge.ts";
 import { covers, reaches } from "../sim/weaver/guard.ts";
@@ -53,6 +53,8 @@ export class Bot {
   private beatOff: number | undefined;
   /** Seconds it has stood on this landing. */
   private rested = 0;
+  /** The wall it is pulling on, to get her to go on. */
+  private tugs: Dir = 0;
 
   /** Whether it is rolling itself up, as of the last decision. */
   get up(): boolean {
@@ -80,6 +82,7 @@ export class Bot {
     }
     const end = sim.act === "fight" ? endgame(sim, mind, this.misread ? "braced" : seen.mode, seen.wx, seen.frac) : null;
     if (end !== null) return end;
+    if (this.tugging(sim)) return l.state === "cling" && l.tension >= LINE.TAUT ? (-l.side as Dir) : this.tugs;
     // Company: it has to think.
     if (sim.act === "fight" && sim.phase === "climb" && (sim.way.open || sim.way.hush || sim.way.slack || sim.guests.some((g) => g.y > l.y - 6 && g.y < l.y + SEES))) {
       const [dir, up] = this.foresight.decide(sim);
@@ -102,6 +105,14 @@ export class Bot {
     this.held = holding ? this.held + DT : 0;
     const mode = this.misread ? "prowl" : seen.mode;
     return l.state === "cling" ? this.onTheWall(sim, seen, mode, thornAbove) : this.inTheAir(sim, seen, mode, thornAbove);
+  }
+
+  /** She has stopped, and will not go on until somebody pulls: just enough for her to feel it, and off the wall again without being thrown. */
+  private tugging({ phase, shaft, larva: l }: Sim): boolean {
+    if (phase !== "climb" || l.slime > 0) this.tugs = 0;
+    else if (this.tugs === 0 && shaft.idle > SHAFT.CARRIES + 1 + this.mind.skill.delay * 3) this.tugs = l.x > 0 ? 1 : -1;
+    else if (this.tugs !== 0 && shaft.idle < SHAFT.CARRIES && l.state !== "cling") this.tugs = 0;
+    return this.tugs !== 0;
   }
 
   /** Takes in the world as it is, and returns it as it was. */

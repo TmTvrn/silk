@@ -27,7 +27,8 @@ function mirrored(way: Ascent, moved: readonly number[], lifts = way.liftSpeed):
   return { ...way, map, liftSpeed: lifts, who: way.who.filter((id) => !moved.includes(id)) };
 }
 
-/** Pull the gate, and mind who you wake pulling it: they are on the wall you will want next. */
+/** Pull the gate, and mind who you wake pulling it: they are on the wall you will want next.
+    But they go when you go, and a gate you have let go of comes down on them. */
 const LOBBY: Ascent = {
   who: [2], liftSpeed: 0,
   map: [
@@ -116,7 +117,8 @@ const LINEN: Ascent = {
   ]
 };
 
-/** Something on your line that won't let you hold, and something on the boil that won't let you stay. */
+/** Something on your line that won't let you hold, and something on the boil that won't let you stay.
+   The one cannot abide the other: under the gate, hang and let the steam see to it. */
 const KITCHENS: Ascent = {
   who: [25], liftSpeed: 0,
   map: [
@@ -137,12 +139,12 @@ const KITCHENS: Ascent = {
     "..........",
     "..........",
     "..........",
-    "####...###",
-    "..........",
+    "HHHHHHHHHH",
+    "....K.....",
     "..........",
     "..s.......",
     "..........",
-    "....K.....",
+    "..........",
     "..........",
     "..........",
     "..........",
@@ -160,7 +162,8 @@ const KITCHENS: Ascent = {
   ]
 };
 
-/** The door is on the third beat, and he is watching to see who moves on the first two. */
+/** The door is on the third beat, and he is watching to see who moves on the first two.
+   On the third he looks up at it, like everybody else. */
 const BALLROOM: Ascent = {
   who: [26], liftSpeed: 0,
   map: [
@@ -225,7 +228,7 @@ const WINTER_GARDEN: Ascent = {
     ".........~",
     "M.........",
     "..........",
-    "..........",
+    "HHHHHHHHHH",
     "..........",
     "..........",
     "###....###",
@@ -386,8 +389,8 @@ const SHIFTS: readonly Shift[] = [
   { extra: WINTER_GARDEN, lifts: [0, 0], her: { angryMoves: ["embrace", "waltz", "weave", "slack", "drop"], dropChain: 2, spitChain: 2 } },
   { lifts: [0, 0] },
   { extra: NURSERY, lifts: [0, 0] },
-  { extra: LOOM, lifts: [4.4, 0] },
-  { extra: ROOF, lifts: [4.8, 0] }
+  { extra: LOOM, lifts: [4.1, 0] },
+  { extra: ROOF, lifts: [4.4, 0] }
 ];
 
 /** The floor as it is after hours. The new climb comes before the last, so that a floor still ends on what it ends on. */

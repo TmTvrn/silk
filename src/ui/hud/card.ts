@@ -39,17 +39,18 @@ const LESSON: Readonly<Record<Hurt, string>> = {
 };
 
 /** In some places the same thing goes wrong for another reason. */
-export type Where = "truce" | "loom" | "shade" | "dark" | "falling";
+export type Where = "truce" | "loom" | "shade" | "dark" | "falling" | "limp";
 const LOCAL: Readonly<Record<Where, { readonly [H in Hurt]?: string }>> = {
   truce: { lift: "You are holding it up between you. Pull till it is gold, no more, while she has the weight." },
   loom: { snap: "A shuttle cuts a tight thread. Let yours go slack as it comes by.", shuttle: "Long, short, short. Be off its wire when the beam comes down." },
   shade: { light: "The day burns, and she is all the shade there is. Swing with her shadow." },
   dark: { claws: "When the humming stops, she can hear a tight thread. Let it go slack, and wait." },
-  falling: { barrier: "Hold a wall on the way down. It slows you, until it gets too hot." }
+  falling: { barrier: "Hold a wall on the way down. It slows you, until it gets too hot." },
+  limp: { shut: "Your own line will not open it. Take hold where they can reach, and let them pull." }
 };
 
 export const whereOf = (sim: Sim): Where | null =>
-  sim.phase === "fall" ? "falling" : isDark(sim) ? "dark" : sim.phase === "duel" ? sim.plan.last : null;
+  sim.phase === "fall" ? "falling" : isDark(sim) ? "dark" : sim.phase === "climb" && sim.way.slack ? "limp" : sim.phase === "duel" ? sim.plan.last : null;
 
 export class Card {
   private readonly box = el("card");

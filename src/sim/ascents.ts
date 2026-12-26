@@ -40,7 +40,7 @@ export interface Ascent {
 }
 
 export const LOBBY: readonly Ascent[] = [
-  /** The gate opens as far as your line is full. */
+  /** The gate opens as far as your line is full. The first two beams have their gaps on the same side: the first good throw anybody makes should get there. */
   {
     who: [0, 1], liftSpeed: 0,
     map: [
@@ -72,7 +72,7 @@ export const LOBBY: readonly Ascent[] = [
       "HHHHHHHHHH",
       "..........",
       "..........",
-      "###....###",
+      "####......",
       "..........",
       "..........",
       "..........",
@@ -143,15 +143,12 @@ export const LOBBY: readonly Ascent[] = [
 ];
 
 export const LINEN: readonly Ascent[] = [
-  /** Something runs down your line while it's tight, so you can't hold for long. */
+  /** Something runs down your line while it's tight, so you can't hold for long. And her young are hung in the way, whom only a tight line will cut. */
   {
     who: [3, 4], liftSpeed: 0,
     map: [
       "..........",
-      "#####...##",
-      "..........",
-      "..........",
-      "####....##",
+      "###....###",
       "..........",
       "..........",
       "..........",
@@ -166,13 +163,14 @@ export const LINEN: readonly Ascent[] = [
       "#####...##",
       "..........",
       "..........",
+      "..o.o.o...",
       "..........",
-      "#####....#",
+      "..........",
+      "....s.....",
       "..........",
       "..........",
       "..........",
       "####....##",
-      "..........",
       "..........",
       "..........",
       "..........",
@@ -193,7 +191,7 @@ export const LINEN: readonly Ascent[] = [
       "..........",
       "##....####",
       "..........",
-      "..........",
+      "..o.o.....",
       "....s.....",
       "..........",
       "..........",
@@ -203,13 +201,13 @@ export const LINEN: readonly Ascent[] = [
       "..........",
       "..........",
       "..........",
-      "....s.....",
+      "..........",
       "..........",
       "..........",
       ".........."
     ]
   },
-  /** Hang on across the sheet until it's cut, then go. */
+  /** Hang on across the sheet until it's cut, then go. Miss Forficula is quicker at it than you are, if you hold on where she can see you. The first is over the landing, where it can be seen to be cut. */
   {
     who: [5, 24], liftSpeed: 0,
     map: [
@@ -225,19 +223,22 @@ export const LINEN: readonly Ascent[] = [
       ".......@..",
       "..........",
       "..........",
-      "wwwwwwwwww",
-      "..........",
       "..........",
       "###....###",
       "..........",
       "..........",
-      "wwwwwwwwww",
       "..........",
+      "wwwwwwwwww",
       "..........",
       "..........",
       "..........",
       "..........",
       "@.........",
+      "..........",
+      "..........",
+      "..........",
+      "......e...",
+      "wwwwwwwwww",
       "..........",
       "..........",
       "..........",
@@ -257,8 +258,6 @@ export const LINEN: readonly Ascent[] = [
       "..........",
       "..........",
       "wwwwwwwwww",
-      "..........",
-      "..........",
       ".........."
     ]
   }
@@ -287,12 +286,12 @@ export const KITCHENS: readonly Ascent[] = [
       "..........",
       "..........",
       "..........",
-      "######...#",
       "..........",
-      "<.........",
       "..........",
       "######...#",
       "..........",
+      "..........",
+      "......B...",
       "..........",
       "..........",
       "<.........",
@@ -330,7 +329,7 @@ export const KITCHENS: readonly Ascent[] = [
       ".........."
     ]
   },
-  /** When it whistles, let go, ready or not. */
+  /** When it whistles, let go, ready or not. Nothing sharp hangs just over a kettle: where it sends you, you did not choose. */
   {
     who: [8, 25], liftSpeed: 4.4,
     map: [
@@ -338,18 +337,18 @@ export const KITCHENS: readonly Ascent[] = [
       "####...##>",
       "..........",
       "..........",
-      "#####...##",
-      "..........",
       "..........",
       "..........",
       "....K.....",
       "..........",
+      "..........",
       "#...######",
+      "..........",
       "..........",
       "..@.......",
       "..........",
-      "#...######",
       "..........",
+      "....K.....",
       "..........",
       "..........",
       "#...######",
@@ -362,19 +361,19 @@ export const KITCHENS: readonly Ascent[] = [
       "HHHHHHHHHH",
       "..........",
       "..........",
-      "..........",
       "######...#",
+      "..........",
+      "..........",
       "..........",
       "..........",
       "....K.....",
       "..........",
       "..........",
-      "..........",
       "......@...",
       "..........",
+      "###....###",
       "..........",
       "..........",
-      "###...####",
       "..........",
       "..........",
       "....K.....",
@@ -416,6 +415,7 @@ export const BALLROOM: readonly Ascent[] = [
       "..........",
       "....@.....",
       "..........",
+      "f.........",
       "..........",
       "..........",
       "###....###",
@@ -425,16 +425,15 @@ export const BALLROOM: readonly Ascent[] = [
       "..........",
       "..........",
       "..........",
-      "..........",
-      "###....###",
-      "..........",
+      "....oo....",
+      "..o....o..",
       "..........",
       "..........",
       "....@.....",
       "..........",
       "..........",
       "..........",
-      "###....###",
+      "####....##",
       "..........",
       "..........",
       ".........f",
@@ -460,7 +459,7 @@ export const BALLROOM: readonly Ascent[] = [
       ".........."
     ]
   },
-  /** Go on three. */
+  /** Go on three. The first is over the landing, so that you can count it before you have to. */
   {
     who: [26], liftSpeed: 0,
     map: [
@@ -503,16 +502,16 @@ export const BALLROOM: readonly Ascent[] = [
       "..........",
       "..........",
       "..........",
+      "..........",
+      "..........",
       "....A.....",
-      "..........",
-      "..........",
       ".........."
     ]
   }
 ];
 
 export const WINTER_GARDEN: readonly Ascent[] = [
-  /** Let go small to make them strike, then let go for real. */
+  /** Let go small to make them strike, then let go for real. The first stands over the landing, where he can be looked at. */
   {
     who: [12, 13], liftSpeed: 0,
     map: [
@@ -523,18 +522,18 @@ export const WINTER_GARDEN: readonly Ascent[] = [
       "M.........",
       "..........",
       "..........",
-      "..........",
+      "..o....o..",
       "..........",
       "..........",
       "......@...",
       "..........",
       "HHHHHHHHHH",
       "..........",
-      "####....##",
+      "##....####",
       "..........",
       "..........",
       "..........",
-      "####....##",
+      "M.........",
       "..........",
       "..........",
       "..........",
@@ -557,13 +556,13 @@ export const WINTER_GARDEN: readonly Ascent[] = [
       "..........",
       "..........",
       "..........",
+      "..........",
+      "..........",
       ".........M",
-      "..........",
-      "..........",
       ".........."
     ]
   },
-  /** Somebody slow is in the only way through. Push. */
+  /** Somebody slow is in the only way through. Push. And while you have hold of him you are luggage, which nobody looks at twice. */
   {
     who: [14], liftSpeed: 0,
     map: [
@@ -575,7 +574,11 @@ export const WINTER_GARDEN: readonly Ascent[] = [
       "..........",
       "..........",
       "..........",
+      "M.........",
+      "..........",
+      "..........",
       "S..#######",
+      "..........",
       "..........",
       "..........",
       "..........",
@@ -584,15 +587,9 @@ export const WINTER_GARDEN: readonly Ascent[] = [
       "..........",
       "..........",
       "..........",
+      "..........",
+      "..........",
       ".........M",
-      "..........",
-      "..........",
-      "..........",
-      "..........",
-      "..........",
-      "..........",
-      "..........",
-      "..........",
       "..........",
       "..........",
       "#######..S",
@@ -625,28 +622,28 @@ export const CELLAR: readonly Ascent[] = [
     map: [
       "..........",
       "HHHHHHHHHH",
-      "..........",
+      "..g....g..",
       "######...#",
       "..........",
-      "..........",
+      "....g.....",
       "HHHHHHHHHH",
       "..........",
-      "..........",
+      "..g....g..",
       "..........",
       "......g...",
-      ".......g..",
+      "..........",
       "..........",
       "#...######",
       "..........",
       ".....g....",
       "..........",
-      "..........",
+      "...g......",
       "..........",
       "HHHHHHHHHH",
       "..........",
+      "..g...g...",
       "..........",
-      "......g...",
-      "..g.......",
+      "..........",
       "..........",
       "..........",
       "######...#",
@@ -735,7 +732,7 @@ export const NURSERY: readonly Ascent[] = [
       "..........",
       "......z..z",
       "..........",
-      "##...#####",
+      "..........",
       "..........",
       "......z.z.",
       "<.........",
@@ -777,10 +774,16 @@ export const NURSERY: readonly Ascent[] = [
       ".........."
     ]
   },
-  /** Lights out. Go while she hums, and hang while she listens. */
+  /** Lights out. Go while she hums, and hang while she listens. And at the top there is a gate, which wants a good loud pull. */
   {
     who: [], liftSpeed: 0, hush: true,
     map: [
+      "..........",
+      "..........",
+      "HHHHHHHHHH",
+      "..........",
+      "..........",
+      "..........",
       "..........",
       "..........",
       "......####",
@@ -951,7 +954,7 @@ export const LOOM: readonly Ascent[] = [
 export const ROOF: readonly Ascent[] = [
   /** The wind picks your wall, and the Lodger picks theirs. */
   {
-    who: [21, 22], liftSpeed: 4.6,
+    who: [21, 22], liftSpeed: 4.3,
     map: [
       "..........",
       "#...######",

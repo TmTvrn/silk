@@ -109,13 +109,13 @@ export const FLOORS: readonly FloorPlan[] = [
       "..........",
       "..........",
       "..........",
-      "....B.....",
+      "......B...",
       "..........",
       "..........",
       "....*.....",
       "..........",
       "..........",
-      "..........",
+      "...B......",
       ".........."
     ]
   },
@@ -182,7 +182,7 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Cellar", leg: 4, last: "truce", falls: false, also: [],
-    legHp: 9, haulSpeed: 4.8, climbSpeed: 0, prowlSpeed: 8.5, rest: [0.85, 1.3],
+    legHp: 9, haulSpeed: 5.4, climbSpeed: 0, prowlSpeed: 8.5, rest: [0.85, 1.3],
     spitWindup: 0.88, spitShots: 3, spitSpread: 0.28, spitChain: 1,
     dropWindup: 0.92, dropChain: 2, dropRecovery: 1.25, yankWindup: 0.98, reelTime: 1.8, thornCrawl: 2.8, snipeEvery: 0,
     webs: 0, openingMoves: [], angryMoves: [],
@@ -209,7 +209,7 @@ export const FLOORS: readonly FloorPlan[] = [
   },
   {
     name: "Roof", leg: 7, last: "shade", falls: false, also: [],
-    legHp: 24, haulSpeed: 6.4, climbSpeed: 8.4, prowlSpeed: 10, rest: [0.6, 0.95],
+    legHp: 20, haulSpeed: 6.4, climbSpeed: 8.4, prowlSpeed: 10, rest: [0.6, 0.95],
     spitWindup: 0.74, spitShots: 3, spitSpread: 0.3, spitChain: 2,
     dropWindup: 0.76, dropChain: 2, dropRecovery: 1.1, yankWindup: 0.88, reelTime: 1.6, thornCrawl: 3.4, snipeEvery: 3.5,
     webs: 0, openingMoves: [], angryMoves: [],

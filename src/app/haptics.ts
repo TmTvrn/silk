@@ -39,6 +39,7 @@ const RUMBLES: { readonly [T in EventType]?: (e: EventOf<T>) => Rumble | null } 
   dropsOne: () => [0.2, 0.5, 110],
   caughtOne: () => [0.45, 0.6, 180],
   lostOne: () => [0.35, 0, 420],
+  dared: () => [0.6, 0.9, 150],
   // It breaks off in your hands too.
   stops: () => [0, 0.35, 60],
   heard: () => [0.9, 0.8, 240]

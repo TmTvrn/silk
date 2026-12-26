@@ -8,7 +8,7 @@ import { givingWay } from "./larva/line.ts";
 import { growTo, setLarvaState } from "./larva/state.ts";
 import type { Sim } from "./sim.ts";
 import { layRows } from "./spawner.ts";
-import { LARVA, SHAFT, SLACK, WEAVER } from "./tuning.ts";
+import { LARVA, LINE, SHAFT, SLACK, WEAVER } from "./tuning.ts";
 import type { WeaverMode } from "./types.ts";
 import { createLast } from "./weaver/last.ts";
 import { setWeaverMode } from "./weaver/state.ts";
@@ -24,18 +24,21 @@ export interface ShaftState {
   duelScroll: number;
   /** Seconds on this landing. */
   restTime: number;
+  /** Seconds of a climb since your line was last tight. */
+  idle: number;
   /** Shuttles whose rows have been laid but whose wires are still slack, and seconds since the last one came tight. */
   loaded: Loaded[];
   sinceWire: number;
 }
 
-export const createShaft = (): ShaftState => ({ pace: 0, momentum: 0, lead: 0, nextRow: 0, duelScroll: 0, restTime: 0, loaded: [], sinceWire: 9 });
+export const createShaft = (): ShaftState => ({ pace: 0, momentum: 0, lead: 0, nextRow: 0, duelScroll: 0, restTime: 0, idle: 0, loaded: [], sinceWire: 9 });
 
 /** Modes in which she has better things to do than climb. */
 const HALTED: ReadonlySet<WeaverMode> = new Set(["dropped", "drop", "stagger", "bitten", "slack", "waltz", "embraceWindup", "embrace", "swallow", "braced", "heaves", "works", "reaches", "stills", "basks"]);
 
 export function stepShaft(sim: Sim, dt: number): void {
   const { shaft, larva, weaver } = sim;
+  weigh(sim, dt);
   const target = climbSpeed(sim);
   shaft.pace = approach(shaft.pace, target, (target > shaft.pace ? 18 : 40) * dt);
   if (larva.state !== "soar") shaft.momentum *= Math.exp(-9 * dt);
@@ -57,6 +60,23 @@ export function stepShaft(sim: Sim, dt: number): void {
   else if (sim.phase === "climb" && -sim.landing >= sim.climbHeight && larva.state !== "soar") endAscent(sim);
 }
 
+/** What is left of her pace with all of you hanging on her. It takes four legs to carry somebody and hurry: with fewer, more of the way is up to you. And if you never pull at all, nothing is. */
+const carries = ({ legsLeft, shaft }: Sim): number =>
+  SHAFT.DANGLE * (1 - SHAFT.WEARY * (1 - Math.min(1, legsLeft / 4))) * (1 - clamp((shaft.idle - SHAFT.CARRIES) / SHAFT.GIVES_UP, 0, 1));
+
+/** She is a landlady, and not a lift. Where your line has no strength, or there may be no wall, or she must not be woken to it, she does not hold it against you. */
+function weigh(sim: Sim, dt: number): void {
+  const { shaft, larva: l, way } = sim;
+  const pulling = l.state === "soar" || (l.state === "cling" && l.tension >= LINE.TAUT);
+  if (sim.phase !== "climb" || way.slack || way.hush || way.open || pulling || l.slime > 0) {
+    shaft.idle = 0;
+    return;
+  }
+  const was = shaft.idle;
+  shaft.idle += dt;
+  if (was < SHAFT.CARRIES && shaft.idle >= SHAFT.CARRIES && l.state === "air") sim.emit({ type: "deadweight" });
+}
+
 /** How fast she wants to be going. */
 function climbSpeed(sim: Sim): number {
   const { larva, weaver, plan } = sim;
@@ -64,7 +84,7 @@ function climbSpeed(sim: Sim): number {
   // Holding on drags on her: you can feel that you weigh something. A full line all but stops her.
   const most = larva.state === "cling" ? Math.max(0, givingWay(larva) - LARVA.CRAWL) : Infinity;
   if (weaver.mode === "shift") return clamp(sim.landing * 3.2, 0, SHAFT.RUN_SPEED);
-  if (sim.phase === "climb") return sim.shut.pressed ? 0 : Math.min(plan.haulSpeed * (larva.state === "air" ? SHAFT.DANGLE : 1), most);
+  if (sim.phase === "climb") return sim.shut.pressed ? 0 : Math.min(plan.haulSpeed * (larva.state === "air" ? carries(sim) : 1), most);
   if (sim.phase === "duel" && !HALTED.has(weaver.mode)) return Math.min(plan.climbSpeed, most);
   return 0;
 }

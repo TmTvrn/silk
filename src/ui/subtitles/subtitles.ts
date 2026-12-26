@@ -76,6 +76,10 @@ export class Subtitles {
   get speaking(): boolean {
     return this.now !== null || this.queue.length > 0;
   }
+  /** In the middle of a line, and not only about to say one, or done and leaving it up. */
+  get talking(): boolean {
+    return this.now !== null && this.now.t < this.now.u.dur;
+  }
 
   /** Lines to come, each `wait` seconds after the one before has gone. */
   say(lines: readonly string[], first = 0, wait = 0.35): void {
@@ -96,10 +100,10 @@ export class Subtitles {
     this.drop();
   }
 
-  /** You have set off. She finishes what she is saying and leaves it there; but if she had not begun on this landing, she drops the last one and says the first of it. */
+  /** You have set off. She finishes what she is saying and leaves it there; but if she had not begun on this landing, she says the first of that too, and does not wait about in between. */
   trail(): void {
     const next = this.queue.filter((l) => l.first);
-    if (next.length) this.hush();
+    if (next.length && !this.talking) this.hush();
     this.queue = next;
     this.gap = Math.min(this.gap, 0.35);
   }

@@ -5,7 +5,7 @@ import { setLarvaState } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
 import { ARENA, GUESTS, LINE } from "../tuning.ts";
 import type { Chandelier, Cloth, Cradles, Draught, Gate, Kettle, Letter, Sheet } from "../types.ts";
-import { foil, lineCutting, moving, onWall, stopThrow, tell } from "./common.ts";
+import { foil, inSight, lineCutting, moving, onWall, overLanding, stopThrow, tell } from "./common.ts";
 import { intoCloth, lid } from "./shut.ts";
 import { wakeNear } from "./sleepers.ts";
 
@@ -39,7 +39,7 @@ export function stepGate(sim: Sim, g: Gate, dt: number): void {
 
 export function stepSheet(sim: Sim, g: Sheet, dt: number): void {
   const { larva: l } = sim;
-  if (lineCutting(sim, g.y, g.x0, g.x1)) {
+  if (inSight(g) && lineCutting(sim, g.y, g.x0, g.x1)) {
     if (g.cut === 0) tell(sim, g, "stirs");
     g.cut += dt / GUESTS.SHEET.CUT;
   }
@@ -82,6 +82,8 @@ export function stepKettle(sim: Sim, g: Kettle, dt: number): void {
   if (g.mood === "whistles") {
     g.mood = "blows";
     tell(sim, g, "acts");
+    // Nothing that eats paste can abide steam. Hold out until it blows, and it is off your line.
+    for (const n of sim.guests) if (n.kind === "silverfish" && n.on) foil(sim, n);
   }
   if (g.clock > KETTLE.WHISTLE + KETTLE.BLOW) {
     g.gone = true;
@@ -119,8 +121,9 @@ export function stepChandelier(sim: Sim, g: Chandelier): void {
   }
   const half = wideAt(t);
   [g.x0, g.x1] = [-half, half];
-  // Flat, it is all points from below.
-  if (half > W - 1 && l.state === "soar" && l.y < g.y && g.y - l.y < 1.1 && struckBy(sim, "chandelier")) {
+  // Flat, it is all points from below. The one over the landing is let down for dusting, and has its corks on: that is the one you learn to count by.
+  const corked = overLanding(sim, g);
+  if (!corked && half > W - 1 && l.state === "soar" && l.y < g.y && g.y - l.y < 1.1 && struckBy(sim, "chandelier")) {
     tell(sim, g, "bumped");
     stopThrow(sim, -14);
   }
