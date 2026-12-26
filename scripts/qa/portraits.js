@@ -27,56 +27,52 @@ const SITTERS = {
   letter: [8, { light: "lit", x: 9.6, side: 1 }, 7, 0.4, 0],
   sky: [8, { x: 9.6, side: 1 }, 9, -1.2, 0]
 };
+const SIZE = 176;
 const only = opt("only", "").split(",").filter(Boolean);
+const wanted = (kind) => !only.length || only.includes(kind);
 const browser = await launch();
 fs.mkdirSync("public/ui/guests", { recursive: true });
-for (const [kind, [floor, as, wide, dx, dy]] of Object.entries(SITTERS)) {
-  if (only.length && !only.includes(kind)) continue;
-  // A fresh page for each: nobody is left over from the last.
+
+/** Sets the scene in a fresh page, so that nobody is left over from the last, and photographs what it says to: a middle, and how much of the world is round it. */
+async function sit(kind, scene, given) {
   const { page, errors } = await openGame(browser, `http://localhost:${opt("port", "4173")}/`, 3, { viewport: { width: 760, height: 900 }, deviceScaleFactor: 1.5 });
-  const url = await page.evaluate(({ kind, floor, as, wide, dx, dy }) => {
+  const { x, y, wide } = await page.evaluate(scene, given);
+  const url = await page.evaluate(({ x, y, wide, size }) => {
+    const s = window.silk;
+    s.draw();
+    const from = document.querySelector("canvas");
+    const mid = s.where(x, y);
+    const side = Math.abs(s.where(wide, 0).x - s.where(0, 0).x) * from.width;
+    const out = document.createElement("canvas");
+    out.width = out.height = size;
+    const c = out.getContext("2d");
+    c.imageSmoothingQuality = "high";
+    c.drawImage(from, mid.x * from.width - side / 2, mid.y * from.height - side / 2, side, side, 0, 0, size, size);
+    return out.toDataURL("image/webp", 0.9);
+  }, { x, y, wide, size: SIZE });
+  fs.writeFileSync(`public/ui/guests/${kind}.webp`, Buffer.from(url.split(",")[1], "base64"));
+  console.log(kind, errors.slice(0, 3).join("\n"));
+  await page.close();
+}
+
+for (const [kind, [floor, as, wide, dx, dy]] of Object.entries(SITTERS)) {
+  if (wanted(kind)) await sit(kind, ({ kind, floor, as, wide, dx, dy }) => {
     const s = window.silk;
     s.go(floor, "climb", kind === "letter" || kind === "sky" ? 1 : 0);
     s.run(150, 0);
-    const g = s.sim;
-    for (const k of ["guests", "barriers", "cocoons", "brood", "thorns", "lanterns", "shuttles"]) g[k].length = 0;
+    for (const k of ["guests", "barriers", "cocoons", "brood", "thorns", "lanterns", "shuttles"]) s.sim[k].length = 0;
     const one = { id: 9001, kind, x: -5, y: 5, side: -1, age: 1, shy: 0, gone: false, ...as };
-    g.guests.push(one);
+    s.sim.guests.push(one);
     s.wait(1.6);
-    s.draw();
-    const c = document.querySelector("canvas");
-    const mid = s.where(one.x + dx, one.y + dy);
-    const side = Math.abs(s.where(wide, 0).x - s.where(0, 0).x) * c.width;
-    const out = document.createElement("canvas");
-    out.width = out.height = 176;
-    const x = out.getContext("2d");
-    x.imageSmoothingQuality = "high";
-    x.drawImage(c, mid.x * c.width - side / 2, mid.y * c.height - side / 2, side, side, 0, 0, 176, 176);
-    return out.toDataURL("image/webp", 0.9);
+    return { x: one.x + dx, y: one.y + dy, wide };
   }, { kind, floor, as, wide, dx, dy });
-  fs.writeFileSync(`public/ui/guests/${kind}.webp`, Buffer.from(url.split(",")[1], "base64"));
-  console.log(kind, errors.length ? errors.slice(0, 3).join("\n") : "");
-  await page.close();
 }
 // The gentleman only sits for it on the roof, at the very end, with his hat off.
-if (!only.length || only.includes("gentleman")) {
-  const { page } = await openGame(browser, `http://localhost:${opt("port", "4173")}/`, 3, { viewport: { width: 760, height: 900 }, deviceScaleFactor: 1.5 });
-  const url = await page.evaluate(() => {
-    const s = window.silk;
-    s.go(8, "duel");
-    s.play((g) => g.act === "finale");
-    s.live(7, 0);
-    s.draw();
-    const c = document.querySelector("canvas");
-    const mid = s.where(7.2, 12.65);
-    const side = Math.abs(s.where(4.5, 0).x - s.where(0, 0).x) * c.width;
-    const out = document.createElement("canvas");
-    out.width = out.height = 176;
-    const x = out.getContext("2d");
-    x.imageSmoothingQuality = "high";
-    x.drawImage(c, mid.x * c.width - side / 2, mid.y * c.height - side / 2, side, side, 0, 0, 176, 176);
-    return out.toDataURL("image/webp", 0.9);
-  });
-  fs.writeFileSync("public/ui/guests/gentleman.webp", Buffer.from(url.split(",")[1], "base64"));
-}
+if (wanted("gentleman")) await sit("gentleman", () => {
+  const s = window.silk;
+  s.go(8, "duel");
+  s.play((g) => g.act === "finale");
+  s.live(7, 0);
+  return { x: 7.2, y: 12.65, wide: 4.5 };
+});
 await browser.close();

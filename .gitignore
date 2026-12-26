@@ -3,6 +3,7 @@ dist/
 .DS_Store
 **/.DS_Store
 *.tsbuildinfo
+__pycache__/
 .tmp/
 
 # Generated at build time by scripts/create_source_context.js
