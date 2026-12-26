@@ -5,7 +5,7 @@ import type { Climb } from "../save/save.ts";
 import { newClimb } from "../save/save.ts";
 import type { Point } from "../shared/point.ts";
 import type { Sim } from "../sim/sim.ts";
-import type { Dir, Phase } from "../sim/types.ts";
+import type { Difficulty, Dir, Phase } from "../sim/types.ts";
 import type { Game } from "./game.ts";
 
 const newBot = (): Bot => new Bot(BOT_SKILLS.expert, 1);
@@ -49,6 +49,10 @@ export function attach(game: Game): () => void {
     restart(title: boolean): void {
       const { climb } = game.progress;
       restart(title, game.sim.act === "won" ? newClimb(climb.ease) : { ...climb, duel: false, ascent: 0 });
+    },
+    /** How the climbs that `go` begins are to be climbed. */
+    setEase(ease: Difficulty): void {
+      game.progress.climb.ease = ease;
     },
     /** Starts again on a floor, at its landing, its climb or its duel. */
     go(floor: number, phase: Phase = "rest", ascent = 0): void {

@@ -13,7 +13,7 @@ import { MAX_LIGHTS } from "./engine/lights.ts";
 import type { Mood } from "./engine/mood.ts";
 import { easeMood } from "./engine/mood.ts";
 import { passing } from "./hotel/wayDown.ts";
-import { FLOOR_MOODS, GOLD, MOODS, RED } from "./palette.ts";
+import { FLOOR_MOODS, GOLD, LATE_MOODS, MOODS, RED } from "./palette.ts";
 
 /**
  * The hour, the floor, and how it is going: the mood of the place, the flashes,
@@ -28,7 +28,7 @@ function moodOf(sim: Sim): Mood {
   if (sim.act === "sleep") return MOODS.sleep;
   if (isDark(sim)) return isListening(sim) ? MOODS.listening : MOODS.dark;
   // On the way down it is the light of whichever floor you are going past.
-  const mood = FLOOR_MOODS[sim.phase === "fall" ? passing(sim.falling.fallen) : sim.floor] ?? MOODS.sleep;
+  const mood = (sim.difficulty === "late" ? LATE_MOODS : FLOOR_MOODS)[sim.phase === "fall" ? passing(sim.falling.fallen) : sim.floor] ?? MOODS.sleep;
   const late = lateness(sim);
   if (late === 0) return mood;
   const day = { ...mood };

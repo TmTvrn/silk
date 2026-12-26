@@ -70,3 +70,11 @@ export const FLOOR_MOODS: readonly Mood[] = [
   { moon: [1.04, 1.05, 1.0], ambient: [0.056, 0.052, 0.076], fog: [0.142, 0.142, 0.13], low: [0.066, 0.058, 0.09], warm: [0.9, 0.72, 0.58], lamps: 0.7, rays: 0.7, exposure: 1.0 },
   { moon: [0.98, 0.96, 1.12], ambient: [0.074, 0.08, 0.124], fog: [0.132, 0.127, 0.163], low: [0.144, 0.085, 0.083], warm: [1.0, 0.84, 0.7], lamps: 0.9, rays: 1.2, exposure: 0.94 }
 ];
+
+/** Towards violet: what was green in it has gone to bed. */
+const toNight = ([r, g, b]: Rgb, k: number): Rgb => [(r * 0.55 + b * 0.5) * k, g * 0.66 * k, (b * 1.05 + g * 0.1) * k];
+/** The same floors after hours. The moon has moved off them, and somebody has gone round and lit every lamp. */
+export const LATE_MOODS: readonly Mood[] = FLOOR_MOODS.map((m) => ({
+  ...m, moon: toNight(m.moon, 0.82), ambient: toNight(m.ambient, 1), fog: toNight(m.fog, 0.9), low: [m.low[0] * 1.5, m.low[1] * 1.05, m.low[2] * 0.9],
+  warm: [Math.min(1, m.warm[0] * 1.1), m.warm[1], m.warm[2] * 0.85], lamps: Math.min(1.3, m.lamps * 1.5 + 0.15), rays: m.rays * 0.45
+}));
