@@ -66,7 +66,7 @@ export class Music {
   update(sim: Sim, title: boolean, menu: boolean, company: number): void {
     const now = this.desk.ctx.currentTime;
     const part = partFor(sim);
-    const style = styleOf(sim.floor);
+    const style = styleOf(sim.floor, sim.difficulty === "late");
     const heat = sim.phase === "duel" ? 2 : sim.phase === "climb" ? 1 : 0;
 
     const calm = this.calm(part, style, heat);

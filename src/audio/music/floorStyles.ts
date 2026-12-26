@@ -239,4 +239,7 @@ const roof: Style = {
 
 const STYLES: readonly Style[] = [lobby, linen, kitchens, ballroom, garden, cellar, nursery, loom, roof];
 
-export const styleOf = (floor: number): Style => STYLES[floor] as Style;
+/** After hours the band has moved rooms, and would like to get home. */
+const LATE_STYLES: readonly Style[] = [ballroom, garden, linen, kitchens, loom, cellar, lobby, nursery, roof].map((style) => ({ ...style, beat: style.beat * 1.06 }));
+
+export const styleOf = (floor: number, late = false): Style => (late ? LATE_STYLES : STYLES)[floor] as Style;
