@@ -2,13 +2,15 @@
  * Everything the simulation says out loud. Drawing, sound, hints and the story
  * never look for changes themselves: they listen for these.
  */
-import type { Attack, Dir, Hurt } from "./types.ts";
+import type { Attack, Deed, Dir, GuestKind, Hurt } from "./types.ts";
 
 export type SimEvent =
   | { type: "wake" }
   /** Arrived at a landing. */
   | { type: "floor"; floor: number }
-  | { type: "climb"; floor: number }
+  /** Arrived at the landing half way up a floor. */
+  | { type: "ledge"; floor: number; ascent: number }
+  | { type: "climb"; floor: number; ascent: number }
   /** She has turned round. */
   | { type: "duel"; floor: number }
   | { type: "moult"; instar: number }
@@ -37,6 +39,11 @@ export type SimEvent =
   | { type: "leap"; x: number; y: number; side: Dir }
   | { type: "fling"; x: number; y: number; power: number; side: Dir }
   | { type: "hit"; x: number; y: number; dx: number; dy: number; power: number; damage: number; counter: boolean; open: boolean }
+  /** The leg that follows you has got to the wall you are on. */
+  | { type: "guard"; side: Dir }
+  /** And that is where you threw yourself from: she flicks you across the shaft. */
+  | { type: "caught"; x: number; y: number; side: Dir }
+  | { type: "guest"; id: number; kind: GuestKind; deed: Deed; x: number; y: number }
   | { type: "leg"; index: number; left: number }
   | { type: "crack"; index: number; hp: number }
   /** The leg is half gone, and she changes her mind about you. */

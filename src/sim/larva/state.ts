@@ -1,7 +1,8 @@
 /** Changes of state that several of the rules make: what the larva is doing, and what that resets. */
 import { STRANDS_BY_INSTAR } from "../floors.ts";
+import { wallThere } from "../guests/walls.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, LARVA, LINE } from "../tuning.ts";
+import { ARENA, LARVA, LINE, OUTSIDE } from "../tuning.ts";
 import type { Difficulty, Dir, Larva, LarvaState } from "../types.ts";
 
 /** How many strands hold you together. */
@@ -22,11 +23,19 @@ export function growTo(larva: Larva, instar: number, difficulty: Difficulty): vo
   larva.hp = larva.maxHp;
 }
 
-/** Keeps you inside the shaft. Returns the wall you are against, if you are against one. */
-export function touchWall(larva: Larva): Dir {
+/** Keeps you inside the shaft, where there is a shaft. Returns the wall you are against, if you are against one. */
+export function touchWall(sim: Sim): Dir {
+  const { larva } = sim;
   const edge = ARENA.HALF_WIDTH - LARVA.RADIUS;
   if (Math.abs(larva.x) < edge) return 0;
   const side: Dir = larva.x > 0 ? 1 : -1;
+  if (!wallThere(sim, side, larva.y)) {
+    if (Math.abs(larva.x) > OUTSIDE.FURTHEST) {
+      larva.x = side * OUTSIDE.FURTHEST;
+      larva.vx = 0;
+    }
+    return 0;
+  }
   larva.x = side * edge;
   return side;
 }
@@ -46,6 +55,11 @@ export function takeHold(sim: Sim, side: Dir, lanternId = 0): void {
 }
 
 export function catchWall(sim: Sim, side: Dir): void {
+  if (!wallThere(sim, side, sim.larva.y)) {
+    sim.larva.vx = -side * 3;
+    if (sim.larva.state === "zip") setLarvaState(sim.larva, "air");
+    return;
+  }
   takeHold(sim, side);
   sim.larva.vy = -LINE.PULL;
   sim.emit({ type: "cling", x: sim.larva.x, y: sim.larva.y, side });

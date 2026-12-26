@@ -1,4 +1,4 @@
-/** The shaft going by: how fast she climbs it, and the order of a floor (landing, climb, duel, and the run to the next). */
+/** The shaft going by: how fast she climbs it, and the order of a floor (landing, climb, perhaps another of each, duel, and the run to the next). */
 import { approach, clamp } from "../shared/math.ts";
 import { instarAt } from "./floors.ts";
 import type { Loaded } from "./hazards/shuttles.ts";
@@ -49,9 +49,9 @@ export function stepShaft(sim: Sim, dt: number): void {
     layRows(sim, plan.duelMap, SHAFT.SPAWN_Y - 6 - (sim.scroll - shaft.duelScroll), true);
     return;
   }
-  layRows(sim, plan.climbMap, SHAFT.FIRST_ROW + sim.landing, false);
+  layRows(sim, sim.way.map, SHAFT.FIRST_ROW + sim.landing, false);
   if (sim.phase === "rest" && weaver.mode !== "shift") waitOnLanding(sim, dt);
-  else if (sim.phase === "climb" && -sim.landing >= sim.climbHeight && larva.state !== "soar") beginPhase(sim, "duel");
+  else if (sim.phase === "climb" && -sim.landing >= sim.climbHeight && larva.state !== "soar") endAscent(sim);
 }
 
 /** How fast she wants to be going. */
@@ -61,7 +61,7 @@ function climbSpeed(sim: Sim): number {
   // Holding on drags on her: you can feel that you weigh something. A full line all but stops her.
   const most = larva.state === "cling" ? Math.max(0, givingWay(larva) - LARVA.CRAWL) : Infinity;
   if (weaver.mode === "shift") return clamp(sim.landing * 3.2, 0, SHAFT.RUN_SPEED);
-  if (sim.phase === "climb") return Math.min(plan.haulSpeed, most);
+  if (sim.phase === "climb") return sim.shut.pressed ? 0 : Math.min(plan.haulSpeed * (larva.state === "air" ? SHAFT.DANGLE : 1), most);
   if (sim.phase === "duel" && !HALTED.has(weaver.mode)) return Math.min(plan.climbSpeed, most);
   return 0;
 }
@@ -82,15 +82,26 @@ function setOff(sim: Sim): void {
   sim.phase = "climb";
   sim.mind.snipeTime = 0;
   setWeaverMode(sim, "away");
-  sim.emit({ type: "climb", floor: sim.floor });
+  sim.emit({ type: "climb", floor: sim.floor, ascent: sim.ascent });
 }
 
-/** Skips to a phase of this floor. */
+/** The top of a climb: her, or another landing and another climb. */
+function endAscent(sim: Sim): void {
+  if (sim.ascent >= sim.plan.ascents.length - 1) {
+    beginPhase(sim, "duel");
+    return;
+  }
+  sim.ascent++;
+  run(sim, SHAFT.LEDGE_HEIGHT);
+}
+
+/** Skips to a phase of this floor: the climb you are on, or the duel at the end of them all. */
 export function beginPhase(sim: Sim, phase: "climb" | "duel"): void {
   sim.act = "fight";
   sim.barriers = [];
   sim.cocoons = [];
   sim.shuttles = [];
+  sim.guests = [];
   sim.shaft.loaded = [];
   sim.shaft.nextRow = 0;
   if (phase === "climb") beginClimb(sim);
@@ -108,6 +119,7 @@ function beginClimb(sim: Sim): void {
 function beginDuel(sim: Sim): void {
   const { weaver, mind } = sim;
   sim.phase = "duel";
+  sim.ascent = sim.plan.ascents.length - 1;
   sim.landing = Math.min(sim.landing, -sim.climbHeight);
   sim.shaft.duelScroll = sim.scroll;
   mind.chain = 0;
@@ -121,8 +133,13 @@ function beginDuel(sim: Sim): void {
 
 /** The run up to the next landing. Its climb is already there above it when you arrive. */
 export function runToNextLanding(sim: Sim): void {
+  sim.ascent = 0;
+  run(sim, SHAFT.RUN_HEIGHT);
+}
+
+function run(sim: Sim, height: number): void {
   sim.phase = "rest";
-  sim.landing = SHAFT.RUN_HEIGHT;
+  sim.landing = height;
   sim.shaft.nextRow = 0;
   sim.shaft.loaded = [];
   setWeaverMode(sim, "shift");
@@ -132,6 +149,10 @@ export function runToNextLanding(sim: Sim): void {
 export function arriveAtLanding(sim: Sim): void {
   const { larva } = sim;
   settle(sim);
+  if (sim.ascent > 0) {
+    sim.emit({ type: "ledge", floor: sim.floor, ascent: sim.ascent });
+    return;
+  }
   const instar = instarAt(sim.floor);
   const grown = instar > larva.instar;
   growTo(larva, instar, sim.difficulty);

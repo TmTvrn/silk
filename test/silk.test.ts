@@ -6,7 +6,8 @@ import { Progress } from "../src/app/progress.ts";
 import { Bot } from "../src/bot/bot.ts";
 import { BOT_SKILLS } from "../src/bot/skills.ts";
 import { Save } from "../src/save/save.ts";
-import { COLUMNS, FLOORS, COCOONS_PER_FLOOR } from "../src/sim/floors.ts";
+import { COLUMNS, FLOORS, SIBLINGS, livingOn } from "../src/sim/floors.ts";
+import { MARKS } from "../src/sim/guests/guests.ts";
 import { Sim } from "../src/sim/sim.ts";
 import { FINALE } from "../src/sim/tuning.ts";
 import type { SimEvent } from "../src/sim/events.ts";
@@ -36,24 +37,28 @@ const finish = (start: RunStart): { sim: Sim; bot: Bot } => {
 
 test("the maps are drawn right", () => {
   for (const f of FLOORS) {
-    for (const row of [...f.climbMap, ...f.duelMap]) assert.match(row, /^[.#=<>o*@()[\]{}]{10}$/, f.name);
-    assert.equal(f.climbMap.join("").split("@").length - 1, COCOONS_PER_FLOOR, `${f.name}: three to free`);
-    assert.doesNotMatch(f.duelMap.join(""), /[#=@{}]/, `${f.name}: she needs the room`);
-    for (const row of f.climbMap) {
-      if (!/[#=]/.test(row)) continue;
-      const gaps = row.split(/[#=]+/).map((g) => g.length);
-      if (row.includes("=")) assert.ok(COLUMNS - row.split("=").length + 1 >= 3, `${f.name}: ${row}`);
-      else assert.ok(Math.max(...gaps) >= 3, `${f.name}: no way through ${row}`);
+    for (const row of f.duelMap) assert.match(row, /^[.<>o*()[\]]{10}$/, `${f.name}: she needs the room`);
+    for (const { map, who } of f.ascents) {
+      for (const row of map) {
+        assert.ok(row.length === COLUMNS && [...row].every((c) => ".#=<>o*@()[]{}".includes(c) || c in MARKS), `${f.name}: ${row}`);
+        if (!/[#=]/.test(row)) continue;
+        const gaps = row.split(/[#=]+/).map((g) => g.length);
+        if (row.includes("=")) assert.ok(COLUMNS - row.split("=").length + 1 >= 3, `${f.name}: ${row}`);
+        else assert.ok(Math.max(...gaps) >= 3, `${f.name}: no way through ${row}`);
+      }
+      assert.equal(map.join("").split("@").length - 1, who.length, `${f.name}: everyone has a number`);
     }
   }
+  const all = FLOORS.flatMap((_, f) => livingOn(f));
+  assert.deepEqual([...all].sort((a, b) => a - b), Array.from({ length: SIBLINGS }, (_, i) => i), "and nobody shares one");
 });
 
 test("there is a way up every climb without a scratch, taking everyone with you", () => {
-  FLOORS.forEach((f, floor) => {
-    const r = route(floor, 7, 110, true);
-    assert.ok(r.clean, `${f.name}: only ${(100 * r.reached).toFixed(0)}% of the way`);
-    assert.equal(r.freed, COCOONS_PER_FLOOR, f.name);
-  });
+  FLOORS.forEach((f, floor) => f.ascents.forEach((way, ascent) => {
+    const r = route(floor, ascent, 7, 110, true);
+    assert.ok(r.clean, `${f.name} ${ascent + 1}: only ${(100 * r.reached).toFixed(0)}% of the way`);
+    assert.equal(r.freed, way.who.length, `${f.name} ${ascent + 1}`);
+  }));
 });
 
 test("two endings: let go, or do not", () => {

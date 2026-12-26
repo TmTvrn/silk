@@ -1,5 +1,5 @@
 /** The directory: every floor and its button, the roof at the top, and who has checked out. */
-import { COCOONS_PER_FLOOR, FLOORS, SIBLINGS } from "../../sim/floors.ts";
+import { FLOORS, SIBLINGS, livingOn } from "../../sim/floors.ts";
 import type { Memory } from "../../save/save.ts";
 import { node } from "../dom.ts";
 import { cocoon } from "../marks/creatures.ts";
@@ -32,7 +32,7 @@ function floorButton(menu: Menu, f: number): HTMLElement {
   const push = node("span", "push");
   push.append(emblem(f));
   b.prepend(push);
-  const out = Array.from({ length: COCOONS_PER_FLOOR }, (_, i) => data.freed.includes(f * COCOONS_PER_FLOOR + i));
+  const out = livingOn(f).map((id) => data.freed.includes(id));
   const guests = node("span", "guests");
   guests.append(...out.map((gone, i) => {
     const c = cocoon(gone);
@@ -50,7 +50,7 @@ function floorButton(menu: Menu, f: number): HTMLElement {
     ends.append(ending("let", free), ending("kept", kept));
     b.querySelector(".name")?.append(ends);
   }
-  const label = `${name}${over ? `, ${free && kept ? "both endings" : "one ending of two"} seen` : ""}, ${out.filter(Boolean).length} of ${COCOONS_PER_FLOOR} checked out${time > 0 ? `, best ${clock(time)}` : ""}`;
+  const label = `${name}${over ? `, ${free && kept ? "both endings" : "one ending of two"} seen` : ""}, ${out.filter(Boolean).length} of ${out.length} checked out${time > 0 ? `, best ${clock(time)}` : ""}`;
   b.setAttribute("aria-label", known ? label : "a floor you have not reached");
   if (f === data.reached) b.dataset.first = "";
   return b;

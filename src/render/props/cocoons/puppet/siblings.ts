@@ -1,13 +1,13 @@
-/** The twenty-four, in the round. They take over from the drawing one at a time, each before you have seen it. */
+/** The others, in the round. They take over from the drawing one at a time, each before you have seen it. */
 import type * as THREE from "three";
 import type { Surfaces } from "../../../../../assets/puppets/puppet.js";
-import { FLOORS } from "../../../../sim/floors.ts";
+import { FLOORS, livingOn } from "../../../../sim/floors.ts";
 import type { Cast } from "../../../stage/cast.ts";
 import type { Stage } from "../../../stage/stage.ts";
 import type { Company, Now } from "../../../stage/troupe.ts";
 import type { CocoonLife } from "../cocoons.ts";
 import { HuskPuppets } from "./huskPuppets.ts";
-import { Nursery, livingOn } from "./nursery.ts";
+import { Nursery } from "./nursery.ts";
 
 export class Siblings implements Company {
   private readonly life: CocoonLife;
@@ -39,7 +39,7 @@ export class Siblings implements Company {
   update({ sim, simDt }: Now): void {
     const { floor, phase, act } = sim;
     const here = livingOn(floor);
-    // Nobody hangs in a duel, so that is when the next three are begun.
+    // Nobody hangs in a duel, so that is when the next floor's are begun.
     const wanted = phase === "duel" && floor + 1 < FLOORS.length ? livingOn(floor + 1) : act === "finale" || act === "won" ? [] : here;
     this.nursery.tend(wanted, this.life.hanging, (id) => sim.alreadyFreed.has(id) || sim.freed.includes(id), act === "sleep" || phase === "rest");
     this.life.pose(simDt);

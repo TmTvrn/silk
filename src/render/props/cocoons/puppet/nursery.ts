@@ -1,11 +1,10 @@
 /**
- * Where they are made. There are twenty-four and no two are alike, so only the
- * three of this floor are kept, and the next three are begun before you get to
+ * Where they are made. No two are alike, so only those of this climb are
+ * kept, and the next few are begun before you get to
  * them: a few milliseconds of winding at a time, and never when it could be felt.
  */
 import type * as THREE from "three";
 import type { Surfaces } from "../../../../../assets/puppets/puppet.js";
-import { COCOONS_PER_FLOOR } from "../../../../sim/floors.ts";
 import type { Script } from "../../../stage/cast.ts";
 import type { Stage } from "../../../stage/stage.ts";
 import { weld } from "../../../stage/weld.ts";
@@ -86,9 +85,6 @@ export class Nursery {
     if (bed.puppet) throwAway(bed.puppet.root);
   }
 }
-
-/** The first floor's are 0, 1 and 2, and so on up. */
-export const livingOn = (floor: number): number[] => Array.from({ length: COCOONS_PER_FLOOR }, (_, i) => floor * COCOONS_PER_FLOOR + i);
 
 const dress = (o: THREE.Object3D, dull: (m: THREE.Material) => THREE.Material): void => {
   const mesh = o as THREE.SkinnedMesh;

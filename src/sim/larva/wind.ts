@@ -2,6 +2,7 @@
 import { approach, clamp, damp } from "../../shared/math.ts";
 import type { Sim } from "../sim.ts";
 import { LINE, WEAVER, WIND } from "../tuning.ts";
+import type { LarvaControl } from "./larva.ts";
 import type { Larva } from "../types.ts";
 
 /** As high as you can roll yourself on a wall or a lantern: as high as you would hang from the shortest line. */
@@ -9,6 +10,14 @@ const TOP_Y = WEAVER.HOME_Y - WEAVER.MOUTH - WIND.SHORT;
 
 /** How fast to go up with this much line left to roll: steadily, and to a soft stop. */
 const pace = (left: number, fastest: number): number => clamp(left * 9, 0, fastest);
+
+/** Nobody can stay rolled up for ever. Returns whether you still can. */
+export function catchBreath(c: LarvaControl, up: boolean, dt: number): boolean {
+  c.tired = up && !c.spent ? c.tired + dt : Math.max(0, c.tired - dt * WIND.REST);
+  if (c.tired > WIND.BREATH) c.spent = true;
+  if (c.tired <= 0) c.spent = false;
+  return up && !c.spent;
+}
 
 /** In the air: straight up the line, whatever you weigh, from the first moment you ask. */
 export function windInAir({ mouth, shaft }: Sim, l: Larva, dt: number): void {

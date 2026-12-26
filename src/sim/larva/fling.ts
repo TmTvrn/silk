@@ -2,9 +2,10 @@
 import { clamp, damp } from "../../shared/math.ts";
 import { smashThrough } from "../hazards/clearing.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, FLING, LARVA, WEAVER } from "../tuning.ts";
+import { ARENA, FLING, GUARD, LARVA, WEAVER } from "../tuning.ts";
 import type { Dir } from "../types.ts";
 import { damageLeg } from "../weaver/damage.ts";
+import { wouldCatch } from "../weaver/guard.ts";
 import { sinkTeeth } from "./bite.ts";
 import { chargeOf } from "./charge.ts";
 import { lanternNear, leap } from "./cling.ts";
@@ -57,15 +58,19 @@ function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
   const open = sim.exposed || counter;
   const damage = damageOf(sim, power, l.stateTime);
   sim.emit({ type: "hit", x: w.x - nx * 1.4, y: w.y - ny * 1.4, dx: nx, dy: ny, power, damage, counter, open });
+  const caught = damage === 0 && !open && sim.guard.had;
   bounceOff(l, nx, ny, power);
   l.invulnerable = Math.max(l.invulnerable, 0.7);
   if (damage === 0) {
     // No harm done, on either side: you are back on your line, and ready.
     sim.control.zipsLeft = 1;
     sim.freeze = 0.03;
+    if (caught) flick(sim);
     return;
   }
   sim.stats.hits++;
+  // It was her other side you got past: the leg comes back to where you came from.
+  sim.guard.at = l.side;
   if (counter) sim.stats.counters++;
   w.flinch = 1;
   w.vx += nx * 7 * power;
@@ -77,6 +82,18 @@ function strike(sim: Sim, nx: number, ny: number, dir: Dir): void {
   if (l.instar >= 1 && dir !== 0 && stillThere) sinkTeeth(sim, dir, nx, ny, open);
 }
 
+/** She has you by the claws, and sends you across to the other wall. */
+function flick(sim: Sim): void {
+  const { larva: l } = sim;
+  l.vx = -l.side * LARVA.LEAP_VX;
+  l.vy = 2;
+  sim.stats.caught++;
+  sim.emit({ type: "caught", x: l.x, y: l.y, side: l.side });
+  if (sim.floor < GUARD.COSTS_FROM) return;
+  l.invulnerable = 0;
+  hurt(sim, "claws");
+}
+
 /** Punish only flings released after the tell was there to read. */
 const couldTell = ({ weaver: w }: Sim, ago: number): boolean => w.modeTime - ago > 0.16;
 
@@ -86,7 +103,8 @@ const countering = ({ weaver: { mode } }: Sim, power: number): boolean => (mode 
 /**
  * What a throw with this much in it does to her as she is now: one for each step
  * the line has reached, and one more if she is open. Nothing if it is loose, if
- * she is only passing through or out of reach, or if it is you who would be hurt.
+ * she is only passing through or out of reach, if her guard is there first, or if
+ * it is you who would be hurt.
  * `ago` is how long since you let go.
  */
 export function damageOf(sim: Sim, power: number, ago = 0): number {
@@ -94,5 +112,7 @@ export function damageOf(sim: Sim, power: number, ago = 0): number {
   const charge = chargeOf(power);
   if (charge === 0 || sim.phase === "climb" || mode === "shift" || mode === "wake" || mode === "enter" || mode === "perch" || mode === "drop") return 0;
   if ((mode === "dropWindup" || mode === "yankWindup") && couldTell(sim, ago)) return 0;
-  return charge + (sim.exposed || countering(sim, power) ? 1 : 0);
+  if (sim.exposed || countering(sim, power)) return charge + 1;
+  const caught = sim.larva.state === "fling" ? sim.guard.had : wouldCatch(sim, sim.larva.side, power);
+  return caught ? 0 : charge;
 }

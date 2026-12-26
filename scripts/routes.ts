@@ -3,7 +3,7 @@
  * and keeping the most promising. If it cannot find one, neither can anyone.
  *   node scripts/routes.ts [floor] [players kept, 60]        (Node 22.18 or newer)
  */
-import { FLOORS, COCOONS_PER_FLOOR } from "../src/sim/floors.ts";
+import { FLOORS } from "../src/sim/floors.ts";
 import { Rng } from "../src/sim/rng.ts";
 import { Sim } from "../src/sim/sim.ts";
 import type { Dir } from "../src/sim/types.ts";
@@ -30,8 +30,8 @@ export interface Route {
 }
 
 /** `greedy` players go out of their way for the wrapped. */
-export function route(floor: number, seed: number, keep: number, greedy: boolean): Route {
-  const first = new Sim(seed, { floor });
+export function route(floor: number, ascent: number, seed: number, keep: number, greedy: boolean): Route {
+  const first = new Sim(seed, { floor, ascent });
   first.begin("climb");
   let crowd = [first];
   let reached = 0;
@@ -42,7 +42,7 @@ export function route(floor: number, seed: number, keep: number, greedy: boolean
         const n = clone(s);
         for (let i = 0; i < CHOICE; i++) n.step(dir, up);
         if (n.stats.hurts > 0 || n.larva.state === "dead") continue;
-        if (n.phase === "duel") return { clean: true, seconds: n.time, freed: n.freed.length, reached: 1 };
+        if (n.phase !== "climb") return { clean: true, seconds: n.time, freed: n.freed.length, reached: 1 };
         const l = n.larva;
         reached = Math.max(reached, n.climbed);
         const missed = n.landing;
@@ -73,9 +73,11 @@ if (import.meta.main ?? process.argv[1]?.endsWith("routes.ts")) {
   const keep = Number(process.argv[3] ?? 60);
   FLOORS.forEach((floor, f) => {
     if (only >= 0 && only !== f) return;
-    const fast = route(f, 5, keep, false);
-    const kind = route(f, 5, keep * 2, true);
-    const say = (r: Route): string => (r.clean ? `clean in ${r.seconds.toFixed(0)}s` : `NO WAY FOUND past ${(100 * r.reached).toFixed(0)}%`);
-    console.log(`${floor.name.padEnd(14)} ${say(fast)}; taking everyone: ${say(kind)}, ${kind.freed} of ${COCOONS_PER_FLOOR}`);
+    floor.ascents.forEach((way, a) => {
+      const fast = route(f, a, 5, keep, false);
+      const kind = route(f, a, 5, keep * 2, true);
+      const say = (r: Route): string => (r.clean ? `clean in ${r.seconds.toFixed(0)}s` : `NO WAY FOUND past ${(100 * r.reached).toFixed(0)}%`);
+      console.log(`${`${floor.name} ${a + 1}`.padEnd(16)} ${say(fast)}; taking everyone: ${say(kind)}, ${kind.freed} of ${way.who.length}`);
+    });
   });
 }

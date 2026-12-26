@@ -90,7 +90,7 @@ export class Game {
 
   private newSim(how: { duel?: boolean; awake?: boolean } = {}): Sim {
     const { climb } = this.progress;
-    return new Sim(this.seed, { floor: climb.floor, difficulty: climb.ease, freed: climb.freed, ...how });
+    return new Sim(this.seed, { floor: climb.floor, ascent: climb.ascent, difficulty: climb.ease, freed: climb.freed, ...how });
   }
 
   /** At the title, on a landing, or in the thick of it. */
@@ -139,7 +139,7 @@ export class Game {
     this.hud.title(false);
     if (this.sim.act === "sleep") return;
     if (this.progress.climb.duel) this.sim.begin("duel");
-    else this.arrive(0.9);
+    else if (this.sim.ascent === 0) this.arrive(0.9);
   }
 
   // ── Every step, and every frame ─────────────────────────────────────────

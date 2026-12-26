@@ -16,7 +16,7 @@ export function stepSoar(sim: Sim, dir: Dir, dt: number): void {
   l.y += l.vy * (1 - k) * dt;
   sim.shaft.momentum = Math.max(0, l.vy * k);
   l.x += l.vx * dt;
-  const wall = touchWall(l);
+  const wall = touchWall(sim);
   if (wall !== 0) {
     if (dir === wall && l.stateTime > 0.12) {
       catchWall(sim, wall);

@@ -28,7 +28,7 @@ export function stepZip(sim: Sim, dt: number): void {
   const { larva: l } = sim;
   l.x += l.vx * dt;
   l.y += l.vy * dt;
-  const wall = touchWall(l);
+  const wall = touchWall(sim);
   if (wall === 0) return;
   catchWall(sim, wall);
   // It pulls tight as it takes your weight.

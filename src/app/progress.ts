@@ -65,6 +65,7 @@ export class Progress {
     if (waiting && waiting.floor === n) {
       this.climb = waiting;
       this.climb.duel = false;
+      this.climb.ascent = 0;
       this.visiting = false;
       return;
     }
@@ -113,12 +114,18 @@ const HANDLERS: EventHandlers<[me: Progress, sim: Sim]> = {
   floor(e, me, sim) {
     me.bank(sim);
     me.climb.floor = e.floor;
+    me.climb.ascent = 0;
     me.climb.duel = false;
     me.keep(sim);
   },
-  climb(_e, me, sim) {
+  ledge(e, me, sim) {
     me.bank(sim);
-    me.climb.since = me.climb.time;
+    me.climb.ascent = e.ascent;
+    me.keep(sim);
+  },
+  climb(e, me, sim) {
+    me.bank(sim);
+    if (e.ascent === 0) me.climb.since = me.climb.time;
   },
   duel(_e, me, sim) {
     me.bank(sim);

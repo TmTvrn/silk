@@ -1,5 +1,5 @@
 /**
- * The twenty-four: what each of them looks like through the little window, and
+ * The others: what each of them looks like through the little window, and
  * what she forgot to take off them before she put them to bed. What they say
  * when you let them out is in story/story.ts, in the same order.
  */
@@ -60,7 +60,11 @@ const GUESTS: readonly Guest[] = [
   // Roof.
   guest(0.96, 1, "small", "wobble", -1, 0.4, "feather", true),
   guest(1, 1.02, "smile", "smile", 0, 0.1, "none", true),
-  guest(0.94, 1.04, "smile", "smile", 0, 0, "split")
+  guest(0.94, 1.04, "smile", "smile", 0, 0, "split"),
+  // Found later: Linen, Kitchens, Ballroom.
+  guest(0.9, 0.9, "small", "open", -0.4, 0.3, "tassel"),
+  guest(1.1, 0.98, "frown", "line", 0.4, 0.5, "key"),
+  guest(0.96, 1.1, "smile", "small", -0.1, 0.2, "bow")
 ];
 
 export const guestOf = (id: number): Guest => GUESTS[id % GUESTS.length] as Guest;

@@ -6,7 +6,7 @@
  * For seven floors they say the same things and mean different ones. At the top
  * they disagree, and you choose.
  *
- * What is true: you hatched here, one of a brood of silkworms, with twenty-four
+ * What is true: you hatched here, one of a brood of silkworms, with some thirty
  * others. A silk moth lives about six days, does not eat, and never comes back
  * from the light. The Weaver has seen that happen to everyone she raised, and
  * decided that nobody else would be let go. She was very small once, and
@@ -30,6 +30,8 @@
 export interface FloorStory {
   /** On the landing, one after another, while you hang there. Any of them can be interrupted. */
   arrive: readonly string[];
+  /** On the landing half way up, on the floors that have one. */
+  ledge?: readonly string[];
   /** As she turns round to face you. */
   duel: string;
   /** When the leg is half gone and she stops being patient. */
@@ -58,6 +60,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   },
   {
     arrive: ["I change the sheets myself.", "Nobody has slept in them for years. That isn't the sheets' fault."],
+    ledge: ["These are still damp.", "So are you."],
     duel: "You're letting the draught in.",
     half: "You'll tear something.",
     leg: "Six. Six is plenty.",
@@ -65,6 +68,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   },
   {
     arrive: ["Look at you. You've outgrown yourself.", "Are you eating? You look thin."],
+    ledge: ["Somebody's left the kettles on.", "It was probably me."],
     duel: "I keep lamps lit for the ones who can't sleep.",
     half: "Finish what's on your plate.",
     lift: "Mind the dumbwaiter.",
@@ -74,6 +78,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   },
   {
     arrive: ["There was music here once, and dancing.", "They danced until their wings came off. I swept up."],
+    ledge: ["They still turn. Nobody's told them it's over."],
     duel: "I never learned. Too many feet.",
     half: "One, two, three. One, two, three.",
     leg: "Better. I could dance on four.",
@@ -95,6 +100,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   },
   {
     arrive: ["You're going clear. I can see the wings in you.", "This is what I made of them. It never frayed. Not one of them ever frayed."],
+    ledge: ["Mind the cloth. It's nearly big enough."],
     duel: "Do you know what's up there? I do. I've swept it up.",
     half: "Do you know how long this takes?",
     leg: "Please stop.",
@@ -102,6 +108,7 @@ export const FLOOR_STORY: readonly FloorStory[] = [
   },
   {
     arrive: ["Six days. That's how long wings last.", "I've counted that, too."],
+    ledge: ["There's no wall on that side.", "I've asked them to see to it."],
     duel: "I could keep you for ever.",
     half: "It's cold out there, little one.",
     lift: "That's only the lift. It misses them.",
@@ -147,7 +154,7 @@ export const MOULT = [
   { name: "Clear skin", how: "Your silk holds longer now. Let go before it breaks." }
 ] as const;
 
-/** The other twenty-four, as they go. Three to a floor, from the bottom up. */
+/** The others, as they go, by number: three to a floor from the bottom up, and then those who were found later. */
 export const FREED = [
   "Is it morning?",
   "I dreamed I was a curtain.",
@@ -172,7 +179,10 @@ export const FREED = [
   "It was good work. I hated it.",
   "I can hear birds. Is that bad?",
   "Go on. I'll be right behind you.",
-  "Let go, when it's time. It's nice."
+  "Let go, when it's time. It's nice.",
+  "I was at the back of the drawer.",
+  "Somebody kept ringing. I didn't like to say.",
+  "One, two, three. Then I must have dropped off."
 ] as const;
 
 export const ENDINGS = {

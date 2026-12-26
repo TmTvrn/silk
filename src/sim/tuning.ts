@@ -53,7 +53,7 @@ export const LINE = {
   /** Grabbing a wall fixes the line's length; this much more stretch fills it. */
   STRETCH: 4.2,
   /** The same with her far above: a long line has more give in it. */
-  LONG_STRETCH: 5.7,
+  LONG_STRETCH: 5.2,
   /** How fast you go down on a wall as it fills, whatever she is doing, and how much of that a full line takes away. */
   PULL: 6.3,
   RESIST: 0.8,
@@ -87,7 +87,10 @@ export const WIND = {
   /** What is left of your steering, rolled up. */
   SWAY: 0.45,
   /** How much further you hang than the line is long, for what you weigh. */
-  SAG: 0.87
+  SAG: 0.87,
+  /** Seconds you can stay rolled up on a climb before you have to be let down, and how quickly you get your breath back. */
+  BREATH: 1.5,
+  REST: 1.2
 } as const;
 
 export const RESCUE = { FALL: 0.55, TIED: 1, TOTAL: 1.75 } as const;
@@ -140,6 +143,15 @@ export const DROP = {
   JOLT: 0.62
 } as const;
 export const YANK = { HAUL_SPEED: 52, BITE_RADIUS: 1.6, STAGGER_TIME: 1.7 } as const;
+/** The leg that follows you. */
+export const GUARD = {
+  /** Seconds it takes from one wall to the other, floor by floor. */
+  ACROSS: [1.8, 1.6, 1.4, 1.3, 1.3, 1.3, 1.1, 1.0],
+  /** How near a wall it must be to cover it, 0 to 1. */
+  COVERS: 0.6,
+  /** From this floor on, being caught costs a strand. */
+  COSTS_FROM: 1
+} as const;
 /** How long a counter leaves her reeling. */
 export const STAGGER_TIME = 1.5;
 export const BROOD = { RADIUS: 0.62, FALL_SPEED: 2.5, X_LIMIT: 8.2 } as const;
@@ -191,19 +203,30 @@ export const SHAFT = {
   /** How far she runs from one floor to the next landing, and how fast. */
   RUN_HEIGHT: 58,
   RUN_SPEED: 27,
+  /** The same between two climbs of one floor. */
+  LEDGE_HEIGHT: 34,
+  /** How much of her pace is left while you only dangle. */
+  DANGLE: 0.6,
+  /** How far above you a beam must be before her line points at its gap: nearer than that, it is yours to find. */
+  AIM: 8,
   /** Height of the first row of a climb above the landing, and where rows come into being. */
   FIRST_ROW: 9,
   SPAWN_Y: 30,
   /** Extra shaft after the last row before she turns on you. */
-  LAST_STRETCH: 18,
+  LAST_STRETCH: 3,
   MOULT_TIME: 2.4,
   ENTER_TIME: 1.35
 } as const;
 
-/** Letting go on a climb. Rises about 7 units from a loose line, 16 from a taut one, 30 from a full one, 39 past full. */
+/** Letting go on a climb. Rises about 1 row from a loose line, 5 from a taut one, 13 from a full one, 23 past full. */
 export const SOAR = {
-  SPEED: 15,
-  SPEED_PER_TENSION: 52,
+  SPEED: 6,
+  SPEED_PER_TENSION: 72,
+  /** All there ever is in a loose line. */
+  HOP: 14,
+  /** What there is on top the moment it is full, and the moment it is past full. */
+  KICK_FULL: 6,
+  KICK_PAST: 22,
   GRAVITY: 30,
   DRAG: 1.1,
   STEER: 74,
@@ -231,7 +254,7 @@ export const SHUTTLE = {
 /** Her web: how long she takes over it, the gap she leaves, how long before it can hurt, and what tearing it leaves of your speed. */
 export const WEB = { WINDUP: 1.15, GAP: 6.4, SET_TIME: 0.3, TORN_SPEED: 0.55, SPACING: 11 } as const;
 /** The lift: where it starts from, the furthest behind it ever is, and how it takes a knock. */
-export const LIFT = { START_Y: -36, FURTHEST_Y: -24, ACCELERATION: 7, STALL_TIME: 1.5, REACH: 0.7 } as const;
+export const LIFT = { START_Y: -36, FURTHEST_Y: -24, ACCELERATION: 7, STALL_TIME: 1.5, HELD: 3, REACH: 0.7 } as const;
 export const COCOON = { RADIUS: 1.45 } as const;
 
 /** Holding a direction as you hit her sinks your teeth in. */
@@ -241,3 +264,37 @@ export const ZIP = { DOUBLE_TAP: 0.23, SPEED: 62, JOLT: 0.35 } as const;
 
 /** The end of it: where you hang on, how long a line she hangs from, how long you must have held her for letting go to be meant, and how long a hold is for good. */
 export const FINALE = { PERCH: { x: 0, y: 10.4 }, LINE_LENGTH: 13, MEANT_TIME: 0.5, KEEP_TIME: 11 } as const;
+
+/** Those who live here, and what is in their rooms. Seconds, units, and units a second. */
+export const GUESTS = {
+  SILVERFISH: { RUN: 0.42, REACH: 15, BITES: 3 },
+  SHEARS: { CLOSE: 0.55, REST: 1.6, REACH: 1.3, RAIL: 4.5, SPEED: 9 },
+  BELLHOP: { HEARS: 17, SPEED: 28, FUSE: 1.35, BLAST: 5.5 },
+  LODGER: { JUMP: 0.45, BITE: 0.45, STAY: 12 },
+  MAITRE: { STRIKE: 0.5, FOLD: 3 },
+  /** How far a throw moves him: loose, taut, full and past full. */
+  SNAIL: { SHOVE: [0, 7, 13, 21], SPEED: 46 },
+  LONG: { WARN: 1, SPEED: 15, BODY: 40 },
+  GRABBER: { REACH: 15, SPEED: 5, TAKES: 0.28, MORE: 0.6 },
+  SLEEPER: { HEARS_UP: 24, HEARS_DOWN: 5, STIR: 0.8, SPEED: 8.5, STAY: 4.5 },
+  RISER: { LIFT: 13, DRIFT: 2.4 },
+  GATE: { SHUT: 0.9, HANG: 0.3 },
+  SHEET: { CUT: 1 },
+  CLOTH: { WEAVE: 2.8, CUT: 1.2 },
+  KETTLE: { WHISTLE: 0.9, BLOW: 0.7 },
+  /** Three of these to the bar. */
+  CHANDELIER: { BEAT: 0.6, EDGE: 2.5 },
+  CRADLES: { ASIDE: 0.9, WIDE: 3.4 },
+  LETTER: { DARK: 1.5, BUZZ: 0.4, LIT: 0.9, HALF_HEIGHT: 3 },
+  DRAUGHT: { FORCE: 46, HALF_HEIGHT: 4.5 }
+} as const;
+/** With your head against something shut she cannot haul you through it, and waits: this long, and then it costs a strand. */
+export const SHUT = { PATIENCE: 6, FIRST_IS_FREE_BELOW: 1 } as const;
+/** Outside the building: how far out you can swing, how long you can bear the light, and how hard the line brings you back. */
+export const OUTSIDE = {
+  FURTHEST: 14, BEARS: 0.6, PULL: 26, FROM: 10.2,
+  /** The wall is there for the first of the climb and the last of it. */
+  STARTS: 8, ENDS: 8
+} as const;
+/** Half the height of one row of a map. */
+export const ROW_HALF = 1.6;

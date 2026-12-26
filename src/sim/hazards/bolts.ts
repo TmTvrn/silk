@@ -2,7 +2,7 @@
 import { retain } from "../../shared/lists.ts";
 import { wrapInSlime } from "../larva/slime.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, LANTERN, LARVA, SPIT } from "../tuning.ts";
+import { ARENA, LANTERN, LARVA, LINE, SPIT } from "../tuning.ts";
 import type { Dir } from "../types.ts";
 
 export function stepBolts(sim: Sim, dt: number): void {
@@ -11,7 +11,7 @@ export function stepBolts(sim: Sim, dt: number): void {
     b.age += dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
-    const hittable = (l.state === "air" || l.state === "cling" || l.state === "tumble") && l.invulnerable <= 0;
+    const hittable = (l.state === "air" || l.state === "cling" || l.state === "tumble" || (l.state === "soar" && l.power < LINE.TAUT)) && l.invulnerable <= 0;
     if (hittable && Math.hypot(b.x - l.x, b.y - l.y) < SPIT.RADIUS + LARVA.RADIUS) {
       sim.emit({ type: "splat", x: b.x, y: b.y });
       wrapInSlime(sim);

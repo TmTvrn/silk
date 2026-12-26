@@ -30,7 +30,7 @@ export function stepAir(sim: Sim, dir: Dir, dt: number): void {
     l.y = ARENA.TOP - 1;
     l.vy = Math.min(0, l.vy);
   }
-  const wall = touchWall(l);
+  const wall = touchWall(sim);
   if (wall === 0) return;
   if (dir === wall && l.state === "air") catchWall(sim, wall);
   else l.vx = -l.vx * 0.35;

@@ -23,6 +23,8 @@ export interface Climb {
   from: number;
   /** The furthest landing: where you go on from. */
   floor: number;
+  /** Which of that floor's climbs you had got to, from 0. */
+  ascent: number;
   /** She was beating you in the duel there, so that is where you take it up. */
   duel: boolean;
   time: number;
@@ -61,7 +63,7 @@ export interface Memory {
 }
 
 export const newClimb = (ease: Difficulty, from = 0, freed: readonly number[] = []): Climb => ({
-  from, floor: from, duel: false, time: 0, since: 0, falls: 0, ease, freed: [...freed]
+  from, floor: from, ascent: 0, duel: false, time: 0, since: 0, falls: 0, ease, freed: [...freed]
 });
 
 type Loose = { readonly [k: string]: unknown };
@@ -94,7 +96,7 @@ function mend(found: unknown, calm: boolean): Memory {
   const times = Array.isArray(r.floors) ? (r.floors as unknown[]) : [];
   const climb: Climb | null = typeof r.climb === "object" && r.climb !== null
     ? {
-        from: int(c.from, 0, top, 0), floor: int(c.floor, 0, top, 0), duel: bool(c.duel, false),
+        from: int(c.from, 0, top, 0), floor: int(c.floor, 0, top, 0), ascent: int(c.ascent, 0, 9, 0), duel: bool(c.duel, false),
         time: num(c.time, 0, LONG, 0), since: num(c.since, 0, LONG, 0),
         falls: int(c.falls, 0, 99999, 0), ease: ease(c.ease), freed: ids(c.freed)
       }

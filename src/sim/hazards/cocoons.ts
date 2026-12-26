@@ -1,8 +1,8 @@
-/** The other twenty-four, hung up along the climbs. Touch one and it is out. */
+/** The others, hung up along the climbs. Touch one and it is out. */
 import { retain } from "../../shared/lists.ts";
 import { mendStrand } from "../larva/harm.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, COCOON } from "../tuning.ts";
+import { ARENA, COCOON, LIFT } from "../tuning.ts";
 
 export function stepCocoons(sim: Sim, dt: number): void {
   const { larva: l } = sim;
@@ -14,6 +14,8 @@ export function stepCocoons(sim: Sim, dt: number): void {
     if (c.open) sim.emit({ type: "cut", x: c.x, y: c.y, byLine: false });
     else {
       sim.freed.push(c.id);
+      // They hold the lift for you.
+      if (sim.lift) sim.lift.stallTime = LIFT.HELD;
       sim.emit({ type: "freed", id: c.id, x: c.x, y: c.y });
     }
     mendStrand(sim);

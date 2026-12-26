@@ -1,9 +1,13 @@
 /** Holding on: the line fills as she climbs away from you, and letting go spends it. */
 import { clamp01, damp } from "../../shared/math.ts";
+import { heldGuest } from "../guests/common.ts";
+import { goWithGuest, lettingGo, tuneLine } from "../guests/guests.ts";
 import { burstLantern } from "../hazards/lanterns.ts";
 import type { Sim } from "../sim.ts";
-import { FLING, LANTERN, LARVA, LINE, SLIME, SOAR } from "../tuning.ts";
+import { FLING, LANTERN, LARVA, LINE, SLIME } from "../tuning.ts";
 import type { Dir, Lantern, Larva } from "../types.ts";
+import { wouldCatch } from "../weaver/guard.ts";
+import { soarSpeed } from "./charge.ts";
 import { announce, fillLine, givingWay, stretchOf, wear } from "./line.ts";
 import { snap } from "./rescue.ts";
 import { setLarvaState } from "./state.ts";
@@ -11,7 +15,13 @@ import { lanternPace, windUpWall } from "./wind.ts";
 
 export function stepCling(sim: Sim, dir: Dir, dt: number): void {
   const { larva: l, control } = sim;
-  if (l.lanternId) {
+  const guest = heldGuest(sim);
+  if (guest) {
+    if (!goWithGuest(sim, guest, dt)) {
+      setLarvaState(l, "air");
+      return;
+    }
+  } else if (l.lanternId) {
     const lantern = heldLantern(sim);
     if (!lantern) {
       setLarvaState(l, "air");
@@ -23,6 +33,7 @@ export function stepCling(sim: Sim, dir: Dir, dt: number): void {
   const glued = l.slime > 0;
   fillLine(sim, glued, dt);
   const worn = wear(sim, glued, dt);
+  if (!tuneLine(sim, dt)) return;
   announce(sim);
   // A release already inside the leap grace period still counts.
   if (worn && dir === l.side) {
@@ -94,6 +105,7 @@ export function leaveLantern(sim: Sim, hard: boolean): void {
 /** Away from the wall, across the shaft, keeping nothing. */
 export function leap(sim: Sim): void {
   const { larva: l } = sim;
+  lettingGo(sim, 0, true);
   leaveLantern(sim, false);
   l.vx = -l.side * LARVA.LEAP_VX;
   l.vy = LARVA.LEAP_VY;
@@ -107,6 +119,7 @@ export function leap(sim: Sim): void {
 function launch(sim: Sim): void {
   const { larva: l, weaver: w } = sim;
   const power = Math.max(FLING.MIN_POWER, l.tension + l.overfill);
+  const held = heldGuest(sim);
   leaveLantern(sim, power >= LINE.TAUT);
   if (w.mode === "shift" || w.mode === "enter" || (sim.phase === "rest" && sim.act === "fight")) {
     hop(l, power);
@@ -117,13 +130,16 @@ function launch(sim: Sim): void {
   const dx = to.x - l.x;
   const dy = to.y - l.y;
   const d = Math.hypot(dx, dy) || 1;
-  const { SPEED, SPEED_PER_TENSION } = soaring ? SOAR : FLING;
-  const speed = SPEED + SPEED_PER_TENSION * power;
+  const speed = soaring ? soarSpeed(power) : FLING.SPEED + FLING.SPEED_PER_TENSION * power;
   l.vx = (dx / d) * speed;
   l.vy = (dy / d) * speed;
   l.power = power;
   l.slack = 0;
-  if (!soaring) sim.stats.flings++;
+  if (soaring) lettingGo(sim, power, false, held);
+  else {
+    sim.stats.flings++;
+    sim.guard.had = wouldCatch(sim, l.side, power);
+  }
   sim.emit({ type: soaring ? "soar" : "fling", x: l.x, y: l.y, power, side: l.side });
   setLarvaState(l, soaring ? "soar" : "fling");
 }

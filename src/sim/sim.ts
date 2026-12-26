@@ -19,6 +19,8 @@
  *   thorn   - takes a wall away from you: leap, or let go
  *   lantern - a hold in mid-air that sinks and fills the line; let go hard and
  *             it bursts and mends a strand
+ *   guests  - those who are staying, and what is in their rooms (guests/). Each is
+ *             one more reason to let go sooner, or later, or not so hard
  *   slime   - will not let you let go until you wriggle. It is also armour.
  *
  * And you grow: each skin you shed finds one more use for holding on.
@@ -36,8 +38,12 @@ import { clamp } from "../shared/math.ts";
 import type { SimEvent } from "./events.ts";
 import type { FinaleState } from "./finale.ts";
 import { createFinale, stepFinale } from "./finale.ts";
+import type { Ascent } from "./ascents.ts";
 import type { FloorPlan } from "./floors.ts";
 import { FLOORS, LEG_ORDER, ROW_HEIGHT } from "./floors.ts";
+import { stepGuests } from "./guests/guests.ts";
+import type { ShutState } from "./guests/shut.ts";
+import { createShut } from "./guests/shut.ts";
 import { stepBarriers } from "./hazards/barriers.ts";
 import { stepBolts } from "./hazards/bolts.ts";
 import { stepBrood } from "./hazards/brood.ts";
@@ -50,12 +56,15 @@ import { stepThorns } from "./hazards/thorns.ts";
 import type { LarvaControl } from "./larva/larva.ts";
 import { createControl, createLarva, stepLarva } from "./larva/larva.ts";
 import { stepRescue, type Rescue } from "./larva/rescue.ts";
+import { catchBreath } from "./larva/wind.ts";
 import { strandsFor } from "./larva/state.ts";
 import { Rng } from "./rng.ts";
 import type { ShaftState } from "./shaft.ts";
 import { beginPhase, createShaft, startOnLanding, stepShaft } from "./shaft.ts";
 import { BITE, DT, SHAFT, WEAVER } from "./tuning.ts";
-import type { Act, Attack, Barrier, Bolt, Brood, Cocoon, Difficulty, Dir, Lantern, Larva, Lift, Phase, RunStart, Shuttle, SlimePatch, Stats, Thorn, Weaver } from "./types.ts";
+import type { Act, Attack, Barrier, Bolt, Brood, Cocoon, Difficulty, Dir, Guest, Lantern, Larva, Lift, Phase, RunStart, Shuttle, SlimePatch, Stats, Thorn, Weaver } from "./types.ts";
+import type { Guard } from "./weaver/guard.ts";
+import { createGuard, stepGuard } from "./weaver/guard.ts";
 import type { WeaverMind } from "./weaver/weaver.ts";
 import { createMind, createWeaver, stepWeaver } from "./weaver/weaver.ts";
 
@@ -68,6 +77,8 @@ export class Sim {
   /** Seconds of the game's own time, which slows and stops for effect. */
   time = 0;
   floor: number;
+  /** Which of the floor's climbs you are on, or on your way to. */
+  ascent: number;
   phase: Phase = "rest";
   difficulty: Difficulty;
 
@@ -82,6 +93,15 @@ export class Sim {
   cocoons: Cocoon[] = [];
   shuttles: Shuttle[] = [];
   lift: Lift | null = null;
+  guests: Guest[] = [];
+  /** The leg of hers that follows you in a duel. */
+  readonly guard: Guard = createGuard();
+  readonly shut: ShutState = createShut();
+  /** Seconds in the daylight. */
+  outside = 0;
+  /** In the dark: seconds two or more have been pulling, and since more were sent for. */
+  pulled = 0;
+  sentFor = 0;
 
   /** How far up the shaft you have come, and how fast you are going. */
   scroll = 0;
@@ -104,7 +124,7 @@ export class Sim {
   kept = false;
 
   events: SimEvent[] = [];
-  stats: Stats = { time: 0, flings: 0, hits: 0, counters: 0, hurts: 0, cuts: 0, slips: 0, slimed: 0, bursts: 0, chews: 0, zips: 0, hurtBy: {} };
+  stats: Stats = { time: 0, flings: 0, hits: 0, counters: 0, hurts: 0, cuts: 0, slips: 0, slimed: 0, bursts: 0, chews: 0, zips: 0, caught: 0, hurtBy: {} };
   readonly rng: Rng;
 
   /** What each part of the rules remembers from one step to the next. */
@@ -117,6 +137,7 @@ export class Sim {
   constructor(seed = 1, start: RunStart = {}) {
     this.rng = new Rng(seed);
     this.floor = clamp(start.floor ?? 0, 0, FLOORS.length - 1);
+    this.ascent = clamp(start.ascent ?? 0, 0, this.plan.ascents.length - 1);
     this.difficulty = start.difficulty ?? "true";
     this.alreadyFreed = new Set(start.freed ?? []);
     this.larva = createLarva(this.floor, this.difficulty);
@@ -131,6 +152,10 @@ export class Sim {
   get plan(): FloorPlan {
     return FLOORS[this.floor] as FloorPlan;
   }
+  /** The climb you are on. */
+  get way(): Ascent {
+    return this.plan.ascents[this.ascent] as Ascent;
+  }
   /** The leg you are here for. */
   get targetLeg(): number {
     return LEG_ORDER[this.floor] as number;
@@ -138,9 +163,9 @@ export class Sim {
   get legsLeft(): number {
     return this.weaver.legHp.reduce((n, hp) => n + (hp > 0 ? 1 : 0), 0);
   }
-  /** How far this floor's climb goes, and how far along it you are. */
+  /** How far this climb goes, and how far along it you are. */
   get climbHeight(): number {
-    return SHAFT.FIRST_ROW + this.plan.climbMap.length * ROW_HEIGHT + SHAFT.LAST_STRETCH;
+    return SHAFT.FIRST_ROW + this.way.map.length * ROW_HEIGHT + SHAFT.LAST_STRETCH;
   }
   get climbed(): number {
     return this.phase === "climb" ? clamp(-this.landing / this.climbHeight, 0, 1) : this.phase === "duel" ? 1 : 0;
@@ -200,6 +225,7 @@ export class Sim {
       return;
     }
     const l = this.larva;
+    up = catchBreath(this.control, up, dt);
     // Slimed, or thrown, you have other things on your hands.
     this.reeling = up && this.act === "fight" && l.slime <= 0 && (l.state === "air" || l.state === "cling");
     stepShaft(this, dt);
@@ -208,6 +234,7 @@ export class Sim {
       return;
     }
     stepWeaver(this, dt);
+    stepGuard(this, dt);
     stepLarva(this, dir, dt);
     if (this.rescue) return;
     stepBolts(this, dt);
@@ -219,6 +246,7 @@ export class Sim {
     stepShuttles(this, dt);
     stepCocoons(this, dt);
     stepLift(this, dt);
+    stepGuests(this, dt);
     if (this.larva.state === "dead" && this.act === "fight" && this.larva.stateTime > 0.9) this.act = "lost";
   }
 

@@ -48,11 +48,11 @@ export function attach(game: Game): () => void {
     },
     restart(title: boolean): void {
       const { climb } = game.progress;
-      restart(title, game.sim.act === "won" ? newClimb(climb.ease) : { ...climb, duel: false });
+      restart(title, game.sim.act === "won" ? newClimb(climb.ease) : { ...climb, duel: false, ascent: 0 });
     },
     /** Starts again on a floor, at its landing, its climb or its duel. */
-    go(floor: number, phase: Phase = "rest"): void {
-      restart(false, newClimb(game.progress.climb.ease, floor));
+    go(floor: number, phase: Phase = "rest", ascent = 0): void {
+      restart(false, { ...newClimb(game.progress.climb.ease, floor), ascent });
       if (phase === "rest") game.arrive(0.2);
       else game.sim.begin(phase);
     },

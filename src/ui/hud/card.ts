@@ -22,7 +22,18 @@ const LESSON: Readonly<Record<Hurt, string>> = {
   web: "Her web has one gap. Find it, or let go of a tight thread and tear through.",
   shuttle: "A red wire, then the shuttle. Roll up over it, or wait on a wall below it.",
   lift: "It never gets tired. Let go and climb.",
-  brood: "A tight thread cuts her brood. Sweep it through them."
+  brood: "A tight thread cuts her brood. Sweep it through them.",
+  bellhop: "Three dings, then he goes off. Throw him at something before that.",
+  shears: "A hard throw knocks the Shears off their rail. A slow one is a haircut.",
+  lodger: "They change walls when you do. Never land where you just sent them.",
+  maitre: "He strikes at whatever moves. Make a small move first, then the real one.",
+  slippers: "Go before the first slipper, or wait for the last.",
+  woken: "Hard throws wake the sleepers. Go softly, or go so hard they never catch up.",
+  steam: "When the kettle whistles, let go.",
+  chandelier: "One, two, and go on three.",
+  sign: "Hold the letters while they are dark.",
+  light: "There is no wall out there. Stay near your line.",
+  shut: "She will not wait for ever. Pull tight, and open the way."
 };
 
 export class Card {

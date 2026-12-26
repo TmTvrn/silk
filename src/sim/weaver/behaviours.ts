@@ -10,7 +10,7 @@ import { hurt } from "../larva/harm.ts";
 import { startHaul } from "../larva/hauled.ts";
 import { arriveAtLanding, runToNextLanding } from "../shaft.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, DROP, SPIT, WEAVER, YANK } from "../tuning.ts";
+import { ARENA, DROP, SHAFT, SPIT, WEAVER, YANK } from "../tuning.ts";
 import type { WeaverMode } from "../types.ts";
 import { chooseAttack, spitVolley, startReel, stringWebs, windUp } from "./attacks.ts";
 import { goProwl, recover, setWeaverMode } from "./state.ts";
@@ -55,7 +55,7 @@ export const BEHAVIOURS: Partial<Record<WeaverMode, Behaviour>> = {
     const { larva: l, mind, plan } = sim;
     // She goes through the gaps, so your line shows you where they are.
     let next = Infinity;
-    for (const n of sim.barriers) if (n.y > l.y + 0.8 && n.y < next) next = n.y;
+    for (const n of sim.barriers) if (n.y > l.y + SHAFT.AIM && n.y < next) next = n.y;
     to.x = next < Infinity ? gapNear(sim.barriers, next, l.x) : Math.sin(sim.time * 0.6) * 3.4;
     to.speed = 8;
     to.lean = 0;

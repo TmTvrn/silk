@@ -3,14 +3,14 @@ import { retain } from "../../shared/lists.ts";
 import { hurt, shieldedBySlime } from "../larva/harm.ts";
 import { knockAway } from "../larva/state.ts";
 import type { Sim } from "../sim.ts";
-import { ARENA, LARVA, THORN } from "../tuning.ts";
+import { ARENA, LARVA, LINE, THORN } from "../tuning.ts";
 import { shed } from "./clearing.ts";
 
 export function stepThorns(sim: Sim, dt: number): void {
   const { larva: l } = sim;
   // They keep still until you are on your way.
   const crawl = sim.phase === "rest" ? 0 : sim.plan.thornCrawl;
-  const touchable = l.state === "air" || l.state === "cling" || l.state === "tumble";
+  const touchable = l.state === "air" || l.state === "cling" || l.state === "tumble" || (l.state === "soar" && l.power < LINE.TAUT);
   retain(sim.thorns, (n) => {
     n.age += dt;
     n.y -= (sim.scrollV + crawl) * dt;

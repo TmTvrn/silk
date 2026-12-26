@@ -5,6 +5,7 @@ import type { Sim } from "../sim.ts";
 import { ARENA, BARRIER, BROOD, LARVA, LINE, SOAR, THORN } from "../tuning.ts";
 import type { Barrier, Dir } from "../types.ts";
 import { swing } from "./air.ts";
+import { soarSpeed } from "./charge.ts";
 import { givingWay } from "./line.ts";
 
 const FAR = 99;
@@ -42,9 +43,20 @@ export function steer(x: number, vx: number, y: number, beams: readonly Barrier[
 }
 
 /** Pictures the flight before letting go: would it get there without touching anything? */
-export function wouldGetThrough({ larva: l, weaver: w, plan, scrollV }: Sim, beams: readonly Barrier[], hand: Hand): boolean {
+export const wouldGetThrough = (sim: Sim, beams: readonly Barrier[], hand: Hand): boolean =>
+  pictureThrow(sim, beams, hand, sim.larva.tension + sim.larva.overfill).clean;
+
+export interface Picture {
+  /** It touches nothing. */
+  clean: boolean;
+  /** How far up the shaft it takes you, and for how long. */
+  rise: number;
+  time: number;
+}
+/** The same for any strength of throw from here. */
+export function pictureThrow({ larva: l, weaver: w, plan, scrollV }: Sim, beams: readonly Barrier[], hand: Hand, power: number): Picture {
   const d = Math.hypot(w.x - l.x, w.y - l.y) || 1;
-  const v = SOAR.SPEED + SOAR.SPEED_PER_TENSION * (l.tension + l.overfill);
+  const v = soarSpeed(power);
   const dt = 1 / 60;
   let { x, y } = l;
   let vx = ((w.x - l.x) / d) * v;
@@ -52,7 +64,8 @@ export function wouldGetThrough({ larva: l, weaver: w, plan, scrollV }: Sim, bea
   const edge = ARENA.HALF_WIDTH - LARVA.RADIUS;
   const berth = LARVA.RADIUS * 0.55 + hand.berth * 0.6;
   const then = beams.map((n) => ({ ...n }));
-  for (let t = 0; vy > 4 && t < 3; t += dt) {
+  let t = 0;
+  for (; vy > 4 && t < 3; t += dt) {
     for (const n of then) if (n.kind === "slide") [n.x0, n.x1] = slideSpan(n, t);
     if (t > hand.delay) vx += steer(x, vx, y, then) * SOAR.STEER * dt;
     vx *= Math.exp(-1.6 * dt);
@@ -61,9 +74,9 @@ export function wouldGetThrough({ larva: l, weaver: w, plan, scrollV }: Sim, bea
     // Your weight had all but stopped her: she needs a moment to be going again.
     const up = (vy + Math.min(plan.haulSpeed, scrollV + PICK_UP * t)) * dt;
     y += up;
-    if (then.some((n) => Math.abs(n.y - y) < BARRIER.HALF_HEIGHT + 0.3 + up && x > n.x0 - berth && x < n.x1 + berth)) return false;
+    if (then.some((n) => Math.abs(n.y - y) < BARRIER.HALF_HEIGHT + 0.3 + up && x > n.x0 - berth && x < n.x1 + berth)) return { clean: false, rise: y - l.y, time: t };
   }
-  return true;
+  return { clean: true, rise: y - l.y, time: t };
 }
 
 /** The same for a leap to the other wall, `wait` seconds from now: is there anything in the way, or waiting where you land? */

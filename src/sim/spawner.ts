@@ -1,6 +1,7 @@
-/** Brings the maps in floors.ts into being, a row at a time, as they come within reach. */
+/** Brings the maps in ascents.ts and floors.ts into being, a row at a time, as they come within reach. */
 import { clamp } from "../shared/math.ts";
-import { COCOONS_PER_FLOOR, COLUMNS, ROW_HEIGHT, columnX } from "./floors.ts";
+import { COLUMNS, ROW_HEIGHT, columnX } from "./floors.ts";
+import { placeGuest } from "./guests/guests.ts";
 import type { Sim } from "./sim.ts";
 import { ARENA, BARRIER, BROOD, LANTERN, SHAFT } from "./tuning.ts";
 import type { Barrier, Dir } from "./types.ts";
@@ -51,7 +52,8 @@ function placeRow(sim: Sim, rows: readonly string[], up: number, y: number): voi
       case "@": {
         // Counted from the bottom, so that everyone keeps their number.
         const below = rows.slice(rows.length - up).join("").split("@").length - 1;
-        const who = sim.floor * COCOONS_PER_FLOOR + below;
+        const who = sim.way.who[below];
+        if (who === undefined) break;
         sim.cocoons.push({ id: who, x: clamp(x, -8, 8), y, open: sim.alreadyFreed.has(who) || sim.freed.includes(who) });
         break;
       }
@@ -61,6 +63,7 @@ function placeRow(sim: Sim, rows: readonly string[], up: number, y: number): voi
         placeLantern(sim, id, clamp(x, -LANTERN.X_LIMIT, LANTERN.X_LIMIT), y, mark === "[" ? -1 : mark === "]" ? 1 : 0);
         break;
       default:
+        c = placeGuest(sim, id, row, c, y);
     }
   }
 }

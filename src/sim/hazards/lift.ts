@@ -9,7 +9,7 @@ import type { Lift } from "../types.ts";
 
 export function stepLift(sim: Sim, dt: number): void {
   const climbed = -sim.landing;
-  if (sim.phase === "climb" && sim.plan.liftSpeed > 0 && !sim.lift && climbed > 6 && climbed < sim.climbHeight * 0.8) {
+  if (sim.phase === "climb" && sim.way.liftSpeed > 0 && !sim.lift && climbed > 6 && climbed < sim.climbHeight * 0.8) {
     sim.lift = { y: LIFT.START_Y, speed: 0, stallTime: 0, age: 0 };
     sim.emit({ type: "lift", on: true });
   }
@@ -26,7 +26,7 @@ function rise(sim: Sim, lift: Lift, dt: number): boolean {
   // It gives up a little before the top.
   const going = sim.phase === "climb" && -sim.landing < sim.climbHeight - 14 && sim.larva.state !== "dead";
   const stalled = lift.stallTime > 0;
-  lift.speed = approach(lift.speed, going && !stalled ? sim.plan.liftSpeed : 0, LIFT.ACCELERATION * dt * (stalled ? 6 : 1));
+  lift.speed = approach(lift.speed, going && !stalled ? sim.way.liftSpeed : 0, LIFT.ACCELERATION * dt * (stalled ? 6 : 1));
   lift.y += (lift.speed - sim.scrollV) * dt;
   if (going) lift.y = Math.max(lift.y, lift.age > 3 ? LIFT.FURTHEST_Y : LIFT.START_Y);
   else if (lift.y < LIFT.START_Y) {
@@ -48,13 +48,14 @@ function crushEverythingBelow(sim: Sim, y: number): void {
   retain(sim.thorns, above);
   retain(sim.patches, above);
   retain(sim.cocoons, above);
+  retain(sim.guests, (n) => above(n) || n.id === sim.larva.lanternId);
   retain(sim.brood, above);
   retain(sim.lanterns, (n) => above(n) || n.id === sim.larva.lanternId);
 }
 
 function meetLarva(sim: Sim, lift: Lift): void {
   const { larva: l } = sim;
-  if (l.state === "dead" || l.state === "soar" || lift.y < l.y - LARVA.RADIUS - LIFT.REACH) return;
+  if (l.state === "dead" || (l.state === "soar" && l.power >= LINE.TAUT) || lift.y < l.y - LARVA.RADIUS - LIFT.REACH) return;
   if (struckBy(sim, "lift")) {
     l.vy = 17;
     l.vx = -Math.sign(l.x || 1) * 5;

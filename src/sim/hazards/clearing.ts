@@ -14,6 +14,7 @@ export function sweepShaft(sim: Sim): void {
   sim.barriers = [];
   sim.cocoons = [];
   sim.shuttles = [];
+  sim.guests = [];
   shakeOffThorns(sim);
 }
 

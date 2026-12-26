@@ -37,11 +37,14 @@ export interface LarvaControl {
   biteDir: Dir;
   /** The last step the line reached, as far as anybody has been told. */
   charge: Charge;
+  /** Seconds of breath you have used rolled up, and whether it is all gone: then you must hang until you have it back. */
+  tired: number;
+  spent: boolean;
 }
 
 export const createControl = (): LarvaControl => ({
   lastDir: 0, again: false, tapDir: 0, tapTime: -9, releaseTime: 0, leapGrace: 0, zipsLeft: 1,
-  biteX: 0, biteY: 0, chewTime: 0, biteDir: 0, charge: 0
+  biteX: 0, biteY: 0, chewTime: 0, biteDir: 0, charge: 0, tired: 0, spent: false
 });
 
 export function createLarva(floor: number, difficulty: Difficulty): Larva {

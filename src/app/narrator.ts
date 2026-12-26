@@ -4,7 +4,7 @@ import type { Scene } from "../render/scene.ts";
 import { shuffled } from "../shared/shuffled.ts";
 import type { EventHandlers, SimEvent } from "../sim/events.ts";
 import { dispatch } from "../sim/events.ts";
-import { COCOONS_PER_FLOOR, floorOfLeg } from "../sim/floors.ts";
+import { floorOf, floorOfLeg } from "../sim/floors.ts";
 import type { Sim } from "../sim/sim.ts";
 import { utter } from "../story/speech.ts";
 import type { FloorStory } from "../story/story.ts";
@@ -73,6 +73,10 @@ export class Narrator {
 
   private static readonly HANDLERS: EventHandlers<[me: Narrator, sim: Sim]> = {
     wake: (_e, me) => me.once("wake", me.met() ? WAKE_AGAIN : WAKE, 0.5, 0.3),
+    ledge(e, me) {
+      const { ledge } = storyOf(e.floor);
+      if (ledge) me.once(`ledge${e.floor}`, ledge, 0.6, 0.5);
+    },
     climb: (_e, me) => me.hers.trail(),
     duel(e, me) {
       me.hers.hush();
@@ -94,7 +98,7 @@ export class Narrator {
       me.theirs.add(line, me.camera.project(e.x, e.y));
       me.sound.squeak(utter(line, 0.115), e.id);
       // She has noticed, after they have had their say.
-      const key = `taken${Math.floor(e.id / COCOONS_PER_FLOOR)}`;
+      const key = `taken${floorOf(e.id)}`;
       if (!me.said.has(key) && !me.hers.speaking) me.once(key, [me.nextTaken()], 2.4);
     },
     hurt(e, me, sim) {

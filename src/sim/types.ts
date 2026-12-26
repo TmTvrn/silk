@@ -57,7 +57,9 @@ export type WeaverMode =
 
 export type Attack = "spit" | "drop" | "yank" | "weave";
 /** `claws` met you on your way into her; `bite` is hers closing on you because you held on too long. `spines` are a lantern's. */
-export type Hurt = "snap" | "drop" | "yank" | "reel" | "claws" | "bite" | "brood" | "thorn" | "spines" | "barrier" | "web" | "lift" | "shuttle";
+export type Hurt = "snap" | "drop" | "yank" | "reel" | "claws" | "bite" | "brood" | "thorn" | "spines" | "barrier" | "web" | "lift" | "shuttle"
+  /** The guests of the hotel, and what is in their rooms. `shut`: too long with your head against something closed. `light`: outside. */
+  | "bellhop" | "shears" | "lodger" | "maitre" | "slippers" | "woken" | "steam" | "chandelier" | "sign" | "light" | "shut";
 export type Act = "sleep" | "fight" | "finale" | "won" | "lost";
 
 /** rest: a landing between floors. climb: the way up to her. duel: her. */
@@ -70,6 +72,8 @@ export interface RunStart {
   freed?: readonly number[];
   /** Begin with the duel: where you go on from if she beat you there. */
   duel?: boolean;
+  /** Which of the floor's climbs to begin with, from 0. */
+  ascent?: number;
   /** Begin on the first landing with her already awake: you have been here before. */
   awake?: boolean;
 }
@@ -230,6 +234,76 @@ export interface Cocoon {
   open: boolean;
 }
 
+/** What every guest and every piece of furniture has. */
+interface Resident {
+  id: number;
+  x: number;
+  y: number;
+  /** The wall it belongs to, or the way it is facing. */
+  side: -1 | 1;
+  age: number;
+  /** Seconds before it can be taken hold of again. */
+  shy: number;
+  gone: boolean;
+}
+/** A stretch of the shaft from one place to another. */
+interface Span {
+  x0: number;
+  x1: number;
+}
+
+/** Gets on to your line and runs down it, but only while it is tight. `run` is 0 at the top of it and 1 at you. */
+export interface Silverfish extends Resident { kind: "silverfish"; on: boolean; run: number; bites: number }
+/** An earwig on a rail across the shaft, who runs to any tight thread over it and trims it. `blades` go from 0, open, to 1, shut; below zero they are resting. */
+export interface Shears extends Resident { kind: "shears"; home: number; blades: number }
+/** A bell with legs. A tight line near him rings, and he always comes. Three dings later he goes off. */
+export interface Bellhop extends Resident { kind: "bellhop"; mood: "waits" | "comes" | "rings" | "thrown" | "left"; clock: number; speed: number }
+/** Lives on whichever wall you are not on: when you let go, so do they. `jump` counts down as they cross. */
+export interface Lodger extends Resident { kind: "lodger"; awake: boolean; jump: number; bite: number }
+/** The Maitre d'. Strikes at whatever moves, and then has to fold everything away again. */
+export interface Maitre extends Resident { kind: "maitre"; mood: "still" | "strikes" | "folds"; clock: number }
+/** A guest on the way to his room, filling half the shaft. He can be hurried, and ridden. `push` is how far he still has to slide. */
+export interface Snail extends Resident { kind: "snail"; push: number }
+/** One centipede, a long time going by. The span is where there is some of him. */
+export interface LongGuest extends Resident, Span { kind: "longGuest"; awake: boolean; clock: number }
+/** Brood who want your thread for their own, and pull. */
+export interface Grabber extends Resident { kind: "grabber"; home: number; on: boolean; clock: number }
+/** Somebody small, asleep, who a hard throw wakes. */
+export interface Sleeper extends Resident { kind: "sleeper"; awake: boolean; clock: number }
+/** One of those you let out. Up is where it is going, and it does not come back. */
+export interface Riser extends Resident { kind: "riser"; outside: number }
+
+/** Open as far as your line is full, from the side you are not on. `hang` is how long it waits before it falls shut. */
+export interface Gate extends Resident, Span { kind: "gate"; open: number; hang: number }
+/** Soft, and shut, until a tight line across it has cut it. */
+export interface Sheet extends Resident, Span { kind: "sheet"; cut: number }
+/** The same on the loom, weaving itself across from one side. */
+export interface Cloth extends Resident, Span { kind: "cloth"; started: boolean; woven: number; cut: number }
+/** When it whistles, let go: it scalds both walls, and lifts whoever is in the air. */
+export interface Kettle extends Resident { kind: "kettle"; mood: "cold" | "whistles" | "blows"; clock: number }
+/** Across the whole shaft on one and two, and edge on for three. */
+export interface Chandelier extends Resident, Span { kind: "chandelier"; beat: 0 | 1 | 2 }
+/** Side by side across the shaft. A soft throw rocks one aside; `at` is which, and `aside` how long for. */
+export interface Cradles extends Resident, Span { kind: "cradles"; aside: number; at: number }
+/** A letter of the hotel's sign, on the outside of the building. Hold it in the dark. */
+export interface Letter extends Resident { kind: "letter"; light: "dark" | "buzzes" | "lit" }
+/** Blows from its own side while you are in the air. */
+export interface Draught extends Resident { kind: "draught" }
+/** A stretch of wall that is not there. */
+export interface Sky extends Resident { kind: "sky" }
+
+export type Guest =
+  | Silverfish | Shears | Bellhop | Lodger | Maitre | Snail | LongGuest | Grabber | Sleeper | Riser
+  | Gate | Sheet | Cloth | Kettle | Chandelier | Cradles | Letter | Draught | Sky;
+export type GuestKind = Guest["kind"];
+export type GuestOf<K extends GuestKind> = Extract<Guest, { kind: K }>;
+/**
+ * What a guest does that anybody should see or hear. `stirs`: it has noticed you.
+ * `warns`: a tell, or one more beat of one. `acts`: it does it. `foiled`: you got
+ * the better of it, and it is out of the way. `bumped`: you ran into it.
+ */
+export type Deed = "stirs" | "warns" | "acts" | "foiled" | "bumped";
+
 export interface Stats {
   time: number;
   flings: number;
@@ -242,5 +316,7 @@ export interface Stats {
   bursts: number;
   chews: number;
   zips: number;
+  /** Throws she caught. */
+  caught: number;
   hurtBy: Partial<Record<Hurt, number>>;
 }

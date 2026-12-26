@@ -18,7 +18,7 @@ export function stepBrood(sim: Sim, dt: number): void {
     b.x += Math.cos(b.age * 1.6 + b.sway) * 0.7 * dt;
     const byLine = taut && lineCuts(sim, b);
     const d = Math.hypot(b.x - l.x, b.y - l.y);
-    const rushing = l.state === "fling" || l.state === "soar" || l.state === "zip";
+    const rushing = l.state === "fling" || (l.state === "soar" && l.power >= LINE.TAUT) || l.state === "zip";
     if (byLine || (rushing && d < 1.6)) {
       sim.stats.cuts++;
       sim.emit({ type: "cut", x: b.x, y: b.y, byLine });
