@@ -4,13 +4,21 @@
  *
  * Each floor is two or three climbs (she is out of sight above and the shaft is the
  * trouble) and then a duel (she turns round, and you take a leg off her). The
- * climbs are drawn in ascents.ts, which says what the marks mean. The duel maps
+ * climbs are drawn in climbs/, a file to a floor; marks.ts says what the marks mean. The duel maps
  * are here. They repeat until the leg is off, and have no beams in them: she
  * needs the room.
  */
-import { afterHours } from "./afterHours.ts";
-import type { Ascent } from "./ascents.ts";
-import { BALLROOM, CELLAR, KITCHENS, LINEN, LOBBY, LOOM, NURSERY, ROOF, WINTER_GARDEN } from "./ascents.ts";
+import { afterHours } from "./climbs/afterHours.ts";
+import { BALLROOM } from "./climbs/ballroom.ts";
+import { CELLAR } from "./climbs/cellar.ts";
+import { KITCHENS } from "./climbs/kitchens.ts";
+import { LINEN } from "./climbs/linen.ts";
+import { LOBBY } from "./climbs/lobby.ts";
+import { LOOM } from "./climbs/loom.ts";
+import type { Ascent } from "./climbs/marks.ts";
+import { NURSERY } from "./climbs/nursery.ts";
+import { ROOF } from "./climbs/roof.ts";
+import { WINTER_GARDEN } from "./climbs/winterGarden.ts";
 import type { Attack, Difficulty } from "./types.ts";
 
 /** What is asked of you for one of her last three legs, once she has stopped fighting (weaver/last.ts). */

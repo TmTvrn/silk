@@ -12,9 +12,13 @@ import { ARENA, GUESTS, LINE, OUTSIDE } from "../tuning.ts";
 import type { Guest, GuestKind } from "../types.ts";
 import { stepBellhop, throwBellhop } from "./bellhop.ts";
 import { EDGE, heldGuest } from "./common.ts";
-import {
-  cross, runDownLine, shakeOff, stepGrabber, stepLodger, stepLongGuest, stepMaitre, stepRiser, stepShears, stepSilverfish, trim
-} from "./residents.ts";
+import { stepGrabber } from "./grabber.ts";
+import { cross, stepLodger } from "./lodger.ts";
+import { stepLongGuest } from "./longGuest.ts";
+import { stepMaitre } from "./maitre.ts";
+import { stepRiser } from "./riser.ts";
+import { stepShears, trim } from "./shears.ts";
+import { runDownLine, shakeOff, stepSilverfish } from "./silverfish.ts";
 import { stepShut } from "./shut.ts";
 import { heardThrow, stepSleeper } from "./sleepers.ts";
 import { stepSnail } from "./snail.ts";

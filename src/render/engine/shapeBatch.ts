@@ -224,7 +224,8 @@ export class ShapeBatch {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, this.n * FLOATS);
+    // A fresh one each time: this happens several times a frame, and writing over the last would mean waiting for it to be drawn.
+    gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW, 0, this.n * FLOATS);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.n);
     gl.bindVertexArray(null);
     this.n = 0;

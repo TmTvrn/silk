@@ -97,7 +97,7 @@ Custom Tooling:
 
   - `npm run routes` searches for the best way up each floor.
 
-  - Climbs are drawn as text in `src/sim/ascents.ts`. What you see there is what you climb.
+  - Climbs are drawn as text in `src/sim/climbs/`, a file to a floor. What you see there is what you climb.
 
   - `docs/ARCHITECTURE.txt` is the map: what each folder is for, and what it may know about. ESLint holds it to that.
   - `docs/DESIGN.md` is the ruler: where things go on the screen, how large, and with how much room. `npm run qa:measure` holds the page up against it.

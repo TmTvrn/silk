@@ -42,7 +42,7 @@ import type { FallState } from "./falling.ts";
 import { createFallState, stepFall } from "./falling.ts";
 import type { FinaleState } from "./finale.ts";
 import { createFinale, stepFinale } from "./finale.ts";
-import type { Ascent } from "./ascents.ts";
+import type { Ascent } from "./climbs/marks.ts";
 import type { FloorPlan } from "./floors.ts";
 import { FLOORS, legAt, plansFor, ROW_HEIGHT } from "./floors.ts";
 import { stepGuests } from "./guests/guests.ts";

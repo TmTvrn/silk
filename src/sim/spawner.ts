@@ -1,4 +1,4 @@
-/** Brings the maps in ascents.ts and floors.ts into being, a row at a time, as they come within reach. */
+/** Brings the maps in climbs/ and floors.ts into being, a row at a time, as they come within reach. */
 import { clamp } from "../shared/math.ts";
 import { COLUMNS, ROW_HEIGHT, columnX } from "./floors.ts";
 import { placeGuest } from "./guests/guests.ts";

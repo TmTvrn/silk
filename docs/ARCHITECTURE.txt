@@ -128,8 +128,9 @@ shared. eslint.config.js holds the same list and refuses anything else.
 Where to look first:
 
   sim/floors.ts           what is asked of you on each floor, and its pace
-  sim/ascents.ts          every climb, drawn as text
-  sim/afterHours.ts       the same hotel for whoever has been to the top: every
+  sim/climbs/             every climb, drawn as text, a file to a floor. What the
+                          marks mean is in marks.ts
+  sim/climbs/afterHours.ts  the same hotel for whoever has been to the top: every
                           climb turned round, some with the lift behind you, and
                           one more on each floor (difficulty "late"). What she
                           says there is in story/late.ts

@@ -1,0 +1,23 @@
+WHAT IS LEFT TO TIDY, AND TO SPEED UP
+
+Found by reading, December 2026. Nothing here is broken.
+
+Tidying
+  - weaver/last.ts holds three scenes: the lift, the loom and the shade. One file each.
+  - guests/things.ts holds several pieces of furniture. One file each, as the guests now are.
+  - Four knots of files that import each other when running: barriers and overlay;
+    walls, harm and state; rescue, last and state; and some fourteen in sim around
+    shaft, line, guests and damage.
+  - Floors are known by bare number in app/narrator.ts, app/notes.ts, ui/hints/ and the
+    HUD, pages and sign. They should be known by name.
+  - "guests" means three different things in render/.
+  - `passing` is worked out twice: render/hotel/wayDown.ts and sim/falling.ts.
+  - Casts through `unknown` in flock, compositor, camera and stage.
+
+Speed. None of it has been timed on a real graphics card: do that first.
+  - Stage.photograph takes up to six depths a frame, each at four samples a pixel in
+    half floats with mipmaps. Take fewer, or smaller, or not every frame.
+  - The shadow map is drawn again for each depth.
+  - The Weaver is 385,000 triangles, at any size on screen.
+  - ShapeBatch now takes a new buffer for each flush, instead of writing over one the
+    card may still be reading.
